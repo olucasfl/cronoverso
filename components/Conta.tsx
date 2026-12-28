@@ -25,7 +25,7 @@ export function Conta() {
       {!supabase ? (
         <p className="intro">As contas ainda não foram ligadas neste site. Seu progresso continua salvo neste aparelho.</p>
       ) : sessao === undefined ? (
-        <p className="meta">Carregando…</p>
+        <div className="esqueleto conector" role="status" aria-label="Carregando a conta"><i /><i /><i /></div>
       ) : sessao ? (
         <Perfil key={sessao.user.id} email={sessao.user.email ?? ""} dados={sessao.user.user_metadata as DadosDaConta} />
       ) : (

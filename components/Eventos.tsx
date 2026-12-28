@@ -7,6 +7,7 @@ import titulos from "@/data/titulos.json";
 import type { Titulo } from "@/lib/cronoverso";
 import { Capa } from "./Capa";
 import { Revelar } from "./Revelar";
+import { Vazio } from "./Vazio";
 import { LigaPersonagem, LigaTitulo } from "./Ligacao";
 
 const PORID = new Map((titulos as Titulo[]).map((t) => [t.id, t]));
@@ -41,7 +42,7 @@ export function Eventos({ nomes, personagens }: { nomes: Record<string, string>;
           {Object.entries(personagens).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
         </select>
       </div>
-      {lista.length === 0 && <p className="meta">Nenhum fato cadastrado com esse filtro.</p>}
+      {lista.length === 0 && <Vazio texto="Nenhum fato cadastrado com esse filtro." limpar={() => { setTema(""); setQuem(""); }} />}
       {grupos.length > 1 && (
         <nav className="eras" aria-label="Ir para o período">
           {grupos.map((g) => <a key={g.id} href={`#${g.id}`}>{g.nome}</a>)}

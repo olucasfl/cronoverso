@@ -28,8 +28,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <Abertura />
         <div className="nevoa" aria-hidden="true" />
+        <a href="#conteudo" className="pular">Pular para o conteúdo</a>
         <Navegacao />
-        <div className="conteudo">{children}</div>
+        <div className="conteudo" id="conteudo" tabIndex={-1}>{children}</div>
         <Poderes />
         <RegistrarSW />
         <Sincronia />

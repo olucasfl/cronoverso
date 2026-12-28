@@ -6,10 +6,12 @@ import herois from "@/data/herois.json";
 import { MCU, type NoMcu } from "@/data/mcuRanking";
 import { PERSONAGENS } from "@/data/personagens";
 import titulos from "@/data/titulos.json";
-import { aparicaoLiberada } from "@/lib/cronoverso";
+import { aparicaoLiberada, type Titulo } from "@/lib/cronoverso";
 import { COM_HISTORIA, type Heroi } from "@/lib/heroesService";
 import { useVistos } from "@/lib/progresso";
 import { Arte } from "./Arte";
+import { Capa } from "./Capa";
+import { Vazio } from "./Vazio";
 import { Historia } from "./Historia";
 import { Revelar } from "./Revelar";
 
@@ -17,6 +19,7 @@ const ATRIBUTOS = [["intelligence", "Inteligência"], ["strength", "Força"], ["
 const LADOS = [["", "Todos"], ["good", "Heróis"], ["bad", "Vilões"]] as const;
 const PASSO = 30; // fecha linhas de 2, 3 e 5 colunas
 const NOMES: Record<string, string> = Object.fromEntries(titulos.map((t) => [t.id, t.titulo]));
+const TITULOS = new Map((titulos as Titulo[]).map((t) => [t.id, t]));
 const LOCAL = new Map(Object.entries(herois).map(([id, url]) => [url, id]));
 const POR_SLUG = new Map(MCU.flatMap((x) => (x.heroSlug ? [[x.heroSlug, x]] : [])));
 
@@ -71,7 +74,7 @@ export function TopHeroesRanking({ itens, comLados = false }: { itens: Item[]; c
           );
         })}
       </ol>
-      {achados.length === 0 && <p className="meta">Ninguém com esse nome.</p>}
+      {achados.length === 0 && <Vazio texto="Ninguém com esse nome." limpar={() => { setBusca(""); setLado(""); }} />}
       {achados.length > quantos && (
         <button type="button" className="botao" onClick={() => setQuantos(quantos + PASSO)}>Mostrar mais (faltam {achados.length - quantos})</button>
       )}
@@ -119,11 +122,15 @@ function Ficha({ item, fechar }: { item: Item; fechar: () => void }) {
         {local && (
           <>
             <h3>Filmes e séries</h3>
-            <ul className="quem">
-              {local.aparicoes.map((a) => (
+            <ul className="posteres">
+              {/* Surpresas trancadas vão para o fim, para a posição não entregar nada. */}
+              {local.aparicoes.toSorted((a, b) => Number(!aparicaoLiberada(a, vistos)) - Number(!aparicaoLiberada(b, vistos))).map((a) => (
                 <li key={a.titulo}>
                   <Revelar liberado={aparicaoLiberada(a, vistos)} aviso="Participação surpresa.">
-                    <Link href={`/titulo/${a.titulo}`}>{NOMES[a.titulo]}</Link>
+                    <Link href={`/titulo/${a.titulo}`}>
+                      <Capa titulo={TITULOS.get(a.titulo)!} />
+                      <b>{NOMES[a.titulo]}</b>
+                    </Link>
                   </Revelar>
                 </li>
               ))}

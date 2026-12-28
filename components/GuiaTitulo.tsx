@@ -116,27 +116,35 @@ export function NaoExplica({ titulo, guia, visto }: { titulo: Titulo; guia: Guia
 
 export function Elenco({ titulo, personagens, vistos }: { titulo: Titulo; personagens: Personagem[]; vistos: Set<string> }) {
   const atores = TMDB[titulo.id]?.elenco ?? [];
+  // Surpresas trancadas vão para o fim, para a posição não entregar quem é.
+  const cartoes = personagens
+    .map((p) => ({ p, liberado: aparicaoLiberada(p.aparicoes.find((a) => a.titulo === titulo.id)!, vistos) }))
+    .toSorted((a, b) => Number(!a.liberado) - Number(!b.liberado));
   return (
     <section className="aba-elenco">
       <h2>Quem aparece</h2>
       {personagens.length === 0 && <p className="meta">Ainda não cadastramos os personagens deste título.</p>}
       <ul className="duplas">
-        {personagens.map((p) => {
+        {cartoes.map(({ p, liberado }) => {
           // Só mostra o ator quando ele está no elenco deste título (há trocas de ator).
           const ator = atores.find((a) => a.ator === p.ator);
           return (
-            <li key={p.id} style={{ "--cor": COR_PODER[p.poder] } as React.CSSProperties}>
-              <Revelar liberado={aparicaoLiberada(p.aparicoes.find((a) => a.titulo === titulo.id)!, vistos)} aviso="Participação surpresa.">
-                <Link href={`/personagens/${p.id}`} className="dupla" onClick={(e) => usarPoder(p.poder, e.clientX, e.clientY)}>
+            <li key={p.id}>
+              <Revelar liberado={liberado} aviso="Participação surpresa.">
+                <Link href={`/personagens/${p.id}`} className="dupla" style={{ "--cor": COR_PODER[p.poder] } as React.CSSProperties} onClick={(e) => usarPoder(p.poder, e.clientX, e.clientY)}>
                   <span className="artes">
                     <Retrato personagem={p} />
-                    {ator?.foto && (
+                    {ator?.foto ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={ator.foto} alt="" loading="lazy" className="rosto" />
+                    ) : (
+                      <span className="rosto sem-rosto" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9c1-5 15-5 16 0" /></svg>
+                      </span>
                     )}
                   </span>
                   <b>{p.codinome}</b>
-                  <small>{ator ? `${p.nome} · ${ator.ator}` : p.nome}</small>
+                  <small>{p.nome}<span>{ator ? ator.ator : "Ator não informado"}</span></small>
                 </Link>
               </Revelar>
             </li>

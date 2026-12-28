@@ -102,7 +102,7 @@ export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
                   <li key={c.titulo}>
                     <Revelar liberado={liberado(t.id)} aviso="Há uma participação surpresa.">
                       <article className="capitulo">
-                        <Capa titulo={t} className="quadro" />
+                        <Link href={`/titulo/${t.id}`} className="quadro" tabIndex={-1} aria-hidden="true"><Capa titulo={t} /></Link>
                         <h3><Link href={`/titulo/${t.id}`}>{t.titulo}</Link></h3>
                         <Revelar liberado={vistos.has(t.id)} aviso="Você ainda não marcou este título.">
                           <p>{c.texto}</p>
@@ -118,6 +118,12 @@ export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
           {aba === "hq" && temHistoria && <Historia slug={heroi.slug} nome={heroi.nome} titulo={personagem.codinome} />}
 
           {aba === "aparece" && (
+            <>
+              <div className="placar">
+                {/* Só conta o que já pode aparecer. */}
+                <p><b>{[...meus].filter((id) => vistos.has(id)).length}</b> de {meus.size} títulos com {personagem.codinome} já vistos</p>
+                <progress max={meus.size || 1} value={[...meus].filter((id) => vistos.has(id)).length} aria-label="Títulos já vistos" />
+              </div>
             <ul className="posteres">
               {telas.map(({ t, aparicao }) => (
                 <li key={t.id}>
@@ -131,6 +137,7 @@ export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
                 </li>
               ))}
             </ul>
+            </>
           )}
         </div>
       </div>
