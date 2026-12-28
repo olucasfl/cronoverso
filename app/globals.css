@@ -133,7 +133,7 @@ footer a { text-decoration: underline; }
 /* ---------- Imagens ---------- */
 .capa, .retrato-img { display: block; aspect-ratio: 2 / 3; object-fit: cover; }
 .retrato-img { aspect-ratio: 3 / 4; object-position: top; }
-.sem-imagem { container-type: inline-size; display: flex; flex-direction: column; justify-content: space-between; width: 100%; padding: 9cqw; background: var(--placa); border-bottom: 5px solid var(--cor); font-family: var(--font-titulo); text-transform: uppercase; line-height: 1; overflow: hidden; }
+.sem-imagem { container-type: inline-size; display: flex; flex-direction: column; justify-content: space-between; width: 100%; padding: 0.7rem; background: var(--placa); border-bottom: 5px solid var(--cor); font-family: var(--font-titulo); text-transform: uppercase; line-height: 1; overflow: hidden; }
 .sem-imagem strong { font-size: 17cqw; font-weight: 900; font-style: italic; overflow-wrap: break-word; }
 .sem-imagem small { font-size: 9cqw; color: var(--cor); letter-spacing: 0.1em; }
 
