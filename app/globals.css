@@ -231,6 +231,15 @@ button.carta { position: relative; width: 100%; text-align: left; }
 }
 .selo-mcu { position: absolute; top: 0.45rem; right: 0.45rem; padding: 0.1rem 0.45rem; border-radius: 999px; background: #08090be6; border: 1px solid var(--ouro); color: var(--ouro); font-size: 0.66rem; font-weight: 700; text-transform: uppercase; }
 
+.dicas { display: grid; gap: 0.4rem; margin: 0 0 0.8rem; padding-left: 1.1rem; list-style: disc; }
+.cenas { display: grid; gap: 0.6rem; padding: 0; list-style: none; }
+.cenas li { display: grid; gap: 0.3rem; padding: 0.8rem 1rem; border: 1px solid var(--linha); border-radius: 0.75rem; background: var(--placa); }
+.arco { display: inline-block; padding: 0.3rem 0.7rem; border: 1px solid var(--linha); border-radius: 999px; font-size: 0.85rem; }
+.vizinhos { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 1.5rem; }
+.vizinhos a { display: grid; gap: 0.2rem; padding: 0.8rem 1rem; border: 1px solid var(--linha); border-radius: 0.75rem; font-weight: 700; }
+.vizinhos a:last-child { text-align: right; }
+.vizinhos small { color: var(--ouro); text-transform: uppercase; }
+
 /* ---------- Cronologia dos fatos ---------- */
 .filtros { display: flex; flex-wrap: wrap; gap: 0 0.8rem; }
 .filtros .busca { flex: 1 1 14rem; }

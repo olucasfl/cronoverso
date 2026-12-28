@@ -22,6 +22,17 @@
     "historia": 2
   },
   {
+    "id": "curta-agente-carter",
+    "titulo": "Agente Carter (curta)",
+    "original": "Marvel One-Shot: Agent Carter",
+    "tipo": "curta",
+    "lancamento": "2013-09-03",
+    "minutos": 15,
+    "episodios": null,
+    "fase": 2,
+    "historia": 3.5
+  },
+  {
     "id": "filme-21",
     "titulo": "Capitã Marvel",
     "original": "Captain Marvel",
@@ -66,6 +77,28 @@
     "historia": 8
   },
   {
+    "id": "curta-consultor",
+    "titulo": "O Consultor",
+    "original": "Marvel One-Shot: The Consultant",
+    "tipo": "curta",
+    "lancamento": "2011-09-13",
+    "minutos": 4,
+    "episodios": null,
+    "fase": 1,
+    "historia": 8.5
+  },
+  {
+    "id": "curta-martelo",
+    "titulo": "Algo Engraçado Aconteceu no Caminho para o Martelo de Thor",
+    "original": "Marvel One-Shot: A Funny Thing Happened on the Way to Thor's Hammer",
+    "tipo": "curta",
+    "lancamento": "2011-10-25",
+    "minutos": 4,
+    "episodios": null,
+    "fase": 1,
+    "historia": 8.75
+  },
+  {
     "id": "filme-4",
     "titulo": "Thor",
     "original": "Thor",
@@ -88,6 +121,17 @@
     "historia": 10
   },
   {
+    "id": "curta-item-47",
+    "titulo": "Item 47",
+    "original": "Marvel One-Shot: Item 47",
+    "tipo": "curta",
+    "lancamento": "2012-09-25",
+    "minutos": 12,
+    "episodios": null,
+    "fase": 2,
+    "historia": 11
+  },
+  {
     "id": "filme-8",
     "titulo": "Thor: O Mundo Sombrio",
     "original": "Thor: The Dark World",
@@ -108,6 +152,17 @@
     "episodios": null,
     "fase": 2,
     "historia": 13
+  },
+  {
+    "id": "curta-rei",
+    "titulo": "Todos Saúdam o Rei",
+    "original": "Marvel One-Shot: All Hail the King",
+    "tipo": "curta",
+    "lancamento": "2014-02-04",
+    "minutos": 14,
+    "episodios": null,
+    "fase": 2,
+    "historia": 13.5
   },
   {
     "id": "filme-9",
@@ -176,6 +231,30 @@
     "historia": 22
   },
   {
+    "id": "rua-demolidor",
+    "titulo": "Demolidor (temporadas 1 a 3)",
+    "original": "Daredevil",
+    "tipo": "serie",
+    "lancamento": "2015-04-10",
+    "minutos": null,
+    "episodios": 39,
+    "fase": 2,
+    "opcional": true,
+    "historia": 22.5
+  },
+  {
+    "id": "rua-jessica",
+    "titulo": "Jessica Jones",
+    "original": "Jessica Jones",
+    "tipo": "serie",
+    "lancamento": "2015-11-20",
+    "minutos": null,
+    "episodios": 39,
+    "fase": 2,
+    "opcional": true,
+    "historia": 22.75
+  },
+  {
     "id": "filme-12",
     "titulo": "Homem-Formiga",
     "original": "Ant-Man",
@@ -196,6 +275,54 @@
     "episodios": null,
     "fase": 3,
     "historia": 29
+  },
+  {
+    "id": "rua-luke",
+    "titulo": "Luke Cage",
+    "original": "Luke Cage",
+    "tipo": "serie",
+    "lancamento": "2016-09-30",
+    "minutos": null,
+    "episodios": 26,
+    "fase": 3,
+    "opcional": true,
+    "historia": 29.5
+  },
+  {
+    "id": "rua-punho",
+    "titulo": "Punho de Ferro",
+    "original": "Iron Fist",
+    "tipo": "serie",
+    "lancamento": "2017-03-17",
+    "minutos": null,
+    "episodios": 23,
+    "fase": 3,
+    "opcional": true,
+    "historia": 29.75
+  },
+  {
+    "id": "rua-defensores",
+    "titulo": "Os Defensores",
+    "original": "The Defenders",
+    "tipo": "serie",
+    "lancamento": "2017-08-18",
+    "minutos": null,
+    "episodios": 8,
+    "fase": 3,
+    "opcional": true,
+    "historia": 29.875
+  },
+  {
+    "id": "rua-justiceiro",
+    "titulo": "O Justiceiro",
+    "original": "The Punisher",
+    "tipo": "serie",
+    "lancamento": "2017-11-17",
+    "minutos": null,
+    "episodios": 26,
+    "fase": 3,
+    "opcional": true,
+    "historia": 29.9375
   },
   {
     "id": "filme-24",

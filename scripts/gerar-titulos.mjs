@@ -1,5 +1,6 @@
 // Gera data/titulos.json a partir da MCUAPI (github.com/AugustoMarcelo/mcuapi, MIT).
 import { writeFile } from "node:fs/promises";
+import { juntarExtras } from "../data/extras.mjs";
 
 const BASE = "https://cdn.jsdelivr.net/gh/AugustoMarcelo/mcuapi@master/data";
 const ler = async (nome) => {
@@ -100,5 +101,6 @@ const titulos = linhas
   .map((t) => ({ ...t, estudio: undefined }))
   .sort((a, b) => a.historia - b.historia);
 
-await writeFile("data/titulos.json", JSON.stringify(titulos, null, 2) + "\n");
-console.log(`${titulos.length} títulos gravados`);
+const completo = juntarExtras(titulos);
+await writeFile("data/titulos.json", JSON.stringify(completo, null, 2) + "\n");
+console.log(`${completo.length} títulos gravados`);

@@ -2,7 +2,8 @@ export type Titulo = {
   id: string;
   titulo: string;
   original: string;
-  tipo: "filme" | "serie" | "especial";
+  tipo: "filme" | "serie" | "especial" | "curta";
+  opcional?: boolean; // história paralela: aparece na trilha, mas não conta no progresso
   lancamento: string; // AAAA-MM-DD
   minutos: number | null;
   episodios: number | null;
@@ -30,10 +31,10 @@ export const podeMostrar = (exige: string[], vistos: Set<string>) =>
   exige.every((id) => vistos.has(id));
 
 export const proximo = (titulos: Titulo[], vistos: Set<string>, hoje: string) =>
-  titulos.find((t) => jaEstreou(t, hoje) && !vistos.has(t.id));
+  titulos.find((t) => !t.opcional && jaEstreou(t, hoje) && !vistos.has(t.id));
 
 export function progresso(titulos: Titulo[], vistos: Set<string>, hoje: string) {
-  const disponiveis = titulos.filter((t) => jaEstreou(t, hoje));
+  const disponiveis = titulos.filter((t) => !t.opcional && jaEstreou(t, hoje));
   const feitos = disponiveis.filter((t) => vistos.has(t.id)).length;
   const minutosRestantes = disponiveis
     .filter((t) => !vistos.has(t.id))

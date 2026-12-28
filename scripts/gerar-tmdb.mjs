@@ -9,7 +9,7 @@ if (!token && !omdb) { console.log("Pôsteres: sem TMDB_READ_ACCESS_TOKEN nem OM
 const titulos = JSON.parse(readFileSync(new URL("../data/titulos.json", import.meta.url), "utf8"));
 
 async function doTmdb(t) {
-  const tipo = t.tipo === "filme" ? "movie" : "tv";
+  const tipo = t.tipo === "serie" ? "tv" : "movie";
   const busca = new URLSearchParams({ query: t.original, language: "pt-BR" });
   const resposta = await fetch(`https://api.themoviedb.org/3/search/${tipo}?${busca}`, { headers: { Authorization: `Bearer ${token}` } });
   if (!resposta.ok) throw new Error(`TMDB respondeu ${resposta.status}`);

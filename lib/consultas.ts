@@ -1,6 +1,7 @@
 /** O que a IA pode perguntar. Só leitura, e spoiler só sai para quem viu ou pediu. */
 import { ESCALA } from "../data/escala.ts";
 import { EVENTOS } from "../data/eventos.ts";
+import { GUIA } from "../data/guia.ts";
 import grade from "../data/grade.json" with { type: "json" };
 import { PERSONAGENS } from "../data/personagens.ts";
 import { PONTES } from "../data/pontes.ts";
@@ -46,6 +47,13 @@ export function verTitulo(t: Titulo, v: Visao) {
     ...resumo(t, v),
     antesDeAssistir: PONTES.filter((p) => p.antesDe === t.id).map((p) => gate(v, p.exige, p.texto)),
     quemAparece: elenco,
+    guia: GUIA[t.id] && {
+      lembrarAntes: GUIA[t.id].antes,
+      quantasCenasExtras: GUIA[t.id].cenas.length,
+      cenasExtras: GUIA[t.id].cenas.map((c) => ({ quando: c.quando, texto: gate(v, [t.id], c.texto) })),
+      conexoes: GUIA[t.id].conexoes.map((c) => gate(v, [t.id], `${c.titulo}: ${c.texto}`)),
+      quadrinhos: GUIA[t.id].hqs,
+    },
     fatosDesteTitulo: EVENTOS.filter((e) => e.cena === t.id).map((e) => gate(v, [t.id], `${e.data}: ${e.titulo}. ${e.resumo} ${e.ligacao}`)),
   };
 }

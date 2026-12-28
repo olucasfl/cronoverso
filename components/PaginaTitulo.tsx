@@ -7,12 +7,23 @@ import { Capa, corDaFase } from "./Capa";
 import { Retrato } from "./Retrato";
 import { usarPoder } from "./Poderes";
 import { Revelar } from "./Revelar";
+import { GuiaTitulo } from "./GuiaTitulo";
+import type { Guia } from "@/data/guia";
 import { resumo } from "./resumo";
 import { TMDB } from "@/lib/imagens";
 
-type Props = { titulo: Titulo; pontes: Ponte[]; elenco: Personagem[]; nomes: Record<string, string> };
+type Props = {
+  titulo: Titulo;
+  pontes: Ponte[];
+  elenco: Personagem[];
+  nomes: Record<string, string>;
+  guia?: Guia;
+  capitulo: number;
+  anterior?: string;
+  seguinte?: string;
+};
 
-export function PaginaTitulo({ titulo, pontes, elenco, nomes }: Props) {
+export function PaginaTitulo({ titulo, pontes, elenco, nomes, guia, capitulo, anterior, seguinte }: Props) {
   const { vistos, alternar } = useVistos();
   const hoje = useHoje();
   const estreou = hoje === "" || jaEstreou(titulo, hoje);
@@ -26,7 +37,7 @@ export function PaginaTitulo({ titulo, pontes, elenco, nomes }: Props) {
       </aside>
       <div className="ficha-corpo">
         <Link href="/" className="voltar">← Trilha</Link>
-        <p className="sobrelinha">{titulo.fase ? `Fase ${titulo.fase}` : "Universo Marvel"}</p>
+        <p className="sobrelinha">Capítulo {capitulo} da cronologia{titulo.fase ? ` · Fase ${titulo.fase}` : ""}</p>
         <h1>{titulo.titulo}</h1>
         <p className="meta">{titulo.original} · {resumo(titulo)}</p>
         {!!TMDB[titulo.id]?.notas?.length && (
@@ -49,7 +60,8 @@ export function PaginaTitulo({ titulo, pontes, elenco, nomes }: Props) {
 
         <section>
           <h2>Antes de dar play</h2>
-          {pontes.length === 0 && <p className="meta">Ainda não escrevemos uma ponte para este título.</p>}
+          {guia && <ul className="dicas">{guia.antes.map((d) => <li key={d}>{d}</li>)}</ul>}
+          {!guia && pontes.length === 0 && <p className="meta">Ainda não escrevemos o guia deste título.</p>}
           {pontes.map((ponte) => (
             <Revelar
               key={ponte.texto}
@@ -60,6 +72,8 @@ export function PaginaTitulo({ titulo, pontes, elenco, nomes }: Props) {
             </Revelar>
           ))}
         </section>
+
+        {guia && <GuiaTitulo guia={guia} visto={visto} nomes={nomes} />}
 
         <section>
           <h2>Quem aparece</h2>
@@ -77,6 +91,11 @@ export function PaginaTitulo({ titulo, pontes, elenco, nomes }: Props) {
             ))}
           </ul>
         </section>
+
+        <nav className="vizinhos" aria-label="Seguir na cronologia">
+          {anterior ? <Link href={`/titulo/${anterior}`}><small>← Anterior</small>{nomes[anterior]}</Link> : <span />}
+          {seguinte && <Link href={`/titulo/${seguinte}`}><small>Próximo →</small>{nomes[seguinte]}</Link>}
+        </nav>
       </div>
     </main>
   );

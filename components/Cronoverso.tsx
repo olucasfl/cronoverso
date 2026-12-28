@@ -12,7 +12,7 @@ import { TMDB } from "@/lib/imagens";
 import { PERSONAGENS } from "@/data/personagens";
 import { resumo } from "./resumo";
 
-type Filtro = "tudo" | "filme" | "serie";
+type Filtro = "tudo" | "filme" | "serie" | "extra";
 
 /** Anima a mudança com View Transitions quando o navegador suporta. */
 function comTransicao(mudar: () => void) {
@@ -60,7 +60,7 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
   const dia = pronto ? hoje : "9999-12-31";
   const ordenados = useMemo(() => ordenar(titulos, ordem), [titulos, ordem]);
   const visiveis = ordenados.filter(
-    (t) => filtro === "tudo" || (filtro === "filme" ? t.tipo === "filme" : t.tipo !== "filme"),
+    (t) => filtro === "tudo" || (filtro === "extra" ? t.tipo === "curta" || t.tipo === "especial" : t.tipo === filtro),
   );
   const geral = progresso(titulos, vistos, dia);
   const seguinte = proximo(visiveis, vistos, dia);
@@ -120,7 +120,7 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
           rotulo="Tipo"
           valor={filtro}
           aoMudar={(v) => comTransicao(() => setFiltro(v))}
-          opcoes={[["tudo", "Tudo"], ["filme", "Filmes"], ["serie", "Séries"]]}
+          opcoes={[["tudo", "Tudo"], ["filme", "Filmes"], ["serie", "Séries"], ["extra", "Curtas & Especiais"]]}
         />
       </nav>
 
