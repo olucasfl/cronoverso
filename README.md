@@ -1,0 +1,33 @@
+# Cronoverso
+
+Filmes e séries de super-heróis na ordem certa, sem spoiler do que você ainda não viu. Site e PWA, começando pelo universo Marvel.
+
+## Rodar
+
+```bash
+npm install
+npm run dev
+```
+
+Outros comandos: `npm test`, `npm run build` e `npm run dados` (atualiza `data/titulos.json`).
+
+## Onde fica cada coisa
+
+| Pasta | Conteúdo |
+|---|---|
+| `app/`, `components/` | Telas |
+| `lib/` | Ordem, progresso e escudo de spoiler |
+| `data/` | Títulos (gerados) e pontes entre filmes (escritas à mão) |
+| `docs/PLANO.md` | Planejamento |
+
+Um repositório e um deploy na Vercel.
+
+## Situação
+
+Pronto: ordem da história e de lançamento, marcar como visto, pontes protegidas contra spoiler, instalação como app.
+
+Falta: conta e sincronização (o progresso fica no navegador), pôsteres oficiais via TMDB e guia de gibis.
+
+## Créditos
+
+Dados de base: [MCUAPI](https://github.com/AugustoMarcelo/mcuapi). Projeto de fã, sem fins comerciais e sem vínculo com a Marvel ou a Disney.
