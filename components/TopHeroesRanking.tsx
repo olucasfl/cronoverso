@@ -16,7 +16,6 @@ import { Vazio } from "./Vazio";
 import { Historia } from "./Historia";
 import { Revelar } from "./Revelar";
 
-const ATRIBUTOS = [["intelligence", "Inteligência"], ["strength", "Força"], ["speed", "Velocidade"], ["durability", "Resistência"], ["power", "Poder"], ["combat", "Combate"]] as const;
 const LADOS = [["", "Todos"], ["good", "Heróis"], ["bad", "Vilões"]] as const;
 const PASSO = 30; // fecha linhas de 2, 3 e 5 colunas
 const NOMES: Record<string, string> = Object.fromEntries(titulos.map((t) => [t.id, t.titulo]));
@@ -33,7 +32,7 @@ export type Item = { chave: string; nome: string; posicao: number; detalhe: stri
 export const itensDaBase = (lista: Heroi[]): Item[] =>
   lista.map((h) => ({
     chave: h.slug, nome: emPortugues(h), posicao: h.rank, heroi: h, mcu: POR_SLUG.get(h.slug),
-    detalhe: `${h.nomeReal || "Nome não revelado"} · ${h.powerScore} pts`,
+    detalhe: `${h.nomeReal || "Nome não revelado"} · ${h.nota ? `${h.powerScore} de 42` : "sem nota oficial"}`,
     selo: POR_SLUG.has(h.slug) || LOCAL.has(h.imagemGrande),
   }));
 
@@ -137,7 +136,7 @@ function Ficha({ item, fechar }: { item: Item; fechar: () => void }) {
       <div>
         <button type="button" className="fechar" onClick={() => caixa.current?.close()}>Fechar ✕</button>
         {(heroi?.imagemGrande ?? item.imagem) && <Arte src={heroi?.imagemGrande ?? item.imagem} nome={nome} alt={nome} grande />}
-        <p className="sobrelinha">{item.posicao > 0 ? `#${item.posicao}` : "Sem posição"}{item.selo || !mcu ? ` nos quadrinhos · ${heroi?.powerScore} pts` : " no cinema e nas séries"}</p>
+        <p className="sobrelinha">{item.posicao > 0 ? `#${item.posicao}` : "Sem posição"}{item.selo || !mcu ? ` nos quadrinhos${heroi?.nota ? ` · ${heroi.powerScore} de 42` : ""}` : " no cinema e nas séries"}</p>
         <h2>{nome}</h2>
         {heroi && <p className="meta">{[heroi.nomeReal, heroi.estreia !== "-" && `Estreia: ${heroi.estreia}`].filter(Boolean).join(" · ")}</p>}
         {mcu && "listas" in mcu && <DeOnde x={mcu as NaTela} />}
@@ -150,12 +149,12 @@ function Ficha({ item, fechar }: { item: Item; fechar: () => void }) {
             </Revelar>
           </>
         )}
-        {heroi && (
+        {heroi?.nota && !(mcu && "listas" in mcu) && (
           <dl className="atributos">
-            {ATRIBUTOS.map(([chave, rotulo]) => (
-              <div key={chave}>
+            {ATRIBUTOS_OFICIAIS.map((rotulo, n) => (
+              <div key={rotulo}>
                 <dt>{rotulo}</dt>
-                <dd><i style={{ "--n": `${heroi.atributos[chave] ?? 0}%` } as React.CSSProperties} />{heroi.atributos[chave] ?? "?"}</dd>
+                <dd><i style={{ "--n": `${(heroi.nota![n] / 7) * 100}%` } as React.CSSProperties} />{heroi.nota![n]}</dd>
               </div>
             ))}
           </dl>
@@ -183,7 +182,7 @@ function Ficha({ item, fechar }: { item: Item; fechar: () => void }) {
         {!local && (
           <>
             <h3>História</h3>
-            {heroi && (heroi.rank <= COM_HISTORIA || mcu) ? (
+            {heroi && ((heroi.rankBase ?? heroi.rank) <= COM_HISTORIA || mcu) ? (
               <Historia slug={heroi.slug} nome={heroi.nome} />
             ) : (
               <p className="meta">Ainda sem história para este personagem.</p>

@@ -51,7 +51,7 @@ export function PaginaPersonagem({ personagem, titulos, heroi, biografia }: Prop
     })
     .filter((x) => x.onde.length > 0)
     .sort((a, b) => b.onde.length - a.onde.length || a.p.codinome.localeCompare(b.p.codinome, "pt-BR"));
-  const temHistoria = heroi && heroi.rank <= COM_HISTORIA;
+  const temHistoria = heroi && (heroi.rankBase ?? heroi.rank) <= COM_HISTORIA;
   const abas: [string, string][] = [
     ["geral", "Geral"],
     ["filmes", "Nos filmes"],
@@ -91,7 +91,7 @@ export function PaginaPersonagem({ personagem, titulos, heroi, biografia }: Prop
                       </li>
                     ))}
                   </ul>
-                  <Link href="/ranking" className="fonte">#{heroi.rank} no ranking geral · {heroi.powerScore} pts →</Link>
+                  <Link href="/ranking" className="fonte">{heroi.rank ? `#${heroi.rank} nos quadrinhos · ${heroi.powerScore} de 42` : "Ver o ranking"} →</Link>
                 </section>
               )}
               {juntos.length > 0 && (

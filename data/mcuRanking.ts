@@ -160,4 +160,11 @@ export const MCU: NoMcu[] = [
   linha("Ned Leeds", null, null, "filme-16", "filme-16", ["genios"], "O amigo que ajuda nos computadores.", "good"),
   linha("G'iah", null, null, "serie-12", "serie-12", ["forca-bruta","magia-cosmica"], "Skrull que passa a reunir os poderes de vários heróis.", "good", true),
   linha("Fauce de Ébano", null, null, "filme-19", "filme-19", ["magia-cosmica","genios"], "Move objetos com a mente a serviço de Thanos.", "bad"),
+  linha("Franklin Richards", null, null, "filme-38", "filme-38", ["magia-cosmica"], "Criança com um poder cósmico que chama a atenção de Galactus.", "good"),
+  linha("Doutor Estranho Supremo", null, null, "serie-4", "serie-4", ["magia-cosmica","genios"], "Versão que absorve poder sem limite em outra realidade.", "bad"),
+  linha("Ultron Infinito", null, null, "serie-4", "serie-4", ["magia-cosmica","forca-bruta"], "Versão que reuniu as Joias do Infinito.", "bad", true),
+  linha("Morte", null, null, "serie-16", "serie-16", ["magia-cosmica"], "A própria Morte em forma de gente.", "bad", true),
+  linha("Mefisto", null, null, "serie-15", "serie-15", ["magia-cosmica"], "Entidade que negocia o que ninguém mais consegue dar.", "bad", true),
+  linha("Ammit", null, null, "serie-6", "serie-6", ["magia-cosmica"], "Deusa egípcia que julga as pessoas antes de agirem.", "bad"),
+  linha("Billy Maximoff", null, null, "filme-28", "filme-28", ["magia-cosmica"], "Herdou a magia da família.", "good"),
 ];
