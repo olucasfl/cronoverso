@@ -7,7 +7,8 @@ import { jaEstreou, ordenar, progresso, proximo, type Ordem, type Ponte, type Ti
 import { useHoje, useVistos } from "@/lib/progresso";
 import { Capa, corDaFase } from "./Capa";
 import { usarPoder } from "./Poderes";
-import { Portal } from "./Portal";
+import { Retrato } from "./Retrato";
+import { PERSONAGENS } from "@/data/personagens";
 import { resumo } from "./resumo";
 
 type Filtro = "tudo" | "filme" | "serie";
@@ -66,7 +67,11 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
   return (
     <main className="palco">
       <header className="heroi">
-        <Portal />
+        <div className="galeria" aria-hidden="true">
+          {["thanos", "tony-stark", "steve-rogers", "thor"].map((id) => (
+            <Retrato key={id} personagem={PERSONAGENS.find((p) => p.id === id)!} />
+          ))}
+        </div>
         <p className="sobrelinha">Guia de fã · universo Marvel</p>
         <h1>
           Crono<span>verso</span>
@@ -159,7 +164,7 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
 
       <footer>
         <p>
-          Projeto de fã, sem vínculo com a Marvel ou a Disney. Dados de base:{" "}
+          Projeto de fã, sem vínculo com a Marvel ou a Disney. Pôsteres e sinopses: TMDB (este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB). Dados de base:{" "}
           <a href="https://github.com/AugustoMarcelo/mcuapi">MCUAPI</a>. Por enquanto o seu progresso fica salvo neste aparelho.
         </p>
       </footer>

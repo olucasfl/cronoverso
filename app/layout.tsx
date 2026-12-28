@@ -1,3 +1,4 @@
+import { IMAGEM_HEROI } from "@/lib/imagens";
 import type { Metadata, Viewport } from "next";
 import "@fontsource/saira-condensed/600.css";
 import "@fontsource/saira-condensed/800.css";
@@ -25,8 +26,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="pt-BR">
       <body>
         <div className="abertura" aria-hidden="true">
-          {["filme-1", "filme-4", "filme-5", "filme-14"].map((id) => (
-            <span key={id} style={{ backgroundImage: `url(/arte/${id}.webp)` }} />
+          {["tony-stark", "thor", "steve-rogers", "thanos"].map((id) => (
+            <span key={id} style={IMAGEM_HEROI[id] ? { backgroundImage: `url(${IMAGEM_HEROI[id]})` } : undefined} />
           ))}
           <p>Cronoverso</p>
         </div>

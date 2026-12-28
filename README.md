@@ -22,7 +22,9 @@ Outros comandos: `npm test`, `npm run build` e `npm run dados` (atualiza `data/t
 
 Um repositório e um deploy na Vercel.
 
-Visual: cinema de super-herói com toques de gibi, sem degradês. A arte em `public/arte` é 3D original, gerada por `node scripts/arte/renderizar.cjs` (precisa de Playwright com Chromium).
+Visual: cinema de super-herói com toques de gibi, sem degradês.
+
+Imagens: personagens via [akabab/superhero-api](https://github.com/akabab/superhero-api) (`npm run herois`); pôsteres e sinopses via [TMDB](https://www.themoviedb.org), buscados antes do build quando existe `TMDB_READ_ACCESS_TOKEN` (ver `.env.example`; na Vercel, em Environment Variables). Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.
 
 ## Situação
 

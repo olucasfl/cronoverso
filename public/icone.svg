@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" fill="#08090b"/>
-  <circle cx="256" cy="256" r="170" fill="none" stroke="#9aa1ab" stroke-width="34"/>
-  <circle cx="256" cy="256" r="130" fill="none" stroke="#d7132f" stroke-width="30"/>
-  <path d="M290 110L170 280h72l-26 122 132-176h-76z" fill="#fff" stroke="#08090b" stroke-width="14" stroke-linejoin="round"/>
+  <polygon points="60,150 470,150 430,362 20,362" fill="#d7132f"/>
+  <text x="248" y="325" text-anchor="middle" font-family="Arial Narrow, Arial" font-weight="900" font-style="italic" font-size="210" fill="#fff">CV</text>
 </svg>

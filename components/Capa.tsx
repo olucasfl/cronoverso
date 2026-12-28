@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { Titulo } from "@/lib/cronoverso";
+import { TMDB } from "@/lib/imagens";
 
 export const COR_FASE: Record<number, string> = {
   1: "#e8262f",
@@ -12,7 +13,15 @@ export const COR_FASE: Record<number, string> = {
 
 export const corDaFase = (fase: number | null) => COR_FASE[fase ?? 1] ?? COR_FASE[1];
 
-/** Arte 3D original (scripts/arte): não usa pôster nem arte de terceiros. */
+/** Pôster oficial do TMDB; sem ele, só o nome em letras grandes. */
 export function Capa({ titulo, className = "" }: { titulo: Titulo; className?: string }) {
-  return <Image src={`/arte/${titulo.id}.webp`} alt="" width={480} height={720} className={className} unoptimized />;
+  const poster = TMDB[titulo.id]?.poster;
+  if (poster) return <Image src={poster} alt="" width={500} height={750} className={`capa ${className}`} unoptimized />;
+  return (
+    <span className={`capa sem-imagem ${className}`} style={{ "--cor": corDaFase(titulo.fase) } as React.CSSProperties} aria-hidden="true">
+      <small>Fase {titulo.fase ?? "?"}</small>
+      <strong>{titulo.titulo}</strong>
+      <small>{titulo.lancamento.slice(0, 4)}</small>
+    </span>
+  );
 }

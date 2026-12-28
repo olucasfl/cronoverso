@@ -8,6 +8,7 @@ import { Retrato } from "./Retrato";
 import { usarPoder } from "./Poderes";
 import { Revelar } from "./Revelar";
 import { resumo } from "./resumo";
+import { TMDB } from "@/lib/imagens";
 
 type Props = { titulo: Titulo; pontes: Ponte[]; elenco: Personagem[]; nomes: Record<string, string> };
 
@@ -40,6 +41,8 @@ export function PaginaTitulo({ titulo, pontes, elenco, nomes }: Props) {
         >
           {!estreou ? "Ainda não estreou" : visto ? "Visto. Desmarcar" : "Marcar como visto"}
         </button>
+
+        {TMDB[titulo.id]?.sinopse && <p className="intro">{TMDB[titulo.id]!.sinopse}</p>}
 
         <section>
           <h2>Antes de dar play</h2>
