@@ -17,31 +17,36 @@ const LADOS = [["", "Todos"], ["good", "Heróis"], ["bad", "Vilões"]] as const;
 const NOMES: Record<string, string> = Object.fromEntries(titulos.map((t) => [t.id, t.titulo]));
 const LOCAL = new Map(Object.entries(herois).map(([id, url]) => [url, id]));
 
+// Quem está no nosso elenco usa o nome brasileiro; os demais, o nome da base.
+const emPortugues = (h: Heroi) => PERSONAGENS.find((p) => p.id === LOCAL.get(h.imagemGrande))?.codinome ?? h.nome;
+
 /** Grade com os dados que já vieram na lista; a história só é buscada ao abrir alguém. */
-export function TopHeroesRanking({ lista }: { lista: Heroi[] }) {
+export function TopHeroesRanking({ lista, comLados = false }: { lista: Heroi[]; comLados?: boolean }) {
   const [busca, setBusca] = useState("");
   const [lado, setLado] = useState("");
   const [quantos, setQuantos] = useState(COM_HISTORIA);
   const [aberto, setAberto] = useState<Heroi | null>(null);
   const termo = busca.trim().toLowerCase();
-  const achados = lista.filter((h) => (!lado || h.lado === lado) && (!termo || `${h.nome} ${h.nomeReal}`.toLowerCase().includes(termo)));
+  const achados = lista.filter((h) => (!lado || h.lado === lado) && (!termo || `${emPortugues(h)} ${h.nome} ${h.nomeReal}`.toLowerCase().includes(termo)));
 
   if (!lista.length) return <p className="meta">A base de personagens não respondeu. Tente de novo mais tarde.</p>;
   return (
     <>
       <input className="busca" type="search" placeholder={`Buscar entre ${lista.length} personagens`} aria-label="Buscar personagem" value={busca} onChange={(e) => setBusca(e.target.value)} />
-      <div className="seletor" role="group" aria-label="Lado">
-        {LADOS.map(([v, texto]) => (
-          <button key={v} type="button" aria-pressed={v === lado} onClick={() => setLado(v)}>{texto}</button>
-        ))}
-      </div>
+      {comLados && (
+        <div className="seletor" role="group" aria-label="Lado">
+          {LADOS.map(([v, texto]) => (
+            <button key={v} type="button" aria-pressed={v === lado} onClick={() => setLado(v)}>{texto}</button>
+          ))}
+        </div>
+      )}
       <ol className="grade">
         {achados.slice(0, quantos).map((h) => (
-          <li key={h.slug}>
+          <li key={h.slug} className={h.rank <= 3 ? `podio podio-${h.rank}` : undefined}>
             <button type="button" className="carta" style={{ "--cor": h.lado === "bad" ? "var(--vermelho)" : "#2f6bff" } as React.CSSProperties} onClick={() => setAberto(h)}>
               <Image src={h.imagem} alt="" width={320} height={480} className="retrato-img" loading="lazy" unoptimized />
               <span className="numero">#{h.rank}</span>
-              <b>{h.nome}</b>
+              <b>{emPortugues(h)}</b>
               <small>{h.nomeReal || "Nome não revelado"} · {h.powerScore} pts</small>
             </button>
           </li>
@@ -65,12 +70,12 @@ function Ficha({ heroi, fechar }: { heroi: Heroi; fechar: () => void }) {
   }, []);
 
   return (
-    <dialog ref={caixa} className="gaveta" onClose={fechar} onClick={(e) => e.target === caixa.current && caixa.current.close()} aria-label={heroi.nome}>
+    <dialog ref={caixa} className="gaveta" onClose={fechar} onClick={(e) => e.target === caixa.current && caixa.current.close()} aria-label={emPortugues(heroi)}>
       <div>
         <button type="button" className="fechar" onClick={() => caixa.current?.close()}>Fechar ✕</button>
-        <Image src={heroi.imagemGrande} alt={heroi.nome} width={480} height={640} className="retrato-img" unoptimized />
+        <Image src={heroi.imagemGrande} alt={emPortugues(heroi)} width={480} height={640} className="retrato-img" unoptimized />
         <p className="sobrelinha">#{heroi.rank} no ranking · {heroi.powerScore} pts</p>
-        <h2>{heroi.nome}</h2>
+        <h2>{emPortugues(heroi)}</h2>
         <p className="meta">{[heroi.nomeReal, heroi.estreia !== "-" && `Estreia: ${heroi.estreia}`].filter(Boolean).join(" · ")}</p>
         <dl className="atributos">
           {ATRIBUTOS.map(([chave, nome]) => (

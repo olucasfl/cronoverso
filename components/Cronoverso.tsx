@@ -8,6 +8,7 @@ import { useHoje, useVistos } from "@/lib/progresso";
 import { Capa, corDaFase } from "./Capa";
 import { usarPoder } from "./Poderes";
 import { Retrato } from "./Retrato";
+import { TMDB } from "@/lib/imagens";
 import { PERSONAGENS } from "@/data/personagens";
 import { resumo } from "./resumo";
 
@@ -79,12 +80,19 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
         <p className="chamada">Toda a história na ordem certa, sem spoiler do que você ainda não viu.</p>
 
         <div className="painel">
-          <div className="anel" style={{ "--p": porcento } as React.CSSProperties}>
-            <strong>{porcento}%</strong>
+          <div className="anel">
+            <div className="aro">
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle cx="60" cy="60" r="52" />
+                <circle cx="60" cy="60" r="52" pathLength="100" strokeDasharray={`${porcento} 100`} opacity={porcento ? 1 : 0} />
+              </svg>
+              <strong>{porcento}%</strong>
+            </div>
             <span>{pronto ? `${geral.feitos} de ${geral.total}` : "carregando"}</span>
           </div>
           {seguinte ? (
             <Link href={`/titulo/${seguinte.id}`} className="seguinte">
+              {TMDB[seguinte.id]?.poster && <span className="fundo" aria-hidden="true" style={{ backgroundImage: `url(${TMDB[seguinte.id]!.poster})` }} />}
               <Capa titulo={seguinte} />
               <span>
                 <small>Próximo da fila</small>

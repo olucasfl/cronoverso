@@ -39,15 +39,19 @@ button:disabled { cursor: default; }
 .painel > .anel, .painel > .restante { display: grid; place-content: center; justify-items: center; text-align: center; min-width: 11rem; }
 .anel strong, .restante b { display: block; font-size: 3.4rem; line-height: 1; }
 .anel span, .restante { color: var(--fraco); font-size: 0.85rem; }
-.anel::after { content: ""; width: 8rem; height: 5px; margin-top: 0.6rem; background: var(--linha); box-shadow: inset calc(var(--p) * 0.08rem) 0 0 var(--vermelho); transition: box-shadow 0.6s var(--mola); }
+.aro { position: relative; display: grid; place-items: center; width: 8.5rem; aspect-ratio: 1; margin-bottom: 0.4rem; }
+.aro svg { position: absolute; inset: 0; rotate: -90deg; fill: none; stroke-width: 9; }
+.aro circle { stroke: var(--linha); }
+.aro circle + circle { stroke: #e62429; stroke-linecap: round; transition: stroke-dasharray 0.7s var(--mola); }
+.aro strong { font-size: 2.6rem; }
 .restante b { color: var(--ouro); }
 .seguinte { display: flex; gap: 1.2rem; align-items: center; text-align: left; transition: background 0.3s; }
 .seguinte:hover { background: #1a1d24; }
 .seguinte .capa { width: 7rem; height: auto; flex: none; }
-.seguinte > span:not(.capa) { display: grid; gap: 0.25rem; }
+.seguinte > span:not(.capa, .fundo) { display: grid; gap: 0.25rem; }
 .seguinte b { font-size: clamp(1.7rem, 3.6vw, 2.8rem); line-height: 0.95; }
-.seguinte > span:not(.capa) small { color: var(--fraco); }
-.seguinte > span:not(.capa) small:first-child { color: var(--ouro); text-transform: uppercase; letter-spacing: 0.14em; font-weight: 700; }
+.seguinte > span:not(.capa, .fundo) small { color: var(--fraco); }
+.seguinte > span:not(.capa, .fundo) small:first-child { color: var(--ouro); text-transform: uppercase; letter-spacing: 0.14em; font-weight: 700; }
 
 .barra { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 0.8rem; justify-content: space-between; margin-top: 1.5rem; padding: 0.8rem 0; padding-top: max(0.8rem, env(safe-area-inset-top)); background: var(--fundo); border-bottom: 1px solid var(--linha); }
 .seletor { display: flex; }
@@ -193,6 +197,27 @@ button.carta { position: relative; width: 100%; text-align: left; }
 .conector { display: grid; gap: 0.8rem; margin-top: 1.4rem; max-width: 46rem; }
 .conector code { overflow-wrap: anywhere; padding: 0.1rem 0.3rem; background: var(--placa); border: 1px solid var(--linha); font-size: 0.82rem; }
 .conector > code { padding: 0.7rem; }
+
+/* ---------- Acabamento: cantos, profundidade e pódio (sem degradê) ---------- */
+.painel > * { border-radius: 1rem; clip-path: none; background: rgb(255 255 255 / 0.035); border-color: rgb(255 255 255 / 0.1); box-shadow: 0 14px 34px rgb(0 0 0 / 0.45); }
+.seguinte { position: relative; isolation: isolate; overflow: hidden; }
+.seguinte .fundo { position: absolute; inset: -2rem; z-index: -1; background: center / cover; filter: blur(22px) brightness(0.35); }
+.moldura, .carta, .ranking li, .eventos article, .historia details, .ficha-capa, .pessoa, .trancado, .capitulo, .busca { border-radius: 0.75rem; }
+.moldura { clip-path: none; }
+.ficha-capa { overflow: hidden; }
+.grade .carta, .elenco .pessoa { transition: translate 0.3s ease, box-shadow 0.3s ease, border-color 0.3s; }
+.grade .carta:hover, .elenco .pessoa:hover, .cartao:hover .moldura { box-shadow: 0 10px 30px rgb(220 38 38 / 0.28); }
+.grade .carta:hover { translate: 0 -0.375rem; }
+.podio-1 { --metal: #e5b654; }
+.podio-2 { --metal: #c9d1dc; }
+.podio-3 { --metal: #c47f45; }
+.podio .carta { border: 2px solid var(--metal); box-shadow: 0 0 24px color-mix(in srgb, var(--metal) 35%, transparent); }
+.podio .numero { background: var(--metal); color: #101114; border: 0; }
+.ranking li:nth-child(2) { border-color: #c9d1dc; }
+.ranking li:nth-child(3) { border-color: #c47f45; }
+.ranking li:nth-child(2) .posicao { color: #c9d1dc; }
+.ranking li:nth-child(3) .posicao { color: #c47f45; }
+.ranking.escala li:nth-child(n) .posicao { color: var(--ouro); }
 
 /* ---------- Cronologia dos fatos ---------- */
 .filtros { display: flex; flex-wrap: wrap; gap: 0 0.8rem; }
