@@ -772,4 +772,3 @@ fieldset.ajuste .modos { margin: 0; width: auto; display: inline-flex; }
 .biografia .artigo p { line-height: 1.7; }
 .grade .nivel { grid-column: 1 / -1; margin-top: 0.8rem; border-bottom: 2px solid var(--vermelho); }
 .grade .nivel h2 { font-family: var(--font-titulo); font-size: 1.2rem; font-weight: 900; text-transform: uppercase; }
-.grade .de-onde { font-size: 0.7rem; color: var(--ouro); }

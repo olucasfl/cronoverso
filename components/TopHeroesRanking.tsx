@@ -9,7 +9,7 @@ import titulos from "@/data/titulos.json";
 import { type Titulo } from "@/lib/cronoverso";
 import { COM_HISTORIA, type Heroi } from "@/lib/heroesService";
 import { useLiberacao } from "@/lib/preferencias";
-import { ATRIBUTOS_OFICIAIS, type NaTela } from "@/lib/rankingTelas";
+import { ATRIBUTOS_OFICIAIS } from "@/lib/rankingTelas";
 import { Arte } from "./Arte";
 import { Capa } from "./Capa";
 import { Vazio } from "./Vazio";
@@ -27,12 +27,13 @@ const POR_SLUG = new Map(MCU.flatMap((x) => (x.heroSlug ? [[x.heroSlug, x]] : []
 export const emPortugues = (h: Heroi) =>
   POR_SLUG.get(h.slug)?.nome ?? PERSONAGENS.find((p) => p.id === LOCAL.get(h.imagemGrande))?.codinome ?? h.nome;
 
-export type Item = { chave: string; nome: string; posicao: number; detalhe: string; heroi?: Heroi; mcu?: NoMcu; selo?: boolean; imagem?: string; grupo?: string; fonte?: string };
+export type Item = { chave: string; nome: string; posicao: number; detalhe: string; heroi?: Heroi; mcu?: NoMcu; selo?: boolean; imagem?: string; grupo?: string };
 
 export const itensDaBase = (lista: Heroi[]): Item[] =>
   lista.map((h) => ({
-    chave: h.slug, nome: emPortugues(h), posicao: h.rank, heroi: h, mcu: POR_SLUG.get(h.slug),
-    detalhe: `${h.nomeReal || "Nome não revelado"} · ${h.nota ? `${h.powerScore} de 42` : "sem nota oficial"}`,
+    // A posição vale só na página do ranking; aqui é uma lista para consultar.
+    chave: h.slug, nome: emPortugues(h), posicao: 0, heroi: h, mcu: POR_SLUG.get(h.slug),
+    detalhe: h.nomeReal || "Nome não revelado",
     selo: POR_SLUG.has(h.slug) || LOCAL.has(h.imagemGrande),
   }));
 
@@ -68,7 +69,7 @@ export function TopHeroesRanking({ itens, comLados = false }: { itens: Item[]; c
       <ol className="grade">
         {achados.slice(0, quantos).map((i, n) => {
           // No modo MCU a frase conta a história: só aparece para quem viu a estreia.
-          const feito = !i.mcu || i.selo ? undefined
+          const feito = !i.mcu ? undefined
             : libera.titulo(i.mcu.featMediaId) ? i.mcu.highlightFeat
             : (soSurpresa(i.mcu.id) || i.mcu.surpresa) && !libera.titulo(i.mcu.firstAppearanceMediaId) ? "Participação surpresa"
             : libera.titulo(i.mcu.firstAppearanceMediaId) ? `Feito revelado em ${NOMES[i.mcu.featMediaId]}`
@@ -83,7 +84,6 @@ export function TopHeroesRanking({ itens, comLados = false }: { itens: Item[]; c
                 {i.selo && <span className="selo-mcu">Nos filmes</span>}
                 <b>{i.nome}</b>
                 <small>{feito ?? i.detalhe}</small>
-                {i.fonte && <small className="de-onde">{i.fonte}</small>}
               </button>
             </li>
             </Fragment>
@@ -95,29 +95,6 @@ export function TopHeroesRanking({ itens, comLados = false }: { itens: Item[]; c
         <button type="button" className="botao" onClick={() => setQuantos(quantos + PASSO)}>Mostrar mais (faltam {achados.length - quantos})</button>
       )}
       {aberto && <Ficha key={aberto.chave} item={aberto} fechar={() => setAberto(null)} />}
-    </>
-  );
-}
-
-function DeOnde({ x }: { x: NaTela }) {
-  return (
-    <>
-      <h3>De onde vem a posição</h3>
-      {x.listas.length > 0 && (
-        <ul>
-          {x.listas.map((l) => (
-            <li key={l.url}><a href={l.url} target="_blank" rel="noreferrer">{l.titulo} ↗</a>: {l.posicao}º de {l.total}</li>
-          ))}
-        </ul>
-      )}
-      {x.oficial ? (
-        <p className="meta">
-          Nota oficial da Marvel para a versão dos quadrinhos: {x.oficial.valores.map((v, i) => `${ATRIBUTOS_OFICIAIS[i]} ${v}`).join(" · ")} (de 1 a 7).{" "}
-          <a href={`https://marvel.fandom.com/wiki/${encodeURIComponent(x.oficial.pagina.replaceAll(" ", "_"))}`} target="_blank" rel="noreferrer">Marvel Database ↗</a>
-        </p>
-      ) : (
-        !x.listas.length && <p className="meta">Não há votação nem nota oficial para este nome.</p>
-      )}
     </>
   );
 }
@@ -136,10 +113,9 @@ function Ficha({ item, fechar }: { item: Item; fechar: () => void }) {
       <div>
         <button type="button" className="fechar" onClick={() => caixa.current?.close()}>Fechar ✕</button>
         {(heroi?.imagemGrande ?? item.imagem) && <Arte src={heroi?.imagemGrande ?? item.imagem} nome={nome} alt={nome} grande />}
-        <p className="sobrelinha">{item.posicao > 0 ? `#${item.posicao}` : "Sem posição"}{item.selo || !mcu ? ` nos quadrinhos${heroi?.nota ? ` · ${heroi.powerScore} de 42` : ""}` : " no cinema e nas séries"}</p>
+        <p className="sobrelinha">{item.posicao > 0 ? `#${item.posicao} no ranking ${mcu ? "de filmes e séries" : "dos quadrinhos"}` : "Marvel"}</p>
         <h2>{nome}</h2>
         {heroi && <p className="meta">{[heroi.nomeReal, heroi.estreia !== "-" && `Estreia: ${heroi.estreia}`].filter(Boolean).join(" · ")}</p>}
-        {mcu && "listas" in mcu && <DeOnde x={mcu as NaTela} />}
         {mcu && (
           <>
             <h3>Nas telas</h3>
@@ -149,7 +125,7 @@ function Ficha({ item, fechar }: { item: Item; fechar: () => void }) {
             </Revelar>
           </>
         )}
-        {heroi?.nota && !(mcu && "listas" in mcu) && (
+        {!mcu && heroi?.nota && (
           <dl className="atributos">
             {ATRIBUTOS_OFICIAIS.map((rotulo, n) => (
               <div key={rotulo}>
@@ -182,7 +158,7 @@ function Ficha({ item, fechar }: { item: Item; fechar: () => void }) {
         {!local && (
           <>
             <h3>História</h3>
-            {heroi && ((heroi.rankBase ?? heroi.rank) <= COM_HISTORIA || mcu) ? (
+            {heroi && (heroi.rank <= COM_HISTORIA || mcu) ? (
               <Historia slug={heroi.slug} nome={heroi.nome} />
             ) : (
               <p className="meta">Ainda sem história para este personagem.</p>

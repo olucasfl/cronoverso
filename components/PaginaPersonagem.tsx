@@ -18,12 +18,12 @@ import { COM_HISTORIA, type Heroi } from "@/lib/heroesService";
 import { usarPoder } from "./Poderes";
 import { Revelar } from "./Revelar";
 
-type Props = { personagem: Personagem; titulos: Titulo[]; heroi?: Heroi; biografia?: DadosDaBiografia };
+type Props = { personagem: Personagem; titulos: Titulo[]; heroi?: Heroi; biografia?: DadosDaBiografia; posicaoNoRanking?: number };
 
 const ATRIBUTOS = [["intelligence", "Inteligência"], ["strength", "Força"], ["speed", "Velocidade"], ["durability", "Resistência"], ["power", "Poder"], ["combat", "Combate"]] as const;
 const DESTAQUES = 6; // quantos aparecem antes do "Ver todos"
 
-export function PaginaPersonagem({ personagem, titulos, heroi, biografia }: Props) {
+export function PaginaPersonagem({ personagem, titulos, heroi, biografia, posicaoNoRanking }: Props) {
   const { vistos } = useVistos();
   const libera = useLiberacao();
   const [aba, setAba] = useState("geral");
@@ -51,7 +51,7 @@ export function PaginaPersonagem({ personagem, titulos, heroi, biografia }: Prop
     })
     .filter((x) => x.onde.length > 0)
     .sort((a, b) => b.onde.length - a.onde.length || a.p.codinome.localeCompare(b.p.codinome, "pt-BR"));
-  const temHistoria = heroi && (heroi.rankBase ?? heroi.rank) <= COM_HISTORIA;
+  const temHistoria = heroi && heroi.rank <= COM_HISTORIA;
   const abas: [string, string][] = [
     ["geral", "Geral"],
     ["filmes", "Nos filmes"],
@@ -91,7 +91,7 @@ export function PaginaPersonagem({ personagem, titulos, heroi, biografia }: Prop
                       </li>
                     ))}
                   </ul>
-                  <Link href="/ranking" className="fonte">{heroi.rank ? `#${heroi.rank} nos quadrinhos · ${heroi.powerScore} de 42` : "Ver o ranking"} →</Link>
+                  <Link href="/ranking" className="fonte">{posicaoNoRanking ? `#${posicaoNoRanking} no ranking de filmes e séries` : "Ver o ranking"} →</Link>
                 </section>
               )}
               {juntos.length > 0 && (

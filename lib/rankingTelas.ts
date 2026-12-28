@@ -33,11 +33,11 @@ export function porVotos(listas: string[][]): string[] {
   }));
   let forca = new Map(nomes.map((n) => [n, 1]));
   for (let volta = 0; volta < 200; volta++) {
-    // Um empate contra um adversário médio evita força infinita de quem nunca perde, ou zero de quem nunca ganha.
     forca = new Map(nomes.map((n) => {
-      let base = 1 / (forca.get(n)! + 1);
+      // Vinte disputas empatadas contra um adversário médio: quem está em poucas listas fica mais perto do meio.
+      let base = 20 / (forca.get(n)! + 1);
       for (const [o, q] of duelos.get(n)!) base += q / (forca.get(n)! + forca.get(o)!);
-      return [n, ((vitorias.get(n) ?? 0) + 0.5) / base];
+      return [n, ((vitorias.get(n) ?? 0) + 10) / base];
     }));
   }
   return nomes.sort((a, b) => forca.get(b)! - forca.get(a)!);

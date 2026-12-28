@@ -10,8 +10,8 @@ export type HeroiBruto = {
 export type Heroi = {
   rank: number; slug: string; nome: string; nomeReal: string; editora: string; lado: string; estreia: string;
   imagem: string; imagemGrande: string; powerScore: number; atributos: Atributos;
-  /** Preenchidos por lib/rankingHq.ts: nota oficial e a posição na base de origem, que é quem tem história gravada. */
-  nota?: number[]; rankBase?: number;
+  /** Nota oficial, preenchida por lib/rankingHq.ts. */
+  nota?: number[];
 };
 
 export const powerScore = (a: Atributos) =>

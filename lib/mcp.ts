@@ -1,4 +1,4 @@
-import { peloOficial } from "./rankingHq.ts";
+import { dosFilmes, dosQuadrinhos } from "./rankingOficial.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import gravadas from "../data/historias.json" with { type: "json" };
@@ -50,10 +50,11 @@ export function criarServidor(vistosDoEndereco: string[] = []) {
       return a.personagem && !p ? naoAchei(a.personagem) : texto(q.cronologia(visao(a), p, a.tema));
     });
 
-  s.registerTool("ranking", { description: "Ranking editorial de heróis e vilões, escala cósmica e o ranking geral por notas.", inputSchema: { ...comum, quantos: z.number().int().min(1).max(100).optional().describe("Quantos do ranking geral (padrão 20)") }, annotations: leitura },
+  s.registerTool("ranking", { description: "Os dois rankings de poder do Cronoverso: filmes, séries e curtas, e quadrinhos.", inputSchema: { ...comum, quantos: z.number().int().min(1).max(100).optional().describe("Quantos mostrar (padrão 20)") }, annotations: leitura },
     async (a) => {
-      const geral = peloOficial(await buscarRanking()).filter((h) => h.rank).slice(0, a.quantos ?? 20).map((h) => ({ posicao: h.rank, nome: h.nome, pontos: h.powerScore }));
-      return texto({ ...q.rankingCronoverso(visao(a)), quadrinhosPelaNotaOficial: geral });
+      const base = await buscarRanking();
+      const primeiros = (lista: ReturnType<typeof dosFilmes>) => lista.filter((x) => x.posicao).slice(0, a.quantos ?? 20).map((x) => ({ posicao: x.posicao, nome: x.nome }));
+      return texto({ filmesSeriesECurtas: primeiros(dosFilmes(base)), quadrinhos: primeiros(dosQuadrinhos(base)) });
     });
 
   s.registerTool("historia_nos_quadrinhos", { description: "Artigo da Wikipédia ou da Marvel Database sobre um personagem da Marvel. Contém spoilers: exige liberar_spoilers=true.", inputSchema: { nome: z.string().max(60).describe("Nome em inglês, ex.: Iron Man"), liberar_spoilers: z.boolean().optional() }, annotations: leitura },
