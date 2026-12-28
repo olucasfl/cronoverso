@@ -19,6 +19,7 @@ export function GradePersonagens({ personagens }: { personagens: Personagem[] })
     <main className="pagina">
       <p className="sobrelinha">Quem é quem</p>
       <h1>Personagens</h1>
+      <p><Link href="/quadrinhos" className="botao-guia">Guia de quadrinhos: por onde começar →</Link></p>
       <input className="busca" type="search" placeholder="Buscar pelo nome" aria-label="Buscar personagem" value={busca} onChange={(e) => setBusca(e.target.value)} />
       <div className="seletor" role="group" aria-label="Lado">
         {LADOS.map((l) => (

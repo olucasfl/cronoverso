@@ -1,0 +1,6 @@
+.grupo { margin-top: 2.5rem; }
+.grupo h2 { font-size: 1.7rem; border-left: 6px solid var(--vermelho); padding-left: 0.7rem; line-height: 1; }
+.lista { display: grid; gap: 0.8rem; margin-top: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); }
+.arco { display: grid; gap: 0.5rem; align-content: start; padding: 1rem; background: var(--placa); border: 1px solid var(--linha); border-top: 3px solid var(--vermelho); }
+.arco h3 { font-size: 1.35rem; line-height: 1.05; }
+.rotulo { margin-top: 0.3rem; color: var(--ouro); font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; }
