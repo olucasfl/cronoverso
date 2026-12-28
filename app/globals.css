@@ -770,3 +770,5 @@ fieldset.ajuste .modos { margin: 0; width: auto; display: inline-flex; }
 .biografia h4 { margin-top: 0.4rem; font-family: var(--font-titulo); font-size: 1.05rem; color: var(--ouro); text-transform: uppercase; }
 .biografia .artigo { max-width: 40rem; }
 .biografia .artigo p { line-height: 1.7; }
+.grade .nivel { grid-column: 1 / -1; margin-top: 0.8rem; border-bottom: 2px solid var(--vermelho); }
+.grade .nivel h2 { font-family: var(--font-titulo); font-size: 1.2rem; font-weight: 900; text-transform: uppercase; }
