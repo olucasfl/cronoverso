@@ -48,8 +48,8 @@ function Artigo({ slug, nome, dados, origem }: { slug: string; nome: string; dad
   // Vale a fonte que veio nos dados; o que não é a Wikipédia em português está em inglês.
   const fonte = fonteDe(dados.source);
   const ingles = fonte.ingles;
-  // As traduções do app foram feitas a partir da Wikipédia em inglês: não valem para outra fonte.
-  const traducao = dados.source === "Wikipedia EN" ? TRADUZIDO[slug] : undefined;
+  // Há um resumo em português para cada história gravada que veio em inglês (Wikipédia ou Marvel Database).
+  const traducao = ingles ? TRADUZIDO[slug] : undefined;
   const secoes = traducao && !original ? [{ title: "Resumo", content: traducao }] : dados.sections;
   const atual = secoes[aba] ?? secoes[0];
 
@@ -95,7 +95,7 @@ export function Historia({ slug, nome, titulo = nome }: { slug: string; nome: st
     const controle = new AbortController();
     const busca = new URLSearchParams({ name: nome, publisher: "Marvel Comics" });
     cachedFetch<Dados>(
-      `historia2:${slug}`,
+      `historia3:${slug}`,
       async (signal) => {
         const r = await fetch(`/api/heroes/${slug}/story?${busca}`, { signal });
         if (!r.ok) throw new Error(`status ${r.status}`);
