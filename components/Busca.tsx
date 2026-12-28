@@ -19,44 +19,36 @@ const NOME_TIPO: Record<string, string> = { filme: "Filme", serie: "Série", cur
 
 export function Busca() {
   const { vistos } = useVistos();
-  const [termo, setTermo] = useState(useSearchParams().get("q") ?? "");
-  const [tipo, setTipo] = useState<Tipo>("tudo");
+  const endereco = useSearchParams();
+  const [termo, setTermo] = useState(endereco.get("q") ?? "");
+  const [tipo, setTipo] = useState<Tipo>(TIPOS.find(([v]) => v === endereco.get("tipo"))?.[0] ?? "tudo");
 
-  // O que foi digitado fica no endereço, para continuar lá ao voltar de um resultado.
-  const digitar = (valor: string) => {
-    setTermo(valor);
-    window.history.replaceState(null, "", valor ? `?q=${encodeURIComponent(valor)}` : window.location.pathname);
+  // O texto e o filtro ficam no endereço, para continuarem lá ao voltar de um resultado.
+  const mudar = (texto: string, filtro: Tipo) => {
+    setTermo(texto);
+    setTipo(filtro);
+    const busca = new URLSearchParams({ ...(texto && { q: texto }), ...(filtro !== "tudo" && { tipo: filtro }) }).toString();
+    window.history.replaceState(null, "", busca ? `?${busca}` : window.location.pathname);
   };
 
   const achados = tipo === "personagem" ? [] : TITULOS.filter(
     (t) => (tipo === "tudo" || (tipo === "extra" ? t.tipo === "curta" || t.tipo === "especial" : t.tipo === tipo)) && casa(termo, [t.titulo, t.original, t.lancamento.slice(0, 4)]),
   );
   // Sem nada digitado, "Tudo" mostra só os títulos: os personagens têm a própria aba.
-  const gente = tipo === "personagem" || (tipo === "tudo" && termo.trim()) ? PERSONAGENS.filter((p) => casa(termo, [p.codinome, p.nome, p.ator])) : [];
+  const gente = tipo === "personagem" || (tipo === "tudo" && termo.trim()) ? PERSONAGENS.filter((p) => casa(termo, [p.codinome, p.nome, p.ator]))
+    // Quem casa pelo nome vem antes de quem só casa pelo nome do ator.
+    .sort((a, b) => Number(casa(termo, [b.codinome, b.nome])) - Number(casa(termo, [a.codinome, a.nome]))) : [];
 
   return (
     <main className="pagina">
       <p className="sobrelinha">Achar na hora</p>
       <h1>Buscar</h1>
-      <input className="busca" type="search" autoFocus placeholder="Nome do filme, série, personagem ou ator" aria-label="Buscar filme, série ou personagem" value={termo} onChange={(e) => digitar(e.target.value)} />
+      <input className="busca" type="search" autoFocus placeholder="Nome do filme, série, personagem ou ator" aria-label="Buscar filme, série ou personagem" value={termo} onChange={(e) => mudar(e.target.value, tipo)} />
       <div className="seletor" role="group" aria-label="Tipo">
-        {TIPOS.map(([v, nome]) => <button key={v} type="button" aria-pressed={tipo === v} onClick={() => setTipo(v)}>{nome}</button>)}
+        {TIPOS.map(([v, nome]) => <button key={v} type="button" aria-pressed={tipo === v} onClick={() => mudar(termo, v)}>{nome}</button>)}
       </div>
       <p className="meta" role="status">{achados.length + gente.length === 1 ? "1 resultado" : `${achados.length + gente.length} resultados`}</p>
-      {!achados.length && !gente.length && <Vazio texto="Nada com esse nome por aqui." limpar={() => { digitar(""); setTipo("tudo"); }} />}
-      {!!achados.length && (
-        <ul className="posteres">
-          {achados.map((t) => (
-            <li key={t.id}>
-              <Link href={`/titulo/${t.id}`}>
-                <Capa titulo={t} />
-                <b>{t.titulo}</b>
-                <small>{vistos.has(t.id) ? "✓ Visto · " : ""}{NOME_TIPO[t.tipo]} · {t.lancamento.slice(0, 4)}</small>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      {!achados.length && !gente.length && <Vazio texto="Nada com esse nome por aqui." limpar={() => mudar("", "tudo")} />}
       {!!gente.length && (
         <>
           {!!achados.length && <h2 className="subtitulo-busca">Personagens</h2>}
@@ -67,6 +59,22 @@ export function Busca() {
                   <Retrato personagem={p} />
                   <b>{p.codinome}</b>
                   <small>{p.nome}</small>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {!!achados.length && (
+        <>
+          {!!gente.length && <h2 className="subtitulo-busca">Filmes e séries</h2>}
+          <ul className="posteres">
+            {achados.map((t) => (
+              <li key={t.id}>
+                <Link href={`/titulo/${t.id}`}>
+                  <Capa titulo={t} />
+                  <b>{t.titulo}</b>
+                  <small>{vistos.has(t.id) ? "✓ Visto · " : ""}{NOME_TIPO[t.tipo]} · {t.lancamento.slice(0, 4)}</small>
                 </Link>
               </li>
             ))}
