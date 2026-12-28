@@ -10,6 +10,7 @@ import { Abas } from "./Abas";
 import { Cena } from "./Trailer";
 import { usarPoder } from "./Poderes";
 import { AntesDoPlay, CenasExtras, Elenco, NaoExplica } from "./GuiaTitulo";
+import { OndeAssistir } from "./OndeAssistir";
 import type { Guia } from "@/data/guia";
 import titulos from "@/data/titulos.json";
 import { resumo } from "./resumo";
@@ -80,6 +81,8 @@ export function PaginaTitulo({ titulo, pontes, elenco, nomes, guia, capitulo, an
         >
           {!estreou ? "Ainda não estreou" : visto ? "✓ Visto · desmarcar" : "Marcar como visto"}
         </button>
+
+        <OndeAssistir id={titulo.id} estreou={estreou} />
 
         <Abas rotulo="Sobre este título" abas={abas} atual={aba} aoMudar={setAba} />
 
