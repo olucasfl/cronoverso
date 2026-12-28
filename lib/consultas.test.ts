@@ -26,3 +26,8 @@ test("o próximo pula o que já foi visto e avisa quando não chega progresso", 
   assert.equal(com.proximo?.id, "filme-5");
   assert.deepEqual(com.progresso.titulosVistos, ["Olhos de Wakanda"]);
 });
+
+test("a história por título não entrega participação surpresa", () => {
+  const bucky = verPersonagem(acharPersonagem("bucky")!, { vistos: new Set(), liberar: false });
+  assert.ok(bucky.historiaPorTitulo.every((c) => c.titulo !== "Pantera Negra"));
+});
