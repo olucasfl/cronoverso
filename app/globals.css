@@ -219,6 +219,18 @@ button.carta { position: relative; width: 100%; text-align: left; }
 .ranking li:nth-child(3) .posicao { color: #c47f45; }
 .ranking.escala li:nth-child(n) .posicao { color: var(--ouro); }
 
+.modos { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; margin: 1rem 0 0.6rem; padding: 0.3rem; border: 1px solid var(--linha); border-radius: 999px; background: var(--placa); }
+.modos button { padding: 0.55rem 1.1rem; border-radius: 999px; font-family: var(--font-titulo); font-weight: 800; text-transform: uppercase; color: var(--fraco); }
+.modos button[aria-pressed="true"] { background: var(--vermelho); color: #fff; }
+.pagina > .seletor { display: flex; }
+.carta .sem-imagem { align-content: center; justify-content: center; text-align: center; }
+@media (max-width: 34rem) {
+  .modos { display: grid; grid-template-columns: 1fr 1fr; width: 100%; border-radius: 1.2rem; }
+  .modos button { padding: 0.55rem 0.4rem; font-size: 0.85rem; line-height: 1.1; }
+  .pagina > .seletor:has(+ .busca), .pagina > .modos + .seletor { display: grid; grid-template-columns: 1fr 1fr; }
+}
+.selo-mcu { position: absolute; top: 0.45rem; right: 0.45rem; padding: 0.1rem 0.45rem; border-radius: 999px; background: #08090be6; border: 1px solid var(--ouro); color: var(--ouro); font-size: 0.66rem; font-weight: 700; text-transform: uppercase; }
+
 /* ---------- Cronologia dos fatos ---------- */
 .filtros { display: flex; flex-wrap: wrap; gap: 0 0.8rem; }
 .filtros .busca { flex: 1 1 14rem; }

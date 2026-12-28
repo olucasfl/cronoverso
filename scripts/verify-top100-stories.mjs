@@ -11,6 +11,7 @@ const pedir = async (...a) => {
 const top = ranquear(await (await fetch(BASE_HEROIS)).json()).slice(0, COM_HISTORIA);
 const pt = [], en = [], falhas = [];
 for (const h of top) {
+  process.stderr.write(`${h.rank}:${h.nome}; `);
   try {
     const artigo = await acharArtigo(h.nome, pedir);
     if (!artigo) falhas.push(`#${h.rank} ${h.nome} (${h.nomeReal}): sem artigo da Marvel`);

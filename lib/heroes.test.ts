@@ -10,6 +10,7 @@ test("ranking filtra a editora, soma com null = 0 e numera", () => {
   const todos = [heroi("A", "Marvel Comics", 1), heroi("B", "DC Comics", 9), heroi("C", "Marvel Comics", 2), heroi("D", null, null)];
   assert.deepEqual(ranquear(todos).map((h) => [h.rank, h.nome, h.powerScore]), [[1, "C", 10], [2, "A", 5]]);
   assert.equal(ranquear(todos, "all").length, 4);
+  assert.equal(ranquear([{ ...heroi("Thor", "Rune King Thor", 1), id: 659 }]).length, 1);
 });
 
 test("três seções, sem publicação nem referências", () => {

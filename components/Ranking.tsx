@@ -1,130 +1,59 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import atributos from "@/data/atributos.json";
-import grade from "@/data/grade.json";
-import { ESCALA } from "@/data/escala";
-import { HEROIS, VILOES, type Posicao } from "@/data/ranking";
-import type { Personagem } from "@/lib/cronoverso";
-import { useVistos } from "@/lib/progresso";
+import { MCU, type Categoria } from "@/data/mcuRanking";
 import type { Heroi } from "@/lib/heroesService";
-import { TopHeroesRanking } from "./TopHeroesRanking";
-import { Retrato } from "./Retrato";
-import { Revelar } from "./Revelar";
+import { itensDaBase, TopHeroesRanking, type Item } from "./TopHeroesRanking";
 
-const NOTAS: Record<string, Record<string, number> | undefined> = atributos;
-const GRADE: Record<string, { notas: number[]; url: string } | undefined> = grade;
-const EIXOS = ["Inteligência", "Força", "Velocidade", "Resistência", "Energia", "Luta"];
-const soma = (id: string) => GRADE[id]!.notas.reduce((a, b) => a + b, 0);
-const ABAS = [
-  ["top", "Top 100"], ["herois", "Heróis"], ["viloes", "Vilões"], ["escala", "Escala cósmica"], ["grade", "Grade 1 a 7"], ["strength", "Força"],
-  ["intelligence", "Inteligência"], ["speed", "Velocidade"], ["combat", "Combate"],
-] as const;
-type Aba = (typeof ABAS)[number][0];
+const MODOS = [["mcu", "Cinema & Séries (MCU)"], ["hq", "Quadrinhos (Top 100)"]] as const;
+const FILTROS = [["geral", "Geral"], ["magia-cosmica", "Magia & Cósmico"], ["forca-bruta", "Força & Combate"], ["genios", "Gênios & Tecnologia"]] as const;
+type Filtro = "geral" | Categoria;
 
-export function Ranking({ personagens, nomes, todos }: { personagens: Personagem[]; nomes: Record<string, string>; todos: Heroi[] }) {
-  const [aba, setAba] = useState<Aba>("top");
-  const { vistos } = useVistos();
-  const editorial = aba === "herois" || aba === "viloes";
-  const lista: Partial<Posicao>[] = aba === "escala" || aba === "grade" || aba === "top"
-    ? []
-    : editorial
-    ? aba === "herois" ? HEROIS : VILOES
-    : personagens
-        .filter((p) => NOTAS[p.id])
-        .sort((a, b) => NOTAS[b.id]![aba] - NOTAS[a.id]![aba] || a.codinome.localeCompare(b.codinome));
+// Em "Gênios" a ordem é a da cabeça, não a do poder.
+const GENIOS = ["Homem de Ferro", "Shuri", "Aquele que Permanece", "Ultron", "Rocket Raccoon", "Vigia", "Hulk", "Visão", "Doutor Estranho", "Thanos", "Pantera Negra", "Homem-Aranha", "Capitão América"];
+const ordemGenio = (nome: string) => (GENIOS.indexOf(nome) + 1) || GENIOS.length + 1;
+
+// Nos quadrinhos, cada filtro reordena pelas notas que importam para ele.
+const PESO: Record<Categoria, (h: Heroi) => number> = {
+  "magia-cosmica": (h) => (h.atributos.power ?? 0) * 1000 + h.powerScore,
+  "forca-bruta": (h) => ((h.atributos.strength ?? 0) + (h.atributos.durability ?? 0) + (h.atributos.combat ?? 0)) * 1000 + h.powerScore,
+  genios: (h) => (h.atributos.intelligence ?? 0) * 1000 + h.powerScore,
+};
+
+export function Ranking({ todos }: { todos: Heroi[] }) {
+  const [modo, setModo] = useState<"mcu" | "hq">("mcu");
+  const [filtro, setFiltro] = useState<Filtro>("geral");
+  const porSlug = new Map(todos.map((h) => [h.slug, h]));
+
+  const itens: Item[] =
+    modo === "mcu"
+      ? MCU.filter((x) => filtro === "geral" || x.categoryTags.includes(filtro))
+          .sort((a, b) => (filtro === "genios" ? ordemGenio(a.nome) - ordemGenio(b.nome) : 0))
+          .map((x, i) => ({
+          chave: x.nome, nome: x.nome, posicao: i + 1, mcu: x, heroi: x.heroSlug ? porSlug.get(x.heroSlug) : undefined, detalhe: "",
+        }))
+      : itensDaBase(filtro === "geral" ? todos : [...todos].sort((a, b) => PESO[filtro](b) - PESO[filtro](a))).map((x, i) => ({ ...x, posicao: i + 1 }));
 
   return (
     <main className="pagina">
       <p className="sobrelinha">Quem pode mais</p>
       <h1>Ranking</h1>
       <p className="meta">
-        {aba === "top"
-          ? "Todos os personagens da Marvel pela soma das seis notas da base aberta akabab/superhero-api (quadrinhos, dados de comunidade). Os 100 primeiros têm história."
-          : aba === "grade"
-          ? "Grade de poder dos manuais da Marvel, conforme a Marvel Database (wiki de fãs, CC BY-SA). Com duas formas, como Hulk ou armadura, vale a maior nota. A soma não diz quem venceria."
-          : aba === "escala"
-          ? "Como os fãs costumam organizar o poder nas HQs, do topo para baixo. Não é um ranking oficial."
-          : editorial
-          ? "Ranking do Cronoverso, feito por nós com base nos filmes. A Marvel não publica um oficial."
-          : "Notas de 0 a 100 da base aberta akabab/superhero-api, baseada nos quadrinhos. Não são oficiais da Marvel."}
+        {modo === "mcu"
+          ? "Os mais poderosos já vistos nas telas. Ordem e frases do Cronoverso; a Marvel não publica um ranking oficial."
+          : "Todos os personagens pelas notas da base aberta akabab/superhero-api (dados de comunidade, não oficiais)."}
       </p>
-      <div className="seletor" role="group" aria-label="Tipo de ranking">
-        {ABAS.map(([v, texto]) => (
-          <button key={v} type="button" aria-pressed={v === aba} onClick={() => setAba(v)}>{texto}</button>
+      <div className="modos" role="group" aria-label="Universo">
+        {MODOS.map(([v, texto]) => (
+          <button key={v} type="button" aria-pressed={v === modo} onClick={() => setModo(v)}>{texto}</button>
         ))}
       </div>
-      {aba === "top" && <TopHeroesRanking lista={todos} />}
-      {aba === "grade" && (
-        <ol className="ranking">
-          {personagens
-            .filter((p) => GRADE[p.id])
-            .sort((a, b) => soma(b.id) - soma(a.id) || a.codinome.localeCompare(b.codinome))
-            .map((p, i) => (
-              <li key={p.id}>
-                <span className="posicao">{i + 1}</span>
-                <Link href={`/personagens/${p.id}`} className="foto" aria-label={`Ver ${p.codinome}`}>
-                  <Retrato personagem={p} />
-                </Link>
-                <div>
-                  <Link href={`/personagens/${p.id}`}><b>{p.codinome}</b></Link>
-                  <dl className="grade-poder">
-                    {EIXOS.map((eixo, n) => (
-                      <div key={eixo}><dt>{eixo}</dt><dd>{GRADE[p.id]!.notas[n]}</dd></div>
-                    ))}
-                  </dl>
-                  <a href={GRADE[p.id]!.url} className="fonte" target="_blank" rel="noreferrer">Fonte: Marvel Database ↗</a>
-                </div>
-              </li>
-            ))}
-        </ol>
-      )}
-      {aba === "escala" && (
-        <ol className="ranking escala">
-          {ESCALA.map((nivel, i) => (
-            <li key={nivel.patamar}>
-              <span className="posicao">{i + 1}</span>
-              <div>
-                <b>{nivel.patamar}</b>
-                <small>{nivel.papel}</small>
-                <p>{nivel.nomes.join(" · ")}</p>
-                {nivel.personagens?.map((id) => {
-                  const p = personagens.find((x) => x.id === id)!;
-                  return <Link key={id} href={`/personagens/${id}`} className="fonte">Ver {p.codinome} →</Link>;
-                })}
-              </div>
-            </li>
-          ))}
-        </ol>
-      )}
-      <ol className="ranking" key={aba}>
-        {lista.map((item, i) => {
-          const p = personagens.find((x) => x.id === item.id)!;
-          const nota = editorial ? undefined : NOTAS[p.id]![aba];
-          return (
-            <li key={p.id}>
-              <span className="posicao">{i + 1}</span>
-              <Link href={`/personagens/${p.id}`} className="foto" aria-label={`Ver ${p.codinome}`}>
-                <Retrato personagem={p} />
-              </Link>
-              <div>
-                <Link href={`/personagens/${p.id}`}><b>{p.codinome}</b></Link>
-                <small>{p.nome} · {p.lado}</small>
-                {nota !== undefined && (
-                  <span className="medidor" style={{ "--n": `${nota}%` } as React.CSSProperties}><i />{nota}</span>
-                )}
-                {item.motivo && item.titulo && (
-                  <Revelar liberado={vistos.has(item.titulo)} aviso={`O motivo tem spoiler de ${nomes[item.titulo]}.`}>
-                    <p>{item.motivo}</p>
-                    <Link href={`/titulo/${item.titulo}`} className="fonte">{nomes[item.titulo]} →</Link>
-                  </Revelar>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+      <div className="seletor" role="group" aria-label="Filtro">
+        {FILTROS.map(([v, texto]) => (
+          <button key={v} type="button" aria-pressed={v === filtro} onClick={() => setFiltro(v)}>{texto}</button>
+        ))}
+      </div>
+      <TopHeroesRanking key={modo + filtro} itens={itens} />
     </main>
   );
 }

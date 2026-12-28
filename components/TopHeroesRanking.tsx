@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import herois from "@/data/herois.json";
+import { MCU, type NoMcu } from "@/data/mcuRanking";
 import { PERSONAGENS } from "@/data/personagens";
 import titulos from "@/data/titulos.json";
 import { aparicaoLiberada } from "@/lib/cronoverso";
@@ -16,23 +17,35 @@ const ATRIBUTOS = [["intelligence", "Inteligência"], ["strength", "Força"], ["
 const LADOS = [["", "Todos"], ["good", "Heróis"], ["bad", "Vilões"]] as const;
 const NOMES: Record<string, string> = Object.fromEntries(titulos.map((t) => [t.id, t.titulo]));
 const LOCAL = new Map(Object.entries(herois).map(([id, url]) => [url, id]));
+const POR_SLUG = new Map(MCU.flatMap((x) => (x.heroSlug ? [[x.heroSlug, x]] : [])));
 
-// Quem está no nosso elenco usa o nome brasileiro; os demais, o nome da base.
-const emPortugues = (h: Heroi) => PERSONAGENS.find((p) => p.id === LOCAL.get(h.imagemGrande))?.codinome ?? h.nome;
+// Quem está no nosso elenco usa o nome brasileiro; os demais, o nome do MCU ou o da base.
+export const emPortugues = (h: Heroi) =>
+  POR_SLUG.get(h.slug)?.nome ?? PERSONAGENS.find((p) => p.id === LOCAL.get(h.imagemGrande))?.codinome ?? h.nome;
+
+export type Item = { chave: string; nome: string; posicao: number; detalhe: string; heroi?: Heroi; mcu?: NoMcu; selo?: boolean };
+
+export const itensDaBase = (lista: Heroi[]): Item[] =>
+  lista.map((h) => ({
+    chave: h.slug, nome: emPortugues(h), posicao: h.rank, heroi: h, mcu: POR_SLUG.get(h.slug),
+    detalhe: `${h.nomeReal || "Nome não revelado"} · ${h.powerScore} pts`,
+    selo: POR_SLUG.has(h.slug) || LOCAL.has(h.imagemGrande),
+  }));
 
 /** Grade com os dados que já vieram na lista; a história só é buscada ao abrir alguém. */
-export function TopHeroesRanking({ lista, comLados = false }: { lista: Heroi[]; comLados?: boolean }) {
+export function TopHeroesRanking({ itens, comLados = false }: { itens: Item[]; comLados?: boolean }) {
   const [busca, setBusca] = useState("");
   const [lado, setLado] = useState("");
   const [quantos, setQuantos] = useState(COM_HISTORIA);
-  const [aberto, setAberto] = useState<Heroi | null>(null);
+  const [aberto, setAberto] = useState<Item | null>(null);
+  const { vistos } = useVistos();
   const termo = busca.trim().toLowerCase();
-  const achados = lista.filter((h) => (!lado || h.lado === lado) && (!termo || `${emPortugues(h)} ${h.nome} ${h.nomeReal}`.toLowerCase().includes(termo)));
+  const achados = itens.filter((i) => (!lado || i.heroi?.lado === lado) && (!termo || `${i.nome} ${i.heroi?.nome} ${i.heroi?.nomeReal}`.toLowerCase().includes(termo)));
 
-  if (!lista.length) return <p className="meta">A base de personagens não respondeu. Tente de novo mais tarde.</p>;
+  if (!itens.length) return <p className="meta">A base de personagens não respondeu. Tente de novo mais tarde.</p>;
   return (
     <>
-      <input className="busca" type="search" placeholder={`Buscar entre ${lista.length} personagens`} aria-label="Buscar personagem" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      <input className="busca" type="search" placeholder={`Buscar entre ${itens.length} personagens`} aria-label="Buscar personagem" value={busca} onChange={(e) => setBusca(e.target.value)} />
       {comLados && (
         <div className="seletor" role="group" aria-label="Lado">
           {LADOS.map(([v, texto]) => (
@@ -41,53 +54,74 @@ export function TopHeroesRanking({ lista, comLados = false }: { lista: Heroi[]; 
         </div>
       )}
       <ol className="grade">
-        {achados.slice(0, quantos).map((h) => (
-          <li key={h.slug} className={h.rank <= 3 ? `podio podio-${h.rank}` : undefined}>
-            <button type="button" className="carta" style={{ "--cor": h.lado === "bad" ? "var(--vermelho)" : "#2f6bff" } as React.CSSProperties} onClick={() => setAberto(h)}>
-              <Image src={h.imagem} alt="" width={320} height={480} className="retrato-img" loading="lazy" unoptimized />
-              <span className="numero">#{h.rank}</span>
-              <b>{emPortugues(h)}</b>
-              <small>{h.nomeReal || "Nome não revelado"} · {h.powerScore} pts</small>
-            </button>
-          </li>
-        ))}
+        {achados.slice(0, quantos).map((i) => {
+          // No modo MCU a frase conta a história: só aparece para quem viu a estreia.
+          const feito = i.mcu && !i.selo ? (vistos.has(i.mcu.featMediaId) ? i.mcu.highlightFeat : vistos.has(i.mcu.firstAppearanceMediaId) ? `Feito revelado em ${NOMES[i.mcu.featMediaId]}` : `Aparece em ${NOMES[i.mcu.firstAppearanceMediaId]}`) : null;
+          return (
+            <li key={i.chave} className={i.posicao <= 3 ? `podio podio-${i.posicao}` : undefined}>
+              <button type="button" className="carta" style={{ "--cor": i.heroi?.lado === "bad" ? "var(--vermelho)" : "#2f6bff" } as React.CSSProperties} onClick={() => setAberto(i)}>
+                {i.heroi ? (
+                  <Image src={i.heroi.imagem} alt="" width={320} height={480} className="retrato-img" loading="lazy" unoptimized />
+                ) : (
+                  <span className="retrato-img sem-imagem" style={{ "--cor": "var(--ouro)" } as React.CSSProperties} aria-hidden="true"><strong>{i.nome}</strong></span>
+                )}
+                <span className="numero">#{i.posicao}</span>
+                {i.selo && <span className="selo-mcu">No MCU</span>}
+                <b>{i.nome}</b>
+                <small>{feito ?? i.detalhe}</small>
+              </button>
+            </li>
+          );
+        })}
       </ol>
       {achados.length === 0 && <p className="meta">Ninguém com esse nome.</p>}
       {achados.length > quantos && (
         <button type="button" className="botao" onClick={() => setQuantos(quantos + COM_HISTORIA)}>Mostrar mais ({achados.length - quantos})</button>
       )}
-      {aberto && <Ficha key={aberto.slug} heroi={aberto} fechar={() => setAberto(null)} />}
+      {aberto && <Ficha key={aberto.chave} item={aberto} fechar={() => setAberto(null)} />}
     </>
   );
 }
 
-function Ficha({ heroi, fechar }: { heroi: Heroi; fechar: () => void }) {
+function Ficha({ item, fechar }: { item: Item; fechar: () => void }) {
   const caixa = useRef<HTMLDialogElement>(null);
   const { vistos } = useVistos();
-  const local = PERSONAGENS.find((p) => p.id === LOCAL.get(heroi.imagemGrande));
+  const { heroi, mcu, nome } = item;
+  const local = heroi && PERSONAGENS.find((p) => p.id === LOCAL.get(heroi.imagemGrande));
   useEffect(() => {
     if (!caixa.current?.open) caixa.current?.showModal();
   }, []);
 
   return (
-    <dialog ref={caixa} className="gaveta" onClose={fechar} onClick={(e) => e.target === caixa.current && caixa.current.close()} aria-label={emPortugues(heroi)}>
+    <dialog ref={caixa} className="gaveta" onClose={fechar} onClick={(e) => e.target === caixa.current && caixa.current.close()} aria-label={nome}>
       <div>
         <button type="button" className="fechar" onClick={() => caixa.current?.close()}>Fechar ✕</button>
-        <Image src={heroi.imagemGrande} alt={emPortugues(heroi)} width={480} height={640} className="retrato-img" unoptimized />
-        <p className="sobrelinha">#{heroi.rank} no ranking · {heroi.powerScore} pts</p>
-        <h2>{emPortugues(heroi)}</h2>
-        <p className="meta">{[heroi.nomeReal, heroi.estreia !== "-" && `Estreia: ${heroi.estreia}`].filter(Boolean).join(" · ")}</p>
-        <dl className="atributos">
-          {ATRIBUTOS.map(([chave, nome]) => (
-            <div key={chave}>
-              <dt>{nome}</dt>
-              <dd><i style={{ "--n": `${heroi.atributos[chave] ?? 0}%` } as React.CSSProperties} />{heroi.atributos[chave] ?? "?"}</dd>
-            </div>
-          ))}
-        </dl>
+        {heroi && <Image src={heroi.imagemGrande} alt={nome} width={480} height={640} className="retrato-img" unoptimized />}
+        <p className="sobrelinha">#{item.posicao}{item.selo || !mcu ? ` nos quadrinhos · ${heroi?.powerScore} pts` : " no MCU"}</p>
+        <h2>{nome}</h2>
+        {heroi && <p className="meta">{[heroi.nomeReal, heroi.estreia !== "-" && `Estreia: ${heroi.estreia}`].filter(Boolean).join(" · ")}</p>}
+        {mcu && (
+          <>
+            <h3>Nas telas</h3>
+            <Revelar liberado={vistos.has(mcu.featMediaId)} aviso={`Spoiler de ${NOMES[mcu.featMediaId]}.`}>
+              <p className="intro">{mcu.highlightFeat}</p>
+              <Link href={`/titulo/${mcu.firstAppearanceMediaId}`} className="fonte">Estreia: {NOMES[mcu.firstAppearanceMediaId]} →</Link>
+            </Revelar>
+          </>
+        )}
+        {heroi && (
+          <dl className="atributos">
+            {ATRIBUTOS.map(([chave, rotulo]) => (
+              <div key={chave}>
+                <dt>{rotulo}</dt>
+                <dd><i style={{ "--n": `${heroi.atributos[chave] ?? 0}%` } as React.CSSProperties} />{heroi.atributos[chave] ?? "?"}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         {local && (
           <>
-            <h3>Nos filmes e séries</h3>
+            <h3>Filmes e séries</h3>
             <ul className="quem">
               {local.aparicoes.map((a) => (
                 <li key={a.titulo}>
@@ -101,7 +135,11 @@ function Ficha({ heroi, fechar }: { heroi: Heroi; fechar: () => void }) {
           </>
         )}
         <h3>História</h3>
-        {heroi.rank <= COM_HISTORIA ? <Historia slug={heroi.slug} nome={heroi.nome} /> : <p className="meta">Ainda sem história: por enquanto só os {COM_HISTORIA} primeiros têm.</p>}
+        {heroi && (heroi.rank <= COM_HISTORIA || mcu) ? (
+          <Historia slug={heroi.slug} nome={heroi.nome} />
+        ) : (
+          <p className="meta">Ainda sem história para este personagem.</p>
+        )}
       </div>
     </dialog>
   );
