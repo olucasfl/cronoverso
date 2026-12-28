@@ -47,15 +47,6 @@ export function criarServidor(vistosDoEndereco: string[] = []) {
       return texto({ ...q.rankingCronoverso(visao(a)), geralPorNotasDeComunidade: geral });
     });
 
-  s.registerTool("guia_de_quadrinhos", { description: "O que ler: arcos dos quadrinhos ligados a um filme, série ou personagem, sem contar finais.", inputSchema: { titulo: z.string().optional(), personagem: z.string().optional() }, annotations: leitura },
-    async (a) => {
-      const t = a.titulo ? q.acharTitulo(a.titulo) : undefined;
-      if (a.titulo && !t) return naoAchei(a.titulo);
-      const p = a.personagem ? q.acharPersonagem(a.personagem) : undefined;
-      if (a.personagem && !p) return naoAchei(a.personagem);
-      return texto(q.guiaQuadrinhos(t, p));
-    });
-
   s.registerTool("historia_nos_quadrinhos", { description: "Artigo da Wikipédia ou da Marvel Database sobre um personagem da Marvel. Contém spoilers: exige liberar_spoilers=true.", inputSchema: { nome: z.string().max(60).describe("Nome em inglês, ex.: Iron Man"), liberar_spoilers: z.boolean().optional() }, annotations: leitura },
     async (a) => {
       if (a.liberar_spoilers !== true) return texto("Este texto tem spoilers. Pergunte à pessoa se ela quer antes de chamar com liberar_spoilers=true.");

@@ -15,7 +15,6 @@ export function TodaMarvel({ personagens, lista }: { personagens: Personagem[]; 
     <main className="pagina">
       <p className="sobrelinha">Quem é quem</p>
       <h1>Personagens</h1>
-      <p><Link href="/quadrinhos" className="botao-guia">Guia de quadrinhos: por onde começar →</Link></p>
       <Abas rotulo="Listas de personagens" abas={[["telas", `Nas telas (${personagens.length})`], ["todos", "Toda a Marvel"]]} atual={aba} aoMudar={setAba} />
       <div className="painel-aba" key={aba} id="painel" role="tabpanel" aria-labelledby={`aba-${aba}`}>
         {aba === "telas" ? (

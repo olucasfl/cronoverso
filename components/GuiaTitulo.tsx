@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import type { Guia } from "@/data/guia";
-import { QUADRINHOS } from "@/data/quadrinhos";
 import titulos from "@/data/titulos.json";
 import { COR_PODER, podeMostrar, type Personagem, type Ponte, type Titulo } from "@/lib/cronoverso";
 import { TMDB } from "@/lib/imagens";
@@ -18,7 +17,6 @@ import { Revelar } from "./Revelar";
 
 const PORID = new Map((titulos as Titulo[]).map((t) => [t.id, t]));
 
-export const arcosDoTitulo = (id: string) => QUADRINHOS.flatMap((g) => g.arcos).filter((a) => a.titulos.includes(id));
 
 /** Lista de conferência e, quando há um lembrete ligado a outro título, a capa dele. */
 export function AntesDoPlay({ titulo, guia, pontes, vistos }: { titulo: Titulo; guia?: Guia; pontes: Ponte[]; vistos: Set<string> }) {
@@ -174,36 +172,6 @@ export function Elenco({ titulo, personagens, vistos }: { titulo: Titulo; person
           </Revelar>
         </>
       )}
-    </section>
-  );
-}
-
-export function HqsDoTitulo({ titulo, guia }: { titulo: Titulo; guia?: Guia }) {
-  const arcos = arcosDoTitulo(titulo.id);
-  return (
-    <section className="aba-hq">
-      <h2>Nos quadrinhos</h2>
-      {arcos.length > 0 && (
-        <ul className="arcos">
-          {arcos.map((a, i) => (
-            <li key={`${a.nome}-${a.ano}`} style={{ animationDelay: `${i * 0.08}s` }}>
-              <strong>{a.ano}</strong>
-              <h3>{a.nome}</h3>
-              <small>{a.autores}</small>
-              <p>{a.porque}</p>
-            </li>
-          ))}
-        </ul>
-      )}
-      {!!guia?.hqs.length && (
-        <>
-          <p className="meta">Edições citadas no guia deste título</p>
-          <ul className="quem">
-            {guia.hqs.map((h) => <li key={h}><span className="arco">{h}</span></li>)}
-          </ul>
-        </>
-      )}
-      <Link href="/quadrinhos" className="botao-guia">Guia de quadrinhos: por onde começar →</Link>
     </section>
   );
 }

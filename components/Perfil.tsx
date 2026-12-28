@@ -99,7 +99,6 @@ export function Perfil({ email, dados }: { email: string; dados: DadosDaConta })
             <Instalar />
             <ul className="atalhos">
               <li><Link href="/conectar"><b>Conectar a sua IA →</b><span>Pergunte sobre o filme sem levar spoiler.</span></Link></li>
-              <li><Link href="/quadrinhos"><b>Guia de quadrinhos →</b><span>Por onde começar a ler.</span></Link></li>
             </ul>
             <div className="acoes-conta">
               <button type="button" className="secundario" disabled={vistos.size === 0} onClick={() => setJanela("zerar")}>Zerar meu progresso</button>

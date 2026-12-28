@@ -6,7 +6,6 @@ const ATALHOS = [
   { href: "/", nome: "Trilha", texto: "Filmes e séries na ordem certa." },
   { href: "/personagens", nome: "Personagens", texto: "Quem é quem, nas telas e nos quadrinhos." },
   { href: "/cronologia", nome: "Cronologia", texto: "Os fatos na ordem do universo." },
-  { href: "/quadrinhos", nome: "Quadrinhos", texto: "Por onde começar a ler." },
 ];
 
 export default function NaoEncontrada() {

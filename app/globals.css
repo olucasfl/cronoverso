@@ -236,7 +236,6 @@ button.carta { position: relative; width: 100%; text-align: left; }
 .dicas { display: grid; gap: 0.4rem; margin: 0 0 0.8rem; padding-left: 1.1rem; list-style: disc; }
 .cenas { display: grid; gap: 0.6rem; padding: 0; list-style: none; }
 .cenas li { display: grid; gap: 0.3rem; padding: 0.8rem 1rem; border: 1px solid var(--linha); border-radius: 0.75rem; background: var(--placa); }
-.arco { display: inline-block; padding: 0.3rem 0.7rem; border: 1px solid var(--linha); border-radius: 999px; font-size: 0.85rem; }
 .vizinhos { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 1.5rem; }
 .vizinhos a { display: grid; gap: 0.2rem; padding: 0.8rem 1rem; border: 1px solid var(--linha); border-radius: 0.75rem; font-weight: 700; }
 .vizinhos a:last-child { text-align: right; }
@@ -576,13 +575,6 @@ button.carta { position: relative; width: 100%; text-align: left; }
 .dupla b { padding: 0.6rem 4.3rem 0 0.6rem; min-height: 2.8rem; font-family: var(--font-titulo); font-size: 1.1rem; text-transform: uppercase; line-height: 1.05; overflow-wrap: anywhere; }
 .dupla small { padding: 0.3rem 0.6rem 0.7rem; color: var(--fraco); font-size: 0.78rem; }
 
-/* Quadrinhos: um cartão por arco, com o ano grande */
-.arcos { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); }
-.arcos li { display: grid; gap: 0.4rem; align-content: start; min-width: 0; padding: 1rem; background: var(--placa); border: 1px solid var(--linha); border-left: 6px solid var(--vermelho); border-radius: 0.5rem; animation: entrar 0.4s ease-out both; }
-.arcos strong { font-family: var(--font-titulo); font-weight: 900; font-style: italic; font-size: 2.8rem; line-height: 0.9; color: var(--ouro); }
-.arcos h3 { font-family: var(--font-titulo); font-size: 1.35rem; text-transform: uppercase; line-height: 1.05; }
-.arcos small { color: var(--fraco); }
-.arcos p { line-height: 1.6; }
 
 /* Aparições do personagem em pôsteres */
 .posteres { display: grid; gap: 1rem 0.7rem; grid-template-columns: repeat(auto-fill, minmax(min(7.5rem, 100%), 1fr)); }

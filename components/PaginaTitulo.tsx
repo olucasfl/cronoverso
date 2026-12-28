@@ -9,7 +9,7 @@ import { Capa, corDaFase } from "./Capa";
 import { Abas } from "./Abas";
 import { Cena } from "./Trailer";
 import { usarPoder } from "./Poderes";
-import { AntesDoPlay, arcosDoTitulo, CenasExtras, Elenco, HqsDoTitulo, NaoExplica } from "./GuiaTitulo";
+import { AntesDoPlay, CenasExtras, Elenco, NaoExplica } from "./GuiaTitulo";
 import type { Guia } from "@/data/guia";
 import titulos from "@/data/titulos.json";
 import { resumo } from "./resumo";
@@ -52,7 +52,6 @@ export function PaginaTitulo({ titulo, pontes, elenco, nomes, guia, capitulo, an
     ["antes", "Antes de dar play"],
     ...(guia ? [["cenas", "Cenas extras"], ["explica", "O que não explica"]] as [string, string][] : []),
     ["elenco", "Elenco"],
-    ...(guia?.hqs.length || arcosDoTitulo(titulo.id).length ? [["hq", "Quadrinhos"] as [string, string]] : []),
   ];
 
   return (
@@ -89,7 +88,6 @@ export function PaginaTitulo({ titulo, pontes, elenco, nomes, guia, capitulo, an
           {aba === "cenas" && guia && <CenasExtras guia={guia} visto={visto} serie={titulo.tipo === "serie"} />}
           {aba === "explica" && guia && <NaoExplica titulo={titulo} guia={guia} visto={visto} />}
           {aba === "elenco" && <Elenco titulo={titulo} personagens={elenco} vistos={vistos} />}
-          {aba === "hq" && <HqsDoTitulo titulo={titulo} guia={guia} />}
         </div>
 
         <nav className="vizinhos" aria-label="Seguir na cronologia">
