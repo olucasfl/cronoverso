@@ -21,5 +21,7 @@
   "thanos": "https://cdn.jsdelivr.net/gh/akabab/superhero-api@0.3.0/api/images/lg/655-thanos.jpg",
   "ultron": "https://cdn.jsdelivr.net/gh/akabab/superhero-api@0.3.0/api/images/lg/680-ultron.jpg",
   "caveira": "https://cdn.jsdelivr.net/gh/akabab/superhero-api@0.3.0/api/images/lg/550-red-skull.jpg",
-  "hela": "https://cdn.jsdelivr.net/gh/akabab/superhero-api@0.3.0/api/images/lg/321-hela.jpg"
+  "hela": "https://cdn.jsdelivr.net/gh/akabab/superhero-api@0.3.0/api/images/lg/321-hela.jpg",
+  "yelena": "https://static.wikia.nocookie.net/marveldatabase/images/4/4f/White_Widow_Vol_1_1_Artgerm_Virgin_Variant.jpg/revision/latest/scale-to-width-down/316?cb=20240808165820",
+  "killmonger": "https://static.wikia.nocookie.net/marveldatabase/images/a/ab/Wakanda_Vol_1_1_Artgerm_Variant_Textless.jpg/revision/latest/scale-to-width-down/316?cb=20220729225713"
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { acharPersonagem, acharTitulo, lerVistos, verPersonagem, verTitulo } from "./consultas.ts";
+import { acharPersonagem, acharTitulo, lerVistos, verPersonagem, verTitulo, guiaQuadrinhos } from "./consultas.ts";
 
 test("acha por nome em português, inglês ou id", () => {
   assert.equal(acharTitulo("the avengers")?.id, "filme-6");
@@ -16,4 +16,9 @@ test("sem ter visto, não entrega spoiler nem participação surpresa", () => {
   const hulk = acharTitulo("filme-2")!;
   assert.ok(!verTitulo(hulk, nada).quemAparece.some((x) => x.nome === "Tony Stark"));
   assert.ok(verTitulo(hulk, { ...nada, vistos: new Set(["filme-2"]) }).quemAparece.some((x) => x.nome === "Tony Stark"));
+});
+
+test("guia de quadrinhos filtra por título e personagem", () => {
+  const arcos = guiaQuadrinhos(acharTitulo("Guerra Civil"), acharPersonagem("Homem de Ferro"));
+  assert.ok(arcos.length >= 1 && arcos.every((a) => a.naTela.length > 0));
 });

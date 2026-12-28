@@ -5,6 +5,7 @@ import { GUIA } from "../data/guia.ts";
 import grade from "../data/grade.json" with { type: "json" };
 import { PERSONAGENS } from "../data/personagens.ts";
 import { PONTES } from "../data/pontes.ts";
+import { QUADRINHOS } from "../data/quadrinhos.ts";
 import { HEROIS, VILOES } from "../data/ranking.ts";
 import titulos from "../data/titulos.json" with { type: "json" };
 import { aparicaoLiberada, ordenar, podeMostrar, proximo, type Personagem, type Titulo } from "./cronoverso.ts";
@@ -77,4 +78,11 @@ export function cronologia(v: Visao, personagem?: Personagem, tema?: string) {
 export function rankingCronoverso(v: Visao) {
   const linha = (p: (typeof HEROIS)[number], i: number) => ({ posicao: i + 1, personagem: PERSONAGENS.find((x) => x.id === p.id)!.codinome, motivo: gate(v, [p.titulo], p.motivo) });
   return { aviso: "Ranking editorial do Cronoverso; a Marvel não publica um oficial.", herois: HEROIS.map(linha), viloes: VILOES.map(linha), escalaNosQuadrinhos: ESCALA.map((n) => ({ patamar: n.patamar, nomes: n.nomes })) };
+}
+
+/** Arcos para ler, filtrados por título ou personagem. Os textos não contam finais. */
+export function guiaQuadrinhos(titulo?: Titulo, personagem?: Personagem) {
+  return QUADRINHOS.flatMap((g) => g.arcos.map((a) => ({ grupo: g.nome, a })))
+    .filter(({ a }) => (!titulo || a.titulos.includes(titulo.id)) && (!personagem || a.personagens.includes(personagem.id)))
+    .map(({ grupo, a }) => ({ grupo, nome: a.nome, ano: a.ano, autores: a.autores, porque: a.porque, naTela: a.titulos.map(nomeDe) }));
 }
