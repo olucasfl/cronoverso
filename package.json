@@ -10,7 +10,8 @@
     "lint": "eslint",
     "test": "node --test lib/*.test.ts",
     "dados": "node scripts/gerar-titulos.mjs",
-    "herois": "node scripts/gerar-herois.mjs"
+    "herois": "node scripts/gerar-herois.mjs",
+    "grade": "node scripts/gerar-grade.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^6.0.1",

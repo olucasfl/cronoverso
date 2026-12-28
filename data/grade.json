@@ -1,0 +1,255 @@
+{
+  "tony-stark": {
+    "notas": [
+      6,
+      6,
+      5,
+      6,
+      6,
+      4
+    ],
+    "url": "https://marvel.fandom.com/wiki/Anthony_Stark_(Earth-616)"
+  },
+  "steve-rogers": {
+    "notas": [
+      3,
+      3,
+      2,
+      3,
+      1,
+      6
+    ],
+    "url": "https://marvel.fandom.com/wiki/Steven_Rogers_(Earth-616)"
+  },
+  "thor": {
+    "notas": [
+      2,
+      7,
+      7,
+      6,
+      6,
+      4
+    ],
+    "url": "https://marvel.fandom.com/wiki/Thor_Odinson_(Earth-616)"
+  },
+  "natasha": {
+    "notas": [
+      3,
+      3,
+      2,
+      3,
+      3,
+      6
+    ],
+    "url": "https://marvel.fandom.com/wiki/Natalia_Romanova_(Earth-616)"
+  },
+  "bruce": {
+    "notas": [
+      6,
+      7,
+      3,
+      7,
+      5,
+      4
+    ],
+    "url": "https://marvel.fandom.com/wiki/Bruce_Banner_(Earth-616)"
+  },
+  "clint": {
+    "notas": [
+      5,
+      3,
+      3,
+      2,
+      2,
+      7
+    ],
+    "url": "https://marvel.fandom.com/wiki/Clinton_Barton_(Earth-616)"
+  },
+  "peter-parker": {
+    "notas": [
+      4,
+      4,
+      3,
+      3,
+      1,
+      4
+    ],
+    "url": "https://marvel.fandom.com/wiki/Peter_Parker_(Earth-616)"
+  },
+  "wanda": {
+    "notas": [
+      3,
+      2,
+      2,
+      2,
+      6,
+      3
+    ],
+    "url": "https://marvel.fandom.com/wiki/Wanda_Maximoff_(Earth-616)"
+  },
+  "visao": {
+    "notas": [
+      4,
+      5,
+      3,
+      6,
+      6,
+      3
+    ],
+    "url": "https://marvel.fandom.com/wiki/Vision_(Earth-616)"
+  },
+  "strange": {
+    "notas": [
+      4,
+      2,
+      7,
+      2,
+      6,
+      6
+    ],
+    "url": "https://marvel.fandom.com/wiki/Stephen_Strange_(Earth-616)"
+  },
+  "tchalla": {
+    "notas": [
+      5,
+      3,
+      2,
+      3,
+      3,
+      5
+    ],
+    "url": "https://marvel.fandom.com/wiki/T'Challa_(Earth-616)"
+  },
+  "carol": {
+    "notas": [
+      3,
+      5,
+      5,
+      6,
+      5,
+      4
+    ],
+    "url": "https://marvel.fandom.com/wiki/Carol_Danvers_(Earth-616)"
+  },
+  "sam": {
+    "notas": [
+      2,
+      2,
+      3,
+      2,
+      1,
+      4
+    ],
+    "url": "https://marvel.fandom.com/wiki/Samuel_Wilson_(Earth-616)"
+  },
+  "yelena": {
+    "notas": [
+      3,
+      6,
+      5,
+      7,
+      6,
+      5
+    ],
+    "url": "https://marvel.fandom.com/wiki/Yelena_Belova_(Earth-616)"
+  },
+  "scott": {
+    "notas": [
+      4,
+      5,
+      3,
+      6,
+      3,
+      4
+    ],
+    "url": "https://marvel.fandom.com/wiki/Scott_Lang_(Earth-616)"
+  },
+  "quill": {
+    "notas": [
+      4,
+      3,
+      2,
+      3,
+      1,
+      4
+    ],
+    "url": "https://marvel.fandom.com/wiki/Peter_Quill_(Earth-616)"
+  },
+  "gamora": {
+    "notas": [
+      3,
+      3,
+      4,
+      3,
+      1,
+      6
+    ],
+    "url": "https://marvel.fandom.com/wiki/Gamora_Zen_Whoberi_Ben_Titan_(Earth-7528)"
+  },
+  "fury": {
+    "notas": [
+      3,
+      2,
+      2,
+      2,
+      1,
+      6
+    ],
+    "url": "https://marvel.fandom.com/wiki/Nicholas_Fury_(Earth-616)"
+  },
+  "thanos": {
+    "notas": [
+      6,
+      7,
+      7,
+      6,
+      6,
+      4
+    ],
+    "url": "https://marvel.fandom.com/wiki/Thanos_(Earth-616)"
+  },
+  "ultron": {
+    "notas": [
+      4,
+      6,
+      3,
+      7,
+      6,
+      4
+    ],
+    "url": "https://marvel.fandom.com/wiki/Ultron_(Earth-616)"
+  },
+  "caveira": {
+    "notas": [
+      5,
+      3,
+      3,
+      3,
+      1,
+      6
+    ],
+    "url": "https://marvel.fandom.com/wiki/Johann_Shmidt_(Earth-616)"
+  },
+  "killmonger": {
+    "notas": [
+      5,
+      4,
+      2,
+      3,
+      1,
+      5
+    ],
+    "url": "https://marvel.fandom.com/wiki/Erik_Killmonger_(Earth-616)"
+  },
+  "hela": {
+    "notas": [
+      3,
+      7,
+      7,
+      7,
+      6,
+      3
+    ],
+    "url": "https://marvel.fandom.com/wiki/Hela_(Earth-616)"
+  }
+}

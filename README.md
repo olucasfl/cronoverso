@@ -24,6 +24,8 @@ Um repositório e um deploy na Vercel.
 
 Visual: cinema de super-herói com toques de gibi, sem degradês.
 
+Grade 1 a 7: `npm run grade` (Marvel Database). Escala cósmica: `data/escala.ts`. Cronologia dos fatos: `data/eventos.ts`.
+
 Ranking: `data/ranking.ts` é editorial (a Marvel não publica um oficial); as notas por atributo vêm da mesma base das imagens.
 
 Imagens: personagens via [akabab/superhero-api](https://github.com/akabab/superhero-api) (`npm run herois`); pôsteres e sinopses via [TMDB](https://www.themoviedb.org), buscados antes do build quando existe `TMDB_READ_ACCESS_TOKEN` (ver `.env.example`; na Vercel, em Environment Variables). Com `OMDB_API_KEY`, a [OMDb](https://www.omdbapi.com) completa os pôsteres que faltarem e traz as notas. Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.
