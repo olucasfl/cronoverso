@@ -46,4 +46,4 @@ Dados de base: [MCUAPI](https://github.com/AugustoMarcelo/mcuapi). Projeto de f�
 
 ## Contas
 
-Opcionais. Defina `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` (veja `.env.example`) e desligue *Confirm email* no Supabase. Não há tabela para criar: nome, avatar e "já vi" ficam nos metadados do usuário.
+Opcionais. Defina `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (ou `NEXT_PUBLIC_SUPABASE_ANON_KEY`) (veja `.env.example`) e desligue *Confirm email* no Supabase. Não há tabela para criar: nome, avatar e "já vi" ficam nos metadados do usuário.
