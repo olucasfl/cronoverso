@@ -61,7 +61,7 @@ export function Eventos({ nomes, personagens }: { nomes: Record<string, string>;
                 <Revelar liberado={libera.titulo(e.cena)} aviso={`Spoiler de ${nomes[e.cena]}. Marque como visto para liberar.`}>
                   <article>
                     <h3>{e.titulo}</h3>
-                    {e.volta && <em>Cena do passado</em>}
+                    {e.volta && <em>Cena do passado dentro de {nomes[e.cena]}, que se passa mais tarde</em>}
                     <p>{e.resumo}</p>
                     <p className="meta">{e.ligacao}</p>
                     <div className="ligas">
