@@ -11,7 +11,9 @@ const NOMES = new Map<string, string>();
 const CIVIS = new Set(PERSONAGENS.map((p) => chave(p.nome)));
 for (const p of PERSONAGENS) {
   const url = (herois as Record<string, string>)[p.id];
-  if (url?.includes("superhero-api")) NOMES.set(doSlug(url.split("/").pop()!), p.codinome);
+  const nome = url?.includes("superhero-api") ? doSlug(url.split("/").pop()!) : "";
+  // Quem entrou primeiro fica com o nome: "Hawkeye II" não toma o lugar do "Hawkeye".
+  if (nome && !NOMES.has(nome)) NOMES.set(nome, p.codinome);
 }
 // O nome do ranking de cinema vale mais que o codinome. "Kang" não é o mesmo que "Aquele que Permanece".
 for (const x of MCU) if (x.heroSlug && !x.heroSlug.endsWith("-kang")) NOMES.set(doSlug(x.heroSlug), x.nome);
