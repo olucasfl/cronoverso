@@ -66,7 +66,7 @@ export function TopHeroesRanking({ itens, comLados = false }: { itens: Item[]; c
               <button type="button" className="carta" style={{ "--cor": i.heroi?.lado === "bad" ? "var(--vermelho)" : "#2f6bff" } as React.CSSProperties} onClick={() => setAberto(i)}>
                 <Arte src={i.heroi?.imagem ?? i.imagem} nome={i.nome} />
                 <span className="numero">#{i.posicao}</span>
-                {i.selo && <span className="selo-mcu">No MCU</span>}
+                {i.selo && <span className="selo-mcu">Nos filmes</span>}
                 <b>{i.nome}</b>
                 <small>{feito ?? i.detalhe}</small>
               </button>
