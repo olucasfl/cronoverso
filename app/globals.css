@@ -376,3 +376,55 @@ button.carta { position: relative; width: 100%; text-align: left; }
 
 @media (max-width: 22rem) { nav.menu a { font-size: 0.64rem; padding-inline: 0; } }
 .botao-guia { display: inline-block; margin-block: 0.4rem 0.8rem; padding: 0.55rem 0.9rem; border: 1px solid var(--linha); border-radius: 0.5rem; color: var(--ouro); font-weight: 700; }
+
+/* Atalhos com imagem para personagens e títulos */
+.ligas { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-block: 0.3rem; }
+.liga { display: flex; align-items: center; gap: 0.7rem; min-width: 0; max-width: 100%; padding: 0.4rem 0.9rem 0.4rem 0.4rem; background: #0e1014; border: 1px solid var(--linha); border-left: 4px solid var(--cor); border-radius: 0.6rem; transition: translate 0.25s var(--mola), border-color 0.25s, box-shadow 0.25s; animation: entrar 0.45s ease-out both; }
+.liga:hover, .liga:focus-visible { translate: 0 -3px; border-color: var(--cor); box-shadow: 0 10px 24px color-mix(in srgb, var(--cor) 35%, transparent); }
+.liga .retrato-img, .liga .capa.mini { flex: none; width: 3rem; height: 4rem; object-fit: cover; border-radius: 0.4rem; transition: scale 0.35s var(--mola); }
+.liga:hover .retrato-img, .liga:hover img.capa { scale: 1.08; }
+.liga span { display: grid; min-width: 0; }
+.liga b { font-family: var(--font-titulo); font-weight: 800; text-transform: uppercase; line-height: 1.05; overflow-wrap: anywhere; }
+.liga small { color: var(--fraco); font-size: 0.78rem; }
+.liga i { font-style: normal; color: var(--cor); transition: translate 0.25s var(--mola); }
+.liga:hover i { translate: 4px 0; }
+@keyframes entrar { from { opacity: 0; transform: translateY(12px); } }
+
+/* Sem pôster, a capa pequena vira só a etiqueta do ano: o nome já está ao lado. */
+.capa.sem-imagem.mini, .capa.sem-imagem.quadro { justify-content: flex-end; align-items: center; padding: 0.3rem 0.2rem; }
+.capa.sem-imagem.mini { flex: none; width: 3.6rem; min-height: 4.8rem; }
+.capa.sem-imagem.mini strong, .capa.sem-imagem.quadro strong, .capa.sem-imagem.mini small:first-child, .capa.sem-imagem.quadro small:first-child { display: none; }
+.capa.sem-imagem.mini small, .capa.sem-imagem.quadro small { font-size: 0.85rem; }
+.pessoa b, .cenas p, .dicas li, .historia p { overflow-wrap: anywhere; }
+
+/* Página do personagem em abas */
+.abas, .indice { display: flex; gap: 0.3rem; overflow-x: auto; scrollbar-width: none; }
+.abas { position: sticky; top: env(safe-area-inset-top); z-index: 5; margin-top: 0.6rem; padding-block: 0.5rem; background: var(--fundo); border-bottom: 1px solid var(--linha); }
+.abas button, .indice button { flex: none; padding: 0.5rem 0.9rem; border-radius: 2rem; border: 1px solid var(--linha); color: var(--fraco); font-family: var(--font-titulo); font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; transition: background 0.25s, color 0.25s, border-color 0.25s; }
+.abas button[aria-selected="true"] { background: var(--vermelho); border-color: var(--vermelho); color: #fff; }
+.indice button[aria-pressed="true"] { border-color: var(--ouro); color: var(--ouro); }
+.painel-aba { display: grid; gap: 0.8rem; min-width: 0; animation: entrar 0.35s ease-out; }
+.ficha-corpo .painel-aba section:first-child { margin-top: 0.6rem; }
+.barras { display: grid; gap: 0.45rem; max-width: 34rem; }
+.barras li { display: grid; grid-template-columns: 7rem 1fr 2.2rem; align-items: center; gap: 0.6rem; font-size: 0.85rem; color: var(--fraco); }
+.barras b { color: var(--texto); text-align: right; }
+.barras li > i { height: 0.45rem; background: #2a2e37; border-radius: 1rem; overflow: hidden; }
+.barras li > i > i { display: block; height: 100%; background: var(--cor); transform-origin: left; animation: encher 0.7s var(--mola) both; }
+@keyframes encher { from { transform: scaleX(0); } }
+.linha { display: grid; gap: 0.8rem; margin-top: 0.4rem; }
+.linha li { animation: entrar 0.45s ease-out both; }
+.linha li:nth-child(2) { animation-delay: 0.07s; } .linha li:nth-child(3) { animation-delay: 0.14s; } .linha li:nth-child(n+4) { animation-delay: 0.21s; }
+.elenco .liga { height: 100%; }
+@media (max-width: 39.99rem) { .perfil-personagem .ficha-capa { width: 9.5rem; } .perfil-personagem .ficha-capa .meta { font-size: 0.68rem; } }
+
+/* História nos quadrinhos */
+.historia { display: grid; gap: 0.8rem; padding: 1rem; background: var(--placa); border: 1px solid var(--linha); border-top: 4px solid var(--vermelho); border-radius: 0.75rem; min-width: 0; }
+.historia header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.historia header h3 { margin: 0; border: 0; padding: 0; font-family: var(--font-titulo); font-size: 1.5rem; text-transform: uppercase; line-height: 1.05; }
+.artigo { display: grid; gap: 0.75rem; max-width: 40rem; animation: entrar 0.35s ease-out; }
+.artigo p { line-height: 1.7; overflow-wrap: anywhere; }
+.artigo h4 { margin-top: 0.5rem; padding-left: 0.6rem; border-left: 4px solid var(--cor, var(--vermelho)); font-family: var(--font-titulo); font-size: 1.15rem; text-transform: uppercase; }
+.mais { justify-self: start; color: var(--ouro); font-family: var(--font-titulo); font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; text-align: left; }
+.fontes { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; padding-top: 0.7rem; border-top: 1px solid var(--linha); font-size: 0.82rem; color: var(--fraco); }
+.fontes a { text-decoration: underline; }
+.aviso-conta { border-left: 4px solid var(--ouro); padding-left: 0.8rem; }

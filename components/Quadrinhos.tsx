@@ -1,11 +1,6 @@
-import Link from "next/link";
-import titulos from "@/data/titulos.json";
-import { PERSONAGENS } from "@/data/personagens";
 import { QUADRINHOS } from "@/data/quadrinhos";
+import { LigaPersonagem, LigaTitulo } from "./Ligacao";
 import estilo from "./Quadrinhos.module.css";
-
-const TITULOS = new Map(titulos.map((t) => [t.id, t.titulo]));
-const NOMES = new Map(PERSONAGENS.map((p) => [p.id, p.codinome]));
 
 export function Quadrinhos() {
   return (
@@ -24,19 +19,11 @@ export function Quadrinhos() {
                 <p className="meta">{a.ano} · {a.autores}</p>
                 <p>{a.porque}</p>
                 <p className={estilo.rotulo}>Na tela</p>
-                <p className="quem">
-                  {a.titulos.map((id) => (
-                    <Link key={id} href={`/titulo/${id}`}>{TITULOS.get(id)}</Link>
-                  ))}
-                </p>
+                <div className="ligas">{a.titulos.map((id) => <LigaTitulo key={id} id={id} />)}</div>
                 {a.personagens.length > 0 && (
                   <>
                     <p className={estilo.rotulo}>Personagens</p>
-                    <p className="quem">
-                      {a.personagens.map((id) => (
-                        <Link key={id} href={`/personagens/${id}`}>{NOMES.get(id)}</Link>
-                      ))}
-                    </p>
+                    <div className="ligas">{a.personagens.map((id) => <LigaPersonagem key={id} id={id} />)}</div>
                   </>
                 )}
               </li>

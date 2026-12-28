@@ -5,4 +5,5 @@ export const HERO_WIKI_OVERRIDES: Record<string, string> = {
   Odin: "Odin (Marvel Comics)",
   Ares: "Ares (Marvel Comics)",
   "Captain Marvel": "Carol Danvers",
+  Phoenix: "Jean Grey",
 };

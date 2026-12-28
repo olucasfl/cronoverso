@@ -56,7 +56,14 @@ export async function enviarVistos() {
 export function useVistos() {
   const bruto = useSyncExternalStore(assinar, ler, () => "[]");
   const vistos = useMemo(() => new Set(lista(bruto)), [bruto]);
-  const alternar = useCallback((id: string) => {
+  const alternar = useCallback(async (id: string) => {
+    // A trilha é da conta: sem entrar, o toque leva ao cadastro.
+    if (supabase && !(await supabase.auth.getSession()).data.session) {
+      // Recarrega de propósito: a página de conta lê o motivo no endereço.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/conta?motivo=trilha");
+      return;
+    }
     const novo = new Set(lista(ler()));
     if (!novo.delete(id)) novo.add(id);
     localStorage.setItem(CHAVE, JSON.stringify([...novo]));

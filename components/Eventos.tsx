@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { EVENTOS } from "@/data/eventos";
 import { useVistos } from "@/lib/progresso";
 import { Revelar } from "./Revelar";
+import { LigaPersonagem, LigaTitulo } from "./Ligacao";
 
 export function Eventos({ nomes, personagens }: { nomes: Record<string, string>; personagens: Record<string, string> }) {
   const [tema, setTema] = useState("");
@@ -39,10 +39,10 @@ export function Eventos({ nomes, personagens }: { nomes: Record<string, string>;
                 {e.volta && <em>Cena do passado</em>}
                 <p>{e.resumo}</p>
                 <p className="meta">{e.ligacao}</p>
-                <p className="quem">
-                  {e.personagens.map((id) => <Link key={id} href={`/personagens/${id}`}>{personagens[id]}</Link>)}
-                </p>
-                <Link href={`/titulo/${e.cena}`} className="fonte">{nomes[e.cena]} →</Link>
+                <div className="ligas">
+                  {e.personagens.map((id) => <LigaPersonagem key={id} id={id} />)}
+                  <LigaTitulo id={e.cena} />
+                </div>
               </article>
             </Revelar>
           </li>

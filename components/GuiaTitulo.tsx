@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import type { Guia } from "@/data/guia";
 import { Revelar } from "./Revelar";
+import { LigaTitulo } from "./Ligacao";
 
-export function GuiaTitulo({ guia, visto, nomes, serie }: { guia: Guia; visto: boolean; nomes: Record<string, string>; serie: boolean }) {
+export function GuiaTitulo({ guia, visto, serie }: { guia: Guia; visto: boolean; serie: boolean }) {
   const n = guia.cenas.length;
   return (
     <>
@@ -32,7 +32,7 @@ export function GuiaTitulo({ guia, visto, nomes, serie }: { guia: Guia; visto: b
               <li key={x.titulo}>
                 <b>{x.titulo}</b>
                 <p>{x.texto}</p>
-                {x.liga && nomes[x.liga] && <Link href={`/titulo/${x.liga}`} className="fonte">{nomes[x.liga]} →</Link>}
+                {x.liga && <LigaTitulo id={x.liga} />}
               </li>
             ))}
           </ul>

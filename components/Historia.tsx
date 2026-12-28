@@ -1,14 +1,81 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import traducoes from "@/data/historias-pt.json";
 import { cachedFetch, DIA, type Origem } from "@/lib/requestManager";
 import type { Historia as Dados } from "@/lib/wiki";
 import { Revelar } from "./Revelar";
 
+const TRADUZIDO = traducoes as Record<string, string>;
 const SELO: Record<Origem, string> = { rede: "", cache: "Salva neste aparelho", offline: "Offline: cópia salva" };
+const CURTO = 4; // parágrafos mostrados antes do "Ler mais"
+
+type Bloco = { subtitulo?: string; texto: string };
+
+/** Separa o texto corrido da Wikipédia em subtítulos e parágrafos. */
+function blocos(conteudo: string): Bloco[] {
+  return conteudo.split("\n").map((l) => l.trim()).filter(Boolean).map((l) =>
+    l.length < 80 && !/[.!?:…"”]$/.test(l) ? { subtitulo: l, texto: "" } : { texto: l },
+  );
+}
+
+function Secao({ conteudo }: { conteudo: string }) {
+  const [tudo, setTudo] = useState(false);
+  const lista = blocos(conteudo);
+  const mostrar = tudo ? lista : lista.slice(0, CURTO);
+  return (
+    <div className="artigo">
+      {mostrar.map((b, i) => (b.subtitulo ? <h4 key={i}>{b.subtitulo}</h4> : <p key={i}>{b.texto}</p>))}
+      {lista.length > CURTO && (
+        <button type="button" className="mais" aria-expanded={tudo} onClick={() => setTudo(!tudo)}>{tudo ? "Mostrar menos" : "Ler mais"}</button>
+      )}
+    </div>
+  );
+}
+
+function Artigo({ slug, nome, dados, origem }: { slug: string; nome: string; dados: Dados; origem: Origem }) {
+  const [aba, setAba] = useState(0);
+  const [original, setOriginal] = useState(false);
+  const ingles = dados.source === "Wikipedia EN";
+  const traducao = ingles ? TRADUZIDO[slug] : undefined;
+  const secoes = traducao && !original ? [{ title: "Resumo", content: traducao }] : dados.sections;
+  const atual = secoes[aba] ?? secoes[0];
+
+  return (
+    <div className="historia">
+      <header>
+        <h3>{nome} nos quadrinhos</h3>
+        {SELO[origem] && <span className="selo">{SELO[origem]}</span>}
+      </header>
+      {ingles && !traducao && !original ? (
+        <div className="artigo">
+          <p>Este artigo só existe em inglês e ainda não foi traduzido.</p>
+          <button type="button" className="mais" onClick={() => setOriginal(true)}>Ler em inglês</button>
+        </div>
+      ) : (
+        <>
+          {secoes.length > 1 && (
+            <div className="indice" role="group" aria-label="Partes da história">
+              {secoes.map((s, i) => <button key={s.title} type="button" aria-pressed={atual === s} onClick={() => setAba(i)}>{s.title}</button>)}
+            </div>
+          )}
+          <Secao key={atual.title} conteudo={atual.content} />
+        </>
+      )}
+      <footer className="fontes">
+        <b>Fonte</b>
+        <a href={dados.url!} target="_blank" rel="noreferrer">Wikipédia em {ingles ? "inglês" : "português"} ↗</a>
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br" target="_blank" rel="noreferrer">Licença CC BY-SA ↗</a>
+        {traducao && (
+          <button type="button" className="mais" onClick={() => { setOriginal(!original); setAba(0); }}>{original ? "Ver tradução" : "Traduzido do inglês · ver original completo"}</button>
+        )}
+      </footer>
+    </div>
+  );
+}
 
 /** História sob demanda. Só monte quando a pessoa abrir um personagem. */
-export function Historia({ slug, nome }: { slug: string; nome: string }) {
+export function Historia({ slug, nome, titulo = nome }: { slug: string; nome: string; titulo?: string }) {
   const [estado, setEstado] = useState<{ slug: string; dados?: Dados; origem?: Origem; erro?: boolean }>({ slug });
   const [tentativa, setTentativa] = useState(0);
 
@@ -16,7 +83,7 @@ export function Historia({ slug, nome }: { slug: string; nome: string }) {
     const controle = new AbortController();
     const busca = new URLSearchParams({ name: nome, publisher: "Marvel Comics" });
     cachedFetch<Dados>(
-      `historia:${slug}`,
+      `historia2:${slug}`,
       async (signal) => {
         const r = await fetch(`/api/heroes/${slug}/story?${busca}`, { signal });
         if (!r.ok) throw new Error(`status ${r.status}`);
@@ -44,19 +111,7 @@ export function Historia({ slug, nome }: { slug: string; nome: string }) {
 
   return (
     <Revelar liberado={false} aviso="A história completa conta reviravoltas dos quadrinhos e dos filmes.">
-      <div className="historia">
-        {SELO[atual.origem!] && <span className="selo">{SELO[atual.origem!]}</span>}
-        {atual.dados.sections.map((s, i) => (
-          <details key={s.title} open={i === 0}>
-            <summary>{s.title}</summary>
-            <p>{s.content}</p>
-          </details>
-        ))}
-        <p className="meta">
-          Texto de <a href={atual.dados.url!} target="_blank" rel="noreferrer">{atual.dados.source}</a>, sob{" "}
-          <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br" target="_blank" rel="noreferrer">CC BY-SA</a>.
-        </p>
-      </div>
+      <Artigo key={slug} slug={slug} nome={titulo} dados={atual.dados} origem={atual.origem!} />
     </Revelar>
   );
 }

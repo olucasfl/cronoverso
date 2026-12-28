@@ -15,7 +15,7 @@ test("ranking filtra a editora, soma com null = 0 e numera", () => {
 
 test("três seções, sem publicação nem referências", () => {
   const texto = "Intro\n== Publication history ==\nx\n== Fictional character biography ==\n=== Origin ===\nnasceu\n== Powers and abilities ==\nvoa\n== References ==\nfim";
-  assert.deepEqual(organizar(texto, "en").map((s) => s.content), ["Intro", "Origin\nnasceu", "voa"]);
+  assert.deepEqual(organizar(texto).map((s) => s.content), ["Intro", "Origin\nnasceu", "voa"]);
 });
 
 test("recusa artigo que não é do personagem da Marvel", () => {

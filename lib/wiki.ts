@@ -35,6 +35,8 @@ const chato = (s: string) => s.normalize("NFD").toLowerCase().replace(/[^a-z0-9]
 export function ehDoPersonagem(pagina: Pagina, nome: string) {
   if (pagina.missing || pagina.pageprops?.disambiguation !== undefined) return false;
   const inicio = (pagina.extract ?? "").slice(0, 700);
+  // Página de desambiguação sem a marca de desambiguação.
+  if (/may refer to|pode referir-se|pode se referir/i.test(inicio.slice(0, 120))) return false;
   const limpo = chato(nome.replace(/\s+(II|III|IV)$/, ""));
   // No texto, o nome precisa aparecer como nome próprio: "hybrid" solto não é o personagem Hybrid.
   const comoNome = new RegExp(`(^|[^\\p{L}])${nome.replace(/\s+(II|III|IV)$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}])`, "u");
@@ -71,7 +73,7 @@ const LIMITE = 7000;
 const cortar = (t: string) => (t.length <= LIMITE ? t : `${t.slice(0, t.lastIndexOf("\n", LIMITE) || LIMITE).trim()}\n…`);
 
 /** No máximo três seções: resumo, origem/história e poderes. */
-export function organizar(texto: string, idioma: Idioma): Secao[] {
+export function organizar(texto: string): Secao[] {
   const partes = texto.split(/^(={2,4})\s*(.+?)\s*\1\s*$/m);
   const blocos: { titulo: string; texto: string }[] = [];
   for (let i = 1; i < partes.length; i += 3) {
@@ -82,7 +84,8 @@ export function organizar(texto: string, idioma: Idioma): Secao[] {
   const juntar = (quero: RegExp, evito?: RegExp) =>
     blocos.filter((b) => quero.test(b.titulo) && !evito?.test(b.titulo)).map((b) => b.texto.trim()).join("\n\n").trim();
 
-  const nomes = idioma === "pt" ? ["Resumo", "Origem e História", "Poderes e Habilidades"] : ["Summary", "Origin and History", "Powers and Abilities"];
+  // Os títulos das seções são sempre em português, qualquer que seja o idioma do artigo.
+  const nomes = ["Resumo", "Origem e História", "Poderes e Habilidades"];
   return [
     partes[0].trim(),
     juntar(/biografia|hist[oó]ria|origem|fictional|biography|history/i, /publica|publication|cria[cç]|creation/i),
@@ -102,7 +105,7 @@ export async function buscarHistoria(nome: string, pedir: Pedir): Promise<Histor
     const pagina = query?.pages?.[0];
     // Artigo em português muito curto: melhor o inglês.
     if (!pagina?.extract || (idioma === "pt" && pagina.extract.length < 800)) continue;
-    return { found: true, source: idioma === "pt" ? "Wikipedia PT" : "Wikipedia EN", url: pagina.fullurl ?? null, sections: organizar(pagina.extract, idioma) };
+    return { found: true, source: idioma === "pt" ? "Wikipedia PT" : "Wikipedia EN", url: pagina.fullurl ?? null, sections: organizar(pagina.extract) };
   }
   return SEM_HISTORIA;
 }

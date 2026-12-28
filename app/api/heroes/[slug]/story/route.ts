@@ -1,9 +1,12 @@
-import { buscarHistoria, criarPedir } from "@/lib/wiki";
+import gravadas from "@/data/historias.json";
+import { buscarHistoria, criarPedir, type Historia } from "@/lib/wiki";
 
 export const revalidate = 2592000;
 const TRINTA_DIAS = 2592000;
 
-export async function GET(pedido: Request) {
+export async function GET(pedido: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const gravada = (gravadas as unknown as Record<string, Historia>)[(await params).slug];
+  if (gravada) return Response.json(gravada, { headers: { "Cache-Control": `public, s-maxage=${TRINTA_DIAS}` } });
   const nome = new URL(pedido.url).searchParams.get("name")?.trim() ?? "";
   if (!nome || nome.length > 60 || /[|#<>[\]{}]/.test(nome)) return Response.json({ erro: "nome inválido" }, { status: 400 });
   try {

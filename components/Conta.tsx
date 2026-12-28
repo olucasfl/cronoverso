@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { PERSONAGENS } from "@/data/personagens";
 import titulos from "@/data/titulos.json";
 import { supabase, useSessao, type DadosDaConta } from "@/lib/conta";
@@ -16,10 +16,12 @@ const traduzir = (m: string) => AVISOS[m] ?? `Não deu certo: ${m}`;
 
 export function Conta() {
   const sessao = useSessao();
+  const pelaTrilha = useSyncExternalStore(() => () => {}, () => window.location.search.includes("motivo=trilha"), () => false);
   return (
     <main className="pagina">
       <p className="sobrelinha">Seu progresso em qualquer aparelho</p>
       <h1>Conta</h1>
+      {pelaTrilha && sessao === null && <p className="intro aviso-conta">Para marcar o que você já viu e montar a sua trilha, entre ou crie uma conta. É só nome, e-mail e senha.</p>}
       {!supabase ? (
         <p className="intro">As contas ainda não foram ligadas neste site. Seu progresso continua salvo neste aparelho.</p>
       ) : sessao === undefined ? (

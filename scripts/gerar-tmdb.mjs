@@ -8,16 +8,30 @@ if (!token && !omdb) { console.log("Pôsteres: sem TMDB_READ_ACCESS_TOKEN nem OM
 
 const titulos = JSON.parse(readFileSync(new URL("../data/titulos.json", import.meta.url), "utf8"));
 
+const pedirTmdb = async (caminho, params = {}) => {
+  const resposta = await fetch(`https://api.themoviedb.org/3/${caminho}?${new URLSearchParams({ language: "pt-BR", ...params })}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!resposta.ok) throw new Error(`TMDB respondeu ${resposta.status}`);
+  return resposta.json();
+};
+const ficha = (poster, sinopse) => (poster ? { poster: `https://image.tmdb.org/t/p/w500${poster}`, sinopse: sinopse || null } : null);
+
 async function doTmdb(t) {
   const tipo = t.tipo === "serie" ? "tv" : "movie";
-  const busca = new URLSearchParams({ query: t.original, language: "pt-BR" });
-  const resposta = await fetch(`https://api.themoviedb.org/3/search/${tipo}?${busca}`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!resposta.ok) throw new Error(`TMDB respondeu ${resposta.status}`);
-  const { results } = await resposta.json();
-  // Mesmo nome pode ter várias versões: vale a que estreou no ano certo.
-  const ano = t.lancamento.slice(0, 4);
-  const achado = results.find((r) => (r.release_date ?? r.first_air_date ?? "").startsWith(ano));
-  return achado?.poster_path ? { poster: `https://image.tmdb.org/t/p/w500${achado.poster_path}`, sinopse: achado.overview || null } : null;
+  const nome = t.original.replace(/^Marvel One-Shot: /, "");
+  const { results } = await pedirTmdb(`search/${tipo}`, { query: nome });
+  // Mesmo nome pode ter várias versões: vale a que estreou no ano certo (com um ano de folga para especiais).
+  const ano = Number(t.lancamento.slice(0, 4));
+  const anoDe = (r) => Number((r.release_date ?? r.first_air_date ?? "").slice(0, 4));
+  const achado = results.find((r) => anoDe(r) === ano);
+  if (achado) return ficha(achado.poster_path, achado.overview);
+  if (tipo !== "tv") return null;
+  // Temporada seguinte: a série estreou antes; o pôster e a sinopse são os da temporada daquele ano.
+  const igual = (x) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const serie = results.find((r) => igual(r.original_name ?? "") === igual(nome) && anoDe(r) < ano);
+  if (!serie) return null;
+  const { seasons } = await pedirTmdb(`tv/${serie.id}`);
+  const temporada = seasons.find((s) => s.season_number > 0 && (s.air_date ?? "").startsWith(String(ano)));
+  return temporada ? ficha(temporada.poster_path ?? serie.poster_path, temporada.overview || serie.overview) : null;
 }
 
 async function doOmdb(t) {
