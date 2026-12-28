@@ -2,15 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { aparicaoLiberada, jaEstreou, podeMostrar, type Personagem, type Ponte, type Titulo } from "@/lib/cronoverso";
+import { jaEstreou, type Personagem, type Ponte, type Titulo } from "@/lib/cronoverso";
 import { useHoje, useVistos } from "@/lib/progresso";
 import { Capa, corDaFase } from "./Capa";
 import { Abas } from "./Abas";
-import { LigaPersonagem } from "./Ligacao";
 import { Cena } from "./Trailer";
 import { usarPoder } from "./Poderes";
-import { Revelar } from "./Revelar";
-import { DepoisDoPlay, HqsDoTitulo } from "./GuiaTitulo";
+import { AntesDoPlay, arcosDoTitulo, CenasExtras, Elenco, HqsDoTitulo, NaoExplica } from "./GuiaTitulo";
 import type { Guia } from "@/data/guia";
 import titulos from "@/data/titulos.json";
 import { resumo } from "./resumo";
@@ -48,10 +46,10 @@ export function PaginaTitulo({ titulo, pontes, elenco, nomes, guia, capitulo, an
   const ficha = TMDB[titulo.id];
   const [aba, setAba] = useState("antes");
   const abas: [string, string][] = [
-    ["antes", "Antes"],
-    ...(guia ? [["depois", "Depois"] as [string, string]] : []),
+    ["antes", "Antes de dar play"],
+    ...(guia ? [["cenas", "Cenas extras"], ["explica", "O que não explica"]] as [string, string][] : []),
     ["elenco", "Elenco"],
-    ...(guia?.hqs.length ? [["hq", "Quadrinhos"] as [string, string]] : []),
+    ...(guia?.hqs.length || arcosDoTitulo(titulo.id).length ? [["hq", "Quadrinhos"] as [string, string]] : []),
   ];
 
   return (
@@ -84,66 +82,11 @@ export function PaginaTitulo({ titulo, pontes, elenco, nomes, guia, capitulo, an
         <Abas rotulo="Sobre este título" abas={abas} atual={aba} aoMudar={setAba} />
 
         <div className="painel-aba" key={aba} id="painel" role="tabpanel" aria-labelledby={`aba-${aba}`}>
-          {aba === "antes" && (
-            <>
-              {ficha?.sinopse && <p className="intro">{ficha.sinopse}</p>}
-              <section>
-                <h2>Antes de dar play</h2>
-                {guia && <ul className="dicas">{guia.antes.map((d) => <li key={d}>{d}</li>)}</ul>}
-                {!guia && pontes.length === 0 && <p className="meta">Ainda não escrevemos o guia deste título.</p>}
-                {pontes.map((ponte) => (
-                  <Revelar
-                    key={ponte.texto}
-                    liberado={podeMostrar(ponte.exige, vistos)}
-                    aviso={`Spoiler de: ${ponte.exige.filter((id) => !vistos.has(id)).map((id) => nomes[id]).join(", ")}.`}
-                  >
-                    <p className="ponte">{ponte.texto}</p>
-                  </Revelar>
-                ))}
-              </section>
-            </>
-          )}
-
-          {aba === "depois" && guia && <DepoisDoPlay guia={guia} visto={visto} serie={titulo.tipo === "serie"} />}
-
-          {aba === "elenco" && (
-            <section>
-              <h2>Quem aparece</h2>
-              {elenco.length === 0 && <p className="meta">Ainda não cadastramos os personagens deste título.</p>}
-              <ul className="elenco">
-                {elenco.map((p) => (
-                  <li key={p.id}>
-                    <Revelar liberado={aparicaoLiberada(p.aparicoes.find((a) => a.titulo === titulo.id)!, vistos)} aviso="Participação surpresa.">
-                      <LigaPersonagem id={p.id} />
-                    </Revelar>
-                  </li>
-                ))}
-              </ul>
-              {!!ficha?.elenco?.length && (
-                <>
-                  <h2>Atores e papéis</h2>
-                  <Revelar liberado={visto} aviso="Os nomes dos papéis podem entregar participações surpresa.">
-                    <ul className="atores">
-                      {ficha.elenco.map((a) => (
-                        <li key={`${a.ator}-${a.papel}`}>
-                          {a.foto ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={a.foto} alt="" loading="lazy" />
-                          ) : (
-                            <span className="sem-foto" aria-hidden="true">{a.ator.charAt(0)}</span>
-                          )}
-                          <b>{a.ator}</b>
-                          <small>{a.papel.replace("(voice)", "(voz)")}</small>
-                        </li>
-                      ))}
-                    </ul>
-                  </Revelar>
-                </>
-              )}
-            </section>
-          )}
-
-          {aba === "hq" && guia && <HqsDoTitulo guia={guia} />}
+          {aba === "antes" && <AntesDoPlay titulo={titulo} guia={guia} pontes={pontes} vistos={vistos} />}
+          {aba === "cenas" && guia && <CenasExtras guia={guia} visto={visto} serie={titulo.tipo === "serie"} />}
+          {aba === "explica" && guia && <NaoExplica titulo={titulo} guia={guia} visto={visto} />}
+          {aba === "elenco" && <Elenco titulo={titulo} personagens={elenco} vistos={vistos} />}
+          {aba === "hq" && <HqsDoTitulo titulo={titulo} guia={guia} />}
         </div>
 
         <nav className="vizinhos" aria-label="Seguir na cronologia">
