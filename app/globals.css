@@ -333,8 +333,9 @@ button.carta { position: relative; width: 100%; text-align: left; }
 .ab-tremor { position: absolute; inset: 0; animation: ab-tremer 0.14s 2.17s linear 2; }
 .ab-tremor > * { position: absolute; inset: 0; }
 /* Cada quadro fica até o próximo cobrir: nunca sobra tela preta entre um e outro. */
-.ab-quadro { opacity: 0; background: #7a0f1f; animation: ab-quadro 0.125s ease-out forwards; }
-.ab-janela { position: absolute; top: 0; bottom: 0; left: 50%; translate: -50% 0; width: min(100%, 80dvh); overflow: hidden; container-type: size; }
+.ab-quadro { opacity: 0; background: #12070a var(--reticula); animation: ab-quadro 0.125s ease-out forwards; }
+/* Cada herói chega como um cartão emoldurado no centro, não como a tela inteira. */
+.ab-janela { position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: min(68vw, 42dvh, 24rem); aspect-ratio: 2 / 3; overflow: hidden; container-type: size; border: 3px solid #fff; border-radius: 1rem; box-shadow: 0 0 0 6px #d5122f, 0 1.5rem 4rem #000c; }
 .ab-janela img { --w: calc(max(100cqw, 75cqh) * 1.18); position: absolute; max-width: none; width: var(--w); height: calc(var(--w) * 4 / 3);
   left: clamp(calc(100cqw - var(--w)), calc(50cqw - var(--fx) * var(--w)), 0px);
   top: clamp(calc(100cqh - var(--w) * 4 / 3), calc(40cqh - var(--fy) * var(--w) * 4 / 3), 0px); }
@@ -744,3 +745,7 @@ fieldset.ajuste .modos { margin: 0; width: auto; display: inline-flex; }
   .progresso-perfil > section:first-of-type { grid-column: 2; grid-row: 1 / span 2; }
   .progresso-perfil > section:last-of-type { grid-column: 1 / -1; }
 }
+.menu img.menu-marca { width: 100%; max-width: 11rem; height: auto; }
+/* Símbolo da marca sobre o nome, na batida final. */
+.ab-tremor > .ab-simbolo { inset: auto; left: 50%; bottom: calc(50% + clamp(2rem, 10vw, 7rem)); translate: -50% 0; width: min(30vw, 22dvh, 12rem); height: auto; z-index: 1; opacity: 0; animation: ab-simbolo 0.3s 2.17s ease-out forwards; }
+@keyframes ab-simbolo { from { opacity: 0; scale: 2.2; } to { opacity: 1; scale: 1; } }

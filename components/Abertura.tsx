@@ -62,6 +62,8 @@ export function Abertura() {
           <span className="ab-fundo" />
           <span className="ab-onda" />
           <span className="ab-clarao" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="ab-simbolo" src="/marca/simbolo-branco.svg" alt="" />
           {/* Um nome só: entra cheio de arte e vira branco quando o vermelho chega. */}
           <p className="ab-nome" style={prontas.has(LETREIRO) ? { backgroundImage: `url(${IMAGEM_HEROI[LETREIRO]})` } : undefined}>
             <span>Cronoverso</span>

@@ -17,7 +17,8 @@ export function Navegacao() {
   const atual = (href: string) => (href === "/" ? rota === "/" || rota.startsWith("/titulo") : rota.startsWith(href));
   return (
     <nav className="menu" aria-label="Principal">
-      <b className="menu-marca">Cronoverso</b>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="menu-marca" src="/marca/horizontal-tema-escuro.svg" alt="Cronoverso" />
       {DESTINOS.map((d) => (
         <Link key={d.href} href={d.href} aria-current={atual(d.href) ? "page" : undefined}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d.desenho} /></svg>
