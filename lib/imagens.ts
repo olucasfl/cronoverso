@@ -2,4 +2,5 @@ import herois from "@/data/herois.json";
 import tmdb from "@/data/tmdb.json";
 
 export const IMAGEM_HEROI: Record<string, string | undefined> = herois;
-export const TMDB: Record<string, { poster: string; sinopse: string | null } | undefined> = tmdb;
+type Ficha = { poster: string | null; sinopse: string | null; notas?: { fonte: string; nota: string }[] };
+export const TMDB: Record<string, Ficha | undefined> = tmdb;

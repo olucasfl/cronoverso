@@ -29,6 +29,9 @@ export function PaginaTitulo({ titulo, pontes, elenco, nomes }: Props) {
         <p className="sobrelinha">{titulo.fase ? `Fase ${titulo.fase}` : "Universo Marvel"}</p>
         <h1>{titulo.titulo}</h1>
         <p className="meta">{titulo.original} · {resumo(titulo)}</p>
+        {!!TMDB[titulo.id]?.notas?.length && (
+          <p className="meta">{TMDB[titulo.id]!.notas!.map((n) => `${n.fonte}: ${n.nota}`).join(" · ")} (via OMDb)</p>
+        )}
         <button
           type="button"
           className="botao"
