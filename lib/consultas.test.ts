@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { proximoTitulo, test } from "node:test";
-import { acharPersonagem, acharTitulo, lerVistos, verPersonagem, verTitulo } from "./consultas.ts";
+import { test } from "node:test";
+import { acharPersonagem, acharTitulo, lerVistos, verPersonagem, verTitulo, proximoTitulo } from "./consultas.ts";
 
 test("acha por nome em português, inglês ou id", () => {
   assert.equal(acharTitulo("the avengers")?.id, "filme-6");
