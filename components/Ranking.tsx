@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import imagens from "@/data/mcu-imagens.json";
 import { MCU, type Categoria } from "@/data/mcuRanking";
 import type { Heroi } from "@/lib/heroesService";
 import { itensDaBase, TopHeroesRanking, type Item } from "./TopHeroesRanking";
@@ -8,6 +9,21 @@ import { itensDaBase, TopHeroesRanking, type Item } from "./TopHeroesRanking";
 const MODOS = [["mcu", "Cinema & Séries (MCU)"], ["hq", "Quadrinhos (Top 100)"]] as const;
 const FILTROS = [["geral", "Geral"], ["magia-cosmica", "Magia & Cósmico"], ["forca-bruta", "Força & Combate"], ["genios", "Gênios & Tecnologia"]] as const;
 type Filtro = "geral" | Categoria;
+
+const CRITERIO: Record<"mcu" | "hq", Record<Filtro, string>> = {
+  mcu: {
+    geral: "Ordem do Cronoverso pelos feitos em tela.",
+    "magia-cosmica": "Só quem lida com magia ou poder cósmico, na mesma ordem.",
+    "forca-bruta": "Só quem resolve na força, na resistência e na luta, na mesma ordem.",
+    genios: "Ordenado por intelecto, ciência e estratégia, não por poder bruto.",
+  },
+  hq: {
+    geral: "Ordenado pela soma das seis notas.",
+    "magia-cosmica": "Ordenado pela nota de poder; no empate, pela soma.",
+    "forca-bruta": "Ordenado por força, resistência e combate somados.",
+    genios: "Ordenado pela nota de inteligência, não por poder bruto.",
+  },
+};
 
 // Em "Gênios" a ordem é a da cabeça, não a do poder.
 const GENIOS = ["Homem de Ferro", "Shuri", "Aquele que Permanece", "Ultron", "Rocket Raccoon", "Vigia", "Hulk", "Visão", "Doutor Estranho", "Thanos", "Pantera Negra", "Homem-Aranha", "Capitão América"];
@@ -31,6 +47,7 @@ export function Ranking({ todos }: { todos: Heroi[] }) {
           .sort((a, b) => (filtro === "genios" ? ordemGenio(a.nome) - ordemGenio(b.nome) : 0))
           .map((x, i) => ({
           chave: x.nome, nome: x.nome, posicao: i + 1, mcu: x, heroi: x.heroSlug ? porSlug.get(x.heroSlug) : undefined, detalhe: "",
+          imagem: (imagens as Record<string, string>)[x.nome],
         }))
       : itensDaBase(filtro === "geral" ? todos : [...todos].sort((a, b) => PESO[filtro](b) - PESO[filtro](a))).map((x, i) => ({ ...x, posicao: i + 1 }));
 
@@ -53,6 +70,7 @@ export function Ranking({ todos }: { todos: Heroi[] }) {
           <button key={v} type="button" aria-pressed={v === filtro} onClick={() => setFiltro(v)}>{texto}</button>
         ))}
       </div>
+      <p className="criterio" aria-live="polite">{CRITERIO[modo][filtro]}</p>
       <TopHeroesRanking key={modo + filtro} itens={itens} />
     </main>
   );

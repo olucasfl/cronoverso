@@ -2,9 +2,12 @@
 
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 
-// Por enquanto o progresso fica neste navegador. A conta com sincronização vem depois.
+import { supabase } from "./conta";
+
+// O progresso fica neste navegador e, com conta, é copiado para ela.
 const CHAVE = "cronoverso:vistos";
 const EVENTO = "cronoverso:mudou";
+const PENDENTE = "cronoverso:pendente"; // há marca que ainda não subiu para a conta
 
 const ler = () => {
   try {
@@ -32,6 +35,24 @@ const lista = (bruto: string): string[] => {
   }
 };
 
+export const lerVistos = () => lista(ler());
+export const temPendencia = () => localStorage.getItem(PENDENTE) === "1";
+
+/** Substitui o progresso local (vindo da conta, ou zerado ao sair). */
+export function gravarVistos(ids: string[]) {
+  localStorage.setItem(CHAVE, JSON.stringify(ids));
+  localStorage.removeItem(PENDENTE);
+  window.dispatchEvent(new Event(EVENTO));
+}
+
+export async function enviarVistos() {
+  if (!supabase || !(await supabase.auth.getSession()).data.session) return false;
+  const enviado = ler();
+  const { error } = await supabase.auth.updateUser({ data: { vistos: lista(enviado) } });
+  if (!error && ler() === enviado) localStorage.removeItem(PENDENTE);
+  return !error;
+}
+
 export function useVistos() {
   const bruto = useSyncExternalStore(assinar, ler, () => "[]");
   const vistos = useMemo(() => new Set(lista(bruto)), [bruto]);
@@ -39,7 +60,9 @@ export function useVistos() {
     const novo = new Set(lista(ler()));
     if (!novo.delete(id)) novo.add(id);
     localStorage.setItem(CHAVE, JSON.stringify([...novo]));
+    localStorage.setItem(PENDENTE, "1");
     window.dispatchEvent(new Event(EVENTO));
+    window.dispatchEvent(new Event("cronoverso:marcou"));
   }, []);
   return { vistos, alternar };
 }

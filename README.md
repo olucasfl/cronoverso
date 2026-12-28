@@ -43,3 +43,7 @@ Falta: conta e sincronização (o progresso fica no navegador), pôsteres oficia
 ## Créditos
 
 Dados de base: [MCUAPI](https://github.com/AugustoMarcelo/mcuapi). Projeto de fã, sem fins comerciais e sem vínculo com a Marvel ou a Disney.
+
+## Contas
+
+Opcionais. Defina `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` (veja `.env.example`) e desligue *Confirm email* no Supabase. Não há tabela para criar: nome, avatar e "já vi" ficam nos metadados do usuário.

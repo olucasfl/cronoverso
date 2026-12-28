@@ -1,3 +1,4 @@
+import { Sincronia } from "@/components/Sincronia";
 import { IMAGEM_HEROI } from "@/lib/imagens";
 import type { Metadata, Viewport } from "next";
 import "@fontsource/saira-condensed/600.css";
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <div className="conteudo">{children}</div>
         <Poderes />
         <RegistrarSW />
+        <Sincronia />
       </body>
     </html>
   );

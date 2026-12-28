@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import herois from "@/data/herois.json";
@@ -10,6 +9,7 @@ import titulos from "@/data/titulos.json";
 import { aparicaoLiberada } from "@/lib/cronoverso";
 import { COM_HISTORIA, type Heroi } from "@/lib/heroesService";
 import { useVistos } from "@/lib/progresso";
+import { Arte } from "./Arte";
 import { Historia } from "./Historia";
 import { Revelar } from "./Revelar";
 
@@ -23,7 +23,7 @@ const POR_SLUG = new Map(MCU.flatMap((x) => (x.heroSlug ? [[x.heroSlug, x]] : []
 export const emPortugues = (h: Heroi) =>
   POR_SLUG.get(h.slug)?.nome ?? PERSONAGENS.find((p) => p.id === LOCAL.get(h.imagemGrande))?.codinome ?? h.nome;
 
-export type Item = { chave: string; nome: string; posicao: number; detalhe: string; heroi?: Heroi; mcu?: NoMcu; selo?: boolean };
+export type Item = { chave: string; nome: string; posicao: number; detalhe: string; heroi?: Heroi; mcu?: NoMcu; selo?: boolean; imagem?: string };
 
 export const itensDaBase = (lista: Heroi[]): Item[] =>
   lista.map((h) => ({
@@ -60,11 +60,7 @@ export function TopHeroesRanking({ itens, comLados = false }: { itens: Item[]; c
           return (
             <li key={i.chave} className={i.posicao <= 3 ? `podio podio-${i.posicao}` : undefined}>
               <button type="button" className="carta" style={{ "--cor": i.heroi?.lado === "bad" ? "var(--vermelho)" : "#2f6bff" } as React.CSSProperties} onClick={() => setAberto(i)}>
-                {i.heroi ? (
-                  <Image src={i.heroi.imagem} alt="" width={320} height={480} className="retrato-img" loading="lazy" unoptimized />
-                ) : (
-                  <span className="retrato-img sem-imagem" style={{ "--cor": "var(--ouro)" } as React.CSSProperties} aria-hidden="true"><strong>{i.nome}</strong></span>
-                )}
+                <Arte src={i.heroi?.imagem ?? i.imagem} nome={i.nome} />
                 <span className="numero">#{i.posicao}</span>
                 {i.selo && <span className="selo-mcu">No MCU</span>}
                 <b>{i.nome}</b>
@@ -96,7 +92,7 @@ function Ficha({ item, fechar }: { item: Item; fechar: () => void }) {
     <dialog ref={caixa} className="gaveta" onClose={fechar} onClick={(e) => e.target === caixa.current && caixa.current.close()} aria-label={nome}>
       <div>
         <button type="button" className="fechar" onClick={() => caixa.current?.close()}>Fechar ✕</button>
-        {heroi && <Image src={heroi.imagemGrande} alt={nome} width={480} height={640} className="retrato-img" unoptimized />}
+        {(heroi?.imagemGrande ?? item.imagem) && <Arte src={heroi?.imagemGrande ?? item.imagem} nome={nome} alt={nome} grande />}
         <p className="sobrelinha">#{item.posicao}{item.selo || !mcu ? ` nos quadrinhos · ${heroi?.powerScore} pts` : " no MCU"}</p>
         <h2>{nome}</h2>
         {heroi && <p className="meta">{[heroi.nomeReal, heroi.estreia !== "-" && `Estreia: ${heroi.estreia}`].filter(Boolean).join(" · ")}</p>}
