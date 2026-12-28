@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { proximoTitulo, test } from "node:test";
 import { acharPersonagem, acharTitulo, lerVistos, verPersonagem, verTitulo } from "./consultas.ts";
 
 test("acha por nome em português, inglês ou id", () => {
@@ -16,4 +16,13 @@ test("sem ter visto, não entrega spoiler nem participação surpresa", () => {
   const hulk = acharTitulo("filme-2")!;
   assert.ok(!verTitulo(hulk, nada).quemAparece.some((x) => x.nome === "Tony Stark"));
   assert.ok(verTitulo(hulk, { ...nada, vistos: new Set(["filme-2"]) }).quemAparece.some((x) => x.nome === "Tony Stark"));
+});
+
+test("o próximo pula o que já foi visto e avisa quando não chega progresso", () => {
+  const sem = proximoTitulo({ vistos: new Set(), liberar: false });
+  assert.equal(sem.proximo?.id, "serie-21");
+  assert.ok("aviso" in sem.progresso);
+  const com = proximoTitulo({ vistos: new Set(["serie-21"]), liberar: false });
+  assert.equal(com.proximo?.id, "filme-5");
+  assert.deepEqual(com.progresso.titulosVistos, ["Olhos de Wakanda"]);
 });

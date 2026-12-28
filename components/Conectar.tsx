@@ -22,6 +22,7 @@ export function Conectar() {
         <section className="conector">
           <p className="meta">Endereço do conector{vistos.size === 0 ? "" : vistos.size === 1 ? ", já com 1 título que você marcou" : `, já com os ${vistos.size} títulos que você marcou`}:</p>
           <code>{endereco}</code>
+          <p className="meta">Marcou mais um título? Troque o endereço no conector: ele só sabe o que está escrito nele.</p>
           <button type="button" className="botao" onClick={() => navigator.clipboard.writeText(endereco).then(() => setCopiado(endereco))}>
             {copiado === endereco ? "Copiado" : "Copiar"}
           </button>
