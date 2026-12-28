@@ -1,1 +1,2104 @@
-{}
+{
+ "steve-rogers": {
+  "telas": [
+   {
+    "titulo": "filme-5",
+    "subtitulo": "O franzino que virou símbolo",
+    "paragrafos": [
+     "Recusado várias vezes pelo exército, Steve é escolhido pelo doutor Erskine para o projeto do supersoldado. O cientista é morto logo depois, e o primeiro emprego do novo herói é vender bônus de guerra no palco.",
+     "Ele desobedece ordens para resgatar soldados presos pela Hidra, incluindo Bucky, e passa a caçar o Caveira Vermelha. Numa dessas missões, vê o amigo cair de um trem.",
+     "Para salvar Nova York, derruba a nave do inimigo no gelo. Acorda quase 70 anos depois."
+    ]
+   },
+   {
+    "titulo": "filme-6",
+    "subtitulo": "Um soldado fora do tempo",
+    "paragrafos": [
+     "Ainda perdido no presente, Steve aceita o chamado de Fury para recuperar o Tesseract. Bate de frente com Tony Stark antes de os dois aprenderem a trabalhar juntos.",
+     "Na batalha de Nova York, é quem organiza a equipe em campo."
+    ]
+   },
+   {
+    "titulo": "filme-9",
+    "subtitulo": "A Hidra dentro de casa",
+    "paragrafos": [
+     "Trabalhando para a S.H.I.E.L.D., Steve descobre que a Hidra cresceu escondida dentro da agência e passa a ser caçado. Faz um novo amigo, Sam Wilson.",
+     "O assassino que o persegue, o Soldado Invernal, é Bucky. Steve se recusa a lutar contra ele até o fim."
+    ]
+   },
+   {
+    "titulo": "filme-11",
+    "subtitulo": "A equipe contra Ultron",
+    "paragrafos": [
+     "Steve lidera os Vingadores contra Ultron, inteligência criada por Tony e Bruce. A feiticeira Wanda o faz enxergar a vida que deixou nos anos 1940.",
+     "No fim, fica encarregado de treinar uma nova formação da equipe."
+    ]
+   },
+   {
+    "titulo": "filme-13",
+    "subtitulo": "Contra o Tratado de Sokovia",
+    "paragrafos": [
+     "Steve se recusa a assinar o acordo que põe os heróis sob controle dos governos. Quando Bucky é acusado de um atentado, vira foragido para protegê-lo.",
+     "A briga com Tony piora quando se revela que Bucky, controlado pela Hidra, matou os pais dele, e que Steve suspeitava disso. Ele deixa o escudo para trás."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "Sem escudo, ainda capitão",
+    "paragrafos": [
+     "Agora na clandestinidade, Steve reaparece para proteger Visão e leva a defesa da Joia da Mente para Wakanda.",
+     "Tenta segurar Thanos com as próprias mãos, mas vê metade da vida desaparecer, Bucky inclusive."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "A vida que ele escolheu",
+    "paragrafos": [
+     "Cinco anos depois, Steve conduz um grupo de apoio até surgir a chance de voltar no tempo. Na batalha final, mostra que é digno de erguer o Mjolnir.",
+     "Ao devolver as Joias ao passado, decide ficar e viver a própria vida. Reaparece idoso e entrega o escudo a Sam."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Captain America Comics #1 (1941)",
+   "criadores": "Joe Simon e Jack Kirby",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Criado antes de os Estados Unidos entrarem na Segunda Guerra, o personagem já estreou socando Hitler na capa. Steve é um jovem pobre e doente de Nova York, recusado pelo exército, que aceita testar o soro do supersoldado."
+     ]
+    },
+    {
+     "subtitulo": "Congelado e de volta",
+     "paragrafos": [
+      "Depois do fim da revista original, Stan Lee e Jack Kirby o trouxeram de volta em The Avengers #4 (1964): ele teria passado décadas preso no gelo desde o fim da guerra."
+     ]
+    },
+    {
+     "subtitulo": "Sem o uniforme",
+     "paragrafos": [
+      "Ao longo dos anos, Steve abriu mão do nome mais de uma vez por discordar do governo, assumindo identidades como Nômade e O Capitão."
+     ]
+    },
+    {
+     "subtitulo": "Guerra Civil e morte",
+     "paragrafos": [
+      "Na saga Guerra Civil, lidera a resistência ao registro de heróis. Depois de se render, é baleado em Captain America #25 (2007), e Bucky assume o escudo até o retorno de Steve."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Steven_Rogers_(Earth-616)"
+  ]
+ },
+ "natasha": {
+  "telas": [
+   {
+    "titulo": "filme-3",
+    "subtitulo": "A assistente que não era assistente",
+    "paragrafos": [
+     "Ela entra nas Indústrias Stark com o nome de Natalie Rushman. Na verdade é uma agente da S.H.I.E.L.D. enviada para avaliar Tony, e ainda ajuda a resolver o problema com Ivan Vanko."
+    ]
+   },
+   {
+    "titulo": "filme-6",
+    "subtitulo": "Dívidas no vermelho",
+    "paragrafos": [
+     "Natasha recruta Bruce Banner e, numa conversa com Loki, arranca dele parte do plano. Luta para libertar Clint do controle mental.",
+     "Na batalha de Nova York, é ela quem fecha o portal."
+    ]
+   },
+   {
+    "titulo": "filme-9",
+    "subtitulo": "Sem segredos",
+    "paragrafos": [
+     "Ao lado de Steve, Natasha descobre a infiltração da Hidra. Para derrubá-la, publica os arquivos da S.H.I.E.L.D. na internet, expondo também o próprio passado."
+    ]
+   },
+   {
+    "titulo": "filme-11",
+    "subtitulo": "A única que acalma o Hulk",
+    "paragrafos": [
+     "Natasha se aproxima de Bruce Banner e revela a marca deixada pela formação que recebeu quando jovem.",
+     "Ela pensa em um futuro com ele, mas Bruce parte depois da batalha em Sokovia."
+    ]
+   },
+   {
+    "titulo": "filme-13",
+    "subtitulo": "Entre os dois lados",
+    "paragrafos": [
+     "Natasha apoia o Tratado de Sokovia e fica com Tony. No aeroporto, porém, deixa Steve e Bucky escaparem e passa a ser procurada."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "De volta à luta",
+    "paragrafos": [
+     "Foragida ao lado de Steve e Sam, ela socorre Wanda e Visão e luta em Wakanda. Sobrevive ao estalo."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "O preço da Joia da Alma",
+    "paragrafos": [
+     "Durante cinco anos, Natasha mantém o que resta da equipe funcionando. Na viagem no tempo, vai com Clint até Vormir.",
+     "Os dois disputam quem vai se sacrificar, e ela vence: morre para que a Joia da Alma seja entregue."
+    ]
+   },
+   {
+    "titulo": "filme-24",
+    "subtitulo": "Acerto de contas com a Sala Vermelha",
+    "paragrafos": [
+     "Logo depois da briga dos Vingadores, Natasha reencontra Yelena, a irmã de sua antiga família de fachada, e descobre que Dreykov e a Sala Vermelha continuam ativos.",
+     "Com Alexei e Melina, derruba a instalação, liberta as outras Viúvas e encara a filha de Dreykov, a quem pensava ter matado."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Tales of Suspense #52 (1964)",
+   "criadores": "Stan Lee, Don Rico e Don Heck",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Natalia Romanova surge como espiã soviética enviada contra o Homem de Ferro. Sua infância tem versões diferentes nos quadrinhos; a mais conhecida a coloca no programa da Sala Vermelha, treinada desde menina."
+     ]
+    },
+    {
+     "subtitulo": "A troca de lado",
+     "paragrafos": [
+      "Envolvida com o Gavião Arqueiro, ela aos poucos abandona a KGB, deserta e se torna aliada dos Vingadores e da S.H.I.E.L.D."
+     ]
+    },
+    {
+     "subtitulo": "Parcerias e liderança",
+     "paragrafos": [
+      "Nos anos 1970, divide aventuras e a revista com o Demolidor e integra os Campeões, de Los Angeles. Depois chega a liderar os Vingadores."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Natalia_Romanova_(Earth-616)"
+  ]
+ },
+ "clint": {
+  "telas": [
+   {
+    "titulo": "filme-4",
+    "subtitulo": "O arqueiro na chuva",
+    "paragrafos": [
+     "Em uma rápida participação, Clint vigia a base montada em volta do martelo, com Thor na mira."
+    ]
+   },
+   {
+    "titulo": "filme-6",
+    "subtitulo": "Contra a própria equipe",
+    "paragrafos": [
+     "Loki toma a mente de Clint no começo, e ele passa a trabalhar para o inimigo. Depois de libertado por Natasha, luta em Nova York."
+    ]
+   },
+   {
+    "titulo": "filme-11",
+    "subtitulo": "A fazenda escondida",
+    "paragrafos": [
+     "Clint leva a equipe para casa e revela que tem esposa e filhos, mantidos fora dos registros. Em Sokovia, é salvo por Pietro, que morre."
+    ]
+   },
+   {
+    "titulo": "filme-13",
+    "subtitulo": "Saindo da aposentadoria",
+    "paragrafos": [
+     "Clint volta à ativa para ajudar Steve, tira Wanda da base e luta no aeroporto. Acaba preso."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Ronin",
+    "paragrafos": [
+     "A família de Clint desaparece no estalo, e ele passa anos como um vigilante violento. Natasha o traz de volta.",
+     "Em Vormir, tenta se sacrificar, mas é ela quem morre. Depois da batalha, ele reencontra a família."
+    ]
+   },
+   {
+    "titulo": "serie-5",
+    "subtitulo": "Natal em Nova York",
+    "paragrafos": [
+     "Uma fantasia de Ronin reaparece e coloca Clint no caminho de Kate Bishop, fã que sonha ser como ele. Os dois enfrentam a Gangue do Agasalho.",
+     "Yelena vem atrás dele pela morte da irmã, e Clint precisa encarar o que fez como Ronin antes de voltar para casa."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Tales of Suspense #57 (1964)",
+   "criadores": "Stan Lee e Don Heck",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Órfão de um lar violento, Clint foge com o irmão Barney para um circo, onde aprende arco e flecha com o Espadachim e Trick Shot."
+     ]
+    },
+    {
+     "subtitulo": "De vilão a Vingador",
+     "paragrafos": [
+      "Ao tentar imitar o Homem de Ferro, é confundido com um ladrão e acaba agindo ao lado da Viúva Negra. Arrependido, entra para os Vingadores na formação de Capitão América, Feiticeira Escarlate e Mercúrio."
+     ]
+    },
+    {
+     "subtitulo": "Harpia e a Costa Oeste",
+     "paragrafos": [
+      "Casa-se com Harpia e lidera os Vingadores da Costa Oeste."
+     ]
+    },
+    {
+     "subtitulo": "Morte, volta e nova fase",
+     "paragrafos": [
+      "Morre em Vingadores: A Queda e retorna, chegando a usar a identidade de Ronin. A fase de Matt Fraction e David Aja (2012) o mostra no cotidiano, ao lado de Kate Bishop."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Clinton_Barton_(Earth-616)"
+  ]
+ },
+ "strange": {
+  "telas": [
+   {
+    "titulo": "filme-14",
+    "subtitulo": "Do bisturi à magia",
+    "paragrafos": [
+     "Cirurgião brilhante e arrogante, Stephen perde a firmeza das mãos em um acidente de carro. A busca por cura o leva a Kamar-Taj e à Anciã.",
+     "Ele estuda as artes místicas, enfrenta Kaecilius e vence Dormammu prendendo os dois num laço de tempo. Aceita ficar e proteger o Santuário de Nova York."
+    ]
+   },
+   {
+    "titulo": "filme-17",
+    "subtitulo": "Uma visita rápida",
+    "paragrafos": [
+     "Strange intercepta Thor, que procura o pai, ajuda a localizar Odin e despacha os irmãos para a Noruega."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "Um futuro em milhões",
+    "paragrafos": [
+     "Guardião da Joia do Tempo, Strange é levado pela nave de Thanos e resgatado por Tony e Peter. Examina milhões de futuros e vê um único com vitória.",
+     "Para salvar Tony, entrega a Joia. Depois desaparece no estalo."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Um dedo erguido",
+    "paragrafos": [
+     "De volta, Strange abre com os outros magos os portais que trazem os reforços. No momento decisivo, indica a Tony que aquele é o único caminho."
+    ]
+   },
+   {
+    "titulo": "filme-27",
+    "subtitulo": "O feitiço que deu errado",
+    "paragrafos": [
+     "Peter pede que o mundo esqueça que ele é o Homem-Aranha. O feitiço sai do controle e puxa visitantes de outros universos.",
+     "No fim, Strange faz todos esquecerem quem é Peter Parker."
+    ]
+   },
+   {
+    "titulo": "filme-28",
+    "subtitulo": "O multiverso",
+    "paragrafos": [
+     "Strange protege América Chavez, garota capaz de viajar entre universos, e descobre que quem a persegue é Wanda.",
+     "Depois de usar o Darkhold para vencer, ele ganha um terceiro olho e é chamado por Clea para consertar uma incursão."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Strange Tales #110 (1963)",
+   "criadores": "Stan Lee e Steve Ditko",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Um cirurgião vaidoso perde a precisão das mãos num acidente e gasta tudo atrás de cura. No Himalaia, o Ancião o acolhe como discípulo, e o rival Barão Mordo se torna inimigo."
+     ]
+    },
+    {
+     "subtitulo": "Mago Supremo",
+     "paragrafos": [
+      "Strange sucede o Ancião como Mago Supremo, mora no Sanctum de Greenwich Village com o fiel Wong e enfrenta ameaças como Dormammu."
+     ]
+    },
+    {
+     "subtitulo": "Defensores e Illuminati",
+     "paragrafos": [
+      "É figura central dos Defensores e, mais tarde, integra os Illuminati, grupo secreto que decide rumos do mundo."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Stephen_Strange_(Earth-616)"
+  ]
+ },
+ "tchalla": {
+  "telas": [
+   {
+    "titulo": "filme-13",
+    "subtitulo": "A vingança deixada de lado",
+    "paragrafos": [
+     "O rei T'Chaka morre em um atentado, e T'Challa veste o traje do Pantera Negra para caçar Bucky.",
+     "Ao descobrir que o culpado era Zemo, desiste de matar e o entrega à justiça. Oferece abrigo a Bucky em Wakanda."
+    ]
+   },
+   {
+    "titulo": "filme-18",
+    "subtitulo": "O trono em disputa",
+    "paragrafos": [
+     "T'Challa assume como rei e descobre que o pai matou o próprio irmão e abandonou o sobrinho. Esse sobrinho, Killmonger, o derrota no desafio e toma o trono.",
+     "Salvo pela tribo Jabari, T'Challa retorna, vence o primo e decide abrir Wakanda ao mundo."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "Wakanda na linha de frente",
+    "paragrafos": [
+     "O rei recebe Visão e comanda seu exército contra as forças de Thanos. Desaparece no estalo."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "O retorno",
+    "paragrafos": [
+     "Trazido de volta, lidera Wakanda na batalha final e depois retorna ao país."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Fantastic Four #52 (1966)",
+   "criadores": "Stan Lee e Jack Kirby",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Primeiro super-herói negro de destaque nos quadrinhos americanos, T'Challa é rei de Wakanda, nação avançada que guarda o vibranium. Ainda menino, viu o pai ser morto por Ulysses Klaw."
+     ]
+    },
+    {
+     "subtitulo": "Vingador",
+     "paragrafos": [
+      "Depois de testar o Quarteto Fantástico, torna-se aliado e entra para os Vingadores."
+     ]
+    },
+    {
+     "subtitulo": "Tempestade",
+     "paragrafos": [
+      "Ele se casa com Ororo Munroe, a Tempestade dos X-Men, que conheceu na juventude. O casamento é desfeito anos depois."
+     ]
+    },
+    {
+     "subtitulo": "Fases marcantes",
+     "paragrafos": [
+      "Christopher Priest reinventou o personagem em 1998, e Ta-Nehisi Coates escreveu uma fase de destaque a partir de 2016."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/T'Challa_(Earth-616)"
+  ]
+ },
+ "bucky": {
+  "telas": [
+   {
+    "titulo": "filme-5",
+    "subtitulo": "O melhor amigo",
+    "paragrafos": [
+     "Amigo de infância de Steve, Bucky vai para a guerra, é capturado pela Hidra e resgatado por ele. Passa a integrar o esquadrão do Capitão.",
+     "Em uma missão num trem nos Alpes, cai no abismo e é dado como morto."
+    ]
+   },
+   {
+    "titulo": "filme-9",
+    "subtitulo": "O Soldado Invernal",
+    "paragrafos": [
+     "Bucky reaparece como assassino da Hidra, com braço de metal e memória apagada. Ao lutar com Steve, algo dele desperta: tira o amigo do rio e desaparece."
+    ]
+   },
+   {
+    "titulo": "filme-13",
+    "subtitulo": "Acusado e caçado",
+    "paragrafos": [
+     "Incriminado por um atentado, Bucky é protegido por Steve. Zemo aciona o controle mental, e vem à tona que ele matou os pais de Tony.",
+     "Perde o braço metálico na luta e escolhe ser congelado em Wakanda até se livrar do comando."
+    ]
+   },
+   {
+    "titulo": "filme-18",
+    "subtitulo": "Acordando em Wakanda",
+    "paragrafos": [
+     "Na cena final dos créditos, Bucky desperta sob os cuidados de Shuri."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "O Lobo Branco volta à guerra",
+    "paragrafos": [
+     "Com um braço novo, Bucky luta na defesa de Wakanda. Desaparece no estalo."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Despedida",
+    "paragrafos": [
+     "Bucky volta para a batalha final e, depois, parece saber o que Steve vai fazer quando se despede dele."
+    ]
+   },
+   {
+    "titulo": "serie-2",
+    "subtitulo": "A lista de reparações",
+    "paragrafos": [
+     "Perdoado pelo governo, Bucky faz terapia e tenta reparar o que fez como Soldado Invernal. Junta-se a Sam contra os Apátridas e chega a tirar Zemo da prisão.",
+     "No fim, conta a um vizinho a verdade sobre a morte do filho dele."
+    ]
+   },
+   {
+    "titulo": "filme-35",
+    "subtitulo": "Congressista e Novo Vingador",
+    "paragrafos": [
+     "Agora no Congresso, Bucky investiga Valentina. Intercepta o grupo de Yelena em busca de testemunhas e acaba lutando ao lado dele.",
+     "Termina apresentado, com os demais, como os Novos Vingadores."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Captain America Comics #1 (1941)",
+   "criadores": "Joe Simon e Jack Kirby",
+   "blocos": [
+    {
+     "subtitulo": "Parceiro na guerra",
+     "paragrafos": [
+      "Bucky nasce como o ajudante adolescente do Capitão América, mascote de um quartel que passa a lutar ao lado dele."
+     ]
+    },
+    {
+     "subtitulo": "A morte que durou décadas",
+     "paragrafos": [
+      "A volta do Capitão em 1964 estabeleceu que Bucky morreu em uma explosão no fim da guerra. Por muito tempo essa morte foi tratada como definitiva."
+     ]
+    },
+    {
+     "subtitulo": "Soldado Invernal",
+     "paragrafos": [
+      "Em 2005, Ed Brubaker e Steve Epting revelaram que ele sobreviveu, foi recolhido pelos soviéticos e transformado em assassino, com um braço biônico."
+     ]
+    },
+    {
+     "subtitulo": "Capitão América",
+     "paragrafos": [
+      "Depois da morte de Steve, assume o escudo. Mais tarde volta a agir como Soldado Invernal."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/James_Buchanan_Barnes_(Earth-616)"
+  ]
+ },
+ "sam": {
+  "telas": [
+   {
+    "titulo": "filme-9",
+    "subtitulo": "À sua esquerda",
+    "paragrafos": [
+     "Veterano da equipe de resgate aéreo, Sam ajuda outros ex-combatentes quando conhece Steve numa corrida. Abriga o Capitão e Natasha e volta a voar com as asas do Falcão."
+    ]
+   },
+   {
+    "titulo": "filme-11",
+    "subtitulo": "O amigo na retaguarda",
+    "paragrafos": [
+     "Sam aparece na festa dos Vingadores, segue a pista de Bucky para Steve e, no fim, integra a nova formação."
+    ]
+   },
+   {
+    "titulo": "filme-12",
+    "subtitulo": "O invasor minúsculo",
+    "paragrafos": [
+     "Sam guarda a instalação dos Vingadores quando Scott Lang a invade. Perde a briga e depois vai atrás dele."
+    ]
+   },
+   {
+    "titulo": "filme-13",
+    "subtitulo": "Do lado de Steve",
+    "paragrafos": [
+     "Sam recusa o Tratado, luta no aeroporto e é levado para a prisão da Balsa, de onde Steve o tira."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "Foragido",
+    "paragrafos": [
+     "Sam socorre Wanda e Visão e luta em Wakanda. Desaparece no estalo."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "O escudo passa adiante",
+    "paragrafos": [
+     "Sua voz no rádio anuncia a chegada dos reforços. No fim, recebe o escudo das mãos de um Steve idoso."
+    ]
+   },
+   {
+    "titulo": "serie-2",
+    "subtitulo": "Assumindo o escudo",
+    "paragrafos": [
+     "Sam entrega o escudo a um museu, e o governo o repassa a John Walker. Entre a crise dos Apátridas, o barco da família e a história de Isaiah Bradley, ele repensa o que o símbolo significa.",
+     "Com um novo traje feito em Wakanda, assume de vez como Capitão América."
+    ]
+   },
+   {
+    "titulo": "filme-34",
+    "subtitulo": "Capitão América diante do presidente",
+    "paragrafos": [
+     "Sam trabalha com Joaquín Torres, o novo Falcão, quando um atentado na Casa Branca faz Isaiah Bradley ser preso.",
+     "A investigação leva a Samuel Sterns e a Thaddeus Ross, o presidente, que se transforma no Hulk Vermelho. Sam o enfrenta e o convence a parar."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Captain America #117 (1969)",
+   "criadores": "Stan Lee e Gene Colan",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Assistente social no Harlem, apaixonado por aves, Sam treina o falcão Redwing e conhece Steve em uma ilha dominada pelo Caveira Vermelha. É um dos primeiros super-heróis negros americanos dos grandes quadrinhos."
+     ]
+    },
+    {
+     "subtitulo": "Parceria",
+     "paragrafos": [
+      "Ele se torna parceiro do Capitão, a ponto de dividir o título da revista, e ganha asas para voar. Também passa pelos Vingadores."
+     ]
+    },
+    {
+     "subtitulo": "Capitão América",
+     "paragrafos": [
+      "Quando Steve perde os efeitos do soro, Sam assume o escudo, na fase All-New Captain America (2014)."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Samuel_Wilson_(Earth-616)"
+  ]
+ },
+ "yelena": {
+  "telas": [
+   {
+    "titulo": "filme-24",
+    "subtitulo": "Livre do controle",
+    "paragrafos": [
+     "Uma substância vermelha quebra o controle químico sobre Yelena, que procura Natasha, a irmã da família de fachada da infância. Juntas, derrubam a Sala Vermelha.",
+     "Nos créditos, Valentina a encontra no túmulo de Natasha e aponta Clint como responsável."
+    ]
+   },
+   {
+    "titulo": "serie-5",
+    "subtitulo": "A caça ao arqueiro",
+    "paragrafos": [
+     "Contratada para matar Clint, Yelena cruza o caminho de Kate Bishop, com quem cria uma estranha amizade. No confronto final, Clint fala de Natasha, e ela desiste de matá-lo."
+    ]
+   },
+   {
+    "titulo": "filme-35",
+    "subtitulo": "Um vazio para preencher",
+    "paragrafos": [
+     "Cansada do trabalho sujo para Valentina, Yelena cai numa armadilha montada para eliminar testemunhas e se une aos outros alvos. Conhece Bob, um rapaz com um poder enorme e frágil.",
+     "Quando o Vazio toma a cidade, ela entra na escuridão para resgatá-lo. Sai dali como parte dos Novos Vingadores."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Inhumans #5 (1999)",
+   "criadores": "Devin Grayson e J.G. Jones",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Aluna destaque da Sala Vermelha, Yelena é formada para ser a nova Viúva Negra, com notas que rivalizavam com as de Natasha."
+     ]
+    },
+    {
+     "subtitulo": "Rivalidade",
+     "paragrafos": [
+      "Ela se apresenta como a Viúva Negra legítima e entra em choque com Natasha, a quem considera traidora."
+     ]
+    },
+    {
+     "subtitulo": "White Widow",
+     "paragrafos": [
+      "Depois de passar pela A.I.M. e por outras reviravoltas, volta como a Viúva Branca, em relação mais próxima com Natasha."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Yelena_Belova_(Earth-616)"
+  ]
+ },
+ "scott": {
+  "telas": [
+   {
+    "titulo": "filme-12",
+    "subtitulo": "Um ladrão de segunda chance",
+    "paragrafos": [
+     "Recém-saído da prisão e querendo rever a filha, Cassie, Scott aceita um roubo e leva um traje que encolhe. Era um teste de Hank Pym.",
+     "Treinado por Hope, ele derrota Darren Cross e quase se perde no Reino Quântico para salvar a menina."
+    ]
+   },
+   {
+    "titulo": "filme-13",
+    "subtitulo": "O gigante no aeroporto",
+    "paragrafos": [
+     "Chamado para o time de Steve, Scott surpreende ao crescer até ficar enorme. Termina preso."
+    ]
+   },
+   {
+    "titulo": "filme-20",
+    "subtitulo": "Prisão domiciliar",
+    "paragrafos": [
+     "Faltando poucos dias para o fim da pena em casa, Scott é puxado de volta por Hope e Hank por causa de uma ligação com Janet.",
+     "A família é resgatada, mas na cena dos créditos ele fica preso no Reino Quântico."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Cinco horas, cinco anos",
+    "paragrafos": [
+     "Scott sai do Reino Quântico cinco anos depois, para ele poucas horas, e reencontra Cassie adolescente. É dele a ideia que permite voltar no tempo. Participa da missão e da batalha final."
+    ]
+   },
+   {
+    "titulo": "filme-31",
+    "subtitulo": "Preso lá embaixo",
+    "paragrafos": [
+     "Scott, agora autor de um livro de memórias, é sugado com a família para o Reino Quântico. Forçado por Kang a roubar uma fonte de energia, ajuda a derrotá-lo e volta para casa com uma dúvida no ar."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Avengers #181 (1979); como Homem-Formiga, Marvel Premiere #47 (1979)",
+   "criadores": "David Michelinie e John Byrne",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Técnico em eletrônica que virou ladrão para sustentar a família, Scott rouba o traje de Hank Pym para salvar a filha, Cassie, que tem um problema grave no coração."
+     ]
+    },
+    {
+     "subtitulo": "Novo Homem-Formiga",
+     "paragrafos": [
+      "Pym deixa que ele fique com o traje. Scott atua ao lado dos Vingadores e do Quarteto Fantástico."
+     ]
+    },
+    {
+     "subtitulo": "Morte e retorno",
+     "paragrafos": [
+      "Morre em Vingadores: A Queda e retorna anos depois. Cassie segue como heroína, com o nome de Estatura."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Scott_Lang_(Earth-616)"
+  ]
+ },
+ "quill": {
+  "telas": [
+   {
+    "titulo": "filme-10",
+    "subtitulo": "O Senhor das Estrelas",
+    "paragrafos": [
+     "Levado da Terra ainda menino, no dia em que a mãe morre, Peter cresce entre os Saqueadores de Yondu. O roubo de um orbe o coloca na mira de Ronan.",
+     "Na prisão, junta-se a Gamora, Drax, Rocket e Groot, e o grupo segura a Joia do Poder para vencer."
+    ]
+   },
+   {
+    "titulo": "filme-15",
+    "subtitulo": "O pai",
+    "paragrafos": [
+     "Ego, um planeta vivo, se apresenta como o pai de Peter e oferece a eternidade. Peter descobre que ele causou a doença da mãe e o enfrenta.",
+     "Yondu morre para salvá-lo, e Peter entende quem o criou de verdade."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "A dor que atrapalha o plano",
+    "paragrafos": [
+     "Peter vê Gamora ser levada. Ao saber que Thanos a matou, ataca o vilão no momento em que a manopla quase saía. Depois desaparece no estalo."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Outra Gamora",
+    "paragrafos": [
+     "De volta, Peter luta na batalha final e reencontra uma Gamora vinda do passado, que não o conhece."
+    ]
+   },
+   {
+    "titulo": "filme-29",
+    "subtitulo": "Rumos separados",
+    "paragrafos": [
+     "Os Guardiões ainda viajam com Thor no começo, até atenderem a outro chamado e seguirem sem ele."
+    ]
+   },
+   {
+    "titulo": "filme-32",
+    "subtitulo": "Voltar para casa",
+    "paragrafos": [
+     "Bebendo para esquecer, Peter precisa liderar o resgate que pode salvar Rocket do Alto Evolucionário. Aceita que a Gamora de agora é outra pessoa.",
+     "Depois de quase morrer no espaço, deixa a equipe e volta à Terra para ver o avô."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Marvel Preview #4 (1976); versão atual em Thanos #8 (2004)",
+   "criadores": "Steve Englehart e Steve Gan; reformulado por Keith Giffen e Ron Lim",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Na versão atual, Peter é filho da terráquea Meredith e de J'son, imperador de Spartax. A mãe é morta por alienígenas quando ele é menino, e ele cresce para buscar o espaço."
+     ]
+    },
+    {
+     "subtitulo": "Aniquilação",
+     "paragrafos": [
+      "A saga Aniquilação e suas continuações o recolocam como estrategista de guerra cósmica."
+     ]
+    },
+    {
+     "subtitulo": "Guardiões da Galáxia",
+     "paragrafos": [
+      "Em 2008, Dan Abnett e Andy Lanning o juntam a Rocket, Groot, Drax, Gamora e outros na formação que inspirou os filmes."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Peter_Quill_(Earth-616)"
+  ]
+ },
+ "fury": {
+  "telas": [
+   {
+    "titulo": "filme-1",
+    "subtitulo": "A Iniciativa",
+    "paragrafos": [
+     "Na cena final, Fury aparece na casa de Tony e fala em uma certa Iniciativa Vingadores."
+    ]
+   },
+   {
+    "titulo": "filme-3",
+    "subtitulo": "De olho em Stark",
+    "paragrafos": [
+     "Fury controla os sintomas do envenenamento de Tony, entrega material deixado por Howard Stark e deixa claro que a S.H.I.E.L.D. está observando."
+    ]
+   },
+   {
+    "titulo": "filme-4",
+    "subtitulo": "O cubo",
+    "paragrafos": [
+     "Depois dos créditos, Fury mostra ao doutor Selvig um cubo misterioso e pede ajuda para estudá-lo."
+    ]
+   },
+   {
+    "titulo": "filme-5",
+    "subtitulo": "Boas-vindas ao futuro",
+    "paragrafos": [
+     "Fury recebe Steve Rogers quando ele desperta no século XXI."
+    ]
+   },
+   {
+    "titulo": "filme-6",
+    "subtitulo": "Reunindo a equipe",
+    "paragrafos": [
+     "Com o Tesseract roubado por Loki, Fury junta os Vingadores. Usa a perda de Coulson para uni-los e desobedece o conselho, que quer atacar Nova York com um míssil nuclear."
+    ]
+   },
+   {
+    "titulo": "filme-9",
+    "subtitulo": "Morrer para escapar",
+    "paragrafos": [
+     "Fury percebe algo errado na própria agência, sofre um atentado e finge a morte. Volta para ajudar Steve a derrubar a Hidra."
+    ]
+   },
+   {
+    "titulo": "filme-11",
+    "subtitulo": "Fora dos registros",
+    "paragrafos": [
+     "Fury surge na fazenda de Clint para levantar o ânimo da equipe e aparece em Sokovia com um porta-aviões aéreo para evacuar a população."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "O último chamado",
+    "paragrafos": [
+     "Na cena final, ao ver pessoas desaparecerem, Fury envia um sinal por um pager antes de sumir também."
+    ]
+   },
+   {
+    "titulo": "filme-21",
+    "subtitulo": "Antes do tapa-olho",
+    "paragrafos": [
+     "Nos anos 1990, ainda um agente sem tapa-olho, Fury conhece Carol Danvers e descobre que há alienígenas entre nós. Um arranhão da gata Goose lhe custa o olho.",
+     "O codinome de Carol inspira o nome do projeto que ele começa a desenhar."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Uma despedida",
+    "paragrafos": [
+     "Depois da batalha, Fury está entre os que se despedem de Tony."
+    ]
+   },
+   {
+    "titulo": "filme-23",
+    "subtitulo": "Não era bem ele",
+    "paragrafos": [
+     "Fury convoca Peter Parker durante as férias na Europa. A cena final revela que quem estava ali era o skrull Talos, enquanto o verdadeiro Fury está no espaço."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Sgt. Fury and His Howling Commandos #1 (1963)",
+   "criadores": "Stan Lee e Jack Kirby",
+   "blocos": [
+    {
+     "subtitulo": "Sargento na guerra",
+     "paragrafos": [
+      "Fury estreia como sargento durão que comanda os Comandos Selvagens na Segunda Guerra."
+     ]
+    },
+    {
+     "subtitulo": "Diretor da S.H.I.E.L.D.",
+     "paragrafos": [
+      "A partir de 1965, vira superespião e passa a chefiar a S.H.I.E.L.D., em histórias marcadas pela arte de Jim Steranko."
+     ]
+    },
+    {
+     "subtitulo": "Guerras secretas",
+     "paragrafos": [
+      "Ações clandestinas como a saga Secret War o fazem perder o cargo e agir nas sombras."
+     ]
+    },
+    {
+     "subtitulo": "O visual do cinema",
+     "paragrafos": [
+      "O Fury com a aparência de Samuel L. Jackson vem do universo Ultimate, do início dos anos 2000. Depois, os quadrinhos principais apresentaram um filho dele, Nick Fury Jr., com esse visual."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Nicholas_Fury_(Earth-616)"
+  ]
+ },
+ "caveira": {
+  "telas": [
+   {
+    "titulo": "filme-5",
+    "subtitulo": "A Hidra e o Tesseract",
+    "paragrafos": [
+     "Primeiro a receber uma versão do soro de Erskine, Schmidt ficou com o rosto vermelho como uma caveira. À frente da Hidra, usa o Tesseract para fabricar armas e planeja atacar o mundo.",
+     "No combate com Steve, segura o cubo e é levado por um portal."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "O guardião de Vormir",
+    "paragrafos": [
+     "Schmidt reaparece como uma figura espectral que guarda a Joia da Alma e explica a Thanos o preço dela: uma alma por outra."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "De novo à beira do abismo",
+    "paragrafos": [
+     "Na viagem ao passado, é ele quem recebe Natasha e Clint em Vormir e anuncia o sacrifício exigido."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Captain America Comics #7 (1941)",
+   "criadores": "Joe Simon e Jack Kirby",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Johann Shmidt é um órfão alemão cheio de rancor que Hitler escolhe para treinar como símbolo do terror nazista. Usa uma máscara de caveira vermelha."
+     ]
+    },
+    {
+     "subtitulo": "Sobrevivência",
+     "paragrafos": [
+      "Preservado em animação suspensa, ele volta no presente e segue como o maior inimigo do Capitão América."
+     ]
+    },
+    {
+     "subtitulo": "Cubo Cósmico",
+     "paragrafos": [
+      "Sua busca pelo Cubo Cósmico, capaz de alterar a realidade, move várias histórias."
+     ]
+    },
+    {
+     "subtitulo": "Corpo clonado",
+     "paragrafos": [
+      "Depois de morrer, retorna em um corpo clonado de Steve Rogers e, mais tarde, passa a ter literalmente o rosto de caveira."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Johann_Shmidt_(Earth-616)"
+  ]
+ },
+ "killmonger": {
+  "telas": [
+   {
+    "titulo": "filme-18",
+    "subtitulo": "O sobrinho abandonado",
+    "paragrafos": [
+     "Criado em Oakland, Erik ainda é menino quando encontra o pai, N'Jobu, príncipe de Wakanda, morto pelo próprio irmão. Cresce, vira um soldado de operações especiais e prepara a volta.",
+     "Ele ajuda a roubar vibranium, mata Klaue e desafia T'Challa. Toma o trono e tenta armar povos oprimidos pelo mundo.",
+     "Derrotado, recusa o socorro e morre vendo o pôr do sol de Wakanda."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Jungle Action #6 (1973)",
+   "criadores": "Don McGregor e Rich Buckler",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "N'Jadaka é arrancado de Wakanda ainda criança, depois da ligação forçada de sua família com Ulysses Klaw, e cresce no exterior com o nome de Erik Killmonger, culpando o trono pelo que perdeu."
+     ]
+    },
+    {
+     "subtitulo": "A volta",
+     "paragrafos": [
+      "Retorna decidido a derrubar T'Challa. O confronto é o centro da saga Panther's Rage, de Don McGregor."
+     ]
+    },
+    {
+     "subtitulo": "Ressurreições",
+     "paragrafos": [
+      "Morto, volta mais de uma vez e chega a assumir o trono e o manto em determinada fase."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Erik_Killmonger_(Earth-616)"
+  ]
+ },
+ "wong": {
+  "telas": [
+   {
+    "titulo": "filme-14",
+    "subtitulo": "O bibliotecário",
+    "paragrafos": [
+     "Wong cuida da biblioteca de Kamar-Taj e vigia os livros que Strange insiste em pegar. Quando os santuários são atacados, passa a lutar ao lado dele."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "Defensor do Santuário",
+    "paragrafos": [
+     "Wong enfrenta os enviados de Thanos em Nova York e fica para proteger o Santuário quando Strange é levado."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Os portais",
+    "paragrafos": [
+     "Está entre os magos que abrem portais para os reforços na batalha final."
+    ]
+   },
+   {
+    "titulo": "filme-25",
+    "subtitulo": "Luta clandestina",
+    "paragrafos": [
+     "Wong enfrenta o Abominável numa arena em Macau. Na cena extra, leva Shang-Chi e Katy para conversar sobre os anéis."
+    ]
+   },
+   {
+    "titulo": "filme-27",
+    "subtitulo": "Mago Supremo",
+    "paragrafos": [
+     "Agora Mago Supremo, Wong alerta Strange sobre o risco de um feitiço de esquecimento e vai embora para Kamar-Taj."
+    ]
+   },
+   {
+    "titulo": "filme-28",
+    "subtitulo": "Kamar-Taj sob ataque",
+    "paragrafos": [
+     "Wong comanda a defesa contra Wanda, é feito prisioneiro e levado até o monte Wundagore, onde continua ajudando."
+    ]
+   },
+   {
+    "titulo": "serie-9",
+    "subtitulo": "Testemunha e fã de reality",
+    "paragrafos": [
+     "Wong se envolve no processo do Abominável por tê-lo tirado da prisão e faz amizade com a expansiva Madisynn."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Strange Tales #110 (1963)",
+   "criadores": "Stan Lee e Steve Ditko",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Wong vem de uma família que serve há gerações ao Ancião. Treinado desde criança em um mosteiro, inclusive em artes marciais, é destinado a auxiliar o Mago Supremo."
+     ]
+    },
+    {
+     "subtitulo": "Ao lado de Strange",
+     "paragrafos": [
+      "Ele chega à vida de Stephen Strange como criado e guardião do Sanctum."
+     ]
+    },
+    {
+     "subtitulo": "Mais que um assistente",
+     "paragrafos": [
+      "Com o tempo, as histórias o tratam como amigo e parceiro, com vida própria e até períodos longe de Strange."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Wong_(Earth-616)"
+  ]
+ },
+ "pepper": {
+  "telas": [
+   {
+    "titulo": "filme-1",
+    "subtitulo": "Prova de que há um coração",
+    "paragrafos": [
+     "Assistente de Tony, Pepper ajuda a trocar o reator no peito dele e copia os arquivos que revelam a traição de Obadiah Stane. No confronto final, é ela quem sobrecarrega o grande reator."
+    ]
+   },
+   {
+    "titulo": "filme-3",
+    "subtitulo": "Presidente da empresa",
+    "paragrafos": [
+     "Tony entrega a ela o comando das Indústrias Stark. Entre crises e brigas, os dois acabam se beijando."
+    ]
+   },
+   {
+    "titulo": "filme-6",
+    "subtitulo": "Parceira de Tony",
+    "paragrafos": [
+     "Pepper está com Tony na Torre Stark quando Coulson chega com a missão."
+    ]
+   },
+   {
+    "titulo": "filme-7",
+    "subtitulo": "Extremis",
+    "paragrafos": [
+     "A casa é destruída, e Pepper é capturada por Aldrich Killian e submetida ao Extremis. Com os poderes, derrota o vilão."
+    ]
+   },
+   {
+    "titulo": "filme-16",
+    "subtitulo": "O anel",
+    "paragrafos": [
+     "Numa rápida aparição, o anúncio que Tony prepararia à imprensa vira pedido de noivado."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "A despedida no parque",
+    "paragrafos": [
+     "Pepper e Tony conversam sobre ter um filho quando a chegada de Strange e Bruce interrompe. Tony parte para o espaço."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "A Resgate",
+    "paragrafos": [
+     "Mãe de Morgan, Pepper apoia a decisão de Tony e luta com sua própria armadura. Fica ao lado dele no fim e diz que ele pode descansar."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Tales of Suspense #45 (1963)",
+   "criadores": "Stan Lee, Robert Bernstein e Don Heck",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Virginia Potts, apelidada de Pepper, é uma funcionária das Indústrias Stark que encontra um erro nas contas e vira secretária de Tony."
+     ]
+    },
+    {
+     "subtitulo": "Happy Hogan",
+     "paragrafos": [
+      "Ela se divide entre o chefe e o motorista Happy Hogan, com quem se casa nas histórias clássicas."
+     ]
+    },
+    {
+     "subtitulo": "Resgate",
+     "paragrafos": [
+      "Em 2009, na fase de Matt Fraction, ganha uma armadura própria e a identidade de Resgate."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Virginia_Potts_(Earth-616)"
+  ]
+ },
+ "coulson": {
+  "telas": [
+   {
+    "titulo": "filme-1",
+    "subtitulo": "O homem da divisão de nome comprido",
+    "paragrafos": [
+     "Coulson insiste em marcar uma reunião com Tony sobre o que houve no Afeganistão e acaba ajudando Pepper contra Stane."
+    ]
+   },
+   {
+    "titulo": "curta-consultor",
+    "subtitulo": "Uma sabotagem útil",
+    "paragrafos": [
+     "Coulson e Sitwell armam para que o Conselho não coloque o Abominável na equipe: a ideia é mandar Tony Stark irritar o General Ross."
+    ]
+   },
+   {
+    "titulo": "filme-3",
+    "subtitulo": "Babá de gênio",
+    "paragrafos": [
+     "Coulson vigia Tony em casa e depois é remanejado para uma missão no Novo México."
+    ]
+   },
+   {
+    "titulo": "curta-martelo",
+    "subtitulo": "Parada no posto",
+    "paragrafos": [
+     "A caminho do Novo México, Coulson para em uma loja de posto e dá conta de dois assaltantes enquanto escolhe suas rosquinhas."
+    ]
+   },
+   {
+    "titulo": "filme-4",
+    "subtitulo": "O cerco ao martelo",
+    "paragrafos": [
+     "Coulson comanda a base montada em volta do Mjolnir e apreende as pesquisas de Jane, até entender quem Thor é."
+    ]
+   },
+   {
+    "titulo": "filme-6",
+    "subtitulo": "Acreditar nos heróis",
+    "paragrafos": [
+     "Fã do Capitão América, Coulson ajuda a reunir a equipe. Enfrenta Loki e é morto, e sua perda une os Vingadores."
+    ]
+   },
+   {
+    "titulo": "filme-21",
+    "subtitulo": "O novato",
+    "paragrafos": [
+     "Nos anos 1990, um jovem Coulson trabalha com Fury e prefere confiar nele a entregá-lo."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Battle Scars #1 (2011)",
+   "criadores": "Christopher Yost, Cullen Bunn, Matt Fraction e Scot Eaton",
+   "blocos": [
+    {
+     "subtitulo": "Do cinema para o papel",
+     "paragrafos": [
+      "Coulson foi criado para os filmes e só depois ganhou uma versão nos quadrinhos principais."
+     ]
+    },
+    {
+     "subtitulo": "Cheese",
+     "paragrafos": [
+      "Ele aparece como um militar de apelido Cheese, amigo de Marcus Johnson, o filho desconhecido de Fury. Só no fim se revela que o nome dele é Phil Coulson."
+     ]
+    },
+    {
+     "subtitulo": "Agente da S.H.I.E.L.D.",
+     "paragrafos": [
+      "Os dois entram para a S.H.I.E.L.D., e Coulson passa a atuar em várias séries, chegando a ter papéis sombrios em fases posteriores."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Phillip_Coulson_(Earth-616)"
+  ]
+ },
+ "peggy": {
+  "telas": [
+   {
+    "titulo": "filme-5",
+    "subtitulo": "A agente que viu primeiro",
+    "paragrafos": [
+     "Oficial britânica no projeto do supersoldado, Peggy enxerga o valor de Steve antes do soro. Os dois se apaixonam e marcam uma dança que não acontece."
+    ]
+   },
+   {
+    "titulo": "curta-agente-carter",
+    "subtitulo": "Missão sozinha",
+    "paragrafos": [
+     "Depois da guerra, Peggy é deixada de lado na agência. Atende um chamado por conta própria, cumpre a missão e é convidada a ajudar a comandar a nova S.H.I.E.L.D."
+    ]
+   },
+   {
+    "titulo": "filme-9",
+    "subtitulo": "A visita",
+    "paragrafos": [
+     "Já idosa e com a memória falhando, Peggy recebe Steve e o incentiva a viver o presente."
+    ]
+   },
+   {
+    "titulo": "filme-11",
+    "subtitulo": "A dança na visão",
+    "paragrafos": [
+     "Peggy surge na visão que Wanda provoca em Steve, convidando-o para uma vida depois da guerra."
+    ]
+   },
+   {
+    "titulo": "filme-12",
+    "subtitulo": "Na fundação",
+    "paragrafos": [
+     "Em 1989, Peggy está na reunião em que Hank Pym rompe com a S.H.I.E.L.D."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "A dança, enfim",
+    "paragrafos": [
+     "Em 1970, Steve a observa pela janela de um escritório. No final, os dois dançam na casa onde ele escolheu viver."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Tales of Suspense #75 (1966)",
+   "criadores": "Stan Lee e Jack Kirby",
+   "blocos": [
+    {
+     "subtitulo": "Uma lembrança da guerra",
+     "paragrafos": [
+      "Peggy surge nas memórias de Steve como o amor que ele conheceu na Resistência Francesa."
+     ]
+    },
+    {
+     "subtitulo": "A família Carter",
+     "paragrafos": [
+      "Ligada a Sharon Carter, agente da S.H.I.E.L.D., ela foi primeiro apresentada como irmã mais velha e depois ajustada para tia ou tia-avó, por causa da passagem do tempo."
+     ]
+    },
+    {
+     "subtitulo": "Vida depois da guerra",
+     "paragrafos": [
+      "Peggy reaparece já mais velha, trabalha com os Vingadores e envelhece longe da linha de frente."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Margaret_Carter_(Earth-616)"
+  ]
+ },
+ "hank": {
+  "telas": [
+   {
+    "titulo": "filme-12",
+    "subtitulo": "O criador do traje",
+    "paragrafos": [
+     "Em 1989, Hank deixa a S.H.I.E.L.D. para impedir que sua fórmula seja copiada. Décadas depois, escolhe Scott Lang para roubar o projeto de Darren Cross e conta a Hope como perdeu Janet."
+    ]
+   },
+   {
+    "titulo": "filme-20",
+    "subtitulo": "Resgatando Janet",
+    "paragrafos": [
+     "Foragido com Hope, Hank constrói um túnel até o Reino Quântico, entra nele e traz Janet de volta depois de 30 anos."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Passado e presente",
+    "paragrafos": [
+     "Em 1970, um jovem Hank tem partículas levadas por Steve sem perceber. No presente, está entre os que se despedem de Tony."
+    ]
+   },
+   {
+    "titulo": "filme-31",
+    "subtitulo": "Formigas ao resgate",
+    "paragrafos": [
+     "Sugado para o Reino Quântico com a família, Hank reencontra suas formigas, que evoluíram, e as usa contra o exército de Kang."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Tales to Astonish #27 (1962); como Homem-Formiga, em Tales to Astonish #35",
+   "criadores": "Stan Lee, Larry Lieber e Jack Kirby",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Cientista que descobre as partículas capazes de mudar tamanhos, Pym vira o Homem-Formiga e forma dupla com Janet van Dyne, a Vespa. É fundador dos Vingadores."
+     ]
+    },
+    {
+     "subtitulo": "Muitos nomes",
+     "paragrafos": [
+      "Foi Gigante, Golias e Jaqueta Amarela, sempre às voltas com a instabilidade."
+     ]
+    },
+    {
+     "subtitulo": "Ultron",
+     "paragrafos": [
+      "Nos quadrinhos, é ele quem cria Ultron, um de seus maiores erros."
+     ]
+    },
+    {
+     "subtitulo": "A queda",
+     "paragrafos": [
+      "Numa fase em crise, agride Janet, o casamento acaba e a mancha acompanha o personagem, apesar das tentativas de redenção."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Henry_Pym_(Earth-616)"
+  ]
+ },
+ "vespa": {
+  "telas": [
+   {
+    "titulo": "filme-12",
+    "subtitulo": "Treinadora contrariada",
+    "paragrafos": [
+     "Hope trabalha dentro da empresa de Darren Cross para ajudar o pai e treina Scott, mesmo achando que o traje deveria ser dela. Na cena extra, ganha o uniforme da mãe."
+    ]
+   },
+   {
+    "titulo": "filme-20",
+    "subtitulo": "A Vespa",
+    "paragrafos": [
+     "Já com o traje, Hope busca a mãe no Reino Quântico, enfrenta a Fantasma e um traficante de tecnologia e reencontra Janet."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "De volta à batalha",
+    "paragrafos": [
+     "Hope retorna para lutar na batalha final."
+    ]
+   },
+   {
+    "titulo": "filme-31",
+    "subtitulo": "Contra Kang",
+    "paragrafos": [
+     "Puxada para o Reino Quântico, Hope luta ao lado de Scott e da família e volta para ajudá-lo no momento decisivo."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "A-Next #7 (1999), como Red Queen",
+   "criadores": "Tom DeFalco e Ron Frenz",
+   "blocos": [
+    {
+     "subtitulo": "Uma versão bem diferente",
+     "paragrafos": [
+      "Nos quadrinhos, Hope Pym existe em um futuro alternativo, o universo MC2, como filha de Hank e Janet e irmã gêmea de Henry Jr."
+     ]
+    },
+    {
+     "subtitulo": "Red Queen",
+     "paragrafos": [
+      "Ressentida com os novos Vingadores, ela monta os Vingativos e age como vilã."
+     ]
+    },
+    {
+     "subtitulo": "A Vespa dos quadrinhos",
+     "paragrafos": [
+      "A Vespa clássica é a mãe, Janet van Dyne, fundadora dos Vingadores, que estreou em Tales to Astonish #44 (1963). A heroína do cinema mistura traços dela e é uma criação praticamente nova."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Hope_Pym_(Earth-982)"
+  ]
+ },
+ "jane": {
+  "telas": [
+   {
+    "titulo": "filme-4",
+    "subtitulo": "O homem que caiu do céu",
+    "paragrafos": [
+     "Astrofísica, Jane atropela Thor no deserto do Novo México. Ajuda-o, se apaixona e passa a estudar o caminho até ele."
+    ]
+   },
+   {
+    "titulo": "filme-8",
+    "subtitulo": "O Éter",
+    "paragrafos": [
+     "Jane absorve o Éter por acidente e é levada a Asgard. Ajuda a deter Malekith em Londres e reencontra Thor."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Visita ao passado",
+    "paragrafos": [
+     "Na viagem no tempo a Asgard, Rocket retira o Éter dela."
+    ]
+   },
+   {
+    "titulo": "filme-29",
+    "subtitulo": "A Poderosa Thor",
+    "paragrafos": [
+     "Com um câncer avançado, Jane é escolhida pelo Mjolnir refeito e se torna a Poderosa Thor. Cada transformação enfraquece o tratamento.",
+     "Mesmo assim, entra na luta contra Gorr, morre nos braços de Thor e chega a Valhalla."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Journey into Mystery #84 (1962)",
+   "criadores": "Stan Lee e Jack Kirby",
+   "blocos": [
+    {
+     "subtitulo": "Enfermeira",
+     "paragrafos": [
+      "Jane começa como enfermeira do doutor Donald Blake, a identidade humana de Thor."
+     ]
+    },
+    {
+     "subtitulo": "Romance proibido",
+     "paragrafos": [
+      "Odin se opõe ao amor dos dois. Jane chega a receber uma chance de se tornar deusa, falha no teste e perde a memória do que viveu."
+     ]
+    },
+    {
+     "subtitulo": "Thor",
+     "paragrafos": [
+      "Na fase de Jason Aaron (2014), já médica e em tratamento contra um câncer, ela ergue o martelo e se torna Thor."
+     ]
+    },
+    {
+     "subtitulo": "Valquíria",
+     "paragrafos": [
+      "Depois de deixar o Mjolnir, volta à ação como Valquíria."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Jane_Foster_(Earth-616)"
+  ]
+ },
+ "valkiria": {
+  "telas": [
+   {
+    "titulo": "filme-17",
+    "subtitulo": "A caçadora de sucata",
+    "paragrafos": [
+     "Última sobrevivente das Valquírias depois do massacre causado por Hela, ela vive em Sakaar bebendo e capturando lutadores, Thor inclusive.",
+     "Convencida a voltar, lidera o resgate do povo de Asgard."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Rei de Nova Asgard",
+    "paragrafos": [
+     "Valquíria cuida de Nova Asgard enquanto Thor se afunda, depois lidera a tropa no cavalo alado. No fim, Thor entrega a ela o comando do povo."
+    ]
+   },
+   {
+    "titulo": "filme-29",
+    "subtitulo": "Burocracia e batalha",
+    "paragrafos": [
+     "Entediada com reuniões, ela volta a lutar quando Gorr rapta as crianças. É ferida gravemente e fica fora do confronto final."
+    ]
+   },
+   {
+    "titulo": "filme-33",
+    "subtitulo": "Abrigo para refugiados",
+    "paragrafos": [
+     "Numa rápida participação, Valquíria atende Carol e leva refugiados skrulls para um lugar seguro."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "como Valquíria, The Avengers #83 (1970); Brunnhilde em The Defenders #4 (1973)",
+   "criadores": "Roy Thomas e John Buscema (identidade); Steve Englehart e Sal Buscema (Brunnhilde nos Defensores)",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Brunnhilde é a líder das Valquírias, guerreiras que Odin encarrega de levar os mortos em batalha a Valhalla."
+     ]
+    },
+    {
+     "subtitulo": "Prisioneira da Encantor",
+     "paragrafos": [
+      "A Encantor aprisiona sua essência e usa o poder dela em outras pessoas, inclusive se passando pela Valquíria."
+     ]
+    },
+    {
+     "subtitulo": "Defensores",
+     "paragrafos": [
+      "Nos Defensores, sua alma passa a habitar o corpo de uma humana, e ela segue por anos como integrante do grupo."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Brunnhilde_(Earth-616)"
+  ]
+ },
+ "shuri": {
+  "telas": [
+   {
+    "titulo": "filme-18",
+    "subtitulo": "A inventora",
+    "paragrafos": [
+     "Irmã caçula de T'Challa, Shuri comanda o laboratório de Wakanda e cria o novo traje. Quando Killmonger toma o trono, foge com a família e depois luta ao lado do irmão."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "A Joia da Mente",
+    "paragrafos": [
+     "Shuri tenta separar a joia de Visão sem destruí-lo, mas o ataque interrompe o trabalho."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Volta ao campo",
+    "paragrafos": [
+     "Restaurada, Shuri participa da batalha final."
+    ]
+   },
+   {
+    "titulo": "filme-30",
+    "subtitulo": "A nova Pantera",
+    "paragrafos": [
+     "Shuri não consegue salvar o irmão, que morre de uma doença. Em luto, vê Namor ameaçar Wakanda e perde a mãe.",
+     "Ela recria a erva coração, assume o manto de Pantera Negra e, podendo matar Namor, escolhe a trégua."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Black Panther #2 (2005)",
+   "criadores": "Reginald Hudlin e John Romita Jr.",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Filha de T'Chaka e Ramonda e meia-irmã de T'Challa, Shuri sonha desde cedo em ser a Pantera Negra."
+     ]
+    },
+    {
+     "subtitulo": "Pantera Negra",
+     "paragrafos": [
+      "Com o irmão fora de combate, ela enfrenta a prova e assume o manto e o trono em 2009."
+     ]
+    },
+    {
+     "subtitulo": "Morte e retorno",
+     "paragrafos": [
+      "Morre protegendo Wakanda na invasão ligada a Thanos e volta depois, com novos poderes aprendidos no plano ancestral, a Djalia."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Shuri_(Earth-616)"
+  ]
+ },
+ "rocket": {
+  "telas": [
+   {
+    "titulo": "filme-10",
+    "subtitulo": "Caçador de recompensas",
+    "paragrafos": [
+     "Rocket e Groot tentam capturar Peter, vão todos presos e planejam a fuga. O que era negócio vira equipe."
+    ]
+   },
+   {
+    "titulo": "filme-15",
+    "subtitulo": "As baterias",
+    "paragrafos": [
+     "Rocket rouba baterias dos Soberanos e coloca o grupo em fuga. Na convivência com Yondu, reconhece que afasta quem gosta dele."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "A arma de Thor",
+    "paragrafos": [
+     "Rocket acompanha Thor até Nidavellir para forjar o Rompe-Tormentas. Na batalha, vê Groot desaparecer."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Caçando Thanos",
+    "paragrafos": [
+     "Rocket ajuda a caçar Thanos e, na viagem no tempo, vai com Thor a Asgard buscar o Éter. Luta na batalha final."
+    ]
+   },
+   {
+    "titulo": "filme-32",
+    "subtitulo": "89P13",
+    "paragrafos": [
+     "Ferido por Adam Warlock, Rocket fica entre a vida e a morte e revive o passado nas experiências do Alto Evolucionário, onde perdeu os primeiros amigos.",
+     "Salvo pela equipe, liberta os animais e assume a liderança dos Guardiões."
+    ]
+   },
+   {
+    "titulo": "serie-11",
+    "subtitulo": "O presente de Natal",
+    "paragrafos": [
+     "Em Luganenhum, Rocket participa da festa e recebe de Nebulosa o braço do Soldado Invernal."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Marvel Preview #7 (1976); como Rocket Raccoon, The Incredible Hulk #271 (1982)",
+   "criadores": "Bill Mantlo e Keith Giffen",
+   "blocos": [
+    {
+     "subtitulo": "Inspiração musical",
+     "paragrafos": [
+      "O nome brinca com a canção Rocky Raccoon, dos Beatles."
+     ]
+    },
+    {
+     "subtitulo": "Halfworld",
+     "paragrafos": [
+      "Sua origem fala de um planeta que abrigava pacientes psiquiátricos, onde animais de companhia receberam inteligência pelas mãos de robôs."
+     ]
+    },
+    {
+     "subtitulo": "Guardiões",
+     "paragrafos": [
+      "Em 2008, entra na formação moderna dos Guardiões ao lado de Groot, que se torna seu grande parceiro."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Rocket_Raccoon_(Earth-616)"
+  ]
+ },
+ "drax": {
+  "telas": [
+   {
+    "titulo": "filme-10",
+    "subtitulo": "Vingança",
+    "paragrafos": [
+     "Preso em Kyln, Drax só pensa em matar Ronan, ligado à morte de sua mulher e sua filha. Acaba encontrando no grupo uma nova família."
+    ]
+   },
+   {
+    "titulo": "filme-15",
+    "subtitulo": "Sinceridade sem filtro",
+    "paragrafos": [
+     "Drax faz dupla com Mantis e é quem, com sua franqueza, a ajuda a se aproximar dos outros."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "Invisível, só que não",
+    "paragrafos": [
+     "Drax quer acertar Thanos, a quem culpa pela família. Luta em Titã e desaparece no estalo."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "De volta",
+    "paragrafos": [
+     "Drax retorna para a batalha final."
+    ]
+   },
+   {
+    "titulo": "filme-32",
+    "subtitulo": "Pai de novo",
+    "paragrafos": [
+     "Na invasão à base do Alto Evolucionário, Drax mostra jeito com as crianças. Deixa as missões para ajudar a cuidar de Luganenhum."
+    ]
+   },
+   {
+    "titulo": "serie-11",
+    "subtitulo": "Atrás de um astro",
+    "paragrafos": [
+     "Drax vai à Terra com Mantis buscar Kevin Bacon como presente para Peter."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Iron Man #55 (1973)",
+   "criadores": "Jim Starlin e Mike Friedrich",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Arthur Douglas é um humano morto por Thanos numa estrada no deserto. Sua essência é colocada em um corpo poderoso criado para destruir o vilão."
+     ]
+    },
+    {
+     "subtitulo": "Moondragon",
+     "paragrafos": [
+      "A filha, Heather, sobrevive, é criada em Titã e se torna a heroína Moondragon."
+     ]
+    },
+    {
+     "subtitulo": "Renascimento",
+     "paragrafos": [
+      "Na saga Aniquilação (2006), ressurge com outro visual e passa a integrar os Guardiões."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Arthur_Douglas_(Earth-616)"
+  ]
+ },
+ "mantis": {
+  "telas": [
+   {
+    "titulo": "filme-15",
+    "subtitulo": "Fora de casa",
+    "paragrafos": [
+     "Mantis vive com Ego, a quem ajuda a dormir, e conhece seus segredos. Decide avisar os Guardiões e passa a fazer parte do grupo."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "Segurando o titã",
+    "paragrafos": [
+     "Em Titã, usa o toque para manter Thanos adormecido enquanto os outros tentam tirar a manopla. Desaparece no estalo."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "De volta",
+    "paragrafos": [
+     "Mantis retorna para a batalha final."
+    ]
+   },
+   {
+    "titulo": "filme-32",
+    "subtitulo": "Um caminho próprio",
+    "paragrafos": [
+     "Mantis ajuda no resgate de Rocket e, no fim, parte para descobrir o que quer para si."
+    ]
+   },
+   {
+    "titulo": "serie-11",
+    "subtitulo": "Segredo de irmã",
+    "paragrafos": [
+     "Mantis planeja um Natal para Peter e, no fim, conta que também é filha de Ego."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "The Avengers #112 (1973)",
+   "criadores": "Steve Englehart e Don Heck",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Criada no Vietnã e treinada pelos Sacerdotes de Pama em artes marciais, Mantis chega aos Vingadores junto do Espadachim."
+     ]
+    },
+    {
+     "subtitulo": "Madona Celestial",
+     "paragrafos": [
+      "Uma grande saga a apresenta como a escolhida para gerar um ser de importância cósmica, unida a um Cotati, raça de plantas."
+     ]
+    },
+    {
+     "subtitulo": "Guardiões",
+     "paragrafos": [
+      "Nas histórias cósmicas dos anos 2000, integra os Guardiões com dons de telepatia e de prever o futuro."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Mantis_(Brandt)_(Earth-616)"
+  ]
+ },
+ "nebulosa": {
+  "telas": [
+   {
+    "titulo": "filme-10",
+    "subtitulo": "A serviço de Ronan",
+    "paragrafos": [
+     "Filha adotiva de Thanos, Nebulosa trabalha com Ronan e disputa com a irmã, Gamora. Derrotada, foge."
+    ]
+   },
+   {
+    "titulo": "filme-15",
+    "subtitulo": "Irmãs",
+    "paragrafos": [
+     "Presa pelos Guardiões, Nebulosa revela que Thanos trocava partes do corpo dela a cada luta perdida para Gamora. As duas começam a se entender."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "Refém",
+    "paragrafos": [
+     "Thanos a tortura para que Gamora revele onde está a Joia da Alma. Nebulosa escapa, luta em Titã e sobrevive ao estalo."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Contra si mesma",
+    "paragrafos": [
+     "Nebulosa volta à Terra com Tony e passa a integrar a equipe. Na viagem no tempo, sua versão do passado se infiltra, e ela precisa enfrentá-la."
+    ]
+   },
+   {
+    "titulo": "filme-32",
+    "subtitulo": "Um lar",
+    "paragrafos": [
+     "Nebulosa lidera a reconstrução de Luganenhum, ajuda no resgate de Rocket e fica para cuidar do lugar."
+    ]
+   },
+   {
+    "titulo": "serie-11",
+    "subtitulo": "Presente inesperado",
+    "paragrafos": [
+     "Nebulosa entrega a Rocket o braço do Soldado Invernal como presente de Natal."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "The Avengers #257 (1985)",
+   "criadores": "Roger Stern e John Buscema",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Nebula surge como uma pirata espacial ambiciosa que afirma ser neta de Thanos."
+     ]
+    },
+    {
+     "subtitulo": "A Manopla",
+     "paragrafos": [
+      "Nas histórias da Manopla do Infinito, é reduzida por Thanos a um estado entre a vida e a morte e chega a tomar a luva por um momento."
+     ]
+    },
+    {
+     "subtitulo": "Sobrevivente",
+     "paragrafos": [
+      "Segue como vilã e mercenária em sagas cósmicas, às vezes ao lado de heróis."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Nebula_(Earth-616)"
+  ]
+ },
+ "yondu": {
+  "telas": [
+   {
+    "titulo": "filme-10",
+    "subtitulo": "O chefe dos Saqueadores",
+    "paragrafos": [
+     "Yondu criou Peter depois de levá-lo da Terra. Traído no caso do orbe, persegue o rapaz, mas acaba se aliando aos Guardiões."
+    ]
+   },
+   {
+    "titulo": "filme-15",
+    "subtitulo": "Pai de verdade",
+    "paragrafos": [
+     "Exilado pelos outros Saqueadores por ter traficado crianças, Yondu sofre um motim. Foge com Rocket e revela que ficou com Peter para protegê-lo de Ego.",
+     "No fim, entrega o traje espacial ao rapaz e morre. Os Saqueadores voltam para homenageá-lo."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Marvel Super-Heroes #18 (1969)",
+   "criadores": "Arnold Drake e Gene Colan",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "No futuro do século 31, Yondu é um caçador do povo de Centauri-IV, que usa um arco e flechas controladas por assobio."
+     ]
+    },
+    {
+     "subtitulo": "Guardiões originais",
+     "paragrafos": [
+      "Depois que os Badoon dizimam seu povo, une-se a Vance Astro e outros na primeira equipe chamada Guardiões da Galáxia."
+     ]
+    },
+    {
+     "subtitulo": "O do cinema",
+     "paragrafos": [
+      "O Yondu dos filmes aproveita o nome, a cor e a flecha, mas tem história própria."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Yondu_Udonta_(Earth-691)"
+  ]
+ },
+ "shang-chi": {
+  "telas": [
+   {
+    "titulo": "filme-25",
+    "subtitulo": "O passado bate à porta",
+    "paragrafos": [
+     "Vivendo como manobrista em São Francisco, Shaun é atacado e precisa admitir quem é: o filho de Wenwu, treinado para matar desde criança.",
+     "Ele reencontra a irmã, Xialing, chega à aldeia de Ta Lo e enfrenta o pai, iludido por uma criatura que imita a voz da mãe morta. Herda os Dez Anéis."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Special Marvel Edition #15 (1973)",
+   "criadores": "Steve Englehart e Jim Starlin",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Shang-Chi nasce na onda dos filmes de kung fu. Criado para ser o assassino perfeito do pai, o vilão Fu Manchu, percebe a verdade e se volta contra ele."
+     ]
+    },
+    {
+     "subtitulo": "Espionagem",
+     "paragrafos": [
+      "Passa anos em aventuras de espionagem ao lado do MI-6, numa fase marcada por Doug Moench e Paul Gulacy."
+     ]
+    },
+    {
+     "subtitulo": "Vingador",
+     "paragrafos": [
+      "Nos anos 2010, entra para os Vingadores. O pai é rebatizado, já que os direitos sobre Fu Manchu não pertencem à Marvel."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Zheng_Shang-Chi_(Earth-616)"
+  ]
+ },
+ "ms-marvel": {
+  "telas": [
+   {
+    "titulo": "serie-7",
+    "subtitulo": "O bracelete",
+    "paragrafos": [
+     "Fã da Capitã Marvel em Jersey City, Kamala usa um bracelete da família e desperta poderes de luz sólida.",
+     "Perseguida pelos Clandestinos e por uma agência do governo, descobre a história da família na Partição da Índia e assume o nome Ms. Marvel."
+    ]
+   },
+   {
+    "titulo": "filme-33",
+    "subtitulo": "Trocando de lugar",
+    "paragrafos": [
+     "Os poderes de Kamala, Carol e Monica se embaralham, e as três trocam de posição. A fã passa a lutar com o ídolo.",
+     "No fim, procura Kate Bishop para começar uma nova equipe."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Captain Marvel #14 (2013), em participação; estrela em Ms. Marvel #1 (2014)",
+   "criadores": "Sana Amanat, Stephen Wacker, G. Willow Wilson, Adrian Alphona e Jamie McKelvie",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Adolescente muçulmana de origem paquistanesa em Jersey City, Kamala é exposta à névoa terrígena e descobre ser uma Inumana capaz de esticar e mudar o corpo."
+     ]
+    },
+    {
+     "subtitulo": "Heroína do bairro",
+     "paragrafos": [
+      "Ela adota o antigo codinome de Carol Danvers e precisa conciliar família, escola e crimes locais."
+     ]
+    },
+    {
+     "subtitulo": "Equipes",
+     "paragrafos": [
+      "Entra para os Vingadores e depois ajuda a formar os Campeões com outros jovens heróis."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Kamala_Khan_(Earth-616)"
+  ]
+ },
+ "monica": {
+  "telas": [
+   {
+    "titulo": "filme-21",
+    "subtitulo": "A menina da família",
+    "paragrafos": [
+     "Filha de Maria Rambeau, a melhor amiga de Carol, Monica ajuda a escolher as cores do novo uniforme da heroína."
+    ]
+   },
+   {
+    "titulo": "serie-1",
+    "subtitulo": "Atravessando o Hex",
+    "paragrafos": [
+     "Agora agente da S.W.O.R.D., Monica volta do estalo e descobre que a mãe morreu. Entra em Westview, onde é presa na fantasia de Wanda.",
+     "Ao forçar a passagem de volta, ganha poderes ligados à energia."
+    ]
+   },
+   {
+    "titulo": "filme-33",
+    "subtitulo": "Do outro lado",
+    "paragrafos": [
+     "Trocando de lugar com Carol e Kamala, Monica precisa lidar com a mágoa pela ausência da antiga amiga da mãe. Para fechar a fenda, fica em outro universo."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Amazing Spider-Man Annual #16 (1982)",
+   "criadores": "Roger Stern e John Romita Jr.",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Tenente da patrulha portuária de Nova Orleans, Monica é atingida por energia de outra dimensão e passa a se transformar em qualquer forma de energia."
+     ]
+    },
+    {
+     "subtitulo": "Capitã Marvel",
+     "paragrafos": [
+      "Ela herda o nome de Capitã Marvel, entra para os Vingadores e chega a liderar a equipe."
+     ]
+    },
+    {
+     "subtitulo": "Outros nomes",
+     "paragrafos": [
+      "Depois atua como Photon, Pulsar e Spectrum, e integra grupos como os Ultimates."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Monica_Rambeau_(Earth-616)"
+  ]
+ }
+}
