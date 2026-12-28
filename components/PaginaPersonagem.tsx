@@ -53,7 +53,7 @@ export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
   const abas: [string, string][] = [
     ["geral", "Geral"],
     ["filmes", "Nos filmes"],
-    ...(temHistoria ? [["hq", "Quadrinhos"] as [string, string]] : []),
+    ...(temHistoria ? [["hq", "História"] as [string, string]] : []),
     ["aparece", "Aparições"],
   ];
 

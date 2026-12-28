@@ -56,7 +56,7 @@ function Artigo({ slug, nome, dados, origem }: { slug: string; nome: string; dad
   return (
     <div className="historia">
       <header>
-        <h3>{nome} nos quadrinhos</h3>
+        <h3>A história de {nome}</h3>
         {SELO[origem] && <span className="selo">{SELO[origem]}</span>}
       </header>
       {ingles && !traducao && !original ? (
