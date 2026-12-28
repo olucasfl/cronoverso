@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { EVENTOS } from "@/data/eventos";
-import { useVistos } from "@/lib/progresso";
+import { useLiberacao } from "@/lib/preferencias";
 import titulos from "@/data/titulos.json";
 import type { Titulo } from "@/lib/cronoverso";
 import { Capa } from "./Capa";
@@ -21,7 +21,7 @@ const ERAS = [
 export function Eventos({ nomes, personagens }: { nomes: Record<string, string>; personagens: Record<string, string> }) {
   const [tema, setTema] = useState("");
   const [quem, setQuem] = useState("");
-  const { vistos } = useVistos();
+  const libera = useLiberacao();
   const temas = [...new Set(EVENTOS.flatMap((e) => e.tags))].sort();
   const lista = EVENTOS.filter((e) => (!tema || e.tags.includes(tema)) && (!quem || e.personagens.includes(quem)));
 
@@ -58,7 +58,7 @@ export function Eventos({ nomes, personagens }: { nomes: Record<string, string>;
                   {PORID.has(e.cena) && <Capa titulo={PORID.get(e.cena)!} className="mini" />}
                   <time>{e.data}</time>
                 </header>
-                <Revelar liberado={vistos.has(e.cena)} aviso={`Spoiler de ${nomes[e.cena]}. Marque como visto para liberar.`}>
+                <Revelar liberado={libera.titulo(e.cena)} aviso={`Spoiler de ${nomes[e.cena]}. Marque como visto para liberar.`}>
                   <article>
                     <h3>{e.titulo}</h3>
                     {e.volta && <em>Cena do passado</em>}

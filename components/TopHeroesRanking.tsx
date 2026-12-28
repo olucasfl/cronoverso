@@ -6,9 +6,9 @@ import herois from "@/data/herois.json";
 import { MCU, type NoMcu } from "@/data/mcuRanking";
 import { PERSONAGENS } from "@/data/personagens";
 import titulos from "@/data/titulos.json";
-import { aparicaoLiberada, type Titulo } from "@/lib/cronoverso";
+import { type Titulo } from "@/lib/cronoverso";
 import { COM_HISTORIA, type Heroi } from "@/lib/heroesService";
-import { useVistos } from "@/lib/progresso";
+import { useLiberacao } from "@/lib/preferencias";
 import { Arte } from "./Arte";
 import { Capa } from "./Capa";
 import { Vazio } from "./Vazio";
@@ -42,7 +42,7 @@ export function TopHeroesRanking({ itens, comLados = false }: { itens: Item[]; c
   const [lado, setLado] = useState("");
   const [quantos, setQuantos] = useState(PASSO);
   const [aberto, setAberto] = useState<Item | null>(null);
-  const { vistos } = useVistos();
+  const libera = useLiberacao();
   const termo = busca.trim().toLowerCase();
   const achados = itens.filter((i) => (!lado || i.heroi?.lado === lado) && (!termo || `${i.nome} ${i.heroi?.nome} ${i.heroi?.nomeReal}`.toLowerCase().includes(termo)));
 
@@ -60,7 +60,7 @@ export function TopHeroesRanking({ itens, comLados = false }: { itens: Item[]; c
       <ol className="grade">
         {achados.slice(0, quantos).map((i) => {
           // No modo MCU a frase conta a história: só aparece para quem viu a estreia.
-          const feito = i.mcu && !i.selo ? (vistos.has(i.mcu.featMediaId) ? i.mcu.highlightFeat : vistos.has(i.mcu.firstAppearanceMediaId) ? `Feito revelado em ${NOMES[i.mcu.featMediaId]}` : `Aparece em ${NOMES[i.mcu.firstAppearanceMediaId]}`) : null;
+          const feito = i.mcu && !i.selo ? (libera.titulo(i.mcu.featMediaId) ? i.mcu.highlightFeat : libera.titulo(i.mcu.firstAppearanceMediaId) ? `Feito revelado em ${NOMES[i.mcu.featMediaId]}` : `Aparece em ${NOMES[i.mcu.firstAppearanceMediaId]}`) : null;
           return (
             <li key={i.chave} className={i.posicao <= 3 ? `podio podio-${i.posicao}` : undefined}>
               <button type="button" className="carta" style={{ "--cor": i.heroi?.lado === "bad" ? "var(--vermelho)" : "#2f6bff" } as React.CSSProperties} onClick={() => setAberto(i)}>
@@ -85,7 +85,7 @@ export function TopHeroesRanking({ itens, comLados = false }: { itens: Item[]; c
 
 function Ficha({ item, fechar }: { item: Item; fechar: () => void }) {
   const caixa = useRef<HTMLDialogElement>(null);
-  const { vistos } = useVistos();
+  const libera = useLiberacao();
   const { heroi, mcu, nome } = item;
   const local = heroi && PERSONAGENS.find((p) => p.id === LOCAL.get(heroi.imagemGrande));
   useEffect(() => {
@@ -103,7 +103,7 @@ function Ficha({ item, fechar }: { item: Item; fechar: () => void }) {
         {mcu && (
           <>
             <h3>Nas telas</h3>
-            <Revelar liberado={vistos.has(mcu.featMediaId)} aviso={`Spoiler de ${NOMES[mcu.featMediaId]}.`}>
+            <Revelar liberado={libera.titulo(mcu.featMediaId)} aviso={`Spoiler de ${NOMES[mcu.featMediaId]}.`}>
               <p className="intro">{mcu.highlightFeat}</p>
               <Link href={`/titulo/${mcu.firstAppearanceMediaId}`} className="fonte">Estreia: {NOMES[mcu.firstAppearanceMediaId]} →</Link>
             </Revelar>
@@ -124,9 +124,9 @@ function Ficha({ item, fechar }: { item: Item; fechar: () => void }) {
             <h3>Filmes e séries</h3>
             <ul className="posteres">
               {/* Surpresas trancadas vão para o fim, para a posição não entregar nada. */}
-              {local.aparicoes.toSorted((a, b) => Number(!aparicaoLiberada(a, vistos)) - Number(!aparicaoLiberada(b, vistos))).map((a) => (
+              {local.aparicoes.toSorted((a, b) => Number(!libera.aparicao(a)) - Number(!libera.aparicao(b))).map((a) => (
                 <li key={a.titulo}>
-                  <Revelar liberado={aparicaoLiberada(a, vistos)} aviso="Participação surpresa.">
+                  <Revelar liberado={libera.aparicao(a)} aviso="Participação surpresa.">
                     <Link href={`/titulo/${a.titulo}`}>
                       <Capa titulo={TITULOS.get(a.titulo)!} />
                       <b>{NOMES[a.titulo]}</b>

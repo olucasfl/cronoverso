@@ -1,5 +1,5 @@
 // Funcionamento offline: guarda o que já foi aberto.
-const CACHE = "cronoverso-v27";
+const CACHE = "cronoverso-v28";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/cronologia", "/personagens", "/ranking"])).then(() => self.skipWaiting()));

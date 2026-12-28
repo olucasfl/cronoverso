@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { jaEstreou, ordenar, progresso, proximo, type Ordem, type Ponte, type Titulo } from "@/lib/cronoverso";
 import { useHoje, useVistos } from "@/lib/progresso";
+import { semMovimento, usePrefs } from "@/lib/preferencias";
 import { Capa, corDaFase } from "./Capa";
 import { usarPoder } from "./Poderes";
 import { Retrato } from "./Retrato";
@@ -16,8 +17,7 @@ type Filtro = "tudo" | "filme" | "serie" | "extra";
 
 /** Anima a mudança com View Transitions quando o navegador suporta. */
 function comTransicao(mudar: () => void) {
-  const semMovimento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!document.startViewTransition || semMovimento) return mudar();
+  if (!document.startViewTransition || semMovimento()) return mudar();
   document.startViewTransition(() => flushSync(mudar));
 }
 
@@ -73,7 +73,10 @@ function agrupar(lista: Titulo[], ordem: Ordem) {
 export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Ponte[] }) {
   const { vistos, alternar } = useVistos();
   const hoje = useHoje();
-  const [ordem, setOrdem] = useState<Ordem>("historia");
+  const prefs = usePrefs();
+  // A ordem abre na preferida da conta; o toque na barra vale até sair da tela.
+  const [escolha, setOrdem] = useState<Ordem | null>(null);
+  const ordem = escolha ?? prefs.ordem;
   const [filtro, setFiltro] = useState<Filtro>("tudo");
   const [abertas, setAbertas] = useState<Record<string, boolean>>({});
 
@@ -81,7 +84,7 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
   const dia = pronto ? hoje : "9999-12-31";
   const ordenados = useMemo(() => ordenar(titulos, ordem), [titulos, ordem]);
   const visiveis = ordenados.filter(
-    (t) => filtro === "tudo" || (filtro === "extra" ? t.tipo === "curta" || t.tipo === "especial" : t.tipo === filtro),
+    (t) => (prefs.opcionais || !t.opcional) && (filtro === "tudo" || (filtro === "extra" ? t.tipo === "curta" || t.tipo === "especial" : t.tipo === filtro)),
   );
   const geral = progresso(titulos, vistos, dia);
   const seguinte = proximo(visiveis, vistos, dia);

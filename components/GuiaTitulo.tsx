@@ -4,8 +4,9 @@ import Link from "next/link";
 import type { Guia } from "@/data/guia";
 import { QUADRINHOS } from "@/data/quadrinhos";
 import titulos from "@/data/titulos.json";
-import { aparicaoLiberada, COR_PODER, podeMostrar, type Personagem, type Ponte, type Titulo } from "@/lib/cronoverso";
+import { COR_PODER, podeMostrar, type Personagem, type Ponte, type Titulo } from "@/lib/cronoverso";
 import { TMDB } from "@/lib/imagens";
+import { useLiberacao } from "@/lib/preferencias";
 import { traduzirPapel } from "@/lib/papeis";
 import { Capa } from "./Capa";
 import { LigaTitulo } from "./Ligacao";
@@ -115,10 +116,11 @@ export function NaoExplica({ titulo, guia, visto }: { titulo: Titulo; guia: Guia
 }
 
 export function Elenco({ titulo, personagens, vistos }: { titulo: Titulo; personagens: Personagem[]; vistos: Set<string> }) {
+  const libera = useLiberacao();
   const atores = TMDB[titulo.id]?.elenco ?? [];
   // Surpresas trancadas vão para o fim, para a posição não entregar quem é.
   const cartoes = personagens
-    .map((p) => ({ p, liberado: aparicaoLiberada(p.aparicoes.find((a) => a.titulo === titulo.id)!, vistos) }))
+    .map((p) => ({ p, liberado: libera.aparicao(p.aparicoes.find((a) => a.titulo === titulo.id)!) }))
     .toSorted((a, b) => Number(!a.liberado) - Number(!b.liberado));
   return (
     <section className="aba-elenco">

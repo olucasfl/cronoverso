@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { usePrefs } from "@/lib/preferencias";
 import { usarPoder } from "./Poderes";
 
 /** Esconde um spoiler até a pessoa pedir. O conteúdo não vai para a tela antes disso. */
 export function Revelar({ liberado, aviso, children }: { liberado: boolean; aviso: string; children: React.ReactNode }) {
   const [pedido, setPedido] = useState(false);
-  if (liberado || pedido) return <div className="revelado">{children}</div>;
+  const { protecao } = usePrefs(); // quem desligou a proteção, na conta, vê tudo aberto
+  if (liberado || pedido || !protecao) return <div className="revelado">{children}</div>;
   return (
     <button
       type="button"

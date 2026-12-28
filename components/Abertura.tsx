@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { LETREIRO, QUADROS, type Quadro } from "@/data/abertura";
+import { semMovimento } from "@/lib/preferencias";
 import { IMAGEM_HEROI } from "@/lib/imagens";
 
 const carregar = (id: string) =>
@@ -33,7 +34,7 @@ export function Abertura() {
 
   useEffect(() => {
     // Só no app instalado: no navegador nem baixa as imagens.
-    if (!window.matchMedia("(display-mode: standalone)").matches) return;
+    if (!window.matchMedia("(display-mode: standalone)").matches || semMovimento()) return;
     let vivo = true;
     let relogio: ReturnType<typeof setTimeout>;
     const chegaram = new Set<string>();
