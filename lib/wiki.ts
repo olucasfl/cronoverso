@@ -36,7 +36,9 @@ export function ehDoPersonagem(pagina: Pagina, nome: string) {
   if (pagina.missing || pagina.pageprops?.disambiguation !== undefined) return false;
   const inicio = (pagina.extract ?? "").slice(0, 700);
   const limpo = chato(nome.replace(/\s+(II|III|IV)$/, ""));
-  return /marvel/i.test(inicio) && (chato(pagina.title).includes(limpo) || chato(inicio).includes(limpo));
+  // No texto, o nome precisa aparecer como nome próprio: "hybrid" solto não é o personagem Hybrid.
+  const comoNome = new RegExp(`(^|[^\\p{L}])${nome.replace(/\s+(II|III|IV)$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}])`, "u");
+  return /marvel/i.test(inicio) && (chato(pagina.title).includes(limpo) || comoNome.test(inicio));
 }
 
 async function conferir(nome: string, titulos: string[], pedir: Pedir): Promise<Pagina | null> {
