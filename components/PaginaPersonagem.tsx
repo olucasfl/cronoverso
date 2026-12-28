@@ -18,7 +18,7 @@ import { COM_HISTORIA, type Heroi } from "@/lib/heroesService";
 import { usarPoder } from "./Poderes";
 import { Revelar } from "./Revelar";
 
-type Props = { personagem: Personagem; titulos: Titulo[]; heroi?: Heroi };
+type Props = { personagem: Personagem; titulos: Titulo[]; heroi?: Heroi; biografia?: DadosDaBiografia };
 
 const ATRIBUTOS = [["intelligence", "Inteligência"], ["strength", "Força"], ["speed", "Velocidade"], ["durability", "Resistência"], ["power", "Poder"], ["combat", "Combate"]] as const;
 const DESTAQUES = 6; // quantos aparecem antes do "Ver todos"

@@ -4,6 +4,7 @@ import { PERSONAGENS } from "@/data/personagens";
 import titulos from "@/data/titulos.json";
 import herois from "@/data/herois.json";
 import { buscarRanking } from "@/lib/heroesService";
+import { BIOGRAFIAS } from "@/lib/biografia";
 import type { Titulo } from "@/lib/cronoverso";
 
 export const generateStaticParams = () => PERSONAGENS.map((p) => ({ id: p.id }));
@@ -19,5 +20,5 @@ export default async function Pagina({ params }: { params: Promise<{ id: string 
   if (!personagem) notFound();
   const imagem = (herois as Record<string, string>)[id];
   const heroi = imagem ? (await buscarRanking()).find((h) => h.imagemGrande === imagem) : undefined;
-  return <PaginaPersonagem heroi={heroi} key={id} personagem={personagem} titulos={titulos as Titulo[]} />;
+  return <PaginaPersonagem biografia={BIOGRAFIAS[id]} heroi={heroi} key={id} personagem={personagem} titulos={titulos as Titulo[]} />;
 }
