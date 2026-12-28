@@ -1,7 +1,10 @@
 import { HERO_WIKI_OVERRIDES } from "../data/heroWikiOverrides.ts";
 
 export type Secao = { title: string; content: string };
-export type Historia = { found: boolean; source: "Wikipedia PT" | "Wikipedia EN" | null; url: string | null; sections: Secao[] };
+export type Historia = {
+  found: boolean; source: "Wikipedia PT" | "Wikipedia EN" | "Marvel Database" | null; url: string | null; sections: Secao[];
+  license?: string; // das entradas gravadas; "Marvel Database" é sempre em inglês
+};
 export type Idioma = "pt" | "en";
 type Pagina = {
   title: string; missing?: boolean; extract?: string; fullurl?: string;
