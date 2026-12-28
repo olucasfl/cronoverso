@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import type { Personagem } from "@/lib/cronoverso";
 import type { Heroi } from "@/lib/heroesService";
