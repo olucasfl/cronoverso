@@ -741,3 +741,12 @@ fieldset.ajuste .modos { margin: 0; width: auto; display: inline-flex; }
 /* Símbolo da marca sobre o nome, na batida final. */
 .ab-tremor > .ab-simbolo { inset: auto; left: 50%; bottom: calc(50% + clamp(2rem, 10vw, 7rem)); translate: -50% 0; width: min(30vw, 22dvh, 12rem); height: auto; z-index: 1; opacity: 0; animation: ab-simbolo 0.3s 2.17s ease-out forwards; }
 @keyframes ab-simbolo { from { opacity: 0; scale: 2.2; } to { opacity: 1; scale: 1; } }
+/* Onde assistir: a logo de cada serviço */
+.onde { display: grid; gap: 0.7rem; margin-block: 1rem; padding: 1rem; background: var(--placa); border: 1px solid var(--linha); border-radius: 0.8rem; }
+.onde h2 { font-family: var(--font-titulo); font-size: 1.1rem; text-transform: uppercase; }
+.onde-grupo { display: grid; gap: 0.4rem; }
+.onde-grupo > span, .onde-fonte { font-size: 0.8rem; color: var(--fraco); }
+.onde-grupo ul { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.onde-grupo li { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.8rem 0.35rem 0.35rem; border: 1px solid var(--linha); border-radius: 0.7rem; font-size: 0.9rem; }
+.onde-grupo img { border-radius: 0.5rem; }
+.onde-fonte a { text-decoration: underline; }
