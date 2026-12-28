@@ -73,7 +73,7 @@ export function PaginaTitulo({ titulo, pontes, elenco, nomes, guia, capitulo, an
           ))}
         </section>
 
-        {guia && <GuiaTitulo guia={guia} visto={visto} nomes={nomes} />}
+        {guia && <GuiaTitulo guia={guia} visto={visto} nomes={nomes} serie={titulo.tipo === "serie"} />}
 
         <section>
           <h2>Quem aparece</h2>
