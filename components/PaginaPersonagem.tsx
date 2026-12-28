@@ -5,6 +5,7 @@ import { useState } from "react";
 import { PERSONAGENS } from "@/data/personagens";
 import { aparicaoLiberada, COR_PODER, type Personagem, type Titulo } from "@/lib/cronoverso";
 import { useVistos } from "@/lib/progresso";
+import { Abas } from "./Abas";
 import { Capa } from "./Capa";
 import { Retrato } from "./Retrato";
 import { Historia } from "./Historia";
@@ -34,11 +35,11 @@ export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
     .sort((a, b) => b.n - a.n)
     .slice(0, 6);
   const temHistoria = heroi && heroi.rank <= COM_HISTORIA;
-  const abas = [
-    ["geral", "Visão geral"],
+  const abas: [string, string][] = [
+    ["geral", "Geral"],
     ["filmes", `Nos filmes (${capitulos.length})`],
-    ...(temHistoria ? [["hq", "Quadrinhos"]] : []),
-    ["aparece", `Onde aparece (${aparicoes.length})`],
+    ...(temHistoria ? [["hq", "Quadrinhos"] as [string, string]] : []),
+    ["aparece", `Aparições (${aparicoes.length})`],
   ];
 
   return (
@@ -55,11 +56,7 @@ export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
         <h1>{personagem.codinome}</h1>
         <p className="meta">{personagem.nome} · interpretação de {personagem.ator}</p>
 
-        <div className="abas" role="tablist" aria-label="Sobre o personagem">
-          {abas.map(([id, rotulo]) => (
-            <button key={id} type="button" role="tab" id={`aba-${id}`} aria-selected={aba === id} aria-controls="painel" onClick={() => setAba(id)}>{rotulo}</button>
-          ))}
-        </div>
+        <Abas rotulo="Sobre o personagem" abas={abas} atual={aba} aoMudar={setAba} />
 
         <div className="painel-aba" key={aba} id="painel" role="tabpanel" aria-labelledby={`aba-${aba}`}>
           {aba === "geral" && (

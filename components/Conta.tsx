@@ -10,9 +10,9 @@ import { Retrato } from "./Retrato";
 const AVISOS: Record<string, string> = {
   "Invalid login credentials": "E-mail ou senha errados.",
   "User already registered": "Já existe uma conta com esse e-mail.",
-  "Email not confirmed": "O Supabase está pedindo confirmação de e-mail. Desligue a opção Confirm email.",
+  "Email not confirmed": "Confirme o seu e-mail antes de entrar.",
 };
-const traduzir = (m: string) => AVISOS[m] ?? `Não deu certo: ${m}`;
+const traduzir = (m: string) => AVISOS[m] ?? "Não deu certo. Confira os dados e tente de novo em instantes.";
 
 export function Conta() {
   const sessao = useSessao();
@@ -62,7 +62,8 @@ function Entrada() {
   }
 
   return (
-    <section className="conector">
+    <section className="conta-grade">
+      <div className="conector">
       <div className="modos" role="group" aria-label="Entrar ou criar conta">
         <button type="button" aria-pressed={modo === "entrar"} onClick={() => setModo("entrar")}>Entrar</button>
         <button type="button" aria-pressed={modo === "criar"} onClick={() => setModo("criar")}>Criar conta</button>
@@ -74,6 +75,18 @@ function Entrada() {
         <button type="submit" className="botao" disabled={enviando}>{enviando ? "Aguarde…" : modo === "criar" ? "Criar conta" : "Entrar"}</button>
         <p role="alert" className="meta">{aviso}</p>
       </form>
+      </div>
+      <aside className="vantagens">
+        <div className="fileira" aria-hidden="true">
+          {["tony-stark", "steve-rogers", "thor", "natasha"].flatMap((id) => PERSONAGENS.filter((p) => p.id === id)).map((p) => <Retrato key={p.id} personagem={p} />)}
+        </div>
+        <h2>Com a conta você</h2>
+        <ul className="dicas">
+          <li>Marca os filmes e séries que já viu.</li>
+          <li>Continua de onde parou em qualquer aparelho.</li>
+          <li>Libera os textos com spoiler só do que já assistiu.</li>
+        </ul>
+      </aside>
     </section>
   );
 }
@@ -96,20 +109,25 @@ function Perfil({ email, dados }: { email: string; dados: DadosDaConta }) {
   }
 
   return (
-    <section className="conector">
+    <section className="conta-grade">
+      <div className="conector">
       <div className="perfil">
         <Retrato key={avatar.id} personagem={avatar} />
         <div>
           <h2>{dados.nome || "Sem nome"}</h2>
           <p className="meta">{email}</p>
-          <p><b>{vistos.size}</b> títulos vistos · <b>{horas} h</b> de filmes</p>
+          <p><b>{vistos.size}</b> {vistos.size === 1 ? "título visto" : "títulos vistos"} · <b>{horas} h</b> assistidas</p>
         </div>
       </div>
       <form className="formulario" onSubmit={(e) => { e.preventDefault(); salvar({ nome: String(new FormData(e.currentTarget).get("nome")).trim() }); }}>
         <label>Nome<input name="nome" required maxLength={40} defaultValue={dados.nome} /></label>
         <button type="submit" className="botao">Salvar nome</button>
       </form>
-      <h3>Seu avatar</h3>
+      <p role="status" className="meta">{aviso}</p>
+      <button type="button" className="botao" onClick={sair}>Sair</button>
+      </div>
+      <div className="conector">
+      <h2>Seu avatar</h2>
       <div className="avatares">
         {PERSONAGENS.map((p) => (
           <button key={p.id} type="button" aria-label={p.codinome} aria-pressed={p.id === avatar.id} onClick={() => salvar({ avatar: p.id })}>
@@ -117,8 +135,7 @@ function Perfil({ email, dados }: { email: string; dados: DadosDaConta }) {
           </button>
         ))}
       </div>
-      <p role="status" className="meta">{aviso}</p>
-      <button type="button" className="botao" onClick={sair}>Sair</button>
+      </div>
     </section>
   );
 }

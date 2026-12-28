@@ -120,7 +120,7 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
           rotulo="Tipo"
           valor={filtro}
           aoMudar={(v) => comTransicao(() => setFiltro(v))}
-          opcoes={[["tudo", "Tudo"], ["filme", "Filmes"], ["serie", "Séries"], ["extra", "Curtas & Especiais"]]}
+          opcoes={[["tudo", "Tudo"], ["filme", "Filmes"], ["serie", "Séries"], ["extra", "Curtas e especiais"]]}
         />
       </nav>
 
@@ -146,7 +146,7 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
                   <span className="texto">
                     <b>{t.titulo}</b>
                     <small>{resumo(t)}</small>
-                    {pontes.some((p) => p.antesDe === t.id) && <em>Tem ponte</em>}
+                    {pontes.some((p) => p.antesDe === t.id) && <em>Tem lembrete</em>}
                   </span>
                 </Link>
                 <button

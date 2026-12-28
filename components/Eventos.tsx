@@ -3,8 +3,19 @@
 import { useState } from "react";
 import { EVENTOS } from "@/data/eventos";
 import { useVistos } from "@/lib/progresso";
+import titulos from "@/data/titulos.json";
+import type { Titulo } from "@/lib/cronoverso";
+import { Capa } from "./Capa";
 import { Revelar } from "./Revelar";
 import { LigaPersonagem, LigaTitulo } from "./Ligacao";
+
+const PORID = new Map((titulos as Titulo[]).map((t) => [t.id, t]));
+// Só datas nos nomes: um nome de acontecimento entregaria a história.
+const ERAS = [
+  { id: "antes", nome: "Antes de 2008", ate: 2007 },
+  { id: "meio", nome: "De 2008 a 2015", ate: 2015 },
+  { id: "depois", nome: "De 2016 em diante", ate: Infinity },
+];
 
 export function Eventos({ nomes, personagens }: { nomes: Record<string, string>; personagens: Record<string, string> }) {
   const [tema, setTema] = useState("");
@@ -13,6 +24,8 @@ export function Eventos({ nomes, personagens }: { nomes: Record<string, string>;
   const temas = [...new Set(EVENTOS.flatMap((e) => e.tags))].sort();
   const lista = EVENTOS.filter((e) => (!tema || e.tags.includes(tema)) && (!quem || e.personagens.includes(quem)));
 
+  const grupos = ERAS.map((era, i) => ({ ...era, eventos: lista.filter((e) => e.ano <= era.ate && e.ano > (ERAS[i - 1]?.ate ?? -Infinity)) }))
+    .filter((g) => g.eventos.length > 0);
   return (
     <main className="pagina">
       <p className="sobrelinha">Dentro da história</p>
@@ -29,25 +42,38 @@ export function Eventos({ nomes, personagens }: { nomes: Record<string, string>;
         </select>
       </div>
       {lista.length === 0 && <p className="meta">Nenhum fato cadastrado com esse filtro.</p>}
-      <ol className="eventos">
-        {lista.map((e) => (
-          <li key={e.titulo}>
-            <time>{e.data}</time>
-            <Revelar liberado={vistos.has(e.cena)} aviso={`Spoiler de ${nomes[e.cena]}. Marque como visto para liberar.`}>
-              <article>
-                <h2>{e.titulo}</h2>
-                {e.volta && <em>Cena do passado</em>}
-                <p>{e.resumo}</p>
-                <p className="meta">{e.ligacao}</p>
-                <div className="ligas">
-                  {e.personagens.map((id) => <LigaPersonagem key={id} id={id} />)}
-                  <LigaTitulo id={e.cena} />
-                </div>
-              </article>
-            </Revelar>
-          </li>
-        ))}
-      </ol>
+      {grupos.length > 1 && (
+        <nav className="eras" aria-label="Ir para o período">
+          {grupos.map((g) => <a key={g.id} href={`#${g.id}`}>{g.nome}</a>)}
+        </nav>
+      )}
+      {grupos.map((g) => (
+        <section key={g.id} id={g.id} className="era">
+          <h2>{g.nome} <small>{g.eventos.length} {g.eventos.length === 1 ? "fato" : "fatos"}</small></h2>
+          <ol className="eventos">
+            {g.eventos.map((e) => (
+              <li key={e.titulo}>
+                <header>
+                  {PORID.has(e.cena) && <Capa titulo={PORID.get(e.cena)!} className="mini" />}
+                  <time>{e.data}</time>
+                </header>
+                <Revelar liberado={vistos.has(e.cena)} aviso={`Spoiler de ${nomes[e.cena]}. Marque como visto para liberar.`}>
+                  <article>
+                    <h3>{e.titulo}</h3>
+                    {e.volta && <em>Cena do passado</em>}
+                    <p>{e.resumo}</p>
+                    <p className="meta">{e.ligacao}</p>
+                    <div className="ligas">
+                      {e.personagens.map((id) => <LigaPersonagem key={id} id={id} />)}
+                      <LigaTitulo id={e.cena} />
+                    </div>
+                  </article>
+                </Revelar>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
     </main>
   );
 }
