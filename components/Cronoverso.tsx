@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { jaEstreou, ordenar, progresso, proximo, type Ordem, type Ponte, type Titulo } from "@/lib/cronoverso";
 import { useHoje, useVistos } from "@/lib/progresso";
 import { Capa, corDaFase } from "./Capa";
-import { Detalhe, resumo } from "./Detalhe";
+import { usarPoder } from "./Poderes";
+import { Portal } from "./Portal";
+import { resumo } from "./resumo";
 
 type Filtro = "tudo" | "filme" | "serie";
 
@@ -44,12 +47,9 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
   const hoje = useHoje();
   const [ordem, setOrdem] = useState<Ordem>("historia");
   const [filtro, setFiltro] = useState<Filtro>("tudo");
-  const [aberto, setAberto] = useState<string | null>(null);
-  const [saindo, setSaindo] = useState<string | null>(null);
 
   const pronto = hoje !== "";
   const dia = pronto ? hoje : "9999-12-31";
-  const nomes = useMemo(() => new Map(titulos.map((t) => [t.id, t.titulo])), [titulos]);
   const ordenados = useMemo(() => ordenar(titulos, ordem), [titulos, ordem]);
   const visiveis = ordenados.filter(
     (t) => filtro === "tudo" || (filtro === "filme" ? t.tipo === "filme" : t.tipo !== "filme"),
@@ -57,29 +57,10 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
   const geral = progresso(titulos, vistos, dia);
   const seguinte = proximo(visiveis, vistos, dia);
   const porcento = pronto && geral.total ? Math.round((geral.feitos / geral.total) * 100) : 0;
-  const tituloAberto = titulos.find((t) => t.id === aberto);
-
-  const abrir = (id: string) => {
-    flushSync(() => setSaindo(id));
-    comTransicao(() => {
-      setSaindo(null);
-      setAberto(id);
-    });
-  };
-  const fechar = () => {
-    const id = aberto;
-    comTransicao(() => {
-      setAberto(null);
-      setSaindo(id);
-    });
-    setTimeout(() => setSaindo(null), 600);
-  };
-
   return (
     <main onPointerMove={seguirCursor} className="palco">
-      <div className="nevoa" aria-hidden="true" />
-
       <header className="heroi">
+        <Portal />
         <p className="sobrelinha">Guia de fã · universo Marvel</p>
         <h1>
           Crono<span>verso</span>
@@ -92,14 +73,14 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
             <span>{pronto ? `${geral.feitos} de ${geral.total}` : "carregando"}</span>
           </div>
           {seguinte ? (
-            <button type="button" className="seguinte" onClick={() => abrir(seguinte.id)}>
+            <Link href={`/titulo/${seguinte.id}`} className="seguinte">
               <Capa titulo={seguinte} />
               <span>
                 <small>Próximo da fila</small>
                 <b>{seguinte.titulo}</b>
                 <small>{resumo(seguinte)}</small>
               </span>
-            </button>
+            </Link>
           ) : (
             <p className="chamada">Você está em dia.</p>
           )}
@@ -136,8 +117,8 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
             >
               <span className="no" aria-hidden="true">{i + 1}</span>
               <article className="cartao" onPointerMove={seguirCursor}>
-                <button type="button" className="abrir" onClick={() => abrir(t.id)}>
-                  <span className="moldura" style={saindo === t.id ? { viewTransitionName: "capa-aberta" } : undefined}>
+                <Link href={`/titulo/${t.id}`} className="abrir">
+                  <span className="moldura">
                     <Capa titulo={t} />
                   </span>
                   <span className="texto">
@@ -146,14 +127,17 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
                     {pontes.some((p) => p.antesDe === t.id) && <em>Tem ponte</em>}
                     {!estreou && <em>Em breve</em>}
                   </span>
-                </button>
+                </Link>
                 <button
                   type="button"
                   className="check"
                   disabled={!estreou}
                   aria-pressed={visto}
                   aria-label={`Marcar ${t.titulo} como visto`}
-                  onClick={() => alternar(t.id)}
+                  onClick={(e) => {
+                    if (!visto) usarPoder("impacto", e.clientX, e.clientY);
+                    alternar(t.id);
+                  }}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M5 12.5l4.5 4.5L19 7.5" />
@@ -172,17 +156,6 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
         </p>
       </footer>
 
-      {tituloAberto && (
-        <Detalhe
-          titulo={tituloAberto}
-          pontes={pontes.filter((p) => p.antesDe === tituloAberto.id)}
-          nomes={nomes}
-          vistos={vistos}
-          hoje={dia}
-          aoAlternar={alternar}
-          aoFechar={fechar}
-        />
-      )}
     </main>
   );
 }

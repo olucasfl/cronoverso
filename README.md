@@ -17,14 +17,14 @@ Outros comandos: `npm test`, `npm run build` e `npm run dados` (atualiza `data/t
 |---|---|
 | `app/`, `components/` | Telas |
 | `lib/` | Ordem, progresso e escudo de spoiler |
-| `data/` | Títulos (gerados) e pontes entre filmes (escritas à mão) |
+| `data/` | Títulos (gerados), pontes e personagens (escritos à mão; conferir contra os filmes) |
 | `docs/PLANO.md` | Planejamento |
 
 Um repositório e um deploy na Vercel.
 
 ## Situação
 
-Pronto: ordem da história e de lançamento, marcar como visto, pontes protegidas contra spoiler, instalação como app.
+Pronto: ordem da história e de lançamento, marcar como visto, páginas de cada título e personagem (texto nosso), portal 3D, poderes ao clicar, layouts de celular, tablet e computador, pontes protegidas contra spoiler, instalação como app.
 
 Falta: conta e sincronização (o progresso fica no navegador), pôsteres oficiais via TMDB e guia de gibis.
 

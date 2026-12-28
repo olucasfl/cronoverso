@@ -40,3 +40,21 @@ export function progresso(titulos: Titulo[], vistos: Set<string>, hoje: string) 
     .reduce((soma, t) => soma + (t.minutos ?? 0), 0);
   return { feitos, total: disponiveis.length, minutosRestantes };
 }
+
+export type Poder = "repulsor" | "raio" | "teia" | "magia" | "caos" | "escudo" | "po" | "foton" | "impacto";
+
+export type Personagem = {
+  id: string;
+  nome: string;
+  codinome: string;
+  lado: "herói" | "vilão" | "anti-herói";
+  ator: string;
+  poder: Poder;
+  intro: string; // sem spoiler
+  aparicoes: { titulo: string; surpresa?: boolean }[];
+  capitulos: { titulo: string; texto: string }[]; // spoiler do próprio título
+};
+
+// Participação surpresa só aparece para quem já viu o título (ou pede para revelar).
+export const aparicaoLiberada = (aparicao: { titulo: string; surpresa?: boolean }, vistos: Set<string>) =>
+  !aparicao.surpresa || vistos.has(aparicao.titulo);

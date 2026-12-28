@@ -11,13 +11,17 @@ export const COR_FASE: Record<number, [string, string]> = {
 
 export const corDaFase = (fase: number | null) => COR_FASE[fase ?? 1] ?? COR_FASE[1];
 
+// FNV-1a: ids parecidos geram desenhos bem diferentes.
+const hash = (texto: string) =>
+  [...texto].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0;
+
 /** Capa original, desenhada a partir do título: não usa pôster nem arte de terceiros. */
 export function Capa({ titulo, className = "" }: { titulo: Titulo; className?: string }) {
   const [clara, escura] = corDaFase(titulo.fase);
-  const semente = [...titulo.id].reduce((s, c) => s * 31 + c.charCodeAt(0), 7) >>> 0;
-  const cx = 20 + (semente % 61);
-  const cy = 18 + ((semente >> 5) % 50);
-  const giro = semente % 180;
+  const semente = hash(titulo.id);
+  const cx = 18 + (semente % 65);
+  const cy = 20 + ((semente >>> 8) % 90);
+  const giro = (semente >>> 16) % 180;
   const gradiente = `g-${titulo.id}`;
 
   return (
@@ -32,12 +36,12 @@ export function Capa({ titulo, className = "" }: { titulo: Titulo; className?: s
       <rect width="100" height="150" fill={`url(#${gradiente})`} />
       <g fill="none" stroke="#fff" transform={`rotate(${giro} ${cx} ${cy})`}>
         {[10, 19, 30, 43, 58].map((r, i) => (
-          <ellipse key={r} cx={cx} cy={cy} rx={r} ry={r * (0.45 + (i % 3) * 0.2)} opacity={0.34 - i * 0.05} strokeWidth="0.6" />
+          <ellipse key={r} cx={cx} cy={cy} rx={r} ry={r * (0.25 + ((semente >>> i) % 5) * 0.16)} opacity={0.36 - i * 0.05} strokeWidth="0.6" />
         ))}
       </g>
       <circle cx={cx} cy={cy} r="3.2" fill="#fff" opacity="0.9" />
-      <text x="8" y="140" fill="#fff" opacity="0.16" fontSize="46" fontWeight="800" fontFamily="var(--font-titulo)">
-        {String(Math.floor(titulo.historia)).padStart(2, "0")}
+      <text x="8" y="142" fill="#fff" opacity="0.22" fontSize="30" fontWeight="800" fontFamily="var(--font-titulo)">
+        F{titulo.fase ?? "?"}
       </text>
     </svg>
   );

@@ -2,15 +2,19 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/geist";
 import "./globals.css";
+import { Navegacao } from "@/components/Navegacao";
+import { Poderes } from "@/components/Poderes";
 import { RegistrarSW } from "@/components/RegistrarSW";
 
 export const metadata: Metadata = {
   title: "Cronoverso",
   description: "Filmes e séries de super-heróis na ordem certa, sem spoiler.",
+  appleWebApp: { capable: true, title: "Cronoverso", statusBarStyle: "black-translucent" },
   icons: { icon: "/icone.svg", apple: "/icone-192.png" },
 };
 
-export const viewport: Viewport = { themeColor: "#07060b", colorScheme: "dark" };
+// viewportFit "cover" libera as variáveis de área segura (notch e barra do aparelho).
+export const viewport: Viewport = { themeColor: "#07060b", colorScheme: "dark", viewportFit: "cover" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
@@ -24,7 +28,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </svg>
           <p>Cronoverso</p>
         </div>
-        {children}
+        <div className="nevoa" aria-hidden="true" />
+        <Navegacao />
+        <div className="conteudo">{children}</div>
+        <Poderes />
         <RegistrarSW />
       </body>
     </html>

@@ -1,0 +1,77 @@
+"use client";
+
+import Link from "next/link";
+import { aparicaoLiberada, jaEstreou, podeMostrar, type Personagem, type Ponte, type Titulo } from "@/lib/cronoverso";
+import { useHoje, useVistos } from "@/lib/progresso";
+import { Capa, corDaFase } from "./Capa";
+import { Emblema } from "./Emblema";
+import { usarPoder } from "./Poderes";
+import { Revelar } from "./Revelar";
+import { resumo } from "./resumo";
+
+type Props = { titulo: Titulo; pontes: Ponte[]; elenco: Personagem[]; nomes: Record<string, string> };
+
+export function PaginaTitulo({ titulo, pontes, elenco, nomes }: Props) {
+  const { vistos, alternar } = useVistos();
+  const hoje = useHoje();
+  const estreou = hoje === "" || jaEstreou(titulo, hoje);
+  const visto = vistos.has(titulo.id);
+  const [cor] = corDaFase(titulo.fase);
+
+  return (
+    <main className="pagina ficha" style={{ "--cor": cor } as React.CSSProperties}>
+      <aside className="ficha-capa">
+        <Capa titulo={titulo} />
+      </aside>
+      <div className="ficha-corpo">
+        <Link href="/" className="voltar">← Trilha</Link>
+        <p className="sobrelinha">{titulo.fase ? `Fase ${titulo.fase}` : "Universo Marvel"}</p>
+        <h1>{titulo.titulo}</h1>
+        <p className="meta">{titulo.original} · {resumo(titulo)}</p>
+        <button
+          type="button"
+          className="botao"
+          disabled={!estreou}
+          aria-pressed={visto}
+          onClick={(e) => {
+            if (!visto) usarPoder("impacto", e.clientX, e.clientY);
+            alternar(titulo.id);
+          }}
+        >
+          {!estreou ? "Ainda não estreou" : visto ? "Visto. Desmarcar" : "Marcar como visto"}
+        </button>
+
+        <section>
+          <h2>Antes de dar play</h2>
+          {pontes.length === 0 && <p className="meta">Ainda não escrevemos uma ponte para este título.</p>}
+          {pontes.map((ponte) => (
+            <Revelar
+              key={ponte.texto}
+              liberado={podeMostrar(ponte.exige, vistos)}
+              aviso={`Spoiler de: ${ponte.exige.filter((id) => !vistos.has(id)).map((id) => nomes[id]).join(", ")}.`}
+            >
+              <p className="ponte">{ponte.texto}</p>
+            </Revelar>
+          ))}
+        </section>
+
+        <section>
+          <h2>Quem aparece</h2>
+          {elenco.length === 0 && <p className="meta">Ainda não cadastramos os personagens deste título.</p>}
+          <ul className="elenco">
+            {elenco.map((p) => (
+              <li key={p.id}>
+                <Revelar liberado={aparicaoLiberada(p.aparicoes.find((a) => a.titulo === titulo.id)!, vistos)} aviso="Participação surpresa.">
+                  <Link href={`/personagens/${p.id}`} className="pessoa" onClick={(e) => usarPoder(p.poder, e.clientX, e.clientY)}>
+                    <Emblema personagem={p} />
+                    <span><b>{p.codinome}</b><small>{p.nome} · {p.lado}</small></span>
+                  </Link>
+                </Revelar>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </main>
+  );
+}
