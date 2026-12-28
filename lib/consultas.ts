@@ -87,7 +87,8 @@ export function verPersonagem(p: Personagem, v: Visao) {
   return {
     codinome: p.codinome, nome: p.nome, ator: p.ator, lado: p.lado, quemE: p.intro,
     aparicoes: p.aparicoes.filter((a) => v.liberar || aparicaoLiberada(a, v.vistos)).map((a) => nomeDe(a.titulo)),
-    historiaPorTitulo: p.capitulos.map((c) => ({ titulo: nomeDe(c.titulo), texto: gate(v, [c.titulo], c.texto) })),
+    // O nome do título de uma participação surpresa já é spoiler: sai junto com o texto.
+    historiaPorTitulo: p.capitulos.filter((c) => v.liberar || p.aparicoes.every((a) => a.titulo !== c.titulo || aparicaoLiberada(a, v.vistos))).map((c) => ({ titulo: nomeDe(c.titulo), texto: gate(v, [c.titulo], c.texto) })),
     gradeDosManuais_1a7: notas ? Object.fromEntries(EIXOS.map((e, i) => [e, notas[i]])) : null,
   };
 }
