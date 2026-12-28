@@ -9,6 +9,7 @@ import titulos from "@/data/titulos.json";
 import { type Titulo } from "@/lib/cronoverso";
 import { COM_HISTORIA, type Heroi } from "@/lib/heroesService";
 import { useLiberacao } from "@/lib/preferencias";
+import { ATRIBUTOS_OFICIAIS, type NaTela } from "@/lib/rankingTelas";
 import { Arte } from "./Arte";
 import { Capa } from "./Capa";
 import { Vazio } from "./Vazio";
@@ -27,7 +28,7 @@ const POR_SLUG = new Map(MCU.flatMap((x) => (x.heroSlug ? [[x.heroSlug, x]] : []
 export const emPortugues = (h: Heroi) =>
   POR_SLUG.get(h.slug)?.nome ?? PERSONAGENS.find((p) => p.id === LOCAL.get(h.imagemGrande))?.codinome ?? h.nome;
 
-export type Item = { chave: string; nome: string; posicao: number; detalhe: string; heroi?: Heroi; mcu?: NoMcu; selo?: boolean; imagem?: string; grupo?: string };
+export type Item = { chave: string; nome: string; posicao: number; detalhe: string; heroi?: Heroi; mcu?: NoMcu; selo?: boolean; imagem?: string; grupo?: string; fonte?: string };
 
 export const itensDaBase = (lista: Heroi[]): Item[] =>
   lista.map((h) => ({
@@ -76,13 +77,14 @@ export function TopHeroesRanking({ itens, comLados = false }: { itens: Item[]; c
           return (
             <Fragment key={i.chave}>
             {i.grupo && i.grupo !== achados[n - 1]?.grupo && <li className="nivel"><h2>{i.grupo}</h2></li>}
-            <li className={i.posicao <= 3 ? `podio podio-${i.posicao}` : undefined}>
+            <li className={i.posicao > 0 && i.posicao <= 3 ? `podio podio-${i.posicao}` : undefined}>
               <button type="button" className="carta" style={{ "--cor": ladoDe(i) === "bad" ? "var(--vermelho)" : "#2f6bff" } as React.CSSProperties} onClick={() => setAberto(i)}>
                 <Arte src={i.heroi?.imagem ?? i.imagem} nome={i.nome} />
-                <span className="numero">#{i.posicao}</span>
+                {i.posicao > 0 && <span className="numero">#{i.posicao}</span>}
                 {i.selo && <span className="selo-mcu">Nos filmes</span>}
                 <b>{i.nome}</b>
                 <small>{feito ?? i.detalhe}</small>
+                {i.fonte && <small className="de-onde">{i.fonte}</small>}
               </button>
             </li>
             </Fragment>
@@ -94,6 +96,29 @@ export function TopHeroesRanking({ itens, comLados = false }: { itens: Item[]; c
         <button type="button" className="botao" onClick={() => setQuantos(quantos + PASSO)}>Mostrar mais (faltam {achados.length - quantos})</button>
       )}
       {aberto && <Ficha key={aberto.chave} item={aberto} fechar={() => setAberto(null)} />}
+    </>
+  );
+}
+
+function DeOnde({ x }: { x: NaTela }) {
+  return (
+    <>
+      <h3>De onde vem a posição</h3>
+      {x.listas.length > 0 && (
+        <ul>
+          {x.listas.map((l) => (
+            <li key={l.url}><a href={l.url} target="_blank" rel="noreferrer">{l.titulo} ↗</a>: {l.posicao}º de {l.total}</li>
+          ))}
+        </ul>
+      )}
+      {x.oficial ? (
+        <p className="meta">
+          Nota oficial da Marvel para a versão dos quadrinhos: {x.oficial.valores.map((v, i) => `${ATRIBUTOS_OFICIAIS[i]} ${v}`).join(" · ")} (de 1 a 7).{" "}
+          <a href={`https://marvel.fandom.com/wiki/${encodeURIComponent(x.oficial.pagina.replaceAll(" ", "_"))}`} target="_blank" rel="noreferrer">Marvel Database ↗</a>
+        </p>
+      ) : (
+        !x.listas.length && <p className="meta">Não há votação nem nota oficial para este nome.</p>
+      )}
     </>
   );
 }
@@ -112,9 +137,10 @@ function Ficha({ item, fechar }: { item: Item; fechar: () => void }) {
       <div>
         <button type="button" className="fechar" onClick={() => caixa.current?.close()}>Fechar ✕</button>
         {(heroi?.imagemGrande ?? item.imagem) && <Arte src={heroi?.imagemGrande ?? item.imagem} nome={nome} alt={nome} grande />}
-        <p className="sobrelinha">#{item.posicao}{item.selo || !mcu ? ` nos quadrinhos · ${heroi?.powerScore} pts` : " no cinema e nas séries"}</p>
+        <p className="sobrelinha">{item.posicao > 0 ? `#${item.posicao}` : "Sem posição"}{item.selo || !mcu ? ` nos quadrinhos · ${heroi?.powerScore} pts` : " no cinema e nas séries"}</p>
         <h2>{nome}</h2>
         {heroi && <p className="meta">{[heroi.nomeReal, heroi.estreia !== "-" && `Estreia: ${heroi.estreia}`].filter(Boolean).join(" · ")}</p>}
+        {mcu && "listas" in mcu && <DeOnde x={mcu as NaTela} />}
         {mcu && (
           <>
             <h3>Nas telas</h3>

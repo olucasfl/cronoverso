@@ -3,7 +3,8 @@
 import { useState } from "react";
 import imagens from "@/data/mcu-imagens.json";
 import herois from "@/data/herois.json";
-import { MCU, NIVEIS, type Categoria } from "@/data/mcuRanking";
+import type { Categoria } from "@/data/mcuRanking";
+import { GRUPOS, LISTAS, rankingDasTelas } from "@/lib/rankingTelas";
 import type { Heroi } from "@/lib/heroesService";
 import { itensDaBase, TopHeroesRanking, type Item } from "./TopHeroesRanking";
 
@@ -13,10 +14,10 @@ type Filtro = "geral" | Categoria;
 
 const CRITERIO: Record<"mcu" | "hq", Record<Filtro, string>> = {
   mcu: {
-    geral: "Do mais ao menos poderoso, em seis níveis.",
+    geral: "Primeiro quem os fãs votaram; depois, quem só tem a nota oficial.",
     "magia-cosmica": "Só quem lida com magia ou poder cósmico, na mesma ordem.",
     "forca-bruta": "Só quem resolve na força, na resistência e na luta, na mesma ordem.",
-    genios: "Ordenado por intelecto, ciência e estratégia, não por poder bruto.",
+    genios: "Ordenado pela nota oficial de inteligência; no empate, pela ordem geral.",
   },
   hq: {
     geral: "Ordenado pela soma das seis notas.",
@@ -26,9 +27,8 @@ const CRITERIO: Record<"mcu" | "hq", Record<Filtro, string>> = {
   },
 };
 
-// Em "Gênios" a ordem é a da cabeça, não a do poder.
-const GENIOS = ["Homem de Ferro", "Senhor Fantástico", "Doutor Destino", "Shuri", "Aquele que Permanece", "Kang", "Alto Evolucionário", "Ultron", "Rocket Raccoon", "Vigia", "Hulk", "Dr. Hank Pym", "Visão", "Doutor Estranho", "Thanos", "Coração de Ferro", "Pantera Negra", "Homem-Aranha", "Barão Zemo", "Doutor Octopus", "Nick Fury", "Capitão América"];
-const ordemGenio = (nome: string) => (GENIOS.indexOf(nome) + 1) || GENIOS.length + 1;
+const TELAS = rankingDasTelas();
+const COM_VOTO = TELAS.filter((x) => x.grupo === "votos").length;
 
 // Nos quadrinhos, cada filtro reordena pelas notas que importam para ele.
 const PESO: Record<Categoria, (h: Heroi) => number> = {
@@ -46,14 +46,15 @@ export function Ranking({ todos }: { todos: Heroi[] }) {
 
   const itens: Item[] =
     modo === "mcu"
-      ? MCU.filter((x) => filtro === "geral" || x.categoryTags.includes(filtro))
-          .sort((a, b) => (filtro === "genios" ? ordemGenio(a.nome) - ordemGenio(b.nome) : 0))
+      ? TELAS.filter((x) => filtro === "geral" || x.categoryTags.includes(filtro))
+          .sort((a, b) => (filtro === "genios" ? (b.oficial?.valores[0] ?? 0) - (a.oficial?.valores[0] ?? 0) : 0))
           .map((x, i) => ({
-          chave: x.nome, nome: x.nome, posicao: i + 1, mcu: x, detalhe: "",
+          chave: x.nome, nome: x.nome, posicao: filtro === "geral" ? x.posicao : i + 1, mcu: x, detalhe: "",
           heroi: (x.heroSlug ? porSlug.get(x.heroSlug) : undefined) ?? (x.id ? porImagem.get(locais[x.id]) : undefined),
           imagem: (imagens as Record<string, string>)[x.nome] ?? (x.id ? locais[x.id] : undefined),
-          // Os níveis só valem na ordem geral e nos recortes por categoria, não na ordem de gênios.
-          grupo: filtro === "genios" ? undefined : NIVEIS[x.nivel - 1],
+          // Os blocos só fazem sentido na ordem geral e nos recortes por categoria.
+          grupo: filtro === "genios" ? undefined : GRUPOS[x.grupo],
+          fonte: x.grupo === "votos" ? `Fãs: ${x.listas.length} de ${LISTAS.length} listas` : x.oficial ? `Nota Marvel: ${x.oficial.soma} de 42` : "Sem fonte",
         }))
       : itensDaBase(filtro === "geral" ? todos : [...todos].sort((a, b) => PESO[filtro](b) - PESO[filtro](a))).map((x, i) => ({ ...x, posicao: i + 1 }));
 
@@ -63,7 +64,7 @@ export function Ranking({ todos }: { todos: Heroi[] }) {
       <h1>Ranking</h1>
       <p className="meta">
         {modo === "mcu"
-          ? `Os ${MCU.length} nomes das telas, heróis e vilões. Níveis e ordem do Cronoverso; a Marvel não publica um ranking oficial.`
+          ? `${TELAS.length} nomes das telas. ${COM_VOTO} seguem votações de fãs (Ranker e Every Day Story); os demais, a nota oficial da Marvel, que mede a versão dos quadrinhos. Não existe ranking oficial dos filmes.`
           : `${todos.length} personagens dos quadrinhos, pelas notas da base aberta akabab/superhero-api (dados de comunidade, não oficiais).`}
       </p>
       <div className="modos" role="group" aria-label="Universo">
