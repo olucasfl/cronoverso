@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { EVENTOS } from "@/data/eventos";
-import { useVistos } from "@/lib/progresso";
+import { useLiberacao } from "@/lib/preferencias";
 import titulos from "@/data/titulos.json";
 import type { Titulo } from "@/lib/cronoverso";
 import { Capa } from "./Capa";
 import { Revelar } from "./Revelar";
+import { Vazio } from "./Vazio";
 import { LigaPersonagem, LigaTitulo } from "./Ligacao";
 
 const PORID = new Map((titulos as Titulo[]).map((t) => [t.id, t]));
@@ -20,7 +21,7 @@ const ERAS = [
 export function Eventos({ nomes, personagens }: { nomes: Record<string, string>; personagens: Record<string, string> }) {
   const [tema, setTema] = useState("");
   const [quem, setQuem] = useState("");
-  const { vistos } = useVistos();
+  const libera = useLiberacao();
   const temas = [...new Set(EVENTOS.flatMap((e) => e.tags))].sort();
   const lista = EVENTOS.filter((e) => (!tema || e.tags.includes(tema)) && (!quem || e.personagens.includes(quem)));
 
@@ -41,7 +42,7 @@ export function Eventos({ nomes, personagens }: { nomes: Record<string, string>;
           {Object.entries(personagens).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
         </select>
       </div>
-      {lista.length === 0 && <p className="meta">Nenhum fato cadastrado com esse filtro.</p>}
+      {lista.length === 0 && <Vazio texto="Nenhum fato cadastrado com esse filtro." limpar={() => { setTema(""); setQuem(""); }} />}
       {grupos.length > 1 && (
         <nav className="eras" aria-label="Ir para o período">
           {grupos.map((g) => <a key={g.id} href={`#${g.id}`}>{g.nome}</a>)}
@@ -57,10 +58,10 @@ export function Eventos({ nomes, personagens }: { nomes: Record<string, string>;
                   {PORID.has(e.cena) && <Capa titulo={PORID.get(e.cena)!} className="mini" />}
                   <time>{e.data}</time>
                 </header>
-                <Revelar liberado={vistos.has(e.cena)} aviso={`Spoiler de ${nomes[e.cena]}. Marque como visto para liberar.`}>
+                <Revelar liberado={libera.titulo(e.cena)} aviso={`Spoiler de ${nomes[e.cena]}. Marque como visto para liberar.`}>
                   <article>
                     <h3>{e.titulo}</h3>
-                    {e.volta && <em>Cena do passado</em>}
+                    {e.volta && <em>Cena do passado dentro de {nomes[e.cena]}, que se passa mais tarde</em>}
                     <p>{e.resumo}</p>
                     <p className="meta">{e.ligacao}</p>
                     <div className="ligas">

@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { PERSONAGENS } from "@/data/personagens";
-import { aparicaoLiberada, COR_PODER, type Personagem, type Titulo } from "@/lib/cronoverso";
+import { COR_PODER, type Personagem, type Titulo } from "@/lib/cronoverso";
 import { useVistos } from "@/lib/progresso";
+import { useLiberacao } from "@/lib/preferencias";
 import { Abas } from "./Abas";
 import { Capa } from "./Capa";
 import { Retrato } from "./Retrato";
@@ -20,6 +21,7 @@ const ATRIBUTOS = [["intelligence", "Inteligência"], ["strength", "Força"], ["
 
 export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
   const { vistos } = useVistos();
+  const libera = useLiberacao();
   const [aba, setAba] = useState("geral");
   // Na ordem da história.
   const aparicoes = titulos.flatMap((t) => {
@@ -30,15 +32,15 @@ export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
   // para o fim, para a posição na linha não entregar onde a surpresa acontece.
   const liberado = (id: string) => {
     const aparicao = personagem.aparicoes.find((a) => a.titulo === id);
-    return !aparicao || aparicaoLiberada(aparicao, vistos);
+    return !aparicao || libera.aparicao(aparicao);
   };
   const posicao = (id: string) => titulos.findIndex((t) => t.id === id) + (liberado(id) ? 0 : titulos.length);
   const capitulos = personagem.capitulos.toSorted((a, b) => posicao(a.titulo) - posicao(b.titulo));
   const telas = aparicoes.toSorted((a, b) => posicao(a.t.id) - posicao(b.t.id));
   // Quem mais divide a tela, contando só participações que já podem aparecer.
-  const meus = new Set(aparicoes.filter(({ aparicao }) => aparicaoLiberada(aparicao, vistos)).map(({ t }) => t.id));
+  const meus = new Set(aparicoes.filter(({ aparicao }) => libera.aparicao(aparicao)).map(({ t }) => t.id));
   const juntos = PERSONAGENS.filter((p) => p.id !== personagem.id)
-    .map((p) => ({ p, n: p.aparicoes.filter((a) => meus.has(a.titulo) && aparicaoLiberada(a, vistos)).length }))
+    .map((p) => ({ p, n: p.aparicoes.filter((a) => meus.has(a.titulo) && libera.aparicao(a)).length }))
     .filter((x) => x.n > 0)
     .sort((a, b) => b.n - a.n)
     .slice(0, 6);
@@ -102,7 +104,7 @@ export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
                   <li key={c.titulo}>
                     <Revelar liberado={liberado(t.id)} aviso="Há uma participação surpresa.">
                       <article className="capitulo">
-                        <Capa titulo={t} className="quadro" />
+                        <Link href={`/titulo/${t.id}`} className="quadro" tabIndex={-1} aria-hidden="true"><Capa titulo={t} /></Link>
                         <h3><Link href={`/titulo/${t.id}`}>{t.titulo}</Link></h3>
                         <Revelar liberado={vistos.has(t.id)} aviso="Você ainda não marcou este título.">
                           <p>{c.texto}</p>
@@ -118,10 +120,16 @@ export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
           {aba === "hq" && temHistoria && <Historia slug={heroi.slug} nome={heroi.nome} titulo={personagem.codinome} />}
 
           {aba === "aparece" && (
+            <>
+              <div className="placar">
+                {/* Só conta o que já pode aparecer. */}
+                <p><b>{[...meus].filter((id) => vistos.has(id)).length}</b> de {meus.size} títulos com {personagem.codinome} já vistos</p>
+                <progress max={meus.size || 1} value={[...meus].filter((id) => vistos.has(id)).length} aria-label="Títulos já vistos" />
+              </div>
             <ul className="posteres">
               {telas.map(({ t, aparicao }) => (
                 <li key={t.id}>
-                  <Revelar liberado={aparicaoLiberada(aparicao, vistos)} aviso="Há uma participação surpresa.">
+                  <Revelar liberado={libera.aparicao(aparicao)} aviso="Há uma participação surpresa.">
                     <Link href={`/titulo/${t.id}`}>
                       <Capa titulo={t} />
                       <b>{t.titulo}</b>
@@ -131,6 +139,7 @@ export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
                 </li>
               ))}
             </ul>
+            </>
           )}
         </div>
       </div>

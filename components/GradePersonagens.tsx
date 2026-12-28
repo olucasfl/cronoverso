@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { COR_PODER, type Personagem } from "@/lib/cronoverso";
 import { Retrato } from "./Retrato";
+import { Vazio } from "./Vazio";
 import { usarPoder } from "./Poderes";
 
 const LADOS = ["todos", "herói", "anti-herói", "vilão"] as const;
@@ -24,7 +25,7 @@ export function GradePersonagens({ personagens }: { personagens: Personagem[] })
           <button key={l} type="button" aria-pressed={lado === l} onClick={() => setLado(l)}>{PLURAL[l]}</button>
         ))}
       </div>
-      {lista.length === 0 && <p className="meta">Ninguém com esse nome por aqui ainda.</p>}
+      {lista.length === 0 && <Vazio texto="Ninguém com esse nome por aqui ainda." limpar={() => { setBusca(""); setLado("todos"); }} />}
       <ul className="grade">
         {lista.map((p) => (
           <li key={p.id} style={{ "--cor": COR_PODER[p.poder] } as React.CSSProperties}>

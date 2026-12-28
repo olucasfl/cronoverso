@@ -182,5 +182,293 @@
     "durability": 100,
     "power": 100,
     "combat": 45
+  },
+  "destino": {
+    "intelligence": 100,
+    "strength": 32,
+    "speed": 20,
+    "durability": 100,
+    "power": 100,
+    "combat": 84
+  },
+  "rhodes": {
+    "intelligence": 63,
+    "strength": 80,
+    "speed": 63,
+    "durability": 100,
+    "power": 100,
+    "combat": 85
+  },
+  "hank": {
+    "intelligence": 100,
+    "strength": 18,
+    "speed": 23,
+    "durability": 28,
+    "power": 32,
+    "combat": 32
+  },
+  "rocket": {
+    "intelligence": 50,
+    "strength": 5,
+    "speed": 23,
+    "durability": 28,
+    "power": 28,
+    "combat": 64
+  },
+  "groot": {
+    "intelligence": 75,
+    "strength": 85,
+    "speed": 33,
+    "durability": 70,
+    "power": 100,
+    "combat": 64
+  },
+  "drax": {
+    "intelligence": 56,
+    "strength": 80,
+    "speed": 25,
+    "durability": 85,
+    "power": 46,
+    "combat": 65
+  },
+  "mantis": {
+    "intelligence": 63,
+    "strength": 8,
+    "speed": 33,
+    "durability": 80,
+    "power": 100,
+    "combat": 80
+  },
+  "nebulosa": {
+    "intelligence": 63,
+    "strength": 52,
+    "speed": 13,
+    "durability": 50,
+    "power": 42,
+    "combat": 60
+  },
+  "shang-chi": {
+    "intelligence": 63,
+    "strength": 12,
+    "speed": 30,
+    "durability": 50,
+    "power": 29,
+    "combat": 100
+  },
+  "kate": {
+    "intelligence": 50,
+    "strength": 6,
+    "speed": 8,
+    "durability": 10,
+    "power": 24,
+    "combat": 50
+  },
+  "cavaleiro-lua": {
+    "intelligence": 50,
+    "strength": 36,
+    "speed": 23,
+    "durability": 42,
+    "power": 28,
+    "combat": 75
+  },
+  "mulher-hulk": {
+    "intelligence": 81,
+    "strength": 100,
+    "speed": 42,
+    "durability": 100,
+    "power": 40,
+    "combat": 70
+  },
+  "magnum": {
+    "intelligence": 75,
+    "strength": 100,
+    "speed": 53,
+    "durability": 90,
+    "power": 64,
+    "combat": 64
+  },
+  "reed": {
+    "intelligence": 100,
+    "strength": 10,
+    "speed": 18,
+    "durability": 70,
+    "power": 33,
+    "combat": 64
+  },
+  "sue": {
+    "intelligence": 88,
+    "strength": 10,
+    "speed": 27,
+    "durability": 85,
+    "power": 93,
+    "combat": 56
+  },
+  "johnny": {
+    "intelligence": 63,
+    "strength": 11,
+    "speed": 63,
+    "durability": 70,
+    "power": 87,
+    "combat": 42
+  },
+  "coisa": {
+    "intelligence": 75,
+    "strength": 84,
+    "speed": 21,
+    "durability": 100,
+    "power": 38,
+    "combat": 80
+  },
+  "demolidor": {
+    "intelligence": 75,
+    "strength": 13,
+    "speed": 25,
+    "durability": 35,
+    "power": 61,
+    "combat": 100
+  },
+  "justiceiro": {
+    "intelligence": 69,
+    "strength": 16,
+    "speed": 21,
+    "durability": 45,
+    "power": 42,
+    "combat": 100
+  },
+  "luke": {
+    "intelligence": 50,
+    "strength": 63,
+    "speed": 29,
+    "durability": 95,
+    "power": 44,
+    "combat": 70
+  },
+  "punho": {
+    "intelligence": 75,
+    "strength": 55,
+    "speed": 33,
+    "durability": 50,
+    "power": 95,
+    "combat": 100
+  },
+  "deadpool": {
+    "intelligence": 69,
+    "strength": 32,
+    "speed": 50,
+    "durability": 100,
+    "power": 100,
+    "combat": 100
+  },
+  "wolverine": {
+    "intelligence": 63,
+    "strength": 32,
+    "speed": 50,
+    "durability": 100,
+    "power": 89,
+    "combat": 100
+  },
+  "sentinela": {
+    "intelligence": 75,
+    "strength": 100,
+    "speed": 100,
+    "durability": 84,
+    "power": 100,
+    "combat": 40
+  },
+  "namor": {
+    "intelligence": 69,
+    "strength": 95,
+    "speed": 58,
+    "durability": 70,
+    "power": 73,
+    "combat": 85
+  },
+  "obadiah": {
+    "intelligence": 88,
+    "strength": 63,
+    "speed": 25,
+    "durability": 90,
+    "power": 57,
+    "combat": 56
+  },
+  "abominavel": {
+    "intelligence": 63,
+    "strength": 80,
+    "speed": 53,
+    "durability": 90,
+    "power": 62,
+    "combat": 95
+  },
+  "ego": {
+    "intelligence": 88,
+    "strength": 80,
+    "speed": 83,
+    "durability": 99,
+    "power": 71,
+    "combat": 28
+  },
+  "abutre": {
+    "intelligence": 75,
+    "strength": 22,
+    "speed": 42,
+    "durability": 25,
+    "power": 26,
+    "combat": 30
+  },
+  "misterio": {
+    "intelligence": 81,
+    "strength": 10,
+    "speed": 17,
+    "durability": 40,
+    "power": 82,
+    "combat": 70
+  },
+  "duende": {
+    "intelligence": 100,
+    "strength": 48,
+    "speed": 38,
+    "durability": 60,
+    "power": 48,
+    "combat": 50
+  },
+  "octopus": {
+    "intelligence": 94,
+    "strength": 48,
+    "speed": 33,
+    "durability": 40,
+    "power": 53,
+    "combat": 65
+  },
+  "rei-do-crime": {
+    "intelligence": 75,
+    "strength": 18,
+    "speed": 25,
+    "durability": 40,
+    "power": 13,
+    "combat": 70
+  },
+  "kang": {
+    "intelligence": 100,
+    "strength": 48,
+    "speed": 58,
+    "durability": 70,
+    "power": 100,
+    "combat": 70
+  },
+  "wenwu": {
+    "intelligence": 100,
+    "strength": 28,
+    "speed": 23,
+    "durability": 28,
+    "power": 100,
+    "combat": 95
+  },
+  "galactus": {
+    "intelligence": 100,
+    "strength": 100,
+    "speed": 83,
+    "durability": 100,
+    "power": 100,
+    "combat": 50
   }
 }

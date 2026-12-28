@@ -2,9 +2,10 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { PERSONAGENS } from "@/data/personagens";
-import titulos from "@/data/titulos.json";
 import { supabase, useSessao, type DadosDaConta } from "@/lib/conta";
-import { enviarVistos, gravarVistos, lerVistos, temPendencia, useVistos } from "@/lib/progresso";
+import { gravarPrefs } from "@/lib/preferencias";
+import { enviarVistos, gravarVistos, lerVistos } from "@/lib/progresso";
+import { Perfil } from "./Perfil";
 import { Retrato } from "./Retrato";
 
 const AVISOS: Record<string, string> = {
@@ -25,7 +26,7 @@ export function Conta() {
       {!supabase ? (
         <p className="intro">As contas ainda não foram ligadas neste site. Seu progresso continua salvo neste aparelho.</p>
       ) : sessao === undefined ? (
-        <p className="meta">Carregando…</p>
+        <div className="esqueleto conector" role="status" aria-label="Carregando a conta"><i /><i /><i /></div>
       ) : sessao ? (
         <Perfil key={sessao.user.id} email={sessao.user.email ?? ""} dados={sessao.user.user_metadata as DadosDaConta} />
       ) : (
@@ -57,6 +58,7 @@ function Entrada() {
     if (!data.session) return setAviso(traduzir("Email not confirmed"));
     // Ao entrar, o que foi marcado neste aparelho se soma ao que já estava na conta.
     const remotos = (data.user?.user_metadata as DadosDaConta).vistos ?? [];
+    gravarPrefs((data.user?.user_metadata as DadosDaConta).prefs);
     gravarVistos([...new Set([...remotos, ...lerVistos()])]);
     enviarVistos();
   }
@@ -87,55 +89,6 @@ function Entrada() {
           <li>Libera os textos com spoiler só do que já assistiu.</li>
         </ul>
       </aside>
-    </section>
-  );
-}
-
-function Perfil({ email, dados }: { email: string; dados: DadosDaConta }) {
-  const { vistos } = useVistos();
-  const [aviso, setAviso] = useState("");
-  const avatar = PERSONAGENS.find((p) => p.id === dados.avatar) ?? PERSONAGENS[0];
-  const horas = Math.round(titulos.filter((t) => vistos.has(t.id)).reduce((s, t) => s + (t.minutos ?? 0), 0) / 60);
-
-  async function salvar(novos: DadosDaConta) {
-    const { error } = await supabase!.auth.updateUser({ data: novos });
-    setAviso(error ? traduzir(error.message) : "Salvo.");
-  }
-
-  async function sair() {
-    if (temPendencia() && !(await enviarVistos())) return setAviso("Sem conexão: saia quando voltar, para não perder o que marcou.");
-    await supabase!.auth.signOut();
-    gravarVistos([]); // a próxima pessoa neste aparelho começa do zero
-  }
-
-  return (
-    <section className="conta-grade">
-      <div className="conector">
-      <div className="perfil">
-        <Retrato key={avatar.id} personagem={avatar} />
-        <div>
-          <h2>{dados.nome || "Sem nome"}</h2>
-          <p className="meta">{email}</p>
-          <p><b>{vistos.size}</b> {vistos.size === 1 ? "título visto" : "títulos vistos"} · <b>{horas} h</b> assistidas</p>
-        </div>
-      </div>
-      <form className="formulario" onSubmit={(e) => { e.preventDefault(); salvar({ nome: String(new FormData(e.currentTarget).get("nome")).trim() }); }}>
-        <label>Nome<input name="nome" required maxLength={40} defaultValue={dados.nome} /></label>
-        <button type="submit" className="botao">Salvar nome</button>
-      </form>
-      <p role="status" className="meta">{aviso}</p>
-      <button type="button" className="botao" onClick={sair}>Sair</button>
-      </div>
-      <div className="conector">
-      <h2>Seu avatar</h2>
-      <div className="avatares">
-        {PERSONAGENS.map((p) => (
-          <button key={p.id} type="button" aria-label={p.codinome} aria-pressed={p.id === avatar.id} onClick={() => salvar({ avatar: p.id })}>
-            <Retrato personagem={p} />
-          </button>
-        ))}
-      </div>
-      </div>
     </section>
   );
 }

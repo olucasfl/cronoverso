@@ -19,13 +19,15 @@ function blocos(conteudo: string): Bloco[] {
   );
 }
 
-function Secao({ conteudo }: { conteudo: string }) {
+function Secao({ conteudo, idioma }: { conteudo: string; idioma?: string }) {
   const [tudo, setTudo] = useState(false);
   const lista = blocos(conteudo);
   const mostrar = tudo ? lista : lista.slice(0, CURTO);
   return (
     <div className="artigo">
+      <div className="artigo" lang={idioma}>
       {mostrar.map((b, i) => (b.subtitulo ? <h4 key={i}>{b.subtitulo}</h4> : <p key={i}>{b.texto}</p>))}
+      </div>
       {lista.length > CURTO && (
         <button type="button" className="mais" aria-expanded={tudo} onClick={() => setTudo(!tudo)}>{tudo ? "Mostrar menos" : "Ler mais"}</button>
       )}
@@ -33,10 +35,20 @@ function Secao({ conteudo }: { conteudo: string }) {
   );
 }
 
+/** Nome, idioma e versão da licença de cada fonte. A Wikipédia usa a 4.0; a Marvel Database (Fandom), a 3.0. */
+function fonteDe(source: string | null) {
+  if (source === "Wikipedia PT") return { nome: "Wikipédia em português", ingles: false, licenca: "4.0" };
+  if (source === "Wikipedia EN") return { nome: "Wikipédia em inglês", ingles: true, licenca: "4.0" };
+  return { nome: `${source ?? "Fonte externa"} (em inglês)`, ingles: true, licenca: "3.0" };
+}
+
 function Artigo({ slug, nome, dados, origem }: { slug: string; nome: string; dados: Dados; origem: Origem }) {
   const [aba, setAba] = useState(0);
   const [original, setOriginal] = useState(false);
-  const ingles = dados.source === "Wikipedia EN";
+  // Vale a fonte que veio nos dados; o que não é a Wikipédia em português está em inglês.
+  const fonte = fonteDe(dados.source);
+  const ingles = fonte.ingles;
+  // Há um resumo em português para cada história gravada que veio em inglês (Wikipédia ou Marvel Database).
   const traducao = ingles ? TRADUZIDO[slug] : undefined;
   const secoes = traducao && !original ? [{ title: "Resumo", content: traducao }] : dados.sections;
   const atual = secoes[aba] ?? secoes[0];
@@ -59,13 +71,13 @@ function Artigo({ slug, nome, dados, origem }: { slug: string; nome: string; dad
               {secoes.map((s, i) => <button key={s.title} type="button" aria-pressed={atual === s} onClick={() => setAba(i)}>{s.title}</button>)}
             </div>
           )}
-          <Secao key={atual.title} conteudo={atual.content} />
+          <Secao key={atual.title} conteudo={atual.content} idioma={ingles && !(traducao && !original) ? "en" : undefined} />
         </>
       )}
       <footer className="fontes">
         <b>Fonte</b>
-        <a href={dados.url!} target="_blank" rel="noreferrer">Wikipédia em {ingles ? "inglês" : "português"} ↗</a>
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br" target="_blank" rel="noreferrer">Licença CC BY-SA ↗</a>
+        {dados.url && <a href={dados.url} target="_blank" rel="noreferrer">{fonte.nome} ↗</a>}
+        <a href={`https://creativecommons.org/licenses/by-sa/${fonte.licenca}/deed.pt-br`} target="_blank" rel="noreferrer">Licença CC BY-SA ↗</a>
         {traducao && (
           <button type="button" className="mais" onClick={() => { setOriginal(!original); setAba(0); }}>{original ? "Ver tradução" : "Traduzido do inglês · ver original completo"}</button>
         )}
@@ -83,7 +95,7 @@ export function Historia({ slug, nome, titulo = nome }: { slug: string; nome: st
     const controle = new AbortController();
     const busca = new URLSearchParams({ name: nome, publisher: "Marvel Comics" });
     cachedFetch<Dados>(
-      `historia2:${slug}`,
+      `historia3:${slug}`,
       async (signal) => {
         const r = await fetch(`/api/heroes/${slug}/story?${busca}`, { signal });
         if (!r.ok) throw new Error(`status ${r.status}`);

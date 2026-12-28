@@ -1,5 +1,6 @@
 "use client";
 
+import { semMovimento } from "@/lib/preferencias";
 import { useEffect, useRef } from "react";
 import { COR_PODER, type Poder } from "@/lib/cronoverso";
 
@@ -111,7 +112,7 @@ export function Poderes() {
     };
 
     const novo = (ev: Event) => {
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (semMovimento()) return;
       const escala = Math.min(devicePixelRatio, 2);
       canvas.width = innerWidth * escala;
       canvas.height = innerHeight * escala;

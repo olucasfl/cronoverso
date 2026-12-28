@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { jaEstreou, ordenar, progresso, proximo, type Ordem, type Ponte, type Titulo } from "@/lib/cronoverso";
 import { useHoje, useVistos } from "@/lib/progresso";
+import { semMovimento, usePrefs } from "@/lib/preferencias";
 import { Capa, corDaFase } from "./Capa";
 import { usarPoder } from "./Poderes";
 import { Retrato } from "./Retrato";
@@ -16,8 +17,7 @@ type Filtro = "tudo" | "filme" | "serie" | "extra";
 
 /** Anima a mudança com View Transitions quando o navegador suporta. */
 function comTransicao(mudar: () => void) {
-  const semMovimento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!document.startViewTransition || semMovimento) return mudar();
+  if (!document.startViewTransition || semMovimento()) return mudar();
   document.startViewTransition(() => flushSync(mudar));
 }
 
@@ -50,20 +50,46 @@ function Seletor<T extends string>({ rotulo, opcoes, valor, aoMudar }: {
   );
 }
 
+const BLOCO = 12;
+
+/**
+ * Blocos de capítulos seguidos, nas duas ordens: as fases se intercalam nas datas,
+ * então juntar por fase tiraria a trilha de ordem. Por lançamento, o bloco mostra os anos.
+ */
+function agrupar(lista: Titulo[], ordem: Ordem) {
+  const grupos: { id: string; nome: string; detalhe: string; itens: { t: Titulo; n: number }[] }[] = [];
+  for (let i = 0; i < lista.length; i += BLOCO) {
+    const itens = lista.slice(i, i + BLOCO).map((t, j) => ({ t, n: i + j + 1 }));
+    const primeiro = itens[0];
+    const ultimo = itens[itens.length - 1];
+    const nome = primeiro === ultimo ? `Capítulo ${primeiro.n}` : `Capítulos ${primeiro.n} a ${ultimo.n}`;
+    const [de, ate] = [primeiro.t.lancamento.slice(0, 4), ultimo.t.lancamento.slice(0, 4)];
+    const detalhe = ordem === "historia" ? "Ordem da história" : de === ate ? de : `${de} a ${ate}`;
+    grupos.push({ id: `bloco-${i / BLOCO}`, nome, detalhe, itens });
+  }
+  return grupos;
+}
+
 export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Ponte[] }) {
   const { vistos, alternar } = useVistos();
   const hoje = useHoje();
-  const [ordem, setOrdem] = useState<Ordem>("historia");
+  const prefs = usePrefs();
+  // A ordem abre na preferida da conta; o toque na barra vale até sair da tela.
+  const [escolha, setOrdem] = useState<Ordem | null>(null);
+  const ordem = escolha ?? prefs.ordem;
   const [filtro, setFiltro] = useState<Filtro>("tudo");
+  const [abertas, setAbertas] = useState<Record<string, boolean>>({});
 
   const pronto = hoje !== "";
   const dia = pronto ? hoje : "9999-12-31";
   const ordenados = useMemo(() => ordenar(titulos, ordem), [titulos, ordem]);
   const visiveis = ordenados.filter(
-    (t) => filtro === "tudo" || (filtro === "extra" ? t.tipo === "curta" || t.tipo === "especial" : t.tipo === filtro),
+    (t) => (prefs.opcionais || !t.opcional) && (filtro === "tudo" || (filtro === "extra" ? t.tipo === "curta" || t.tipo === "especial" : t.tipo === filtro)),
   );
   const geral = progresso(titulos, vistos, dia);
   const seguinte = proximo(visiveis, vistos, dia);
+  const grupos = agrupar(visiveis, ordem);
+  const grupoAtual = grupos.find((g) => g.itens.some(({ t }) => t.id === seguinte?.id)) ?? grupos.at(-1);
   const porcento = pronto && geral.total ? Math.round((geral.feitos / geral.total) * 100) : 0;
   return (
     <main className="palco">
@@ -124,51 +150,79 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
         />
       </nav>
 
-      <ol className="trilha">
-        {visiveis.map((t, i) => {
-          const visto = vistos.has(t.id);
-          const estreou = !pronto || jaEstreou(t, hoje);
+      <div className="fases">
+        {grupos.map((g) => {
+          const chave = `${ordem}:${filtro}:${g.id}`;
+          const aberta = abertas[chave] ?? g === grupoAtual;
+          const feitos = g.itens.filter(({ t }) => vistos.has(t.id)).length;
           return (
-            <li
-              key={t.id}
-              className={["item", visto && "visto", t.id === seguinte?.id && "atual", !estreou && "futuro"].filter(Boolean).join(" ")}
-              style={{ "--cor": corDaFase(t.fase), viewTransitionName: `item-${t.id}` } as React.CSSProperties}
-            >
-              <article className="cartao" onPointerMove={inclinar} onPointerLeave={endireitar}>
-                <Link href={`/titulo/${t.id}`} className="abrir">
-                  <span className="moldura">
-                    <Capa titulo={t} />
-                    <span className="numero" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
-                    {visto && <span className="carimbo" aria-hidden="true">Visto</span>}
-                    {t.id === seguinte?.id && <span className="legenda">Você está aqui</span>}
-                    {!estreou && <span className="legenda">Em breve</span>}
+            <section key={chave} className={aberta ? "fase aberta" : "fase"} style={{ "--cor": ordem === "lancamento" ? corDaFase(g.itens[0].t.fase) : "var(--vermelho)" } as React.CSSProperties}>
+              <h2>
+                <button type="button" aria-expanded={aberta} onClick={() => setAbertas({ ...abertas, [chave]: !aberta })}>
+                  <span className="fase-nome">
+                    <b>{g.nome}</b>
+                    <small>{g.detalhe} · {feitos} de {g.itens.length} {feitos === 1 ? "visto" : "vistos"}{g === grupoAtual && seguinte ? " · você está aqui" : ""}</small>
                   </span>
-                  <span className="texto">
-                    <b>{t.titulo}</b>
-                    <small>{resumo(t)}</small>
-                    {pontes.some((p) => p.antesDe === t.id) && <em>Tem lembrete</em>}
-                  </span>
-                </Link>
-                <button
-                  type="button"
-                  className="check"
-                  disabled={!estreou}
-                  aria-pressed={visto}
-                  aria-label={`Marcar ${t.titulo} como visto`}
-                  onClick={(e) => {
-                    if (!visto) usarPoder("impacto", e.clientX, e.clientY);
-                    alternar(t.id);
-                  }}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M5 12.5l4.5 4.5L19 7.5" />
-                  </svg>
+                  {!aberta && (
+                    <span className="fase-capas" aria-hidden="true">
+                      {g.itens.slice(0, 3).map(({ t }) => <Capa key={t.id} titulo={t} className="mini" />)}
+                    </span>
+                  )}
+                  <i aria-hidden="true">▾</i>
+                  <span className="fase-progresso" aria-hidden="true"><span style={{ width: `${(feitos / g.itens.length) * 100}%` }} /></span>
                 </button>
-              </article>
-            </li>
+              </h2>
+              {aberta && (
+                <ol className="trilha">
+              {g.itens.map(({ t, n }) => {
+                const visto = vistos.has(t.id);
+                const estreou = !pronto || jaEstreou(t, hoje);
+                return (
+                  <li
+                    key={t.id}
+                    className={["item", visto && "visto", t.id === seguinte?.id && "atual", !estreou && "futuro"].filter(Boolean).join(" ")}
+                    style={{ "--cor": corDaFase(t.fase), viewTransitionName: `item-${t.id}` } as React.CSSProperties}
+                  >
+                    <article className="cartao" onPointerMove={inclinar} onPointerLeave={endireitar}>
+                      <Link href={`/titulo/${t.id}`} className="abrir">
+                        <span className="moldura">
+                          <Capa titulo={t} />
+                          <span className="numero" aria-hidden="true">{String(n).padStart(2, "0")}</span>
+                          {visto && <span className="carimbo" aria-hidden="true">Visto</span>}
+                          {t.id === seguinte?.id && <span className="legenda">Você está aqui</span>}
+                          {!estreou && <span className="legenda">Em breve</span>}
+                        </span>
+                        <span className="texto">
+                          <b>{t.titulo}</b>
+                          <small>{resumo(t)}</small>
+                          {pontes.some((p) => p.antesDe === t.id) && <em>Tem lembrete</em>}
+                        </span>
+                      </Link>
+                      <button
+                        type="button"
+                        className="check"
+                        disabled={!estreou}
+                        aria-pressed={visto}
+                        aria-label={`Marcar ${t.titulo} como visto`}
+                        onClick={(e) => {
+                          if (!visto) usarPoder("impacto", e.clientX, e.clientY);
+                          alternar(t.id);
+                        }}
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M5 12.5l4.5 4.5L19 7.5" />
+                        </svg>
+                      </button>
+                    </article>
+                  </li>
+                );
+              })}
+                </ol>
+              )}
+            </section>
           );
         })}
-      </ol>
+      </div>
 
       <footer>
         <p><Link href="/conectar">Conectar a sua IA (MCP)</Link></p>

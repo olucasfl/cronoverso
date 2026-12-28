@@ -10,7 +10,7 @@ const chave = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NE
 /** null enquanto o projeto Supabase não estiver configurado: o app segue funcionando sem conta. */
 export const supabase = url && chave ? createClient(url, chave) : null;
 
-export type DadosDaConta = { nome?: string; avatar?: string; vistos?: string[] };
+export type DadosDaConta = { nome?: string; avatar?: string; vistos?: string[]; prefs?: unknown };
 
 /** undefined = carregando; null = sem sessão. */
 export function useSessao() {

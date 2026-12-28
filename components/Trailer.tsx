@@ -3,11 +3,13 @@
 import { useState } from "react";
 
 /** Imagem de fundo do título. O player do YouTube só é carregado depois do toque. */
-export function Cena({ fundo, trailer, nome }: { fundo?: string | null; trailer?: string | null; nome: string }) {
+export function Cena({ fundo, trailer, nome, cuidado = false }: { fundo?: string | null; trailer?: string | null; nome: string; cuidado?: boolean }) {
   const [tocando, setTocando] = useState(false);
+  // Falta ver algo que vem antes: a imagem fica borrada e o trailer pede confirmação.
+  const borrado = cuidado && !tocando;
   if (!fundo && !trailer) return null;
   return (
-    <div className={["cena", tocando && "tocando", !fundo && "sem-fundo"].filter(Boolean).join(" ")}>
+    <div className={["cena", tocando && "tocando", !fundo && "sem-fundo", borrado && "borrado"].filter(Boolean).join(" ")}>
       {tocando && trailer ? (
         <>
           <iframe
@@ -22,7 +24,15 @@ export function Cena({ fundo, trailer, nome }: { fundo?: string | null; trailer?
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {fundo && <img src={fundo} alt="" />}
-          {trailer && <button type="button" className="cena-botao" onClick={() => setTocando(true)}>▶ Ver trailer</button>}
+          {trailer &&
+            (cuidado ? (
+              <div className="cena-aviso">
+                <p>O trailer pode mostrar coisas de filmes e séries que você ainda não marcou.</p>
+                <button type="button" className="cena-botao" onClick={() => setTocando(true)}>▶ Ver trailer mesmo assim</button>
+              </div>
+            ) : (
+              <button type="button" className="cena-botao" onClick={() => setTocando(true)}>▶ Ver trailer</button>
+            ))}
         </>
       )}
     </div>

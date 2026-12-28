@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { LETREIRO, QUADROS, type Quadro } from "@/data/abertura";
+import { semMovimento } from "@/lib/preferencias";
 import { IMAGEM_HEROI } from "@/lib/imagens";
 
 const carregar = (id: string) =>
@@ -9,6 +10,7 @@ const carregar = (id: string) =>
     const src = IMAGEM_HEROI[id];
     if (!src) return;
     const i = new window.Image();
+    i.referrerPolicy = "no-referrer"; // a wiki recusa quem chega de outro site
     i.onload = () => pronto(id);
     i.src = src;
   });
@@ -19,7 +21,7 @@ function Arte({ quadro, atraso }: { quadro: Quadro; atraso: number }) {
     <span className="ab-quadro" style={{ animationDelay: `${atraso.toFixed(3)}s` }}>
       <span className="ab-janela">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={IMAGEM_HEROI[quadro.id]} alt="" style={{ "--fx": quadro.x / 100, "--fy": quadro.y / 100 } as React.CSSProperties} />
+        <img src={IMAGEM_HEROI[quadro.id]} referrerPolicy="no-referrer" alt="" style={{ "--fx": quadro.x / 100, "--fy": quadro.y / 100 } as React.CSSProperties} />
       </span>
     </span>
   );
@@ -32,7 +34,7 @@ export function Abertura() {
 
   useEffect(() => {
     // Só no app instalado: no navegador nem baixa as imagens.
-    if (!window.matchMedia("(display-mode: standalone)").matches) return;
+    if (!window.matchMedia("(display-mode: standalone)").matches || semMovimento()) return;
     let vivo = true;
     let relogio: ReturnType<typeof setTimeout>;
     const chegaram = new Set<string>();
@@ -60,6 +62,8 @@ export function Abertura() {
           <span className="ab-fundo" />
           <span className="ab-onda" />
           <span className="ab-clarao" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="ab-simbolo" src="/marca/simbolo-branco.svg" alt="" />
           {/* Um nome só: entra cheio de arte e vira branco quando o vermelho chega. */}
           <p className="ab-nome" style={prontas.has(LETREIRO) ? { backgroundImage: `url(${IMAGEM_HEROI[LETREIRO]})` } : undefined}>
             <span>Cronoverso</span>

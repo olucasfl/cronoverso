@@ -53,6 +53,14 @@ export async function enviarVistos() {
   return !error;
 }
 
+/** Apaga todas as marcas. Sem conexão, o envio fica pendente. */
+export function zerarVistos() {
+  localStorage.setItem(CHAVE, "[]");
+  localStorage.setItem(PENDENTE, "1");
+  window.dispatchEvent(new Event(EVENTO));
+  return enviarVistos();
+}
+
 export function useVistos() {
   const bruto = useSyncExternalStore(assinar, ler, () => "[]");
   const vistos = useMemo(() => new Set(lista(bruto)), [bruto]);

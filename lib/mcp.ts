@@ -1,8 +1,10 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import gravadas from "../data/historias.json" with { type: "json" };
+import traducoes from "../data/historias-pt.json" with { type: "json" };
 import * as q from "./consultas.ts";
 import { buscarRanking } from "./heroesService.ts";
-import { buscarHistoria, criarPedir } from "./wiki.ts";
+import { buscarHistoria, criarPedir, type Historia } from "./wiki.ts";
 
 const INSTRUCOES =
   "Base do Cronoverso (Marvel). A pessoa pode estar assistindo agora: não conte o que vem depois. " +
@@ -45,22 +47,17 @@ export function criarServidor(vistosDoEndereco: string[] = []) {
       return texto({ ...q.rankingCronoverso(visao(a)), geralPorNotasDeComunidade: geral });
     });
 
-  s.registerTool("guia_de_quadrinhos", { description: "O que ler: arcos dos quadrinhos ligados a um filme, série ou personagem, sem contar finais.", inputSchema: { titulo: z.string().optional(), personagem: z.string().optional() }, annotations: leitura },
-    async (a) => {
-      const t = a.titulo ? q.acharTitulo(a.titulo) : undefined;
-      if (a.titulo && !t) return naoAchei(a.titulo);
-      const p = a.personagem ? q.acharPersonagem(a.personagem) : undefined;
-      if (a.personagem && !p) return naoAchei(a.personagem);
-      return texto(q.guiaQuadrinhos(t, p));
-    });
-
-  s.registerTool("historia_nos_quadrinhos", { description: "Artigo da Wikipédia sobre um personagem da Marvel. Contém spoilers: exige liberar_spoilers=true.", inputSchema: { nome: z.string().max(60).describe("Nome em inglês, ex.: Iron Man"), liberar_spoilers: z.boolean().optional() }, annotations: leitura },
+  s.registerTool("historia_nos_quadrinhos", { description: "Artigo da Wikipédia ou da Marvel Database sobre um personagem da Marvel. Contém spoilers: exige liberar_spoilers=true.", inputSchema: { nome: z.string().max(60).describe("Nome em inglês, ex.: Iron Man"), liberar_spoilers: z.boolean().optional() }, annotations: leitura },
     async (a) => {
       if (a.liberar_spoilers !== true) return texto("Este texto tem spoilers. Pergunte à pessoa se ela quer antes de chamar com liberar_spoilers=true.");
+      // Os 100 primeiros do ranking já estão gravados: não dependem de requisição.
+      const heroi = (await buscarRanking()).find((h) => h.nome.toLowerCase() === a.nome.trim().toLowerCase());
+      const gravada = heroi && (gravadas as unknown as Record<string, Historia>)[heroi.slug];
+      if (heroi && gravada?.found) return texto({ ...gravada, resumoEmPortugues: (traducoes as Record<string, string>)[heroi.slug] });
       try {
         return texto(await buscarHistoria(a.nome, criarPedir()));
       } catch {
-        return texto("A Wikipédia não respondeu agora.");
+        return texto("A fonte não respondeu agora.");
       }
     });
 
