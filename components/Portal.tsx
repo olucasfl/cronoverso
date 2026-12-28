@@ -28,22 +28,28 @@ export function Portal() {
       caixa.appendChild(desenho.domElement);
 
       const grupo = new THREE.Group();
-      const aneis = [["#ff6b2c", 3.1], ["#ff3d7f", 2.45], ["#b36bff", 1.8], ["#2fb7ff", 1.15]].map(([cor, raio]) => {
+      const aneis = [["#e8262f", 3.1], ["#ffd21f", 2.4], ["#fffdf6", 1.7]].map(([cor, raio]) => {
         const anel = new THREE.Mesh(
-          new THREE.TorusGeometry(raio as number, 0.035, 12, 160),
+          new THREE.TorusGeometry(raio as number, 0.13, 16, 120),
           new THREE.MeshBasicMaterial({ color: cor as string }),
         );
+        // Contorno de gibi: o mesmo anel, mais grosso e preto, visto por dentro.
+        anel.add(new THREE.Mesh(
+          new THREE.TorusGeometry(raio as number, 0.21, 16, 120),
+          new THREE.MeshBasicMaterial({ color: "#141218", side: THREE.BackSide }),
+        ));
         grupo.add(anel);
         return anel;
       });
       const nucleo = new THREE.Mesh(
         new THREE.IcosahedronGeometry(0.6, 1),
-        new THREE.MeshBasicMaterial({ color: "#f4f1ea", wireframe: true }),
+        new THREE.MeshBasicMaterial({ color: "#ffd21f" }),
       );
       const pontos = new Float32Array(900 * 3).map(() => (Math.random() - 0.5) * 12);
       const geometria = new THREE.BufferGeometry();
       geometria.setAttribute("position", new THREE.BufferAttribute(pontos, 3));
-      const poeira = new THREE.Points(geometria, new THREE.PointsMaterial({ color: "#f4f1ea", size: 0.025 }));
+      const poeira = new THREE.Points(geometria, new THREE.PointsMaterial({ color: "#fffdf6", size: 0.07 }));
+      nucleo.add(new THREE.LineSegments(new THREE.EdgesGeometry(nucleo.geometry), new THREE.LineBasicMaterial({ color: "#141218" })));
       grupo.add(nucleo);
       cena.add(grupo, poeira);
 

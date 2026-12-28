@@ -22,6 +22,8 @@ Outros comandos: `npm test`, `npm run build` e `npm run dados` (atualiza `data/t
 
 Um repositório e um deploy na Vercel.
 
+Visual: estilo de gibi, com cores chapadas, contorno preto e retícula. Sem degradês.
+
 ## Situação
 
 Pronto: ordem da história e de lançamento, marcar como visto, páginas de cada título e personagem (texto nosso), portal 3D, poderes ao clicar, layouts de celular, tablet e computador, pontes protegidas contra spoiler, instalação como app.

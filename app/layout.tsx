@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/bricolage-grotesque";
-import "@fontsource-variable/geist";
+import "@fontsource/bangers";
+import "@fontsource/barlow/400.css";
+import "@fontsource/barlow/500.css";
+import "@fontsource/barlow/700.css";
+import "@fontsource/barlow-condensed/600.css";
+import "@fontsource/barlow-condensed/800.css";
 import "./globals.css";
 import { Navegacao } from "@/components/Navegacao";
 import { Poderes } from "@/components/Poderes";
@@ -14,18 +18,13 @@ export const metadata: Metadata = {
 };
 
 // viewportFit "cover" libera as variáveis de área segura (notch e barra do aparelho).
-export const viewport: Viewport = { themeColor: "#07060b", colorScheme: "dark", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#141218", colorScheme: "light", viewportFit: "cover" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="pt-BR">
       <body>
         <div className="abertura" aria-hidden="true">
-          <svg viewBox="0 0 120 120">
-            <circle cx="60" cy="60" r="46" pathLength="1" />
-            <circle cx="60" cy="60" r="32" pathLength="1" />
-            <circle cx="60" cy="60" r="18" pathLength="1" />
-          </svg>
           <p>Cronoverso</p>
         </div>
         <div className="nevoa" aria-hidden="true" />

@@ -11,81 +11,84 @@ export function usarPoder(poder: Poder, x: number, y: number) {
 }
 
 const CORES: Record<Poder, string> = {
-  repulsor: "#7fe7ff", raio: "#a9c8ff", teia: "#f4f1ea", magia: "#ffb020", caos: "#ff2b55",
-  escudo: "#4aa3ff", po: "#c9a27a", foton: "#ffd84d", impacto: "#ff6b2c",
+  repulsor: "#35d0ee", raio: "#ffd21f", teia: "#fffdf6", magia: "#f28c0f", caos: "#e8262f",
+  escudo: "#3b7bff", po: "#b98cf0", foton: "#ffd21f", impacto: "#ff5a1f",
 };
+const GRITOS: Record<Poder, string> = {
+  repulsor: "ZUUM!", raio: "KRAKOOM!", teia: "FLIT!", magia: "VUUSH!", caos: "KRZZT!",
+  escudo: "KLANG!", po: "SNAP!", foton: "FWOOM!", impacto: "POW!",
+};
+const TINTA = "#141218";
 
 type Efeito = { poder: Poder; x: number; y: number; inicio: number; semente: number[] };
+
+/** Traço de gibi: contorno preto grosso por baixo da cor. */
+function tracar(c: CanvasRenderingContext2D, cor: string, caminho: () => void) {
+  c.beginPath(); caminho();
+  c.strokeStyle = TINTA; c.lineWidth = 9; c.stroke();
+  c.strokeStyle = cor; c.lineWidth = 4; c.stroke();
+}
 
 function desenhar(c: CanvasRenderingContext2D, e: Efeito, t: number) {
   const { x, y, poder, semente } = e;
   const cor = CORES[poder];
-  const solta = 1 - (1 - t) ** 3; // desacelera no fim
-  c.globalAlpha = 1 - t;
-  c.strokeStyle = c.fillStyle = cor;
-  c.shadowColor = cor;
-  c.shadowBlur = 18;
-  c.lineWidth = 2.5;
-  const anel = (r: number) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke(); };
+  const solta = 1 - (1 - Math.min(t * 1.6, 1)) ** 3;
+  c.globalAlpha = t > 0.7 ? (1 - t) / 0.3 : 1;
+  c.lineJoin = "round";
+  const anel = (r: number) => tracar(c, cor, () => c.arc(x, y, r, 0, Math.PI * 2));
 
-  if (poder === "raio") {
-    for (let i = 0; i < 6; i++) {
-      const ang = semente[i] * Math.PI * 2;
-      c.beginPath();
-      c.moveTo(x, y);
-      for (let p = 1; p <= 6; p++) {
-        const d = p * 30 * solta;
-        const desvio = (semente[(i * 6 + p) % semente.length] - 0.5) * 40;
-        c.lineTo(x + Math.cos(ang) * d - Math.sin(ang) * desvio, y + Math.sin(ang) * d + Math.cos(ang) * desvio);
+  if (poder === "teia") {
+    const raio = 140 * solta;
+    tracar(c, cor, () => {
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        c.moveTo(x, y); c.lineTo(x + Math.cos(a) * raio, y + Math.sin(a) * raio);
       }
-      c.stroke();
-    }
-  } else if (poder === "teia") {
-    const raio = 150 * solta;
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * raio, y + Math.sin(a) * raio); c.stroke();
-    }
-    for (let v = 1; v <= 4; v++) {
-      c.beginPath();
-      for (let i = 0; i <= 10; i++) {
-        const a = (i / 10) * Math.PI * 2, r = (raio * v) / 4.3;
-        c[i ? "lineTo" : "moveTo"](x + Math.cos(a) * r, y + Math.sin(a) * r);
+      for (let v = 1; v <= 3; v++) {
+        for (let i = 0; i <= 10; i++) {
+          const a = (i / 10) * Math.PI * 2, r = (raio * v) / 3.3;
+          c[i ? "lineTo" : "moveTo"](x + Math.cos(a) * r, y + Math.sin(a) * r);
+        }
       }
-      c.stroke();
-    }
-  } else if (poder === "magia") {
-    c.setLineDash([10, 7]);
-    c.lineDashOffset = t * 90;
-    [40, 75, 100].forEach((r) => anel(r * solta));
+    });
+  } else if (poder === "magia" || poder === "escudo" || poder === "repulsor") {
+    if (poder === "magia") c.setLineDash([16, 10]);
+    [130, 90, 52].forEach((r) => anel(r * solta));
     c.setLineDash([]);
-    for (let q = 0; q < 2; q++) {
-      const lado = 110 * solta, giro = t * 3 + q * (Math.PI / 4);
-      c.beginPath();
-      for (let i = 0; i <= 4; i++) {
-        const a = giro + (i * Math.PI) / 2;
-        c[i ? "lineTo" : "moveTo"](x + Math.cos(a) * lado * 0.7, y + Math.sin(a) * lado * 0.7);
-      }
-      c.stroke();
-    }
-  } else if (poder === "escudo" || poder === "repulsor") {
-    [1, 0.68, 0.38].forEach((f) => anel(130 * solta * f));
-    if (poder === "repulsor") { c.beginPath(); c.arc(x, y, 34 * (1 - t), 0, Math.PI * 2); c.fill(); }
   } else {
-    // Partículas: pó, caos, fóton e impacto mudam o movimento.
-    for (let i = 0; i < 60; i++) {
-      const a = semente[i] * Math.PI * 2 + (poder === "caos" ? t * 4 : 0);
-      const d = (30 + semente[(i + 17) % 60] * 140) * solta;
-      const cai = poder === "po" ? -t * 70 * semente[(i + 5) % 60] : 0;
-      const tam = 1 + semente[(i + 31) % 60] * 4;
-      if (poder === "foton") {
-        c.beginPath(); c.moveTo(x + Math.cos(a) * d * 0.5, y + Math.sin(a) * d * 0.5);
-        c.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); c.stroke();
-      } else {
-        c.fillRect(x + Math.cos(a) * d + (poder === "po" ? t * 60 : 0), y + Math.sin(a) * d + cai, tam, tam);
-      }
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + semente[i] * 0.4;
+      const d1 = 55 * solta + t * 40, d2 = (90 + semente[i + 14] * 70) * solta + t * 30;
+      tracar(c, cor, () => {
+        c.moveTo(x + Math.cos(a) * d1, y + Math.sin(a) * d1);
+        if (poder === "raio" || poder === "caos") {
+          const meio = (d1 + d2) / 2;
+          c.lineTo(x + Math.cos(a + 0.16) * meio, y + Math.sin(a + 0.16) * meio);
+        }
+        c.lineTo(x + Math.cos(a) * d2, y + Math.sin(a) * d2);
+      });
     }
   }
+
+  // Balão de estouro com a onomatopeia.
+  const escala = t < 0.18 ? (t / 0.18) * 1.25 : 1.25 - Math.min((t - 0.18) * 2, 0.25);
+  c.save();
+  c.translate(Math.min(Math.max(x, 80), innerWidth - 80), Math.max(y - 30, 60));
+  c.rotate(-0.12 + semente[50] * 0.24);
+  c.scale(escala, escala);
+  c.beginPath();
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2, r = i % 2 ? 0.72 : 1;
+    c[i ? "lineTo" : "moveTo"](Math.cos(a) * 72 * r, Math.sin(a) * 46 * r);
+  }
+  c.closePath();
+  c.fillStyle = poder === "raio" || poder === "foton" ? "#e8262f" : "#ffd21f";
+  c.fill(); c.strokeStyle = TINTA; c.lineWidth = 4; c.stroke();
+  c.font = "30px Bangers, system-ui";
+  c.textAlign = "center"; c.textBaseline = "middle";
+  c.lineWidth = 6; c.strokeText(GRITOS[poder], 0, 2);
+  c.fillStyle = "#fffdf6"; c.fillText(GRITOS[poder], 0, 2);
+  c.restore();
 }
 
 export function Poderes() {

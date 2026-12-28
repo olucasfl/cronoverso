@@ -19,12 +19,6 @@ function comTransicao(mudar: () => void) {
   document.startViewTransition(() => flushSync(mudar));
 }
 
-function seguirCursor(e: React.PointerEvent<HTMLElement>) {
-  const area = e.currentTarget.getBoundingClientRect();
-  e.currentTarget.style.setProperty("--x", `${e.clientX - area.left}px`);
-  e.currentTarget.style.setProperty("--y", `${e.clientY - area.top}px`);
-}
-
 function Seletor<T extends string>({ rotulo, opcoes, valor, aoMudar }: {
   rotulo: string;
   opcoes: [T, string][];
@@ -58,7 +52,7 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
   const seguinte = proximo(visiveis, vistos, dia);
   const porcento = pronto && geral.total ? Math.round((geral.feitos / geral.total) * 100) : 0;
   return (
-    <main onPointerMove={seguirCursor} className="palco">
+    <main className="palco">
       <header className="heroi">
         <Portal />
         <p className="sobrelinha">Guia de fã · universo Marvel</p>
@@ -116,7 +110,7 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
               style={{ "--cor": corDaFase(t.fase)[0], viewTransitionName: `item-${t.id}` } as React.CSSProperties}
             >
               <span className="no" aria-hidden="true">{i + 1}</span>
-              <article className="cartao" onPointerMove={seguirCursor}>
+              <article className="cartao">
                 <Link href={`/titulo/${t.id}`} className="abrir">
                   <span className="moldura">
                     <Capa titulo={t} />
