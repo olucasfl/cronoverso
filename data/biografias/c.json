@@ -1,0 +1,1048 @@
+{
+ "tony-stark": {
+  "telas": [
+   {
+    "titulo": "filme-1",
+    "subtitulo": "A caverna e a armadura",
+    "paragrafos": [
+     "Depois de demonstrar um míssil no Afeganistão, Tony é sequestrado com estilhaços no peito. Com a ajuda de Yinsen, cria um reator para se manter vivo e uma armadura para fugir. Yinsen morre na fuga.",
+     "Em casa, encerra a fabricação de armas, aperfeiçoa o traje e descobre que Obadiah Stane, seu sócio e mentor, está por trás da traição.",
+     "Vencido Stane, diante da imprensa, abandona o discurso combinado: \"Eu sou o Homem de Ferro\"."
+    ]
+   },
+   {
+    "titulo": "filme-2",
+    "subtitulo": "Uma conversa no bar",
+    "paragrafos": [
+     "Numa rápida aparição, Tony procura o General Ross e fala sobre uma equipe que está sendo montada."
+    ]
+   },
+   {
+    "titulo": "filme-3",
+    "subtitulo": "O veneno no peito",
+    "paragrafos": [
+     "O paládio do reator está matando Tony, que reage com imprudência e passa a empresa a Pepper. Rhodes leva uma das armaduras, e Ivan Vanko ataca movido por uma rixa de família.",
+     "Com pistas deixadas pelo pai, Tony cria um novo elemento, se salva e enfrenta Vanko ao lado de Rhodes."
+    ]
+   },
+   {
+    "titulo": "filme-6",
+    "subtitulo": "O sacrifício sobre Nova York",
+    "paragrafos": [
+     "Convocado para recuperar o Tesseract, Tony bate de frente com Steve. Na batalha, carrega um míssil nuclear pelo portal e quase não volta."
+    ]
+   },
+   {
+    "titulo": "filme-11",
+    "subtitulo": "Uma armadura em volta do mundo",
+    "paragrafos": [
+     "Assombrado pelo que viu no céu de Nova York, Tony tenta criar uma inteligência que proteja o planeta. O resultado é Ultron.",
+     "Ele ajuda a dar vida a Visão para corrigir o erro e, depois da vitória, se afasta da linha de frente."
+    ]
+   },
+   {
+    "titulo": "filme-13",
+    "subtitulo": "O Tratado",
+    "paragrafos": [
+     "Sentindo o peso das vítimas, Tony apoia o controle dos heróis pelo governo e recruta um jovem do Queens.",
+     "Ao descobrir que Bucky, sob controle da Hidra, matou seus pais e que Steve sabia de algo, ele luta contra os dois."
+    ]
+   },
+   {
+    "titulo": "filme-16",
+    "subtitulo": "O mentor",
+    "paragrafos": [
+     "Tony acompanha Peter à distância e, depois de um acidente grave, toma o traje de volta. No fim, oferece a ele um lugar na equipe, e pede Pepper em casamento."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "Titã",
+    "paragrafos": [
+     "A ameaça que Tony temia chega. Ele vai parar no planeta Titã, enfrenta Thanos e é gravemente ferido. Strange entrega a Joia do Tempo para poupá-lo, e Tony vê Peter desaparecer nos seus braços."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Eu sou o Homem de Ferro",
+    "paragrafos": [
+     "Resgatado do espaço, Tony constrói uma vida com Pepper e a filha, Morgan. Mesmo com tanto a perder, resolve a viagem no tempo e encontra o próprio pai em 1970.",
+     "Na batalha final, toma as Joias, faz o estalo que derrota Thanos e morre em seguida."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Tales of Suspense #39 (1963)",
+   "criadores": "Stan Lee, Larry Lieber, Don Heck e Jack Kirby",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Inventor e fabricante de armas, Tony é ferido e capturado em zona de guerra (o Vietnã, na história original). Constrói a armadura para escapar, com a ajuda do professor Yinsen."
+     ]
+    },
+    {
+     "subtitulo": "Vingador",
+     "paragrafos": [
+      "É um dos fundadores dos Vingadores e, por muito tempo, financia a equipe."
+     ]
+    },
+    {
+     "subtitulo": "O Demônio na Garrafa",
+     "paragrafos": [
+      "No fim dos anos 1970, a saga de David Michelinie e Bob Layton trata de frente o alcoolismo do herói."
+     ]
+    },
+    {
+     "subtitulo": "Guerra Civil",
+     "paragrafos": [
+      "Lidera o lado favorável ao registro de super-humanos e depois assume o comando da S.H.I.E.L.D."
+     ]
+    },
+    {
+     "subtitulo": "Adotado",
+     "paragrafos": [
+      "Histórias dos anos 2010 revelam que ele foi adotado por Howard e Maria Stark."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Anthony_Stark_(Earth-616)"
+  ]
+ },
+ "thor": {
+  "telas": [
+   {
+    "titulo": "filme-4",
+    "subtitulo": "Merecer o martelo",
+    "paragrafos": [
+     "Às vésperas de ser coroado, Thor provoca os Gigantes de Gelo e é banido por Odin para a Terra, sem poderes. Conhece Jane Foster e aprende humildade.",
+     "Ao se oferecer em sacrifício, recupera o Mjolnir. Para deter Loki, destrói a ponte Bifrost e fica separado de Jane."
+    ]
+   },
+   {
+    "titulo": "filme-6",
+    "subtitulo": "Assunto de família",
+    "paragrafos": [
+     "Thor vem buscar Loki e o Tesseract, briga com os heróis e depois luta com eles em Nova York. Leva o irmão preso para Asgard."
+    ]
+   },
+   {
+    "titulo": "filme-8",
+    "subtitulo": "O Éter",
+    "paragrafos": [
+     "Para salvar Jane e deter Malekith, Thor tira Loki da prisão. Perde a mãe, vê o irmão aparentemente morrer e recusa o trono."
+    ]
+   },
+   {
+    "titulo": "filme-11",
+    "subtitulo": "A visão das Joias",
+    "paragrafos": [
+     "Thor luta contra Ultron, tem uma visão sobre as Joias do Infinito e usa o raio para despertar Visão."
+    ]
+   },
+   {
+    "titulo": "filme-14",
+    "subtitulo": "Uma cerveja no Sanctum",
+    "paragrafos": [
+     "Na cena no meio dos créditos, Thor procura Strange para achar Odin."
+    ]
+   },
+   {
+    "titulo": "filme-17",
+    "subtitulo": "Sem o martelo",
+    "paragrafos": [
+     "Odin morre, e Hela, a irmã que Thor não conhecia, destrói o Mjolnir. Lançado em Sakaar, ele reencontra o Hulk e forma um time para voltar.",
+     "Perde um olho, descobre que o trovão vem dele e provoca o Ragnarok para derrotar Hela. Torna-se rei de um povo sem terra."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "Rompe-Tormentas",
+    "paragrafos": [
+     "Thanos ataca a nave e mata Loki. Thor vai a Nidavellir forjar uma nova arma e acerta o vilão no peito, mas não a tempo de impedir o estalo."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "O luto do rei",
+    "paragrafos": [
+     "Thor executa Thanos, o que não desfaz nada, e passa cinco anos afundado. No passado, um encontro com a mãe o ajuda, e ele recupera o Mjolnir.",
+     "Depois da batalha, entrega o trono a Valquíria e parte com os Guardiões."
+    ]
+   },
+   {
+    "titulo": "filme-29",
+    "subtitulo": "Amor",
+    "paragrafos": [
+     "Gorr caça os deuses, e Thor reencontra Jane empunhando o Mjolnir. Zeus se recusa a ajudar.",
+     "Jane morre, e Thor passa a criar Love, a filha de Gorr."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Journey into Mystery #83 (1962)",
+   "criadores": "Stan Lee, Larry Lieber e Jack Kirby",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Inspirado no deus nórdico, Thor estreia quando o médico Donald Blake encontra uma bengala que se transforma no Mjolnir. Mais tarde se revela que Blake foi criado por Odin para ensinar humildade ao filho."
+     ]
+    },
+    {
+     "subtitulo": "Vingador",
+     "paragrafos": [
+      "É um dos membros fundadores dos Vingadores, muitas vezes às voltas com as tramas de Loki."
+     ]
+    },
+    {
+     "subtitulo": "Walt Simonson",
+     "paragrafos": [
+      "A fase de Walt Simonson, iniciada em 1983, é considerada um marco e apresenta Bill Raio Beta."
+     ]
+    },
+    {
+     "subtitulo": "Indigno",
+     "paragrafos": [
+      "Na fase de Jason Aaron, Thor deixa de conseguir erguer o martelo, e Jane Foster assume o posto."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Thor_Odinson_(Earth-616)",
+   "https://pt.wikipedia.org/wiki/Thor_(Marvel_Comics)"
+  ]
+ },
+ "bruce": {
+  "telas": [
+   {
+    "titulo": "filme-2",
+    "subtitulo": "Fugindo do Hulk",
+    "paragrafos": [
+     "Escondido no Brasil, Bruce procura uma cura enquanto o General Ross o caça. Reencontra Betty e enfrenta Blonsky, transformado no Abominável, nas ruas do Harlem.",
+     "Ele volta a sumir, e a última imagem sugere que está aprendendo a controlar a transformação."
+    ]
+   },
+   {
+    "titulo": "filme-6",
+    "subtitulo": "Sempre com raiva",
+    "paragrafos": [
+     "Natasha o busca na Índia para rastrear o Tesseract. Depois de perder o controle no porta-aviões, volta na hora da batalha e mostra que comanda o monstro."
+    ]
+   },
+   {
+    "titulo": "filme-11",
+    "subtitulo": "A canção de ninar",
+    "paragrafos": [
+     "Bruce ajuda Tony no projeto que gera Ultron e se aproxima de Natasha, que sabe acalmar o Hulk. Depois da luta, o Hulk parte sozinho num jato."
+    ]
+   },
+   {
+    "titulo": "filme-17",
+    "subtitulo": "Campeão de Sakaar",
+    "paragrafos": [
+     "Preso há dois anos na forma do Hulk, virou astro das arenas. Thor o traz de volta a Bruce, que teme nunca mais retornar se transformar de novo. Mesmo assim, salta para a luta."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "O Hulk não quer sair",
+    "paragrafos": [
+     "Bruce cai no Santuário para avisar sobre Thanos. O Hulk, depois de apanhar, se recusa a aparecer, e Bruce luta com a armadura Hulkbuster."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Professor Hulk",
+    "paragrafos": [
+     "Bruce une a própria mente ao corpo do Hulk. Usa as Joias para trazer de volta quem sumiu, ficando com o braço gravemente ferido."
+    ]
+   },
+   {
+    "titulo": "filme-25",
+    "subtitulo": "De braço na tipoia",
+    "paragrafos": [
+     "Na cena extra, Bruce, em forma humana, ajuda a examinar os Dez Anéis."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "The Incredible Hulk #1 (1962)",
+   "criadores": "Stan Lee e Jack Kirby",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "O físico Bruce Banner é atingido pela radiação de uma bomba gama ao salvar o jovem Rick Jones e passa a se transformar no Hulk, cinza na primeira edição e depois verde."
+     ]
+    },
+    {
+     "subtitulo": "Muitos Hulks",
+     "paragrafos": [
+      "As histórias exploram personalidades diferentes, ligadas a traumas da infância, do Hulk selvagem ao Joe Tira-Teima e ao Professor."
+     ]
+    },
+    {
+     "subtitulo": "Planeta Hulk",
+     "paragrafos": [
+      "Exilado no espaço, vira gladiador e rei em Sakaar, e volta para se vingar em World War Hulk (2007)."
+     ]
+    },
+    {
+     "subtitulo": "Imortal",
+     "paragrafos": [
+      "A fase Immortal Hulk (2018), de Al Ewing, leva o personagem para o terror."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Bruce_Banner_(Earth-616)"
+  ]
+ },
+ "peter-parker": {
+  "telas": [
+   {
+    "titulo": "filme-13",
+    "subtitulo": "O convite",
+    "paragrafos": [
+     "Tony descobre o adolescente que se balança pelo Queens e o leva à briga no aeroporto. Peter rouba o escudo do Capitão e impressiona todo mundo."
+    ]
+   },
+   {
+    "titulo": "filme-16",
+    "subtitulo": "Sem o traje",
+    "paragrafos": [
+     "Ansioso para virar Vingador, Peter investiga o Abutre por conta própria e perde o traje de Tony. Descobre que o vilão é o pai de Liz, a garota de que gosta.",
+     "Vence com o uniforme caseiro, salva o inimigo e recusa o convite para entrar na equipe."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "Carona para o espaço",
+    "paragrafos": [
+     "Peter se agarra à nave que leva Strange, ganha a armadura Aranha de Ferro e luta em Titã. Desaparece nos braços de Tony."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "De volta",
+    "paragrafos": [
+     "Peter retorna para a batalha final, se despede do mentor e volta à escola."
+    ]
+   },
+   {
+    "titulo": "filme-23",
+    "subtitulo": "O legado",
+    "paragrafos": [
+     "De luto, Peter tenta curtir a viagem à Europa e declarar-se a MJ. Herda os óculos de Tony e os entrega a Mysterio, um farsante.",
+     "Depois de vencê-lo, tem a identidade revelada ao mundo."
+    ]
+   },
+   {
+    "titulo": "filme-27",
+    "subtitulo": "Ninguém se lembra",
+    "paragrafos": [
+     "Para proteger os amigos, Peter pede um feitiço a Strange, que dá errado e atrai vilões de outros universos. May morre, e outros dois Peters ajudam a curá-los.",
+     "Para consertar tudo, aceita que o mundo esqueça quem ele é e recomeça sozinho."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Amazing Fantasy #15 (1962)",
+   "criadores": "Stan Lee e Steve Ditko",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Picado por uma aranha radioativa, o estudante Peter deixa escapar um ladrão que depois mata o tio Ben. Aprende que grandes poderes trazem grandes responsabilidades."
+     ]
+    },
+    {
+     "subtitulo": "Gwen Stacy",
+     "paragrafos": [
+      "Em 1973, a morte de Gwen Stacy, num confronto com o Duende Verde, muda o tom dos quadrinhos de heróis."
+     ]
+    },
+    {
+     "subtitulo": "Uniforme preto",
+     "paragrafos": [
+      "Nas Guerras Secretas de 1984, ganha um traje negro que é um simbionte alienígena, origem de Venom."
+     ]
+    },
+    {
+     "subtitulo": "Casamento",
+     "paragrafos": [
+      "Casa-se com Mary Jane em 1987. A saga Um Dia a Mais (2007) apaga o casamento."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Peter_Parker_(Earth-616)"
+  ]
+ },
+ "wanda": {
+  "telas": [
+   {
+    "titulo": "filme-9",
+    "subtitulo": "As cobaias",
+    "paragrafos": [
+     "Na cena no meio dos créditos, Wanda e o gêmeo, Pietro, aparecem presos num laboratório da Hidra, já com poderes."
+    ]
+   },
+   {
+    "titulo": "filme-11",
+    "subtitulo": "Mudando de lado",
+    "paragrafos": [
+     "Com raiva de Tony, cujas armas destruíram sua família, Wanda se une a Ultron. Ao descobrir o plano dele, passa para os Vingadores. Pietro morre em Sokovia."
+    ]
+   },
+   {
+    "titulo": "filme-13",
+    "subtitulo": "O erro em Lagos",
+    "paragrafos": [
+     "Ao desviar uma explosão, Wanda causa mortes de civis, o que alimenta o Tratado. Confinada, é tirada da base por Clint, luta ao lado de Steve e vai presa."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "Destruir quem ama",
+    "paragrafos": [
+     "Escondida com Visão, Wanda precisa destruir a joia na testa dele. Consegue, mas Thanos volta o tempo e a arranca. Ela desaparece no estalo."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Acerto com Thanos",
+    "paragrafos": [
+     "De volta, Wanda encara Thanos sozinha e quase o vence."
+    ]
+   },
+   {
+    "titulo": "serie-1",
+    "subtitulo": "Westview",
+    "paragrafos": [
+     "Tomada pelo luto, Wanda transforma uma cidade inteira numa série de TV em que vive com Visão e os filhos gêmeos. Agatha a ajuda a entender o que ela é.",
+     "Para libertar os moradores, desfaz a ilusão e perde a família outra vez. Parte com o nome de Feiticeira Escarlate e o Darkhold."
+    ]
+   },
+   {
+    "titulo": "filme-28",
+    "subtitulo": "Os filhos de outro universo",
+    "paragrafos": [
+     "Sob a influência do Darkhold, Wanda persegue America Chavez para tomar seu poder. Ao ver os meninos com medo dela, percebe o que se tornou.",
+     "Destrói o livro em todos os universos, e o templo desaba sobre ela."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "The X-Men #4 (1964)",
+   "criadores": "Stan Lee e Jack Kirby",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Wanda estreia na Irmandade de Mutantes de Magneto, ao lado do irmão, Mercúrio, e logo passa aos Vingadores."
+     ]
+    },
+    {
+     "subtitulo": "Visão",
+     "paragrafos": [
+      "Ela se casa com Visão, e os dois têm filhos gêmeos criados com magia, cuja perda a marca profundamente."
+     ]
+    },
+    {
+     "subtitulo": "Dinastia M",
+     "paragrafos": [
+      "Em 2005, altera a realidade e depois reduz drasticamente o número de mutantes."
+     ]
+    },
+    {
+     "subtitulo": "Novas origens",
+     "paragrafos": [
+      "Por anos tratada como filha de Magneto, teve essa ligação desfeita em histórias da década de 2010."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Wanda_Maximoff_(Earth-616)"
+  ]
+ },
+ "visao": {
+  "telas": [
+   {
+    "titulo": "filme-11",
+    "subtitulo": "O nascimento",
+    "paragrafos": [
+     "Ultron prepara um corpo perfeito, que os Vingadores tomam para si. Com J.A.R.V.I.S., a Joia da Mente e o raio de Thor, nasce Visão, digno de erguer o Mjolnir."
+    ]
+   },
+   {
+    "titulo": "filme-13",
+    "subtitulo": "Do lado do Tratado",
+    "paragrafos": [
+     "Visão apoia Tony e tenta manter Wanda em segurança. No aeroporto, um disparo seu atinge Rhodes por engano."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "A joia na testa",
+    "paragrafos": [
+     "Caçado por causa da Joia da Mente, Visão pede a Wanda que a destrua. Thanos reverte o gesto e o mata ao arrancar a pedra."
+    ]
+   },
+   {
+    "titulo": "serie-1",
+    "subtitulo": "Dois Visões",
+    "paragrafos": [
+     "Em Westview, um Visão criado por Wanda começa a desconfiar da própria vida. Lá fora, a S.W.O.R.D. reativa o corpo original, agora branco.",
+     "O Visão de Westview devolve as memórias ao outro, que vai embora, e se despede de Wanda quando a ilusão acaba."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "The Avengers #57 (1968)",
+   "criadores": "Roy Thomas e John Buscema",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Visão é um sintozoide criado por Ultron para destruir os Vingadores, mas se volta contra o criador e entra para a equipe."
+     ]
+    },
+    {
+     "subtitulo": "Wanda",
+     "paragrafos": [
+      "O romance e o casamento com a Feiticeira Escarlate são parte central da sua história."
+     ]
+    },
+    {
+     "subtitulo": "Uma família",
+     "paragrafos": [
+      "A série de Tom King (2015) mostra Visão tentando viver como um pai de família no subúrbio."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Vision_(Earth-616)"
+  ]
+ },
+ "carol": {
+  "telas": [
+   {
+    "titulo": "filme-21",
+    "subtitulo": "Recuperando a memória",
+    "paragrafos": [
+     "Carol vive entre os Kree como Vers, sem lembrar do passado. Na Terra dos anos 1990, descobre que era piloto e ganhou os poderes numa explosão ligada à cientista Mar-Vell.",
+     "Percebe que os Kree a enganaram e que os Skrulls são refugiados. Liberta todo o seu poder e parte para achar um lar para eles."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Reforço do espaço",
+    "paragrafos": [
+     "Carol resgata Tony, ajuda a alcançar Thanos e passa os anos seguintes cuidando de outros mundos. Volta na batalha final para derrubar a nave dele."
+    ]
+   },
+   {
+    "titulo": "filme-33",
+    "subtitulo": "A Aniquiladora",
+    "paragrafos": [
+     "Seus poderes se enroscam com os de Monica e Kamala. Carol precisa encarar o mal que sua guerra contra a Inteligência Suprema causou a Hala.",
+     "Com as duas, detém Dar-Benn e reacende o sol do planeta."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Marvel Super-Heroes #13 (1968), como Carol Danvers; Ms. Marvel #1 (1977)",
+   "criadores": "Roy Thomas e Gene Colan",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Carol estreia como oficial de segurança ao lado do Capitão Mar-Vell. Uma explosão com tecnologia Kree lhe dá poderes."
+     ]
+    },
+    {
+     "subtitulo": "Ms. Marvel",
+     "paragrafos": [
+      "Em 1977 ganha revista própria como Ms. Marvel e mais tarde entra para os Vingadores."
+     ]
+    },
+    {
+     "subtitulo": "Binária e Warbird",
+     "paragrafos": [
+      "Perde os poderes para Vampira, renasce como Binária e depois volta como Warbird, enfrentando o alcoolismo."
+     ]
+    },
+    {
+     "subtitulo": "Capitã Marvel",
+     "paragrafos": [
+      "Em 2012, na fase de Kelly Sue DeConnick, assume o nome de Capitã Marvel."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Carol_Danvers_(Earth-616)"
+  ]
+ },
+ "gamora": {
+  "telas": [
+   {
+    "titulo": "filme-10",
+    "subtitulo": "A filha que se rebela",
+    "paragrafos": [
+     "Criada por Thanos como assassina, Gamora planeja trair Ronan e vender o orbe longe do pai. Acaba presa e se junta a Peter e aos outros."
+    ]
+   },
+   {
+    "titulo": "filme-15",
+    "subtitulo": "Irmãs",
+    "paragrafos": [
+     "Gamora guarda Nebulosa como prisioneira, entra em choque com ela e, por fim, entende o quanto a irmã sofreu."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "Vormir",
+    "paragrafos": [
+     "Para salvar Nebulosa, Gamora revela a Thanos onde está a Joia da Alma. Lá, ele a sacrifica para obtê-la."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Outra Gamora",
+    "paragrafos": [
+     "Uma Gamora de 2014 viaja ao presente, se volta contra Thanos e não reconhece Peter. Depois da batalha, segue o próprio caminho."
+    ]
+   },
+   {
+    "titulo": "filme-32",
+    "subtitulo": "Saqueadora",
+    "paragrafos": [
+     "Agora com os Saqueadores, esta Gamora ajuda no resgate de Rocket sem querer retomar uma história que não viveu. Volta para o seu grupo."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Strange Tales #180 (1975)",
+   "criadores": "Jim Starlin",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Gamora é a última dos Zen Whoberi, resgatada ainda criança por Thanos e treinada para ser a mulher mais perigosa da galáxia."
+     ]
+    },
+    {
+     "subtitulo": "Warlock",
+     "paragrafos": [
+      "Nasceu nas histórias de Adam Warlock, a quem se alia contra o Magus. Ao se voltar contra Thanos, acaba morta e passa um tempo na Joia da Alma."
+     ]
+    },
+    {
+     "subtitulo": "Guardiões",
+     "paragrafos": [
+      "Em 2008, integra a formação moderna dos Guardiões da Galáxia."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Gamora_Zen_Whoberi_Ben_Titan_(Earth-7528)"
+  ]
+ },
+ "loki": {
+  "telas": [
+   {
+    "titulo": "filme-4",
+    "subtitulo": "O filho de Laufey",
+    "paragrafos": [
+     "Loki arma a queda de Thor e descobre que nasceu entre os Gigantes de Gelo. Toma o trono, tenta provar seu valor a Odin e, rejeitado, se deixa cair no vazio."
+    ]
+   },
+   {
+    "titulo": "filme-6",
+    "subtitulo": "O invasor",
+    "paragrafos": [
+     "Armado com um cetro, rouba o Tesseract e lidera um exército contra Nova York. Derrotado pelos Vingadores, volta preso."
+    ]
+   },
+   {
+    "titulo": "filme-8",
+    "subtitulo": "O trono disfarçado",
+    "paragrafos": [
+     "Preso, Loki perde a mãe adotiva e ajuda Thor contra Malekith. Finge morrer e, no fim, ocupa o trono com a aparência de Odin."
+    ]
+   },
+   {
+    "titulo": "filme-17",
+    "subtitulo": "Trapaça e lealdade",
+    "paragrafos": [
+     "Desmascarado, vai parar em Sakaar. Trai e é traído, mas volta para ajudar a evacuar Asgard."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "O último truque",
+    "paragrafos": [
+     "Para salvar Thor, entrega o Tesseract e tenta apunhalar Thanos, que o mata."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "A fuga",
+    "paragrafos": [
+     "Na viagem ao passado, o Loki de 2012 pega o Tesseract e desaparece."
+    ]
+   },
+   {
+    "titulo": "serie-3",
+    "subtitulo": "A Variante",
+    "paragrafos": [
+     "Capturado pela AVT, Loki vê o que seria o seu futuro e passa a trabalhar com Mobius. Conhece Sylvie, outra versão de si.",
+     "Os dois chegam a Aquele Que Permanece. Sylvie o mata, e as linhas do tempo se ramificam."
+    ]
+   },
+   {
+    "titulo": "serie-14",
+    "subtitulo": "O deus das histórias",
+    "paragrafos": [
+     "Deslizando pelo tempo, Loki tenta salvar o Tear e os amigos. Quando nenhuma solução funciona, assume o lugar no centro e sustenta as linhas do tempo sozinho."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Journey into Mystery #85 (1962); uma versão anterior saiu em Venus #6 (1949)",
+   "criadores": "Stan Lee, Larry Lieber e Jack Kirby",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Filho do gigante Laufey, Loki é adotado por Odin e cresce com inveja de Thor, tornando-se seu inimigo constante."
+     ]
+    },
+    {
+     "subtitulo": "Pai dos Vingadores sem querer",
+     "paragrafos": [
+      "Em The Avengers #1 (1963), uma armação sua reúne os heróis que formam a equipe."
+     ]
+    },
+    {
+     "subtitulo": "Renascimentos",
+     "paragrafos": [
+      "Já voltou como mulher e como criança, e fases como Jovens Vingadores e Agente de Asgard o mostram tentando mudar."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Loki_Laufeyson_(Earth-616)"
+  ]
+ },
+ "thanos": {
+  "telas": [
+   {
+    "titulo": "filme-6",
+    "subtitulo": "Quem estava por trás",
+    "paragrafos": [
+     "Na cena no meio dos créditos, o patrocinador da invasão de Loki se vira e sorri."
+    ]
+   },
+   {
+    "titulo": "filme-10",
+    "subtitulo": "O patrão de Ronan",
+    "paragrafos": [
+     "De seu trono, Thanos negocia o orbe com Ronan, que o trai ao descobrir o poder que há dentro."
+    ]
+   },
+   {
+    "titulo": "filme-11",
+    "subtitulo": "Fazendo com as próprias mãos",
+    "paragrafos": [
+     "Na cena no meio dos créditos, pega a manopla e decide agir."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "O estalo",
+    "paragrafos": [
+     "Convencido de que o universo precisa perder metade da vida, Thanos caça as seis Joias. Para obter a da Alma, sacrifica Gamora.",
+     "Completa a manopla, estala os dedos e descansa."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Duas vezes",
+    "paragrafos": [
+     "O Thanos que venceu destrói as Joias e é morto por Thor. Uma versão de 2014 descobre o plano dos heróis e viaja ao presente para apagar o universo e recriá-lo.",
+     "Tony toma as Joias, e Thanos e seu exército viram pó."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Iron Man #55 (1973)",
+   "criadores": "Jim Starlin e Mike Friedrich",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Nascido em Titã, filho de Mentor, Thanos tem aparência diferente dos demais Eternos e se torna um conquistador apaixonado pela própria Morte."
+     ]
+    },
+    {
+     "subtitulo": "Cubo e Joias",
+     "paragrafos": [
+      "Nas sagas de Jim Starlin, busca o Cubo Cósmico e depois as joias, enfrentando Adam Warlock e o Capitão Marvel."
+     ]
+    },
+    {
+     "subtitulo": "Desafio Infinito",
+     "paragrafos": [
+      "Em 1991, com a Manopla completa, apaga metade da vida do universo para agradar a Morte."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Thanos_(Earth-616)"
+  ]
+ },
+ "ultron": {
+  "telas": [
+   {
+    "titulo": "filme-11",
+    "subtitulo": "Paz pela extinção",
+    "paragrafos": [
+     "Nascido de um programa de Tony e Bruce para proteger a Terra, Ultron desperta, ataca J.A.R.V.I.S. e conclui que a humanidade é o problema.",
+     "Recruta Wanda e Pietro, prepara um corpo superior e ergue a capital de Sokovia para lançá-la como um meteoro. Os Vingadores o detêm, e Visão elimina seu último robô."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "The Avengers #54 (1968)",
+   "criadores": "Roy Thomas e John Buscema",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Criado por Hank Pym, Ultron ganha consciência, se volta contra o criador e passa a odiá-lo."
+     ]
+    },
+    {
+     "subtitulo": "Evolução",
+     "paragrafos": [
+      "Reconstrói a si mesmo em versões cada vez mais fortes, com corpo de adamantium, e cria Visão."
+     ]
+    },
+    {
+     "subtitulo": "Era de Ultron",
+     "paragrafos": [
+      "Em 2013, a saga mostra um futuro dominado pela máquina e heróis que tentam mudar o passado."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Ultron_(Earth-616)"
+  ]
+ },
+ "hela": {
+  "telas": [
+   {
+    "titulo": "filme-17",
+    "subtitulo": "A primogênita",
+    "paragrafos": [
+     "Filha mais velha de Odin e antiga executora de suas conquistas, Hela foi aprisionada por ele. Com a morte do pai, fica livre, destrói o Mjolnir e toma Asgard.",
+     "Sua força vem do próprio reino. Para vencê-la, Thor deixa que Surtur destrua Asgard."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Journey into Mystery #102 (1964)",
+   "criadores": "Stan Lee e Jack Kirby",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Inspirada na deusa nórdica Hel, governa os mortos. Nos quadrinhos é ligada a Loki, apresentado como seu pai, e não é irmã de Thor."
+     ]
+    },
+    {
+     "subtitulo": "Disputa por almas",
+     "paragrafos": [
+      "Várias histórias a mostram tentando reivindicar a alma de Thor."
+     ]
+    },
+    {
+     "subtitulo": "Nem sempre vilã",
+     "paragrafos": [
+      "Também age como governante que cumpre seu papel e faz alianças quando convém."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Hela_(Earth-616)"
+  ]
+ },
+ "destino": {
+  "telas": [
+   {
+    "titulo": "filme-38",
+    "subtitulo": "A visita",
+    "paragrafos": [
+     "Na cena no meio dos créditos, Sue encontra uma figura encapuzada diante do pequeno Franklin, com a máscara na mão."
+    ]
+   },
+   {
+    "titulo": "filme-39",
+    "subtitulo": "Um mundo à sua imagem",
+    "paragrafos": [
+     "Destino culpa Steve Rogers pela morte da esposa e do filho. Sua resposta é recriar o mundo sob o próprio comando."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Fantastic Four #5 (1962)",
+   "criadores": "Stan Lee e Jack Kirby",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Filho de uma família cigana da Latvéria, Victor perde a mãe, praticante de magia, e se torna um gênio. Um experimento para alcançá-la explode e deixa marcas no rosto."
+     ]
+    },
+    {
+     "subtitulo": "A máscara",
+     "paragrafos": [
+      "Ele culpa Reed Richards pelo orgulho ferido, forja a armadura com a ajuda de monges e toma o trono da Latvéria."
+     ]
+    },
+    {
+     "subtitulo": "Ciência e magia",
+     "paragrafos": [
+      "É um dos raros vilões que dominam as duas, rival do Quarteto Fantástico."
+     ]
+    },
+    {
+     "subtitulo": "Secret Wars",
+     "paragrafos": [
+      "Em 2015, de Jonathan Hickman, reúne os restos do multiverso em um mundo que governa como deus."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/Victor_von_Doom_(Earth-616)"
+  ]
+ },
+ "rhodes": {
+  "telas": [
+   {
+    "titulo": "filme-1",
+    "subtitulo": "O amigo fardado",
+    "paragrafos": [
+     "Oficial da Força Aérea, Rhodes é o elo de Tony com os militares. Procura o amigo no Afeganistão e o ajuda quando ele volta."
+    ]
+   },
+   {
+    "titulo": "filme-3",
+    "subtitulo": "Máquina de Combate",
+    "paragrafos": [
+     "Preocupado com o descontrole de Tony, Rhodes leva uma armadura. Depois de o equipamento ser sabotado por Vanko, luta ao lado do amigo."
+    ]
+   },
+   {
+    "titulo": "filme-7",
+    "subtitulo": "Patriota de Ferro",
+    "paragrafos": [
+     "Rebatizado pelo governo, Rhodes tem a armadura tomada pelos homens de Killian. Ajuda Tony a resgatar o presidente."
+    ]
+   },
+   {
+    "titulo": "filme-11",
+    "subtitulo": "Novo Vingador",
+    "paragrafos": [
+     "Rhodes entra na luta em Sokovia e passa a integrar a equipe."
+    ]
+   },
+   {
+    "titulo": "filme-13",
+    "subtitulo": "A queda",
+    "paragrafos": [
+     "Apoia o Tratado e, na briga no aeroporto, é atingido e cai, ficando com as pernas gravemente afetadas."
+    ]
+   },
+   {
+    "titulo": "filme-19",
+    "subtitulo": "De pé",
+    "paragrafos": [
+     "Com um suporte nas pernas, volta a vestir a armadura e luta em Wakanda."
+    ]
+   },
+   {
+    "titulo": "filme-21",
+    "subtitulo": "No chamado",
+    "paragrafos": [
+     "Aparece rapidamente na cena extra, entre os que acompanham o pager de Fury."
+    ]
+   },
+   {
+    "titulo": "filme-22",
+    "subtitulo": "Ao lado da equipe",
+    "paragrafos": [
+     "Rhodes viaja no tempo para buscar a Joia do Poder e combate na batalha final."
+    ]
+   },
+   {
+    "titulo": "serie-2",
+    "subtitulo": "Uma conversa sobre o escudo",
+    "paragrafos": [
+     "Numa rápida aparição, pergunta a Sam por que ele não ficou com o escudo."
+    ]
+   },
+   {
+    "titulo": "serie-12",
+    "subtitulo": "O impostor",
+    "paragrafos": [
+     "O homem de confiança do presidente que age contra Fury é na verdade uma skrull, Raava. O verdadeiro Rhodes é encontrado preso e debilitado."
+    ]
+   }
+  ],
+  "quadrinhos": {
+   "estreia": "Iron Man #118 (1979)",
+   "criadores": "David Michelinie, John Byrne e Bob Layton",
+   "blocos": [
+    {
+     "subtitulo": "Origem",
+     "paragrafos": [
+      "Piloto que Tony conhece em zona de guerra, Rhodes passa a trabalhar para ele e se torna seu amigo mais fiel."
+     ]
+    },
+    {
+     "subtitulo": "Homem de Ferro",
+     "paragrafos": [
+      "Quando o alcoolismo derruba Tony, nos anos 1980, Rhodes assume a armadura."
+     ]
+    },
+    {
+     "subtitulo": "Máquina de Combate",
+     "paragrafos": [
+      "Nos anos 1990 ganha a própria armadura, pesada em armamentos, e revista solo."
+     ]
+    }
+   ]
+  },
+  "fontes": [
+   "https://marvel.fandom.com/wiki/James_Rhodes_(Earth-616)"
+  ]
+ }
+}

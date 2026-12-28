@@ -1,0 +1,626 @@
+{
+  "groot": {
+    "telas": [
+      {
+        "titulo": "filme-10",
+        "subtitulo": "A árvore que anda",
+        "paragrafos": [
+          "Groot é o parceiro de Rocket, fala apenas \"Eu sou Groot\" e acaba preso com Quill e os outros. O grupo vira uma equipe, e na queda da nave em Xandar ele envolve os amigos com o próprio corpo e se sacrifica para salvá-los."
+        ]
+      },
+      {
+        "titulo": "filme-15",
+        "subtitulo": "Bebê a bordo",
+        "paragrafos": [
+          "Ainda pequeno, Groot acompanha os Guardiões, se distrai com facilidade e tem um papel na missão contra uma ameaça gigantesca. Na tripulação, todos cuidam dele."
+        ]
+      },
+      {
+        "titulo": "serie-8",
+        "subtitulo": "Aventuras de um broto",
+        "paragrafos": [
+          "Curtas animados acompanham o pequeno Groot se metendo em confusões."
+        ]
+      },
+      {
+        "titulo": "filme-19",
+        "subtitulo": "Adolescente",
+        "paragrafos": [
+          "Agora mal-humorado e grudado em um jogo, Groot vai com Thor e Rocket à forja de Nidavellir. Ele usa o próprio braço como cabo do Rompe-Tormentas. No estalo de Thanos, vira pó."
+        ]
+      },
+      {
+        "titulo": "filme-22",
+        "subtitulo": "De volta para a batalha",
+        "paragrafos": [
+          "Trazido de volta, Groot luta ao lado dos heróis na batalha final."
+        ]
+      },
+      {
+        "titulo": "filme-29",
+        "subtitulo": "Ainda com Thor",
+        "paragrafos": [
+          "Groot aparece no começo da história, com os Guardiões, antes de o time seguir um caminho e Thor outro."
+        ]
+      },
+      {
+        "titulo": "serie-18",
+        "subtitulo": "Mais travessuras",
+        "paragrafos": [
+          "Novos curtas mostram outras confusões do pequeno Groot."
+        ]
+      },
+      {
+        "titulo": "serie-11",
+        "subtitulo": "Festas em Luganenhum",
+        "paragrafos": [
+          "No especial de fim de ano, Groot está com a equipe e acaba enfeitado como árvore de Natal."
+        ]
+      },
+      {
+        "titulo": "filme-32",
+        "subtitulo": "Adulto",
+        "paragrafos": [
+          "Maior e mais forte, Groot luta com a equipe para salvar a vida de Rocket e segue na nova formação dos Guardiões."
+        ]
+      }
+    ],
+    "quadrinhos": {
+      "estreia": "Tales to Astonish #13 (1960)",
+      "criadores": "Stan Lee e Jack Kirby",
+      "blocos": [
+        {
+          "subtitulo": "Origem",
+          "paragrafos": [
+            "Groot é um Flora colossus, uma raça de árvores inteligentes do Planeta X. Entre os seus, não se dava bem com os outros brotos."
+          ]
+        },
+        {
+          "subtitulo": "Monstro invasor",
+          "paragrafos": [
+            "Na estreia, é um ser alienígena que ameaça a Terra, bem diferente do herói que viria depois."
+          ]
+        },
+        {
+          "subtitulo": "Guardião da Galáxia",
+          "paragrafos": [
+            "Na saga Aniquilação: Conquista, ele se junta a Rocket e entra para a formação moderna dos Guardiões da Galáxia."
+          ]
+        }
+      ]
+    },
+    "fontes": [
+      "https://marvel.fandom.com/wiki/Groot_(Earth-616)"
+    ]
+  },
+  "mulher-hulk": {
+    "telas": [
+      {
+        "titulo": "serie-9",
+        "subtitulo": "Uma advogada verde",
+        "paragrafos": [
+          "Jennifer Walters é atingida pelo sangue do primo Bruce Banner depois de um acidente e passa a se transformar. Ela quer seguir como advogada, mas acaba contratada para cuidar de casos com super-humanos, inclusive o de Emil Blonsky.",
+          "Exposta e atacada por um grupo que a odeia, ela perde o controle em público. No fim, rompe a quarta parede para mudar o próprio final da história."
+        ]
+      }
+    ],
+    "quadrinhos": {
+      "estreia": "The Savage She-Hulk #1 (1980)",
+      "criadores": "Stan Lee e John Buscema",
+      "blocos": [
+        {
+          "subtitulo": "Origem",
+          "paragrafos": [
+            "Prima de Bruce Banner, Jennifer é baleada a mando de um mafioso e salva por uma transfusão do sangue dele, irradiado com raios gama."
+          ]
+        },
+        {
+          "subtitulo": "Controle",
+          "paragrafos": [
+            "Diferente do primo, ela costuma manter a própria mente na forma de Mulher-Hulk e gosta de ser assim."
+          ]
+        },
+        {
+          "subtitulo": "Heroína em equipe",
+          "paragrafos": [
+            "Jennifer integra os Vingadores e chega a fazer parte do Quarteto Fantástico."
+          ]
+        },
+        {
+          "subtitulo": "Quarta parede",
+          "paragrafos": [
+            "Na fase escrita e desenhada por John Byrne, ela conversa com o leitor e brinca com a própria história em quadrinhos."
+          ]
+        }
+      ]
+    },
+    "fontes": [
+      "https://marvel.fandom.com/wiki/Jennifer_Walters_(Earth-616)"
+    ]
+  },
+  "magnum": {
+    "telas": [
+      {
+        "titulo": "serie-22",
+        "subtitulo": "O ator com um segredo",
+        "paragrafos": [
+          "Simon Williams tenta vencer em Hollywood e disputa o papel de um herói no cinema, enquanto esconde o que é capaz de fazer. No caminho, se aproxima de Trevor Slattery.",
+          "Quando a situação aperta, Trevor retoma o personagem do Mandarim e assume a culpa no lugar de Simon."
+        ]
+      }
+    ],
+    "quadrinhos": {
+      "estreia": "The Avengers #9 (1964)",
+      "criadores": "Stan Lee e Don Heck",
+      "blocos": [
+        {
+          "subtitulo": "Origem",
+          "paragrafos": [
+            "Acusado de desviar dinheiro e com a vida em ruínas, Simon aceita a proposta do Barão Zemo e ganha poderes de energia iônica para se infiltrar nos Vingadores."
+          ]
+        },
+        {
+          "subtitulo": "Sacrifício",
+          "paragrafos": [
+            "Inspirado pela equipe, ele se volta contra Zemo e se sacrifica para salvar os Vingadores."
+          ]
+        },
+        {
+          "subtitulo": "Ligação com o Visão",
+          "paragrafos": [
+            "Os padrões cerebrais de Simon servem de base para a mente do Visão. Os dois chegam a se ver como irmãos."
+          ]
+        },
+        {
+          "subtitulo": "Retorno",
+          "paragrafos": [
+            "De volta à vida, Simon retoma a carreira de herói e de ator. O irmão dele, Eric, é o vilão Ceifador."
+          ]
+        }
+      ]
+    },
+    "fontes": [
+      "https://marvel.fandom.com/wiki/Simon_Williams_(Earth-616)"
+    ]
+  },
+  "coisa": {
+    "telas": [
+      {
+        "titulo": "filme-38",
+        "subtitulo": "O coração da família",
+        "paragrafos": [
+          "Piloto e amigo de Reed, Ben voltou do espaço com o corpo coberto de pedra. Quatro anos depois, é querido pelo público e cuida da casa e da família.",
+          "Com a chegada de Galactus e o nascimento de Franklin, ele luta ao lado do grupo para proteger o menino e a Terra."
+        ]
+      }
+    ],
+    "quadrinhos": {
+      "estreia": "Fantastic Four #1 (1961)",
+      "criadores": "Stan Lee e Jack Kirby",
+      "blocos": [
+        {
+          "subtitulo": "Origem",
+          "paragrafos": [
+            "Piloto de testes da Força Aérea, Ben conduz o foguete de Reed e é atingido por raios cósmicos, virando o Coisa."
+          ]
+        },
+        {
+          "subtitulo": "Aparência e identidade",
+          "paragrafos": [
+            "A força vem com um preço: diferente dos colegas, ele não consegue esconder a transformação, e sofre com isso ao longo de muitas histórias."
+          ]
+        },
+        {
+          "subtitulo": "Bordão e raízes",
+          "paragrafos": [
+            "Conhecido por gritar que é hora do pau, Ben cresceu em um bairro pobre de Nova York, a Rua Yancy."
+          ]
+        },
+        {
+          "subtitulo": "Alicia Masters",
+          "paragrafos": [
+            "A escultora cega Alicia Masters é o grande amor de sua vida, e os dois acabam se casando."
+          ]
+        }
+      ]
+    },
+    "fontes": [
+      "https://marvel.fandom.com/wiki/Benjamin_Grimm_(Earth-616)"
+    ]
+  },
+  "punho": {
+    "telas": [
+      {
+        "titulo": "rua-punho",
+        "subtitulo": "O herdeiro que voltou",
+        "paragrafos": [
+          "Dado como morto em um acidente de avião no Himalaia, Danny Rand reaparece em Nova York quinze anos depois, treinado em K'un-Lun e dono do Punho de Ferro.",
+          "Ele luta para recuperar o nome e a empresa e descobre a ação do Tentáculo. Mais tarde, o antigo companheiro Davos disputa o poder do punho, e Danny precisa repensar se é digno dele, ao lado de Colleen Wing."
+        ]
+      },
+      {
+        "titulo": "rua-defensores",
+        "subtitulo": "Contra o Tentáculo",
+        "paragrafos": [
+          "Caçando o Tentáculo, Danny se junta a Matt, Jessica e Luke. Os inimigos querem usar o punho dele para abrir uma passagem sob a cidade."
+        ]
+      }
+    ],
+    "quadrinhos": {
+      "estreia": "Marvel Premiere #15 (1974)",
+      "criadores": "Roy Thomas e Gil Kane",
+      "blocos": [
+        {
+          "subtitulo": "Origem",
+          "paragrafos": [
+            "O menino Danny perde os pais em uma expedição em busca de K'un-Lun e é acolhido na cidade mística."
+          ]
+        },
+        {
+          "subtitulo": "A Arma Viva",
+          "paragrafos": [
+            "Depois de dez anos de treino, ele derrota o dragão Shou-Lao e ganha o poder do Punho de Ferro."
+          ]
+        },
+        {
+          "subtitulo": "Volta a Nova York",
+          "paragrafos": [
+            "De volta à Terra, busca vingança contra Harold Meachum, responsável pela morte do pai."
+          ]
+        },
+        {
+          "subtitulo": "Heróis de Aluguel",
+          "paragrafos": [
+            "Com Luke Cage, forma uma dupla e uma amizade das mais famosas da Marvel."
+          ]
+        }
+      ]
+    },
+    "fontes": [
+      "https://marvel.fandom.com/wiki/Daniel_Rand_(Earth-616)"
+    ]
+  },
+  "deadpool": {
+    "telas": [
+      {
+        "titulo": "filme-37",
+        "subtitulo": "Salvar o próprio mundo",
+        "paragrafos": [
+          "Aposentado da máscara, Wade Wilson é levado pela TVA e descobre que sua linha do tempo está condenada. Ele procura um Wolverine para substituir o que falta e acaba no Vazio, dominado por Cassandra Nova.",
+          "Entre brigas e piadas com o público, os dois aprendem a agir juntos e arriscam a vida para salvar as pessoas que Wade ama."
+        ]
+      }
+    ],
+    "quadrinhos": {
+      "estreia": "The New Mutants #98 (1991)",
+      "criadores": "Rob Liefeld e Fabian Nicieza",
+      "blocos": [
+        {
+          "subtitulo": "Origem",
+          "paragrafos": [
+            "Mercenário canadense com câncer, Wade entra no programa Arma X e recebe um fator de cura derivado do de Wolverine, que o salva e desfigura."
+          ]
+        },
+        {
+          "subtitulo": "O mercenário tagarela",
+          "paragrafos": [
+            "Criado como vilão, ele vira anti-herói, famoso pelo humor e por saber que é um personagem de quadrinhos."
+          ]
+        },
+        {
+          "subtitulo": "Equipes",
+          "paragrafos": [
+            "Deadpool passa por grupos como a X-Force e uma divisão dos Vingadores."
+          ]
+        },
+        {
+          "subtitulo": "Filha",
+          "paragrafos": [
+            "Ele tem uma filha, Ellie, que mais tarde vira sua parceira."
+          ]
+        }
+      ]
+    },
+    "fontes": [
+      "https://marvel.fandom.com/wiki/Wade_Wilson_(Earth-616)"
+    ]
+  },
+  "wolverine": {
+    "telas": [
+      {
+        "titulo": "filme-37",
+        "subtitulo": "O pior Logan",
+        "paragrafos": [
+          "Este Wolverine é uma variante que carrega a culpa por ter falhado com os X-Men de seu mundo. Levado por Deadpool, ele aceita ajudar a contragosto.",
+          "No Vazio, enfrenta Cassandra Nova e, no fim, decide lutar pelos outros ao lado de Wade, ganhando um novo lugar para viver."
+        ]
+      }
+    ],
+    "quadrinhos": {
+      "estreia": "The Incredible Hulk #180 e #181 (1974)",
+      "criadores": "Len Wein, John Romita Sr. e Herb Trimpe",
+      "blocos": [
+        {
+          "subtitulo": "Origem",
+          "paragrafos": [
+            "James Howlett nasce no Canadá no fim do século 19. Quando os poderes surgem, com garras de osso e cura acelerada, foge de casa e passa a usar o nome Logan."
+          ]
+        },
+        {
+          "subtitulo": "Arma X",
+          "paragrafos": [
+            "Capturado pelo programa Arma X, tem o esqueleto revestido de adamantium e a memória afetada."
+          ]
+        },
+        {
+          "subtitulo": "X-Men",
+          "paragrafos": [
+            "Depois de atuar como agente do Canadá, entra para a nova formação dos X-Men em 1975 e vira um dos mutantes mais populares."
+          ]
+        },
+        {
+          "subtitulo": "Inimigos e mestres",
+          "paragrafos": [
+            "Dentes-de-Sabre é seu grande rival, e o japonês Ogun foi um de seus mestres."
+          ]
+        }
+      ]
+    },
+    "fontes": [
+      "https://marvel.fandom.com/wiki/James_Howlett_(Earth-616)"
+    ]
+  },
+  "sentinela": {
+    "telas": [
+      {
+        "titulo": "filme-35",
+        "subtitulo": "Apenas Bob",
+        "paragrafos": [
+          "Bob aparece sem memória num cofre onde agentes de Valentina deveriam morrer. Ele é o sobrevivente de um experimento que lhe deu poderes enormes.",
+          "Transformado no Sentinela, ele se volta contra Valentina, e seu lado sombrio, o Vácuo, engole Nova York. Yelena e os outros entram em sua mente e o ajudam a voltar."
+        ]
+      }
+    ],
+    "quadrinhos": {
+      "estreia": "The Sentry #1 (2000)",
+      "criadores": "Paul Jenkins e Jae Lee",
+      "blocos": [
+        {
+          "subtitulo": "Origem",
+          "paragrafos": [
+            "Viciado em drogas, Bob Reynolds toma o Soro Sentinela Dourado e ganha poderes imensos."
+          ]
+        },
+        {
+          "subtitulo": "O Vácuo",
+          "paragrafos": [
+            "Junto com o herói nasce o Vácuo, uma entidade sombria vinda de sua mente e que se opõe a todo o bem que ele faz."
+          ]
+        },
+        {
+          "subtitulo": "O herói esquecido",
+          "paragrafos": [
+            "Para detê-lo, Bob apaga do mundo, e de si mesmo, a memória do Sentinela. Mais tarde a verdade volta, e ele se junta aos Vingadores."
+          ]
+        }
+      ]
+    },
+    "fontes": [
+      "https://marvel.fandom.com/wiki/Robert_Reynolds_(Earth-616)"
+    ]
+  },
+  "namor": {
+    "telas": [
+      {
+        "titulo": "filme-30",
+        "subtitulo": "O rei de Talokan",
+        "paragrafos": [
+          "Namor é um mutante que respira na água e voa, e governa Talokan, nação submarina que também tem vibranium. Quando uma máquina ameaça revelar seu povo, ele exige a inventora e propõe aliança a Wakanda contra a superfície.",
+          "A recusa leva à guerra e à morte da rainha Ramonda. Derrotado por Shuri, ele aceita a paz."
+        ]
+      }
+    ],
+    "quadrinhos": {
+      "estreia": "Marvel Comics #1 (1939)",
+      "criadores": "Bill Everett",
+      "blocos": [
+        {
+          "subtitulo": "Origem",
+          "paragrafos": [
+            "Filho de um capitão humano e de uma princesa atlante, Namor é um híbrido que cresce entre os atlantes."
+          ]
+        },
+        {
+          "subtitulo": "Guerra",
+          "paragrafos": [
+            "Um dos primeiros heróis da editora, luta contra o Eixo ao lado dos Invasores."
+          ]
+        },
+        {
+          "subtitulo": "Retorno",
+          "paragrafos": [
+            "Nos anos 1960, o Quarteto Fantástico o encontra sem memória em Nova York, e ele recupera a identidade e o reino."
+          ]
+        },
+        {
+          "subtitulo": "Aliado e inimigo",
+          "paragrafos": [
+            "Namor já esteve com os Defensores, os X-Men e também com o Doutor Destino, sempre colocando Atlântida em primeiro lugar."
+          ]
+        }
+      ]
+    },
+    "fontes": [
+      "https://marvel.fandom.com/wiki/Namor_McKenzie_(Earth-616)"
+    ]
+  },
+  "abominavel": {
+    "telas": [
+      {
+        "titulo": "filme-2",
+        "subtitulo": "O soldado que quis mais",
+        "paragrafos": [
+          "Militar de elite chamado para caçar Banner, Blonsky aceita uma versão do soro de supersoldado. Querendo ainda mais poder, recebe o sangue de Banner e vira um monstro que destrói o Harlem até ser vencido pelo Hulk."
+        ]
+      },
+      {
+        "titulo": "filme-25",
+        "subtitulo": "A luta em Macau",
+        "paragrafos": [
+          "O Abominável aparece em um clube de lutas em Macau, enfrentando Wong, e sai com ele por um portal."
+        ]
+      },
+      {
+        "titulo": "serie-9",
+        "subtitulo": "Em busca de liberdade",
+        "paragrafos": [
+          "Emil pede liberdade condicional, com Jennifer como advogada, e se apresenta como um homem mudado. Passa a comandar um retiro, mas descumpre os termos e volta à prisão, de onde Wong o tira."
+        ]
+      }
+    ],
+    "quadrinhos": {
+      "estreia": "Tales to Astonish #90 (1967)",
+      "criadores": "Stan Lee e Gil Kane",
+      "blocos": [
+        {
+          "subtitulo": "Origem",
+          "paragrafos": [
+            "Nos quadrinhos, Emil Blonsky é um espião da Iugoslávia infiltrado em uma base do general Ross."
+          ]
+        },
+        {
+          "subtitulo": "A transformação",
+          "paragrafos": [
+            "Ao se expor à radiação gama no equipamento de Banner, vira o Abominável, mais forte que o Hulk em seu estado inicial."
+          ]
+        },
+        {
+          "subtitulo": "Sem volta",
+          "paragrafos": [
+            "Diferente de Banner, ele fica preso na forma monstruosa, mantém a inteligência e culpa o Hulk por isso."
+          ]
+        }
+      ]
+    },
+    "fontes": [
+      "https://marvel.fandom.com/wiki/Emil_Blonsky_(Earth-616)"
+    ]
+  },
+  "ego": {
+    "telas": [
+      {
+        "titulo": "filme-15",
+        "subtitulo": "O pai de Peter",
+        "paragrafos": [
+          "Ego se apresenta como o pai de Peter Quill e o leva ao seu planeta, que é o próprio corpo dele, um Celestial.",
+          "Ele revela que quer se espalhar por todos os mundos usando o poder do filho, e que causou a doença que matou a mãe de Peter. Os Guardiões o destroem."
+        ]
+      }
+    ],
+    "quadrinhos": {
+      "estreia": "Thor #132 (1966)",
+      "criadores": "Stan Lee e Jack Kirby",
+      "blocos": [
+        {
+          "subtitulo": "Origem",
+          "paragrafos": [
+            "Egros era um cientista que tentava salvar a sua raça da destruição de sua estrela. Sua história o transforma no ser conhecido como Ego."
+          ]
+        },
+        {
+          "subtitulo": "O Planeta Vivo",
+          "paragrafos": [
+            "Ego é um planeta inteiro com consciência e rosto, capaz de controlar a própria superfície."
+          ]
+        },
+        {
+          "subtitulo": "Encontros cósmicos",
+          "paragrafos": [
+            "Ele estreia em uma aventura de Thor e volta em vários confrontos cósmicos, inclusive com Galactus."
+          ]
+        }
+      ]
+    },
+    "fontes": [
+      "https://marvel.fandom.com/wiki/Egros_(Earth-616)"
+    ]
+  },
+  "kang": {
+    "telas": [
+      {
+        "titulo": "filme-31",
+        "subtitulo": "O exilado do Reino Quântico",
+        "paragrafos": [
+          "Preso no Reino Quântico por outras versões de si mesmo, Kang obriga Scott a ajudá-lo a recuperar o núcleo de energia que o faria escapar, ameaçando Cassie.",
+          "Janet, que o conhecera ali, sabe do que ele é capaz. Ele é derrotado por Scott e Hope e lançado no próprio núcleo."
+        ]
+      }
+    ],
+    "quadrinhos": {
+      "estreia": "The Avengers #8 (1964)",
+      "criadores": "Stan Lee e Jack Kirby",
+      "blocos": [
+        {
+          "subtitulo": "Origem",
+          "paragrafos": [
+            "Nathaniel Richards vem de um futuro de uma realidade avançada e pacífica e, entediado, passa a viajar no tempo."
+          ]
+        },
+        {
+          "subtitulo": "Muitas identidades",
+          "paragrafos": [
+            "Ele já foi o faraó Rama-Tut, o conquistador Kang e, mais jovem, o herói Rapaz de Ferro."
+          ]
+        },
+        {
+          "subtitulo": "Inimigo dos Vingadores",
+          "paragrafos": [
+            "Com armadura e tecnologia do futuro, Kang é um dos adversários mais persistentes da equipe."
+          ]
+        }
+      ]
+    },
+    "fontes": [
+      "https://marvel.fandom.com/wiki/Nathaniel_Richards_(Kang)_(Earth-6311)"
+    ]
+  },
+  "galactus": {
+    "telas": [
+      {
+        "titulo": "filme-38",
+        "subtitulo": "O devorador de mundos",
+        "paragrafos": [
+          "Galactus é um ser gigantesco que precisa consumir planetas e escolhe a Terra. Ao Quarteto, oferece poupá-la em troca do filho de Reed e Sue.",
+          "Com a recusa, vem a Nova York. A equipe o empurra por um portal para longe, com a ajuda da Surfista Prateada."
+        ]
+      }
+    ],
+    "quadrinhos": {
+      "estreia": "Fantastic Four #48 (1966)",
+      "criadores": "Stan Lee e Jack Kirby",
+      "blocos": [
+        {
+          "subtitulo": "Origem",
+          "paragrafos": [
+            "Galan, um mortal do planeta Taa no universo anterior, une-se a uma força cósmica quando tudo acaba e renasce como Galactus."
+          ]
+        },
+        {
+          "subtitulo": "A fome",
+          "paragrafos": [
+            "Ele consome a energia de planetas para sobreviver e é tratado como uma força da natureza, mais do que um vilão comum."
+          ]
+        },
+        {
+          "subtitulo": "Arautos",
+          "paragrafos": [
+            "Galactus usa arautos para achar mundos. O mais famoso, o Surfista Prateado, se rebela para salvar a Terra."
+          ]
+        }
+      ]
+    },
+    "fontes": [
+      "https://marvel.fandom.com/wiki/Galan_(Earth-616)"
+    ]
+  }
+}
