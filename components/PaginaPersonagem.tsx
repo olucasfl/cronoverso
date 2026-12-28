@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { Dialogo } from "./Dialogo";
+import { Biografia } from "./Biografia";
+import type { Biografia as DadosDaBiografia } from "@/lib/biografia";
 import { useState } from "react";
 import { PERSONAGENS } from "@/data/personagens";
 import { COR_PODER, type Personagem, type Titulo } from "@/lib/cronoverso";
@@ -21,7 +23,7 @@ type Props = { personagem: Personagem; titulos: Titulo[]; heroi?: Heroi };
 const ATRIBUTOS = [["intelligence", "Inteligência"], ["strength", "Força"], ["speed", "Velocidade"], ["durability", "Resistência"], ["power", "Poder"], ["combat", "Combate"]] as const;
 const DESTAQUES = 6; // quantos aparecem antes do "Ver todos"
 
-export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
+export function PaginaPersonagem({ personagem, titulos, heroi, biografia }: Props) {
   const { vistos } = useVistos();
   const libera = useLiberacao();
   const [aba, setAba] = useState("geral");
@@ -53,7 +55,7 @@ export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
   const abas: [string, string][] = [
     ["geral", "Geral"],
     ["filmes", "Nos filmes"],
-    ...(temHistoria ? [["hq", "História"] as [string, string]] : []),
+    ...(temHistoria || biografia ? [["historia", "História"] as [string, string]] : []),
     ["aparece", "Aparições"],
   ];
 
@@ -126,7 +128,10 @@ export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
             </ol>
           )}
 
-          {aba === "hq" && temHistoria && <Historia slug={heroi.slug} nome={heroi.nome} titulo={personagem.codinome} />}
+          {/* Uma aba só: o texto escrito por título, quando há; senão, o artigo sobre o personagem. */}
+          {aba === "historia" && (biografia
+            ? <Biografia dados={biografia} titulos={aparicoes.map(({ t }) => t)} visto={(id) => vistos.has(id)} liberado={liberado} />
+            : temHistoria && <Historia slug={heroi.slug} nome={heroi.nome} titulo={personagem.codinome} />)}
 
           {aba === "aparece" && (
             <>

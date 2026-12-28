@@ -759,3 +759,14 @@ fieldset.ajuste .modos { margin: 0; width: auto; display: inline-flex; }
 .juntos li { display: grid; gap: 0.5rem; align-content: start; min-width: 0; padding: 0.7rem; background: var(--placa); border: 1px solid var(--linha); border-radius: 0.75rem; }
 .onde-juntos { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .onde-juntos a { padding: 0.25rem 0.6rem; border: 1px solid var(--linha); border-radius: 999px; font-size: 0.8rem; }
+/* Aba História: capítulos por título e a origem nos quadrinhos */
+.biografia { display: grid; gap: 1.8rem; }
+.biografia section { display: grid; gap: 0.9rem; min-width: 0; }
+.biografia h2 { font-family: var(--font-titulo); font-weight: 900; text-transform: uppercase; }
+.biografia article { display: grid; gap: 0.6rem; min-width: 0; padding: 1rem; background: var(--placa); border: 1px solid var(--linha); border-left: 4px solid var(--cor, var(--vermelho)); border-radius: 0.75rem; }
+.biografia header { display: flex; align-items: center; gap: 0.7rem; }
+.biografia header .capa { width: 3rem; height: auto; border-radius: 0.4rem; }
+.biografia h3 { font-family: var(--font-titulo); font-size: 1.2rem; text-transform: uppercase; line-height: 1.1; }
+.biografia h4 { margin-top: 0.4rem; font-family: var(--font-titulo); font-size: 1.05rem; color: var(--ouro); text-transform: uppercase; }
+.biografia .artigo { max-width: 40rem; }
+.biografia .artigo p { line-height: 1.7; }
