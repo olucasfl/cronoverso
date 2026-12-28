@@ -8,7 +8,7 @@ const PAGINAS = {
   visao: "Vision", strange: "Stephen Strange", tchalla: "T'Challa", carol: "Carol Danvers", bucky: "James Barnes",
   sam: "Samuel Wilson", yelena: "Yelena Belova", scott: "Scott Lang", quill: "Peter Quill", gamora: "Gamora",
   fury: "Nicholas Fury", loki: "Loki", thanos: "Thanos", ultron: "Ultron", caveira: "Johann Shmidt",
-  killmonger: "Erik Killmonger", hela: "Hela",
+  killmonger: "Erik Killmonger", hela: "Hela", destino: "Victor von Doom",
 };
 const ATRIBUTOS = ["Intelligence", "Strength", "Speed", "Durability", "Energy Projection", "Fighting Skills"];
 

@@ -8,7 +8,7 @@ const NOMES = {
   clint: "Hawkeye", "peter-parker": "Spider-Man", wanda: "Scarlet Witch", visao: "Vision", strange: "Doctor Strange",
   tchalla: "Black Panther", carol: "Captain Marvel", bucky: "Winter Soldier", sam: "Falcon", yelena: "Yelena Belova",
   scott: "Ant-Man", quill: "Star-Lord", gamora: "Gamora", fury: "Nick Fury", loki: "Loki", thanos: "Thanos",
-  ultron: "Ultron", caveira: "Red Skull", killmonger: "Killmonger", hela: "Hela",
+  ultron: "Ultron", caveira: "Red Skull", killmonger: "Killmonger", hela: "Hela", destino: "Doctor Doom",
 };
 
 // A base tem o campo "editora" errado ou o nome repetido nestes: vale o número.

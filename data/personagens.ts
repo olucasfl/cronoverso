@@ -1019,5 +1019,33 @@ export const PERSONAGENS: Personagem[] = [
         "texto": "Primogênita de Odin, destrói o Mjolnir e toma Asgard até a chegada de Surtur."
       }
     ]
+  },
+  {
+    "id": "destino",
+    "nome": "Victor von Doom",
+    "codinome": "Doutor Destino",
+    "lado": "vilão",
+    "ator": "Robert Downey Jr.",
+    "poder": "caos",
+    "intro": "Gênio da ciência e da magia que, nos quadrinhos, governa a Latvéria e se considera o único capaz de salvar o mundo.",
+    "aparicoes": [
+      {
+        "titulo": "filme-38",
+        "surpresa": true
+      },
+      {
+        "titulo": "filme-39"
+      }
+    ],
+    "capitulos": [
+      {
+        "titulo": "filme-38",
+        "texto": "Na cena no meio dos créditos, Sue o encontra diante do pequeno Franklin."
+      },
+      {
+        "titulo": "filme-39",
+        "texto": "Culpa Steve Rogers pela morte da esposa e do filho e recria o mundo sob o próprio comando."
+      }
+    ]
   }
 ];

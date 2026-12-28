@@ -25,6 +25,7 @@ export const HEROIS: Posicao[] = [
 ];
 
 export const VILOES: Posicao[] = [
+  { id: "destino", titulo: "filme-39", motivo: "Recria o mundo inteiro sob o próprio comando." },
   { id: "thanos", titulo: "filme-19", motivo: "Reúne as seis Joias e apaga metade da vida com um estalar de dedos." },
   { id: "hela", titulo: "filme-17", motivo: "Destrói o Mjölnir com uma das mãos." },
   { id: "ultron", titulo: "filme-11", motivo: "Vive em vários corpos e ergue uma cidade inteira do chão." },
