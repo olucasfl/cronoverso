@@ -1,5 +1,5 @@
+import { Abertura } from "@/components/Abertura";
 import { Sincronia } from "@/components/Sincronia";
-import { IMAGEM_HEROI } from "@/lib/imagens";
 import type { Metadata, Viewport } from "next";
 import "@fontsource/saira-condensed/600.css";
 import "@fontsource/saira-condensed/800.css";
@@ -26,12 +26,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="pt-BR">
       <body>
-        <div className="abertura" aria-hidden="true">
-          {["tony-stark", "thor", "steve-rogers", "thanos"].map((id) => (
-            <span key={id} style={IMAGEM_HEROI[id] ? { backgroundImage: `url(${IMAGEM_HEROI[id]})` } : undefined} />
-          ))}
-          <p>Cronoverso</p>
-        </div>
+        <Abertura />
         <div className="nevoa" aria-hidden="true" />
         <Navegacao />
         <div className="conteudo">{children}</div>

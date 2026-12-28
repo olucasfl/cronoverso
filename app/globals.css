@@ -256,7 +256,6 @@ button.carta { position: relative; width: 100%; text-align: left; }
 .avatares button { overflow: hidden; border: 2px solid transparent; border-radius: 0.75rem; }
 .avatares button[aria-pressed="true"] { border-color: #e8262f; }
 .avatares .retrato-img { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; }
-@media (max-width: 34rem) { div.abertura { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; } }
 @media (max-width: 39.99rem) { nav.menu a { min-width: 0; flex: 1; font-size: 0.72rem; } }
 
 /* ---------- Cronologia dos fatos ---------- */
@@ -326,14 +325,34 @@ button.carta { position: relative; width: 100%; text-align: left; }
   .capitulo { grid-template-columns: 7rem 1fr; }
 }
 
-/* Abertura: quatro quadros entram, o título bate e tudo sai. */
-.abertura { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: #000; pointer-events: none; animation: sair 0.45s 1.7s ease-in forwards; }
-.abertura span { background: center / cover; animation: quadro 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.abertura span:nth-child(even) { animation-name: quadro-baixo; }
-.abertura span:nth-child(2) { animation-delay: 0.1s; }
-.abertura span:nth-child(3) { animation-delay: 0.2s; }
-.abertura span:nth-child(4) { animation-delay: 0.3s; }
-.abertura p { position: absolute; top: 50%; left: 50%; translate: -50% -50%; padding: 0.1rem 1.4rem; background: var(--vermelho); border: 3px solid #fff; font-family: var(--font-titulo); font-weight: 900; font-style: italic; font-size: clamp(2.6rem, 11vw, 7rem); text-transform: uppercase; line-height: 1.1; animation: bater 0.45s 0.6s var(--mola) both; }
+/* Abertura: páginas passam, heróis batem na tela, o nome enche de arte e cai no vermelho. */
+.abertura { position: fixed; inset: 0; z-index: 50; overflow: hidden; background: #000; cursor: pointer; animation: sair 0.3s 6s forwards; }
+.abertura.rodando { animation: sair 0.3s 3s ease-in forwards; }
+.ab-tremor { position: absolute; inset: 0; animation: tremer 0.16s linear 4; animation-delay: 0.98s; }
+.ab-tremor > * { position: absolute; inset: 0; }
+.ab-pagina, .ab-baque { opacity: 0; background: center 20% / cover; }
+.ab-pagina { filter: sepia(0.7) saturate(2.2) contrast(1.15); animation: pagina 0.1s linear; }
+.ab-pagina:nth-child(3n) { filter: saturate(1.8) hue-rotate(-25deg) contrast(1.2); }
+.ab-baque { border: 0.5rem solid var(--cor); box-shadow: inset 0 0 6rem var(--cor); animation: baque 0.27s cubic-bezier(0.7, 0, 0.9, 0.4); }
+/* Tela larga: a arte entra inteira em altura, com a cor do herói dos lados. */
+@media (min-aspect-ratio: 1/1) {
+  .ab-pagina { background-color: #7a0f1f; background-size: auto 135%; background-position: center 15%; background-repeat: no-repeat; }
+  .ab-baque { background-color: var(--cor); background-size: auto 125%; background-position: center 15%; background-repeat: no-repeat; }
+}
+.ab-recheio, .ab-nome { display: grid; place-content: center; margin: 0; font-family: var(--font-titulo); font-weight: 900; font-style: italic; font-size: clamp(2.8rem, 17vw, 13rem); text-transform: uppercase; letter-spacing: -0.01em; line-height: 1; white-space: nowrap; }
+.ab-recheio { opacity: 0; color: transparent; background-position: center; background-size: cover; -webkit-background-clip: text; background-clip: text; filter: brightness(1.6) saturate(1.5); animation: recheio 0.55s 1.9s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+.ab-fundo { background: #d5122f; clip-path: inset(50% 0); animation: abrir 0.2s 2.3s ease-out forwards; }
+.ab-nome { opacity: 0; color: #fff; text-shadow: 0 0.05em 0 rgb(0 0 0 / 0.35); animation: cair 0.32s 2.33s cubic-bezier(0.6, 0, 0.8, 0.3) forwards; }
+.ab-onda { margin: auto; width: 40vmin; height: 40vmin; border: 3px solid #fff; border-radius: 50%; opacity: 0; animation: onda 0.55s 2.62s ease-out; }
+.ab-clarao { background: #fff; opacity: 0; animation: clarao 0.18s 2.62s; }
+@keyframes pagina { from { opacity: 1; scale: 1.18; translate: 3% 0; } to { opacity: 1; scale: 1.04; translate: -3% 0; } }
+@keyframes baque { 0% { opacity: 0; scale: 2.4; translate: calc(var(--lado) * 45%) 0; } 25% { opacity: 1; } 55% { scale: 1; translate: 0; } 100% { opacity: 1; scale: 1.05; } }
+@keyframes recheio { 0% { opacity: 0; scale: 3.5; } 30% { opacity: 1; } 100% { opacity: 1; scale: 1; } }
+@keyframes abrir { to { clip-path: inset(0); } }
+@keyframes cair { 0% { opacity: 0; scale: 2.8; } 40% { opacity: 1; } 88% { opacity: 1; scale: 0.94; } 100% { opacity: 1; scale: 1; } }
+@keyframes onda { from { opacity: 0.9; scale: 0.3; } to { opacity: 0; scale: 3.4; } }
+@keyframes clarao { from { opacity: 0.55; } to { opacity: 0; } }
+@keyframes tremer { 25% { translate: -0.6rem 0.4rem; } 50% { translate: 0.5rem -0.3rem; } 75% { translate: -0.3rem -0.2rem; } }
 
 @supports (animation-timeline: view()) {
   .trilha .item, .elenco li, .capitulo { animation: surgir linear both; animation-timeline: view(); animation-range: entry 0% entry 30%; }
@@ -344,9 +363,6 @@ button.carta { position: relative; width: 100%; text-align: left; }
 @keyframes revelar { from { opacity: 0; filter: blur(12px); } }
 @keyframes carimbar { from { scale: 2.6; opacity: 0; } }
 @keyframes risco { from { stroke-dashoffset: 24; } }
-@keyframes quadro { from { translate: 0 -100%; } }
-@keyframes quadro-baixo { from { translate: 0 100%; } }
-@keyframes bater { from { scale: 2.5; opacity: 0; } }
 @keyframes sair { to { opacity: 0; visibility: hidden; } }
 
 @media (prefers-reduced-motion: reduce) {
