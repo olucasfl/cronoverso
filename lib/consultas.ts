@@ -32,10 +32,35 @@ const gate = (v: Visao, exige: string[], texto: string) =>
   v.liberar || podeMostrar(exige, v.vistos) ? texto : trancado(exige.filter((id) => !v.vistos.has(id)));
 const resumo = (t: Titulo, v: Visao) => ({ id: t.id, titulo: t.titulo, original: t.original, tipo: t.tipo, ano: t.lancamento.slice(0, 4), fase: t.fase, ordemNaHistoria: t.historia, visto: v.vistos.has(t.id) });
 
+/** O que o conector recebeu como visto. Sem isso a IA precisa saber que está às cegas, não que a pessoa não viu nada. */
+function progresso(v: Visao) {
+  return v.vistos.size
+    ? { titulosVistos: [...v.vistos].map(nomeDe) }
+    : {
+        titulosVistos: [],
+        aviso: "Nenhum progresso chegou ao conector. Isso não quer dizer que a pessoa não viu nada: pergunte o que ela já viu e passe em `vistos`, ou peça para copiar de novo o endereço da página Conectar do app.",
+      };
+}
+
+export function proximoTitulo(v: Visao) {
+  const hoje = new Date().toISOString().slice(0, 10);
+  const na = (ordem: "historia" | "lancamento") => {
+    const t = proximo(ordenar(TITULOS, ordem), v.vistos, hoje);
+    return t ? resumo(t, v) : null;
+  };
+  return { proximo: na("historia"), ordem: "história (a trilha do app)", proximoPorLancamento: na("lancamento"), progresso: progresso(v) };
+}
+
+/** Outros títulos que também casam com o que foi pedido ("Capitão América" são vários). */
+export function parecidos(termo: string, escolhido: Titulo) {
+  const t = chato(termo);
+  return TITULOS.filter((x) => x.id !== escolhido.id && [x.titulo, x.original].some((n) => chato(n).includes(t))).map((x) => x.titulo);
+}
+
 export function listarTitulos(v: Visao, ordem: "historia" | "lancamento" = "historia") {
   const lista = ordenar(TITULOS, ordem);
   const seguinte = proximo(lista, v.vistos, new Date().toISOString().slice(0, 10));
-  return { proximoDaFila: seguinte ? resumo(seguinte, v) : null, titulos: lista.map((t) => resumo(t, v)) };
+  return { progresso: progresso(v), ordem, proximoDaFila: seguinte ? resumo(seguinte, v) : null, titulos: lista.map((t) => resumo(t, v)) };
 }
 
 export function verTitulo(t: Titulo, v: Visao) {
