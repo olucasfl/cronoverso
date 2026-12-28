@@ -13,7 +13,21 @@ const pedirTmdb = async (caminho, params = {}) => {
   if (!resposta.ok) throw new Error(`TMDB respondeu ${resposta.status}`);
   return resposta.json();
 };
-const ficha = (poster, sinopse) => (poster ? { poster: `https://image.tmdb.org/t/p/w500${poster}`, sinopse: sinopse || null } : null);
+const IMG = "https://image.tmdb.org/t/p";
+/** Pôster e sinopse, mais fundo, trailer e elenco principal. */
+async function ficha(tipo, id, poster, sinopse) {
+  if (!poster) return null;
+  const d = await pedirTmdb(`${tipo}/${id}`, { append_to_response: "videos,credits", include_video_language: "pt,en" });
+  const videos = (d.videos?.results ?? []).filter((v) => v.site === "YouTube" && ["Trailer", "Teaser"].includes(v.type));
+  const nota = (v) => (v.type === "Trailer" ? 4 : 0) + (v.iso_639_1 === "pt" ? 2 : 0) + (v.official ? 1 : 0);
+  return {
+    poster: `${IMG}/w500${poster}`,
+    sinopse: sinopse || null,
+    fundo: d.backdrop_path ? `${IMG}/w1280${d.backdrop_path}` : null,
+    trailer: videos.sort((a, b) => nota(b) - nota(a))[0]?.key ?? null,
+    elenco: (d.credits?.cast ?? []).slice(0, 8).map((c) => ({ ator: c.name, papel: c.character, foto: c.profile_path ? `${IMG}/w185${c.profile_path}` : null })),
+  };
+}
 
 async function doTmdb(t) {
   const tipo = t.tipo === "serie" ? "tv" : "movie";
@@ -23,7 +37,7 @@ async function doTmdb(t) {
   const ano = Number(t.lancamento.slice(0, 4));
   const anoDe = (r) => Number((r.release_date ?? r.first_air_date ?? "").slice(0, 4));
   const achado = results.find((r) => anoDe(r) === ano);
-  if (achado) return ficha(achado.poster_path, achado.overview);
+  if (achado) return ficha(tipo, achado.id, achado.poster_path, achado.overview);
   if (tipo !== "tv") return null;
   // Temporada seguinte: a série estreou antes; o pôster e a sinopse são os da temporada daquele ano.
   const igual = (x) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -31,7 +45,7 @@ async function doTmdb(t) {
   if (!serie) return null;
   const { seasons } = await pedirTmdb(`tv/${serie.id}`);
   const temporada = seasons.find((s) => s.season_number > 0 && (s.air_date ?? "").startsWith(String(ano)));
-  return temporada ? ficha(temporada.poster_path ?? serie.poster_path, temporada.overview || serie.overview) : null;
+  return temporada ? ficha("tv", serie.id, temporada.poster_path ?? serie.poster_path, temporada.overview || serie.overview) : null;
 }
 
 async function doOmdb(t) {
@@ -53,7 +67,7 @@ for (const t of titulos) {
     const b = omdb ? await doOmdb(t) : null;
     const poster = a?.poster ?? b?.poster;
     if (!poster && !b?.notas?.length) { console.warn("Pôsteres: nada para", t.original); continue; }
-    saida[t.id] = { poster: poster ?? null, sinopse: a?.sinopse ?? null, notas: b?.notas ?? [] };
+    saida[t.id] = { ...a, poster: poster ?? null, sinopse: a?.sinopse ?? null, notas: b?.notas ?? [] };
   } catch (e) {
     // Uma falha da fonte não pode derrubar o deploy. A mensagem não leva a URL, que tem a chave.
     console.warn("Pôsteres:", t.original, "-", e.message);
