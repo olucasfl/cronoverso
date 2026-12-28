@@ -41,7 +41,7 @@ export const QUADRINHOS: Grupo[] = [
   {
     nome: "Por personagem",
     arcos: [
-      arco("Homem-Aranha: Se Este É Meu Destino", 1966, "Stan Lee / Steve Ditko", "Três edições que definem a teimosia de Peter Parker. Uma cena daqui é homenageada em De Volta ao Lar.", ["filme-16"], ["peter-parker"]),
+      arco("Homem-Aranha: Se Este É Meu Destino", 1965, "Stan Lee / Steve Ditko", "Três edições que definem a teimosia de Peter Parker. Uma cena daqui é homenageada em De Volta ao Lar.", ["filme-16"], ["peter-parker"]),
       arco("Pantera Negra: A Fúria do Pantera", 1973, "Don McGregor / Rich Buckler e Billy Graham", "T'Challa volta a Wakanda e encontra o país ameaçado por Killmonger, que estreia aqui.", ["filme-18"], ["tchalla", "killmonger"]),
       arco("Homem de Ferro: O Demônio na Garrafa", 1979, "David Michelinie e Bob Layton / John Romita Jr.", "Tony enfrenta o alcoolismo, um inimigo que a armadura não resolve.", ["filme-3"], ["tony-stark"]),
       arco("Thor, por Walt Simonson", 1983, "Walt Simonson", "A fase mais celebrada do Thor, com mitologia nórdica em tom épico. Ragnarok deve muito a ela.", ["filme-8", "filme-17"], ["thor", "loki", "hela"]),

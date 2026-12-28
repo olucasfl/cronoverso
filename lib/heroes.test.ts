@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { ranquear, type HeroiBruto } from "./heroesService.ts";
 import { ehDoPersonagem, organizar } from "./wiki.ts";
@@ -22,4 +23,15 @@ test("recusa artigo que não é do personagem da Marvel", () => {
   assert.ok(ehDoPersonagem({ title: "Thor (Marvel Comics)", extract: "Thor is a Marvel Comics superhero." }, "Thor"));
   assert.ok(!ehDoPersonagem({ title: "Thor", extract: "Thor is a god in Germanic mythology." }, "Thor"));
   assert.ok(!ehDoPersonagem({ title: "Marvel Universe", extract: "The Marvel Universe is a setting." }, "Angel"));
+});
+
+test("histórias gravadas têm fonte, licença, link e resumo em português", () => {
+  const ler = (n: string) => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url), "utf8"));
+  const pt = ler("historias-pt");
+  for (const [slug, h] of Object.entries(ler("historias") as Record<string, { found: boolean; license?: string; source: string; url: string; sections: unknown[] }>)) {
+    if (!h.found) continue;
+    assert.ok(h.license?.startsWith("CC BY-SA") && h.sections.length, slug);
+    assert.match(h.url, h.source === "Marvel Database" ? /^https:\/\/marvel\.fandom\.com\// : /wikipedia\.org\//, slug);
+    if (h.source !== "Wikipedia PT") assert.ok(pt[slug], slug);
+  }
 });
