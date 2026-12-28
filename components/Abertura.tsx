@@ -9,6 +9,7 @@ const carregar = (id: string) =>
     const src = IMAGEM_HEROI[id];
     if (!src) return;
     const i = new window.Image();
+    i.referrerPolicy = "no-referrer"; // a wiki recusa quem chega de outro site
     i.onload = () => pronto(id);
     i.src = src;
   });
@@ -19,7 +20,7 @@ function Arte({ quadro, atraso }: { quadro: Quadro; atraso: number }) {
     <span className="ab-quadro" style={{ animationDelay: `${atraso.toFixed(3)}s` }}>
       <span className="ab-janela">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={IMAGEM_HEROI[quadro.id]} alt="" style={{ "--fx": quadro.x / 100, "--fy": quadro.y / 100 } as React.CSSProperties} />
+        <img src={IMAGEM_HEROI[quadro.id]} referrerPolicy="no-referrer" alt="" style={{ "--fx": quadro.x / 100, "--fy": quadro.y / 100 } as React.CSSProperties} />
       </span>
     </span>
   );

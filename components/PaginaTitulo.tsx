@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { jaEstreou, type Personagem, type Ponte, type Titulo } from "@/lib/cronoverso";
+import { jaEstreou, podeMostrar, type Personagem, type Ponte, type Titulo } from "@/lib/cronoverso";
 import { useHoje, useVistos } from "@/lib/progresso";
 import { Capa, corDaFase } from "./Capa";
 import { Abas } from "./Abas";
@@ -35,9 +35,10 @@ type Props = {
   capitulo: number;
   anterior?: string;
   seguinte?: string;
+  requer: string[]; // o que vem antes desta história
 };
 
-export function PaginaTitulo({ titulo, pontes, elenco, nomes, guia, capitulo, anterior, seguinte }: Props) {
+export function PaginaTitulo({ titulo, pontes, elenco, nomes, guia, capitulo, anterior, seguinte, requer }: Props) {
   const { vistos, alternar } = useVistos();
   const hoje = useHoje();
   const estreou = hoje === "" || jaEstreou(titulo, hoje);
@@ -54,7 +55,7 @@ export function PaginaTitulo({ titulo, pontes, elenco, nomes, guia, capitulo, an
 
   return (
     <main className={`pagina ficha ficha-titulo${ficha?.fundo ? " com-fundo" : ""}`} style={{ "--cor": cor } as React.CSSProperties}>
-      <Cena fundo={ficha?.fundo} trailer={ficha?.trailer} nome={titulo.titulo} />
+      <Cena fundo={ficha?.fundo} trailer={ficha?.trailer} nome={titulo.titulo} cuidado={!visto && !podeMostrar(requer, vistos)} />
       <aside className="ficha-capa">
         <Capa titulo={titulo} />
       </aside>

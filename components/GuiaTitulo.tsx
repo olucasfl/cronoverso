@@ -6,6 +6,7 @@ import { QUADRINHOS } from "@/data/quadrinhos";
 import titulos from "@/data/titulos.json";
 import { aparicaoLiberada, COR_PODER, podeMostrar, type Personagem, type Ponte, type Titulo } from "@/lib/cronoverso";
 import { TMDB } from "@/lib/imagens";
+import { traduzirPapel } from "@/lib/papeis";
 import { Capa } from "./Capa";
 import { LigaTitulo } from "./Ligacao";
 import { usarPoder } from "./Poderes";
@@ -112,11 +113,6 @@ export function NaoExplica({ titulo, guia, visto }: { titulo: Titulo; guia: Guia
     </section>
   );
 }
-
-const PAPEL: [RegExp, string][] = [
-  [/\(voice\)/g, "(voz)"], [/\(uncredited\)/g, "(sem crédito)"], [/\(archive footage\)/g, "(imagens de arquivo)"], [/\bNarrator\b/g, "Narrador"],
-];
-const traduzirPapel = (p: string) => PAPEL.reduce((s, [de, para]) => s.replace(de, para), p);
 
 export function Elenco({ titulo, personagens, vistos }: { titulo: Titulo; personagens: Personagem[]; vistos: Set<string> }) {
   const atores = TMDB[titulo.id]?.elenco ?? [];

@@ -592,3 +592,34 @@ button.carta { position: relative; width: 100%; text-align: left; }
 .posteres b { font-size: 0.85rem; line-height: 1.2; overflow-wrap: anywhere; }
 .posteres small { color: var(--fraco); font-size: 0.75rem; }
 .posteres .trancado { height: 100%; align-content: center; min-height: 11rem; }
+
+/* Trilha em blocos que abrem e fecham */
+.fases { display: grid; gap: 0.7rem; margin-top: 1rem; }
+.fase > h2 button { position: relative; display: flex; align-items: center; gap: 0.8rem; width: 100%; min-height: 4.6rem; padding: 0.8rem 1rem 1rem; overflow: hidden; text-align: left; background: var(--placa); border: 1px solid var(--linha); border-left: 6px solid var(--cor); border-radius: 0.75rem; transition: border-color 0.25s; }
+.fase > h2 button:hover { border-color: var(--cor); }
+.fase-nome { display: grid; flex: 1; min-width: 0; gap: 0.15rem; }
+.fase-nome b { font-size: 1.4rem; line-height: 1.05; }
+.fase-nome small { font-family: "Barlow", system-ui, sans-serif; font-weight: 500; font-size: 0.8rem; color: var(--fraco); text-transform: none; letter-spacing: 0; }
+.fase-capas { display: flex; flex: none; gap: 0.25rem; }
+.fase-capas .capa.mini { width: 2.2rem; height: 3.3rem; min-height: 0; border-radius: 0.3rem; }
+.fase-capas .sem-imagem small { display: none; }
+.fase > h2 i { flex: none; font-style: normal; color: var(--ouro); transition: rotate 0.25s var(--mola); }
+.fase.aberta > h2 i { rotate: 180deg; }
+.fase-progresso { position: absolute; inset: auto 0 0 0; height: 4px; background: var(--linha); }
+.fase-progresso span { display: block; height: 100%; background: var(--cor); transition: width 0.5s var(--mola); }
+.fase .trilha { margin-block: 1rem 0.6rem; animation: entrar 0.35s ease-out; }
+@media (max-width: 24rem) { .fase-capas { display: none; } }
+
+/* Trailer quando falta ver o que vem antes */
+.cena.borrado img { filter: blur(16px) brightness(0.4); scale: 1.12; animation: none; }
+.cena-aviso { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.7rem; padding: 1rem; text-align: center; }
+.cena-aviso p { max-width: 26rem; font-size: 0.9rem; line-height: 1.4; }
+.cena-aviso .cena-botao { position: static; }
+.cena.sem-fundo.borrado:not(.tocando) { height: auto; min-height: 8rem; aspect-ratio: auto; }
+.cena.sem-fundo .cena-aviso { position: static; min-height: 8rem; }
+/* Celular: ordem em uma linha e tipo em outra, sem cortar "Curtas e especiais" */
+@media (max-width: 39.99rem) {
+  .barra { flex-wrap: wrap; overflow: visible; gap: 0.3rem; padding-bottom: 0.4rem; }
+  .barra .seletor { width: 100%; }
+  .barra .seletor button { flex: 1 0 auto; }
+}
