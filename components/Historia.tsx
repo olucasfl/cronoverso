@@ -7,7 +7,7 @@ import type { Historia as Dados } from "@/lib/wiki";
 import { Revelar } from "./Revelar";
 
 const TRADUZIDO = traducoes as Record<string, string>;
-const SELO: Record<Origem, string> = { rede: "", cache: "Salva neste aparelho", offline: "Offline: cópia salva" };
+const SELO: Record<Origem, string> = { rede: "", cache: "Salva neste aparelho", offline: "Sem conexão: cópia salva" };
 const CURTO = 4; // parágrafos mostrados antes do "Ler mais"
 
 type Bloco = { subtitulo?: string; texto: string };

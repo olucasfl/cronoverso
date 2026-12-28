@@ -7,6 +7,7 @@ import { Retrato } from "./Retrato";
 import { usarPoder } from "./Poderes";
 
 const LADOS = ["todos", "herói", "anti-herói", "vilão"] as const;
+const PLURAL = { todos: "Todos", "herói": "Heróis", "anti-herói": "Anti-heróis", "vilão": "Vilões" };
 
 export function GradePersonagens({ personagens }: { personagens: Personagem[] }) {
   const [lado, setLado] = useState<(typeof LADOS)[number]>("todos");
@@ -16,14 +17,11 @@ export function GradePersonagens({ personagens }: { personagens: Personagem[] })
     (p) => (lado === "todos" || p.lado === lado) && limpa(`${p.nome} ${p.codinome}`).includes(limpa(busca)),
   );
   return (
-    <main className="pagina">
-      <p className="sobrelinha">Quem é quem</p>
-      <h1>Personagens</h1>
-      <p><Link href="/quadrinhos" className="botao-guia">Guia de quadrinhos: por onde começar →</Link></p>
+    <>
       <input className="busca" type="search" placeholder="Buscar pelo nome" aria-label="Buscar personagem" value={busca} onChange={(e) => setBusca(e.target.value)} />
       <div className="seletor" role="group" aria-label="Lado">
         {LADOS.map((l) => (
-          <button key={l} type="button" aria-pressed={lado === l} onClick={() => setLado(l)}>{l}</button>
+          <button key={l} type="button" aria-pressed={lado === l} onClick={() => setLado(l)}>{PLURAL[l]}</button>
         ))}
       </div>
       {lista.length === 0 && <p className="meta">Ninguém com esse nome por aqui ainda.</p>}
@@ -48,6 +46,6 @@ export function GradePersonagens({ personagens }: { personagens: Personagem[] })
           </li>
         ))}
       </ul>
-    </main>
+    </>
   );
 }

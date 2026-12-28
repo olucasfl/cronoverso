@@ -1,17 +1,22 @@
+"use client";
+
+import { useState } from "react";
 import { QUADRINHOS } from "@/data/quadrinhos";
 import { LigaPersonagem, LigaTitulo } from "./Ligacao";
+import { Abas } from "./Abas";
 import estilo from "./Quadrinhos.module.css";
 
 export function Quadrinhos() {
+  const [aba, setAba] = useState(QUADRINHOS[0].nome);
+  const grupo = QUADRINHOS.find((g) => g.nome === aba)!;
   return (
     <main className="pagina">
       <p className="sobrelinha">Do papel para a tela</p>
       <h1>Guia de quadrinhos</h1>
       <p className="intro">Por onde começar a ler e os arcos que inspiraram os filmes e séries. Nenhum texto aqui conta o final.</p>
       <p className="meta">O ano é o do começo da publicação nos Estados Unidos.</p>
-      {QUADRINHOS.map((grupo) => (
-        <section key={grupo.nome} className={estilo.grupo}>
-          <h2>{grupo.nome}</h2>
+      <Abas rotulo="Seções do guia" abas={QUADRINHOS.map((g) => [g.nome, g.nome] as [string, string])} atual={aba} aoMudar={setAba} />
+      <section className="painel-aba" key={aba} id="painel" role="tabpanel" aria-label={grupo.nome}>
           <ul className={estilo.lista}>
             {grupo.arcos.map((a) => (
               <li key={`${a.nome}-${a.ano}`} className={estilo.arco}>
@@ -29,8 +34,7 @@ export function Quadrinhos() {
               </li>
             ))}
           </ul>
-        </section>
-      ))}
+      </section>
     </main>
   );
 }

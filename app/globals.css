@@ -362,7 +362,6 @@ button.carta { position: relative; width: 100%; text-align: left; }
   .trilha .item, .elenco li, .capitulo { animation: surgir linear both; animation-timeline: view(); animation-range: entry 0% entry 30%; }
 }
 @keyframes surgir { from { opacity: 0; translate: 0 3rem; } }
-@keyframes entrar { from { opacity: 0; translate: 0 1.5rem; } }
 @keyframes aproximar { from { opacity: 0; scale: 1.12; filter: blur(8px); } }
 @keyframes revelar { from { opacity: 0; filter: blur(12px); } }
 @keyframes carimbar { from { scale: 2.6; opacity: 0; } }
@@ -428,3 +427,168 @@ button.carta { position: relative; width: 100%; text-align: left; }
 .fontes { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; padding-top: 0.7rem; border-top: 1px solid var(--linha); font-size: 0.82rem; color: var(--fraco); }
 .fontes a { text-decoration: underline; }
 .aviso-conta { border-left: 4px solid var(--ouro); padding-left: 0.8rem; }
+
+/* Página do título: pôster, ações e abas logo no topo */
+.ficha-titulo .vizinhos a { display: flex; align-items: center; gap: 0.7rem; min-width: 0; background: var(--placa); transition: border-color 0.25s, translate 0.25s var(--mola); }
+.vizinhos a:hover { translate: 0 -3px; border-color: var(--cor); }
+.vizinhos .capa.mini { flex: none; width: 3rem; min-height: 4.5rem; height: auto; border-radius: 0.4rem; }
+.vizinhos span:not(.capa) { display: grid; gap: 0.2rem; min-width: 0; overflow-wrap: anywhere; }
+.ficha-titulo .vizinhos a:last-child { flex-direction: row-reverse; }
+.ficha-titulo .elenco { grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); }
+.ficha-titulo .painel-aba .intro { margin-top: 0.4rem; }
+@media (max-width: 39.99rem) {
+  .ficha-titulo { gap: 0.5rem; }
+  .ficha-titulo .ficha-capa { width: 8.5rem; }
+  .ficha-titulo .vizinhos a, .ficha-titulo .vizinhos a:last-child { flex-direction: column; text-align: center; font-size: 0.85rem; }
+}
+@media (min-width: 40rem) and (max-width: 68.74rem) {
+  .ficha-titulo { grid-template-columns: 15rem 1fr; align-items: start; }
+  .ficha-titulo .ficha-capa { width: 100%; position: sticky; top: 1rem; }
+}
+
+/* Cronologia dos fatos: períodos e cartões lado a lado */
+.eras { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.4rem; }
+.eras a { padding: 0.45rem 0.9rem; border: 1px solid var(--linha); border-radius: 2rem; font-family: var(--font-titulo); font-weight: 800; text-transform: uppercase; transition: border-color 0.25s, color 0.25s; }
+.eras a:hover { border-color: var(--ouro); color: var(--ouro); }
+.era { margin-top: 1.6rem; scroll-margin-top: 1rem; }
+.era > h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.7rem; margin-bottom: 0.8rem; border-left: 6px solid var(--vermelho); padding-left: 0.7rem; font-size: 1.7rem; line-height: 1; }
+.era > h2 small { color: var(--fraco); font-size: 0.9rem; }
+.eventos { max-width: none; border: 0; padding: 0; grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr)); align-items: start; }
+.eventos li { display: grid; gap: 0.5rem; align-content: start; min-width: 0; padding-top: 0.6rem; border-top: 3px solid var(--vermelho); }
+.eventos header { display: flex; align-items: center; gap: 0.8rem; }
+.eventos header .capa.mini { width: 3rem; height: 4.5rem; min-height: 0; border-radius: 0.4rem; }
+.eventos time { margin: 0; }
+.eventos h3 { font-family: var(--font-titulo); font-weight: 800; text-transform: uppercase; font-size: 1.4rem; line-height: 1.05; }
+@supports (animation-timeline: view()) {
+  .eventos li { animation: surgir linear both; animation-timeline: view(); animation-range: entry 0% entry 25%; }
+}
+
+/* Listas em abas */
+.pagina > .abas { margin-bottom: 0.4rem; }
+.painel-aba > .seletor { max-width: 100%; overflow-x: auto; }
+.painel-aba > .botao { margin-top: 1.2rem; }
+.painel-aba > .busca { margin-block: 0.4rem; }
+
+/* Conta: formulário e apoio lado a lado */
+.conta-grade { display: grid; gap: 2rem; margin-top: 0.4rem; align-items: start; }
+.conta-grade > * { min-width: 0; align-content: start; }
+.vantagens { display: grid; gap: 0.8rem; }
+.vantagens h2, .conta-grade h2 { font-size: 1.6rem; line-height: 1.05; }
+.fileira { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
+.fileira .retrato-img { width: 100%; height: auto; border-radius: 0.6rem; border: 1px solid var(--linha); animation: entrar 0.5s ease-out both; }
+.fileira .retrato-img:nth-child(2) { animation-delay: 0.08s; } .fileira .retrato-img:nth-child(3) { animation-delay: 0.16s; } .fileira .retrato-img:nth-child(4) { animation-delay: 0.24s; }
+@media (min-width: 60rem) { .conta-grade { grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); gap: 3rem; } .vantagens { max-width: 34rem; } }
+
+.filtros .busca { margin-block: 0.35rem; }
+@media (max-width: 68.74rem) {
+  .abas { gap: 0.25rem; }
+  .abas button { flex: 1 0 auto; padding-inline: 0.55rem; font-size: 0.85rem; letter-spacing: 0; }
+}
+
+/* Fundo do título e trailer: imagem inteira, sem degradê */
+.cena { grid-column: 1 / -1; position: relative; height: clamp(11rem, 36vh, 22rem); overflow: hidden; border: 1px solid var(--linha); border-bottom: 4px solid var(--cor); border-radius: 0.75rem; background: var(--placa); }
+.cena img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; animation: aproximar 0.9s ease-out both; }
+.cena iframe { width: 100%; height: 100%; border: 0; background: #000; }
+.cena.tocando { height: auto; aspect-ratio: 16 / 9; max-height: 80dvh; width: 100%; }
+.cena.sem-fundo:not(.tocando) { height: 6rem; }
+.cena-botao { position: absolute; left: 0.8rem; bottom: 0.8rem; min-height: 2.75rem; padding: 0.55rem 1.2rem; border-radius: 2rem; border: 1px solid var(--texto); background: #08090be0; font-family: var(--font-titulo); font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; transition: background 0.25s, translate 0.25s var(--mola); }
+.cena-botao:hover { background: var(--vermelho); translate: 0 -2px; }
+.cena.tocando .cena-botao { left: auto; right: 0.6rem; top: 0.6rem; bottom: auto; }
+.atores { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.8rem; }
+.atores li { display: grid; align-content: start; gap: 0.15rem; min-width: 0; overflow-wrap: anywhere; }
+.atores img, .sem-foto { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 0.6rem; border: 1px solid var(--linha); background: var(--placa); }
+.sem-foto { display: grid; place-content: center; font-family: var(--font-titulo); font-size: 2rem; color: var(--fraco); }
+.atores b { font-size: 0.85rem; line-height: 1.2; margin-top: 0.25rem; }
+.atores small { color: var(--fraco); font-size: 0.75rem; line-height: 1.25; }
+@media (max-width: 39.99rem) {
+  .cena { height: auto; aspect-ratio: 16 / 9; }
+  .cena.sem-fundo:not(.tocando) { aspect-ratio: auto; }
+  .ficha-titulo.com-fundo > .ficha-capa { display: none; }
+  .abas button { padding: 0.45rem 0.4rem; font-size: 0.8rem; }
+}
+@media (min-width: 40rem) { .ficha-titulo .ficha-capa { top: 1rem; } }
+
+/* Conta: nada pode empurrar a largura da tela */
+.conta-grade { grid-template-columns: minmax(0, 1fr); }
+.conta-grade .conector { grid-template-columns: minmax(0, 1fr); }
+.perfil > div { min-width: 0; overflow-wrap: anywhere; }
+.formulario { grid-template-columns: minmax(0, 1fr); }
+.formulario input { width: 100%; min-width: 0; }
+@media (min-width: 60rem) { .conta-grade { grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); } }
+
+/* Abas do título: até o computador, todas visíveis lado a lado, sem rolar para o lado */
+@media (max-width: 68.74rem) {
+  .ficha-titulo .abas { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.25rem; }
+  .ficha-titulo .abas button { min-width: 0; min-height: 3rem; padding: 0.3rem 0.15rem; border-radius: 0.6rem; white-space: normal; line-height: 1.1; font-size: 0.74rem; }
+}
+.ficha-titulo .painel-aba section { margin-top: 0.8rem; }
+
+/* Antes de dar play: lista de conferência */
+.checagem { display: grid; gap: 0.6rem; }
+.checagem li { display: grid; grid-template-columns: 2.2rem 1fr; gap: 0.8rem; align-items: center; padding: 0.8rem 1rem; background: var(--placa); border: 1px solid var(--linha); border-radius: 0.75rem; line-height: 1.5; }
+.checagem li::before { content: "✓"; display: grid; place-content: center; width: 2.2rem; height: 2.2rem; border-radius: 50%; border: 2px solid var(--ouro); color: var(--ouro); font-weight: 700; }
+.lembrete { display: grid; gap: 0.8rem; padding: 1rem; border: 1px solid var(--linha); border-top: 4px solid var(--ouro); border-radius: 0.75rem; }
+.vale-ver { display: flex; flex-wrap: wrap; gap: 0.8rem; }
+.vale-ver a { display: grid; gap: 0.25rem; width: 7rem; transition: translate 0.25s var(--mola); }
+.vale-ver a:hover { translate: 0 -4px; }
+.vale-ver .capa { width: 100%; height: auto; border-radius: 0.5rem; }
+.vale-ver span:not(.capa) { color: var(--ouro); font-size: 0.7rem; font-weight: 700; text-transform: uppercase; }
+.vale-ver b { font-size: 0.85rem; line-height: 1.2; }
+
+/* Cenas extras: contador e um cartão por cena */
+.contador { display: flex; align-items: center; gap: 1.2rem; padding: 1rem 1.2rem; border-radius: 0.75rem; background: var(--placa); border: 1px solid var(--linha); }
+.contador strong { font-family: var(--font-titulo); font-weight: 900; font-style: italic; font-size: 5.5rem; line-height: 0.85; color: var(--ouro); padding-right: 0.3rem; }
+.contador p { display: grid; }
+.contador b { font-family: var(--font-titulo); font-size: 1.6rem; text-transform: uppercase; line-height: 1; }
+.contador span { color: var(--fraco); }
+.aba-cenas ol { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); align-items: start; }
+.aba-cenas ol > li { display: grid; gap: 0.55rem; min-width: 0; padding: 1rem; background: var(--placa); border: 1px solid var(--linha); border-radius: 0.75rem; animation: entrar 0.4s ease-out both; }
+.aba-cenas li > b { font-family: var(--font-titulo); font-size: 1.35rem; text-transform: uppercase; line-height: 1; }
+.rolo { position: relative; display: block; height: 0.5rem; border-radius: 1rem; background: var(--linha); }
+.rolo i { position: absolute; top: 50%; left: var(--p); width: 1rem; height: 1rem; margin: -0.5rem 0 0 -0.5rem; border-radius: 50%; background: var(--vermelho); border: 2px solid var(--texto); }
+.aba-cenas small { display: flex; justify-content: space-between; color: var(--fraco); font-size: 0.7rem; text-transform: uppercase; }
+.aba-cenas p { overflow-wrap: anywhere; }
+
+/* O que não explica: linha de conexões saindo deste título */
+.origem { display: flex; align-items: center; gap: 0.9rem; }
+.origem .capa.mini { flex: none; width: 4rem; height: 6rem; min-height: 0; border-radius: 0.5rem; border: 2px solid var(--cor); }
+.origem p { display: grid; min-width: 0; }
+.origem b { font-family: var(--font-titulo); font-size: 1.3rem; text-transform: uppercase; line-height: 1.05; }
+.origem span { color: var(--fraco); font-size: 0.85rem; }
+.teia { display: grid; gap: 1rem; margin-left: 2rem; padding: 0.4rem 0 0 1.4rem; border-left: 3px solid var(--cor); }
+.teia li { position: relative; display: grid; gap: 0.5rem; justify-items: start; min-width: 0; padding: 1rem; background: var(--placa); border: 1px solid var(--linha); border-radius: 0.75rem; animation: entrar 0.4s ease-out both; }
+.teia li::before { content: ""; position: absolute; top: 1.3rem; left: -1.4rem; width: 1.4rem; height: 3px; background: var(--cor); }
+.teia h3 { font-family: var(--font-titulo); font-size: 1.25rem; text-transform: uppercase; line-height: 1.1; }
+.teia p { line-height: 1.6; overflow-wrap: anywhere; }
+@media (max-width: 39.99rem) { .teia { margin-left: 0.6rem; padding-left: 0.9rem; } .teia li::before { left: -0.9rem; width: 0.9rem; } }
+
+/* Elenco: arte do herói com o rosto do ator */
+.duplas { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr)); }
+@media (max-width: 39.99rem) { .duplas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.duplas li { min-width: 0; }
+.duplas li > * { height: 100%; }
+.dupla { display: grid; align-content: start; height: 100%; overflow: hidden; background: var(--placa); border: 1px solid var(--linha); border-bottom: 3px solid var(--cor); border-radius: 0.75rem; transition: translate 0.25s var(--mola), border-color 0.25s; }
+.dupla:hover { translate: 0 -4px; border-color: var(--cor); }
+.artes { position: relative; display: block; }
+.artes .retrato-img { width: 100%; height: auto; }
+.rosto { position: absolute; right: 0.4rem; bottom: -1.4rem; width: 3.6rem; height: 3.6rem; border-radius: 50%; object-fit: cover; border: 3px solid var(--texto); }
+.dupla b { padding: 0.6rem 4.3rem 0 0.6rem; min-height: 2.8rem; font-family: var(--font-titulo); font-size: 1.1rem; text-transform: uppercase; line-height: 1.05; overflow-wrap: anywhere; }
+.dupla small { padding: 0.3rem 0.6rem 0.7rem; color: var(--fraco); font-size: 0.78rem; }
+
+/* Quadrinhos: um cartão por arco, com o ano grande */
+.arcos { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); }
+.arcos li { display: grid; gap: 0.4rem; align-content: start; min-width: 0; padding: 1rem; background: var(--placa); border: 1px solid var(--linha); border-left: 6px solid var(--vermelho); border-radius: 0.5rem; animation: entrar 0.4s ease-out both; }
+.arcos strong { font-family: var(--font-titulo); font-weight: 900; font-style: italic; font-size: 2.8rem; line-height: 0.9; color: var(--ouro); }
+.arcos h3 { font-family: var(--font-titulo); font-size: 1.35rem; text-transform: uppercase; line-height: 1.05; }
+.arcos small { color: var(--fraco); }
+.arcos p { line-height: 1.6; }
+
+/* Aparições do personagem em pôsteres */
+.posteres { display: grid; gap: 1rem 0.7rem; grid-template-columns: repeat(auto-fill, minmax(min(7.5rem, 100%), 1fr)); }
+.posteres li { min-width: 0; animation: entrar 0.4s ease-out both; }
+.posteres a { display: grid; gap: 0.25rem; transition: translate 0.25s var(--mola); }
+.posteres a:hover { translate: 0 -4px; }
+.posteres .capa { width: 100%; height: auto; border-radius: 0.6rem; border: 1px solid var(--linha); }
+.posteres b { font-size: 0.85rem; line-height: 1.2; overflow-wrap: anywhere; }
+.posteres small { color: var(--fraco); font-size: 0.75rem; }
+.posteres .trancado { height: 100%; align-content: center; min-height: 11rem; }

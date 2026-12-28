@@ -15,6 +15,7 @@ import { Revelar } from "./Revelar";
 
 const ATRIBUTOS = [["intelligence", "Inteligência"], ["strength", "Força"], ["speed", "Velocidade"], ["durability", "Resistência"], ["power", "Poder"], ["combat", "Combate"]] as const;
 const LADOS = [["", "Todos"], ["good", "Heróis"], ["bad", "Vilões"]] as const;
+const PASSO = 30; // fecha linhas de 2, 3 e 5 colunas
 const NOMES: Record<string, string> = Object.fromEntries(titulos.map((t) => [t.id, t.titulo]));
 const LOCAL = new Map(Object.entries(herois).map(([id, url]) => [url, id]));
 const POR_SLUG = new Map(MCU.flatMap((x) => (x.heroSlug ? [[x.heroSlug, x]] : [])));
@@ -36,7 +37,7 @@ export const itensDaBase = (lista: Heroi[]): Item[] =>
 export function TopHeroesRanking({ itens, comLados = false }: { itens: Item[]; comLados?: boolean }) {
   const [busca, setBusca] = useState("");
   const [lado, setLado] = useState("");
-  const [quantos, setQuantos] = useState(COM_HISTORIA);
+  const [quantos, setQuantos] = useState(PASSO);
   const [aberto, setAberto] = useState<Item | null>(null);
   const { vistos } = useVistos();
   const termo = busca.trim().toLowerCase();
@@ -72,7 +73,7 @@ export function TopHeroesRanking({ itens, comLados = false }: { itens: Item[]; c
       </ol>
       {achados.length === 0 && <p className="meta">Ninguém com esse nome.</p>}
       {achados.length > quantos && (
-        <button type="button" className="botao" onClick={() => setQuantos(quantos + COM_HISTORIA)}>Mostrar mais ({achados.length - quantos})</button>
+        <button type="button" className="botao" onClick={() => setQuantos(quantos + PASSO)}>Mostrar mais (faltam {achados.length - quantos})</button>
       )}
       {aberto && <Ficha key={aberto.chave} item={aberto} fechar={() => setAberto(null)} />}
     </>
