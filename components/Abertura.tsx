@@ -31,6 +31,8 @@ export function Abertura() {
   const [fim, setFim] = useState(false);
 
   useEffect(() => {
+    // Só no app instalado: no navegador nem baixa as imagens.
+    if (!window.matchMedia("(display-mode: standalone)").matches) return;
     let vivo = true;
     let relogio: ReturnType<typeof setTimeout>;
     const chegaram = new Set<string>();

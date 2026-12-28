@@ -66,7 +66,7 @@ button:disabled { cursor: default; }
 .moldura::after { content: ""; position: absolute; inset: 0; background: var(--reticula); opacity: 0.5; pointer-events: none; }
 .moldura .capa { width: 100%; height: auto; transition: scale 0.6s var(--mola); }
 .cartao:hover .moldura { border-color: var(--cor); }
-.cartao:hover .moldura .capa { scale: 1.09; }
+.cartao:hover .moldura img.capa { scale: 1.09; }
 .atual .moldura { border: 2px solid var(--ouro); }
 .numero { position: absolute; left: 0; bottom: 0; z-index: 1; padding: 0.3rem 0.7rem; background: var(--fundo); border-top: 3px solid var(--cor); font-family: var(--font-titulo); font-weight: 900; font-style: italic; font-size: 1.5rem; line-height: 1; }
 .legenda { position: absolute; left: 0.5rem; top: 0.5rem; z-index: 1; padding: 0.25rem 0.55rem; background: var(--ouro); color: #14110a; border: 2px solid #000; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; line-height: 1.2; rotate: -2deg; }
@@ -326,7 +326,9 @@ button.carta { position: relative; width: 100%; text-align: left; }
 }
 
 /* Abertura: os heróis batem na tela, o nome enche de arte e cai no vermelho. */
-.abertura { position: fixed; inset: 0; z-index: 50; overflow: hidden; background: #000; cursor: pointer; animation: sair 0.3s 6s forwards; }
+/* A abertura é do app instalado; no navegador ela não aparece. */
+.abertura { display: none; position: fixed; inset: 0; z-index: 50; overflow: hidden; background: #000; cursor: pointer; animation: sair 0.3s 6s forwards; }
+@media (display-mode: standalone) { .abertura { display: block; } }
 .abertura.rodando { animation: ab-subir 0.3s 3.3s cubic-bezier(0.7, 0, 0.8, 0.4) forwards; }
 .ab-tremor { position: absolute; inset: 0; animation: ab-tremer 0.14s 2.17s linear 2; }
 .ab-tremor > * { position: absolute; inset: 0; }
