@@ -5,11 +5,15 @@ import { aparicaoLiberada, COR_PODER, type Personagem, type Titulo } from "@/lib
 import { useVistos } from "@/lib/progresso";
 import { Capa } from "./Capa";
 import { Retrato } from "./Retrato";
+import { Historia } from "./Historia";
+import { COM_HISTORIA, type Heroi } from "@/lib/heroesService";
 import { usarPoder } from "./Poderes";
 import { Revelar } from "./Revelar";
 import { resumo } from "./resumo";
 
-export function PaginaPersonagem({ personagem, titulos }: { personagem: Personagem; titulos: Titulo[] }) {
+type Props = { personagem: Personagem; titulos: Titulo[]; heroi?: Heroi };
+
+export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
   const { vistos } = useVistos();
   // Na ordem da história.
   const aparicoes = titulos.flatMap((t) => {
@@ -31,6 +35,7 @@ export function PaginaPersonagem({ personagem, titulos }: { personagem: Personag
         <h1>{personagem.codinome}</h1>
         <p className="meta">{personagem.nome} · interpretação de {personagem.ator}</p>
         <p className="intro">{personagem.intro}</p>
+        {heroi && <Link href="/ranking" className="fonte">#{heroi.rank} no ranking geral · {heroi.powerScore} pts →</Link>}
 
         <section>
           <h2>A história, filme a filme</h2>
@@ -49,6 +54,13 @@ export function PaginaPersonagem({ personagem, titulos }: { personagem: Personag
               );
             })}
         </section>
+
+        {heroi && heroi.rank <= COM_HISTORIA && (
+          <section>
+            <h2>História nos quadrinhos</h2>
+            <Historia slug={heroi.slug} nome={heroi.nome} />
+          </section>
+        )}
 
         <section>
           <h2>Onde aparece</h2>

@@ -157,6 +157,43 @@ footer a { text-decoration: underline; }
 .ranking .grade-poder div { display: flex; justify-content: space-between; gap: 0.3rem; padding: 0.1rem 0.45rem; border: 1px solid var(--linha); font-size: 0.8rem; }
 .grade-poder dt { color: var(--fraco); }
 .grade-poder dd { font-weight: 700; }
+/* ---------- Todos os personagens e ficha ---------- */
+.titulo-secao { font-size: clamp(2rem, 6vw, 3.4rem); font-style: italic; margin: 0.4rem 0; }
+button.carta { position: relative; width: 100%; text-align: left; }
+.carta .numero { top: 0; bottom: auto; font-size: 1.1rem; }
+.pagina > .botao { margin-top: 1.2rem; }
+.gaveta { margin: auto 0 0; width: 100%; max-width: 100%; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; padding: 1rem max(1rem, env(safe-area-inset-right)) max(1.5rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); background: var(--fundo); color: var(--texto); border: 0; border-top: 4px solid var(--vermelho); animation: subir 0.35s var(--mola); }
+.gaveta::backdrop { background: #000c; }
+.gaveta > div { display: grid; gap: 0.7rem; }
+.gaveta > div > .retrato-img { width: min(16rem, 70%); height: auto; justify-self: center; }
+.gaveta h2 { font-size: 2.4rem; font-style: italic; line-height: 0.95; }
+.gaveta h3 { margin-top: 1rem; font-size: 1.4rem; border-left: 6px solid var(--vermelho); padding-left: 0.6rem; line-height: 1; }
+.gaveta .botao { justify-self: start; }
+.fechar { position: sticky; top: 0; z-index: 2; justify-self: end; padding: 0.5rem 0.9rem; background: var(--placa); border: 1px solid var(--linha); }
+.atributos { display: grid; gap: 0.35rem; }
+.atributos div { display: grid; grid-template-columns: 7rem 1fr; align-items: center; font-size: 0.85rem; }
+.atributos dt { color: var(--fraco); }
+.atributos dd { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; }
+.atributos i { flex: 1; height: 7px; background: var(--linha); position: relative; }
+.atributos i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--n); background: var(--vermelho); }
+.historia { display: grid; gap: 0.6rem; }
+.historia details { background: var(--placa); border: 1px solid var(--linha); padding: 0.7rem 0.9rem; }
+.historia summary { cursor: pointer; font-family: var(--font-titulo); font-weight: 800; text-transform: uppercase; }
+.historia details p { margin-top: 0.6rem; white-space: pre-line; line-height: 1.65; }
+.selo { justify-self: start; padding: 0 0.45rem; border: 1px solid var(--linha); color: var(--fraco); font-size: 0.72rem; }
+.esqueleto { display: grid; gap: 0.5rem; }
+.esqueleto i { height: 0.9rem; background: var(--linha); animation: pulsar 1.1s ease-in-out infinite alternate; }
+.esqueleto i:last-child { width: 60%; }
+@keyframes subir { from { translate: 0 30%; opacity: 0; } }
+@keyframes pulsar { to { opacity: 0.35; } }
+@media (min-width: 40rem) {
+  .gaveta { margin: 0 0 0 auto; width: min(34rem, 90vw); height: 100dvh; max-height: 100dvh; border-top: 0; border-left: 4px solid var(--vermelho); padding-top: max(1rem, env(safe-area-inset-top)); }
+}
+
+.conector { display: grid; gap: 0.8rem; margin-top: 1.4rem; max-width: 46rem; }
+.conector code { overflow-wrap: anywhere; padding: 0.1rem 0.3rem; background: var(--placa); border: 1px solid var(--linha); font-size: 0.82rem; }
+.conector > code { padding: 0.7rem; }
+
 /* ---------- Cronologia dos fatos ---------- */
 .filtros { display: flex; flex-wrap: wrap; gap: 0 0.8rem; }
 .filtros .busca { flex: 1 1 14rem; }

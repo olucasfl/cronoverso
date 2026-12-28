@@ -163,6 +163,7 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
       </ol>
 
       <footer>
+        <p><Link href="/conectar">Conectar a sua IA (MCP)</Link></p>
         <p>
           Projeto de fã, sem vínculo com a Marvel ou a Disney. Pôsteres e sinopses: TMDB (este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB). Dados de base:{" "}
           <a href="https://github.com/AugustoMarcelo/mcuapi">MCUAPI</a>. Por enquanto o seu progresso fica salvo neste aparelho.

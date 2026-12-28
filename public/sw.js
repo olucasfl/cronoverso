@@ -1,5 +1,5 @@
 // Funcionamento offline: guarda o que já foi aberto.
-const CACHE = "cronoverso-v8";
+const CACHE = "cronoverso-v10";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/cronologia", "/personagens", "/ranking"])).then(() => self.skipWaiting()));
@@ -16,7 +16,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const { request } = e;
   const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== location.origin) return;
+  if (request.method !== "GET" || url.origin !== location.origin || url.pathname === "/api/mcp") return;
 
   const guardar = (resposta) => {
     if (resposta.ok) {

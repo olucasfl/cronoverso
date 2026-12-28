@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --test lib/*.test.ts",
+    "verificar": "node scripts/verify-top100-stories.mjs",
     "dados": "node scripts/gerar-titulos.mjs",
     "herois": "node scripts/gerar-herois.mjs",
     "grade": "node scripts/gerar-grade.mjs"
@@ -16,9 +17,11 @@
   "dependencies": {
     "@fontsource/barlow": "^6.0.1",
     "@fontsource/saira-condensed": "^6.0.1",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

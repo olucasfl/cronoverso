@@ -8,6 +8,8 @@ import { ESCALA } from "@/data/escala";
 import { HEROIS, VILOES, type Posicao } from "@/data/ranking";
 import type { Personagem } from "@/lib/cronoverso";
 import { useVistos } from "@/lib/progresso";
+import type { Heroi } from "@/lib/heroesService";
+import { TopHeroesRanking } from "./TopHeroesRanking";
 import { Retrato } from "./Retrato";
 import { Revelar } from "./Revelar";
 
@@ -16,16 +18,16 @@ const GRADE: Record<string, { notas: number[]; url: string } | undefined> = grad
 const EIXOS = ["Inteligência", "Força", "Velocidade", "Resistência", "Energia", "Luta"];
 const soma = (id: string) => GRADE[id]!.notas.reduce((a, b) => a + b, 0);
 const ABAS = [
-  ["herois", "Heróis"], ["viloes", "Vilões"], ["escala", "Escala cósmica"], ["grade", "Grade 1 a 7"], ["strength", "Força"],
+  ["top", "Top 100"], ["herois", "Heróis"], ["viloes", "Vilões"], ["escala", "Escala cósmica"], ["grade", "Grade 1 a 7"], ["strength", "Força"],
   ["intelligence", "Inteligência"], ["speed", "Velocidade"], ["combat", "Combate"],
 ] as const;
 type Aba = (typeof ABAS)[number][0];
 
-export function Ranking({ personagens, nomes }: { personagens: Personagem[]; nomes: Record<string, string> }) {
-  const [aba, setAba] = useState<Aba>("herois");
+export function Ranking({ personagens, nomes, todos }: { personagens: Personagem[]; nomes: Record<string, string>; todos: Heroi[] }) {
+  const [aba, setAba] = useState<Aba>("top");
   const { vistos } = useVistos();
   const editorial = aba === "herois" || aba === "viloes";
-  const lista: Partial<Posicao>[] = aba === "escala" || aba === "grade"
+  const lista: Partial<Posicao>[] = aba === "escala" || aba === "grade" || aba === "top"
     ? []
     : editorial
     ? aba === "herois" ? HEROIS : VILOES
@@ -38,7 +40,9 @@ export function Ranking({ personagens, nomes }: { personagens: Personagem[]; nom
       <p className="sobrelinha">Quem pode mais</p>
       <h1>Ranking</h1>
       <p className="meta">
-        {aba === "grade"
+        {aba === "top"
+          ? "Todos os personagens da Marvel pela soma das seis notas da base aberta akabab/superhero-api (quadrinhos, dados de comunidade). Os 100 primeiros têm história."
+          : aba === "grade"
           ? "Grade de poder dos manuais da Marvel, conforme a Marvel Database (wiki de fãs, CC BY-SA). Com duas formas, como Hulk ou armadura, vale a maior nota. A soma não diz quem venceria."
           : aba === "escala"
           ? "Como os fãs costumam organizar o poder nas HQs, do topo para baixo. Não é um ranking oficial."
@@ -51,6 +55,7 @@ export function Ranking({ personagens, nomes }: { personagens: Personagem[]; nom
           <button key={v} type="button" aria-pressed={v === aba} onClick={() => setAba(v)}>{texto}</button>
         ))}
       </div>
+      {aba === "top" && <TopHeroesRanking lista={todos} />}
       {aba === "grade" && (
         <ol className="ranking">
           {personagens

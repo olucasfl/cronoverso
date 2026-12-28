@@ -24,6 +24,10 @@ Um repositório e um deploy na Vercel.
 
 Visual: cinema de super-herói com toques de gibi, sem degradês.
 
+Todos os personagens: `lib/heroesService.ts` (ranking pela soma das notas; os 100 primeiros têm história da Wikipédia via `/api/heroes/[slug]/story`). Cache do navegador: `lib/requestManager.ts`. Conferir os artigos: `npm run verificar`.
+
+MCP: `/api/mcp` (Streamable HTTP, só leitura, `?vistos=filme-1,filme-4` para o escudo de spoiler); a tela `/conectar` monta o endereço.
+
 Grade 1 a 7: `npm run grade` (Marvel Database). Escala cósmica: `data/escala.ts`. Cronologia dos fatos: `data/eventos.ts`.
 
 Ranking: `data/ranking.ts` é editorial (a Marvel não publica um oficial); as notas por atributo vêm da mesma base das imagens.
