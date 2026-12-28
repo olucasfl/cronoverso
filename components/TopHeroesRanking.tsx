@@ -9,6 +9,7 @@ import titulos from "@/data/titulos.json";
 import { type Titulo } from "@/lib/cronoverso";
 import { COM_HISTORIA, type Heroi } from "@/lib/heroesService";
 import { useLiberacao } from "@/lib/preferencias";
+import { notaDe } from "@/lib/rankingHq";
 import { ATRIBUTOS_OFICIAIS } from "@/lib/rankingTelas";
 import { Arte } from "./Arte";
 import { Capa } from "./Capa";
@@ -104,6 +105,7 @@ function Ficha({ item, fechar }: { item: Item; fechar: () => void }) {
   const libera = useLiberacao();
   const { heroi, mcu, nome } = item;
   const local = PERSONAGENS.find((p) => p.id === (mcu?.id ?? (heroi && LOCAL.get(heroi.imagemGrande))));
+  const nota = heroi && notaDe(heroi.slug);
   useEffect(() => {
     if (!caixa.current?.open) caixa.current?.showModal();
   }, []);
@@ -125,15 +127,18 @@ function Ficha({ item, fechar }: { item: Item; fechar: () => void }) {
             </Revelar>
           </>
         )}
-        {!mcu && heroi?.nota && (
-          <dl className="atributos">
-            {ATRIBUTOS_OFICIAIS.map((rotulo, n) => (
-              <div key={rotulo}>
-                <dt>{rotulo}</dt>
-                <dd><i style={{ "--n": `${(heroi.nota![n] / 7) * 100}%` } as React.CSSProperties} />{heroi.nota![n]}</dd>
-              </div>
-            ))}
-          </dl>
+        {nota && (
+          <>
+            <h3>Poderes nos quadrinhos</h3>
+            <dl className="atributos">
+              {ATRIBUTOS_OFICIAIS.map((rotulo, n) => (
+                <div key={rotulo}>
+                  <dt>{rotulo}</dt>
+                  <dd><i style={{ "--n": `${(nota[n] / 7) * 100}%` } as React.CSSProperties} />{nota[n]}</dd>
+                </div>
+              ))}
+            </dl>
+          </>
         )}
         {local && (
           <>
