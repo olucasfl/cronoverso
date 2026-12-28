@@ -35,7 +35,6 @@ export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
     return !aparicao || libera.aparicao(aparicao);
   };
   const posicao = (id: string) => titulos.findIndex((t) => t.id === id) + (liberado(id) ? 0 : titulos.length);
-  const capitulos = personagem.capitulos.toSorted((a, b) => posicao(a.titulo) - posicao(b.titulo));
   const telas = aparicoes.toSorted((a, b) => posicao(a.t.id) - posicao(b.t.id));
   // Quem mais divide a tela, contando só participações que já podem aparecer.
   const meus = new Set(aparicoes.filter(({ aparicao }) => libera.aparicao(aparicao)).map(({ t }) => t.id));
@@ -98,17 +97,20 @@ export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
 
           {aba === "filmes" && (
             <ol className="linha">
-              {capitulos.map((c) => {
-                const t = titulos.find((x) => x.id === c.titulo)!;
+              {/* Todas as participações; o texto entra quando há um escrito para o título. */}
+              {telas.map(({ t }) => {
+                const c = personagem.capitulos.find((x) => x.titulo === t.id);
                 return (
-                  <li key={c.titulo}>
+                  <li key={t.id}>
                     <Revelar liberado={liberado(t.id)} aviso="Há uma participação surpresa.">
                       <article className="capitulo">
                         <Link href={`/titulo/${t.id}`} className="quadro" tabIndex={-1} aria-hidden="true"><Capa titulo={t} /></Link>
                         <h3><Link href={`/titulo/${t.id}`}>{t.titulo}</Link></h3>
-                        <Revelar liberado={vistos.has(t.id)} aviso="Você ainda não marcou este título.">
-                          <p>{c.texto}</p>
-                        </Revelar>
+                        {c && (
+                          <Revelar liberado={vistos.has(t.id)} aviso="Você ainda não marcou este título.">
+                            <p>{c.texto}</p>
+                          </Revelar>
+                        )}
                       </article>
                     </Revelar>
                   </li>
