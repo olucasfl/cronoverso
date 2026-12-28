@@ -1,58 +1,70 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { BAQUES, LETREIRO, PAGINAS, type Quadro } from "@/data/abertura";
 import { IMAGEM_HEROI } from "@/lib/imagens";
 
-const arte = (id: string) => IMAGEM_HEROI[id]?.replace("/lg/", "/md/");
-// Primeiro as páginas passando rápido; depois quatro heróis batendo na tela.
-const PAGINAS = ["peter-parker", "natasha", "tchalla", "wanda", "strange", "carol", "clint", "vision", "scott"].map(arte);
-const BAQUES = [["tony-stark", "#e8262f"], ["bruce-banner", "#1f9d55"], ["thor", "#e0a020"], ["steve-rogers", "#2f6bff"]].map(([id, cor]) => ({ img: arte(id), cor }));
-const LETREIRO = arte("thanos");
-
-const atraso = (s: number) => ({ animationDelay: `${s.toFixed(2)}s` });
-const carregar = (src?: string) =>
-  new Promise<void>((pronto) => {
-    if (!src) return pronto();
+const carregar = (id: string) =>
+  new Promise<string>((pronto) => {
+    const src = IMAGEM_HEROI[id];
+    if (!src) return;
     const i = new window.Image();
-    i.onload = i.onerror = () => pronto();
+    i.onload = () => pronto(id);
     i.src = src;
   });
 
-/** Abertura de ~3 s. Só começa com as imagens prontas (ou depois de 1,2 s); um toque pula. */
+/** Um quadro: a arte é posicionada para o rosto cair sempre no mesmo lugar. */
+function Arte({ quadro, classe, atraso, lado = 1 }: { quadro: Quadro; classe: string; atraso: number; lado?: number }) {
+  return (
+    <span className={classe} style={{ "--cor": quadro.cor, "--lado": lado, animationDelay: `${atraso.toFixed(2)}s` } as React.CSSProperties}>
+      <span className="ab-janela">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={IMAGEM_HEROI[quadro.id]} alt="" style={{ "--fx": quadro.x / 100, "--fy": quadro.y / 100 } as React.CSSProperties} />
+      </span>
+    </span>
+  );
+}
+
+/** Abertura de ~3 s. Só começa com as imagens prontas (ou depois de 2 s, só com as que chegaram); um toque pula. */
 export function Abertura() {
-  const [fase, setFase] = useState<"espera" | "rodando" | "fim">("espera");
+  const [prontas, setProntas] = useState<Set<string> | null>(null);
+  const [fim, setFim] = useState(false);
 
   useEffect(() => {
     let vivo = true;
-    let fim: ReturnType<typeof setTimeout>;
-    const prontas = Promise.all([...PAGINAS, ...BAQUES.map((b) => b.img), LETREIRO].map(carregar));
-    Promise.race([prontas, new Promise((ok) => setTimeout(ok, 1200))]).then(() => {
+    let relogio: ReturnType<typeof setTimeout>;
+    const chegaram = new Set<string>();
+    const todas = Promise.all([...PAGINAS, ...BAQUES].map((q) => q.id).concat(LETREIRO).map((id) => carregar(id).then(() => chegaram.add(id))));
+    Promise.race([todas, new Promise((ok) => setTimeout(ok, 2000))]).then(() => {
       if (!vivo) return;
-      setFase("rodando");
-      fim = setTimeout(() => setFase("fim"), 3300);
+      setProntas(new Set(chegaram));
+      relogio = setTimeout(() => setFim(true), 3400);
     });
     return () => {
       vivo = false;
-      clearTimeout(fim);
+      clearTimeout(relogio);
     };
   }, []);
 
-  if (fase === "fim") return null;
+  if (fim) return null;
   return (
-    <div className={`abertura ${fase}`} aria-hidden="true" onClick={() => setFase("fim")}>
-      {fase === "rodando" && (
+    <div className={`abertura ${prontas ? "rodando" : ""}`} aria-hidden="true" onClick={() => setFim(true)}>
+      {prontas && (
         <div className="ab-tremor">
-          {PAGINAS.map((img, i) => (
-            <span key={i} className="ab-pagina" style={{ backgroundImage: `url(${img})`, ...atraso(i * 0.1) }} />
+          {PAGINAS.filter((q) => prontas.has(q.id)).map((q, i) => (
+            <Arte key={q.id} quadro={q} classe="ab-pagina" atraso={i * 0.1} />
           ))}
-          {BAQUES.map((b, i) => (
-            <span key={b.cor} className="ab-baque" style={{ backgroundImage: `url(${b.img})`, "--cor": b.cor, "--lado": i % 2 ? 1 : -1, ...atraso(0.9 + i * 0.25) } as React.CSSProperties} />
+          {BAQUES.filter((q) => prontas.has(q.id)).map((q, i) => (
+            <Arte key={q.id} quadro={q} classe="ab-baque" atraso={0.9 + i * 0.25} lado={i % 2 ? 1 : -1} />
           ))}
-          <p className="ab-recheio" style={{ backgroundImage: `url(${LETREIRO})` }}>Cronoverso</p>
+          <span className="ab-preto" />
           <span className="ab-fundo" />
-          <p className="ab-nome">Cronoverso</p>
           <span className="ab-onda" />
           <span className="ab-clarao" />
+          {/* Um nome só: entra cheio de arte e vira branco quando o vermelho chega. */}
+          <p className="ab-nome" style={prontas.has(LETREIRO) ? { backgroundImage: `url(${IMAGEM_HEROI[LETREIRO]})` } : undefined}>
+            <span>Cronoverso</span>
+          </p>
         </div>
       )}
     </div>
