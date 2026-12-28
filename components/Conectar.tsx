@@ -20,7 +20,7 @@ export function Conectar() {
       </p>
       <div className="conectar-grade">
         <section className="conector">
-          <p className="meta">Endereço do conector, já com {vistos.size === 1 ? "1 título que você marcou" : `os ${vistos.size} títulos que você marcou`}:</p>
+          <p className="meta">Endereço do conector{vistos.size === 0 ? "" : vistos.size === 1 ? ", já com 1 título que você marcou" : `, já com os ${vistos.size} títulos que você marcou`}:</p>
           <code>{endereco}</code>
           <button type="button" className="botao" onClick={() => navigator.clipboard.writeText(endereco).then(() => setCopiado(endereco))}>
             {copiado === endereco ? "Copiado" : "Copiar"}

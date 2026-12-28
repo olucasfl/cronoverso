@@ -53,28 +53,19 @@ function Seletor<T extends string>({ rotulo, opcoes, valor, aoMudar }: {
 const BLOCO = 12;
 
 /**
- * Por lançamento, a trilha se divide nas fases. Na ordem da história as fases se misturam,
- * então os blocos são de capítulos seguidos, para não quebrar a ordem.
+ * Blocos de capítulos seguidos, nas duas ordens: as fases se intercalam nas datas,
+ * então juntar por fase tiraria a trilha de ordem. Por lançamento, o bloco mostra os anos.
  */
 function agrupar(lista: Titulo[], ordem: Ordem) {
   const grupos: { id: string; nome: string; detalhe: string; itens: { t: Titulo; n: number }[] }[] = [];
-  lista.forEach((t, i) => {
-    const id = ordem === "lancamento" ? `fase-${t.fase ?? "x"}` : `bloco-${Math.floor(i / BLOCO)}`;
-    let grupo = grupos.find((g) => g.id === id);
-    if (!grupo) grupos.push((grupo = { id, nome: "", detalhe: "", itens: [] }));
-    grupo.itens.push({ t, n: i + 1 });
-  });
-  for (const g of grupos) {
-    const primeiro = g.itens[0];
-    const ultimo = g.itens[g.itens.length - 1];
-    if (ordem === "lancamento") {
-      g.nome = primeiro.t.fase ? `Fase ${primeiro.t.fase}` : "Fora das fases";
-      const [de, ate] = [primeiro.t.lancamento.slice(0, 4), ultimo.t.lancamento.slice(0, 4)];
-      g.detalhe = de === ate ? de : `${de} a ${ate}`;
-    } else {
-      g.nome = primeiro === ultimo ? `Capítulo ${primeiro.n}` : `Capítulos ${primeiro.n} a ${ultimo.n}`;
-      g.detalhe = "Ordem da história";
-    }
+  for (let i = 0; i < lista.length; i += BLOCO) {
+    const itens = lista.slice(i, i + BLOCO).map((t, j) => ({ t, n: i + j + 1 }));
+    const primeiro = itens[0];
+    const ultimo = itens[itens.length - 1];
+    const nome = primeiro === ultimo ? `Capítulo ${primeiro.n}` : `Capítulos ${primeiro.n} a ${ultimo.n}`;
+    const [de, ate] = [primeiro.t.lancamento.slice(0, 4), ultimo.t.lancamento.slice(0, 4)];
+    const detalhe = ordem === "historia" ? "Ordem da história" : de === ate ? de : `${de} a ${ate}`;
+    grupos.push({ id: `bloco-${i / BLOCO}`, nome, detalhe, itens });
   }
   return grupos;
 }
