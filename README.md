@@ -22,7 +22,7 @@ Outros comandos: `npm test`, `npm run build` e `npm run dados` (atualiza `data/t
 
 Um repositório e um deploy na Vercel.
 
-Visual: estilo de gibi, com cores chapadas, contorno preto e retícula. Sem degradês.
+Visual: cinema de super-herói com toques de gibi, sem degradês. A arte em `public/arte` é 3D original, gerada por `node scripts/arte/renderizar.cjs` (precisa de Playwright com Chromium).
 
 ## Situação
 

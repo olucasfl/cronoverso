@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { Personagem } from "@/lib/cronoverso";
-import { corDoPoder, Emblema } from "./Emblema";
+import { COR_PODER, type Personagem } from "@/lib/cronoverso";
+import { Retrato } from "./Retrato";
 import { usarPoder } from "./Poderes";
 
 const LADOS = ["todos", "herói", "anti-herói", "vilão"] as const;
@@ -28,7 +28,7 @@ export function GradePersonagens({ personagens }: { personagens: Personagem[] })
       {lista.length === 0 && <p className="meta">Ninguém com esse nome por aqui ainda.</p>}
       <ul className="grade">
         {lista.map((p) => (
-          <li key={p.id} style={{ "--cor": corDoPoder(p.poder) } as React.CSSProperties}>
+          <li key={p.id} style={{ "--cor": COR_PODER[p.poder] } as React.CSSProperties}>
             <Link
               href={`/personagens/${p.id}`}
               className="carta"
@@ -40,7 +40,7 @@ export function GradePersonagens({ personagens }: { personagens: Personagem[] })
               }}
               onPointerLeave={(e) => e.currentTarget.removeAttribute("style")}
             >
-              <Emblema personagem={p} />
+              <Retrato personagem={p} />
               <b>{p.codinome}</b>
               <small>{p.nome}</small>
             </Link>

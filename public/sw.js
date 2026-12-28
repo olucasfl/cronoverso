@@ -1,5 +1,5 @@
 // Funcionamento offline: guarda o que já foi aberto.
-const CACHE = "cronoverso-v3";
+const CACHE = "cronoverso-v4";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/personagens"])).then(() => self.skipWaiting()));
@@ -26,7 +26,7 @@ self.addEventListener("fetch", (e) => {
     return resposta;
   };
   // Arquivos com hash não mudam: cache primeiro. O resto: rede primeiro.
-  if (url.pathname.startsWith("/_next/static/")) {
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/arte/")) {
     e.respondWith(caches.match(request).then((achado) => achado ?? fetch(request).then(guardar)));
   } else {
     e.respondWith(

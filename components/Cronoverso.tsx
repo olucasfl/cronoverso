@@ -19,6 +19,18 @@ function comTransicao(mudar: () => void) {
   document.startViewTransition(() => flushSync(mudar));
 }
 
+// Inclina o pôster na direção do cursor.
+function inclinar(e: React.PointerEvent<HTMLElement>) {
+  if (e.pointerType !== "mouse") return;
+  const r = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty("--ry", `${((e.clientX - r.left) / r.width - 0.5) * 12}deg`);
+  e.currentTarget.style.setProperty("--rx", `${(0.5 - (e.clientY - r.top) / r.height) * 12}deg`);
+}
+function endireitar(e: React.PointerEvent<HTMLElement>) {
+  e.currentTarget.style.removeProperty("--rx");
+  e.currentTarget.style.removeProperty("--ry");
+}
+
 function Seletor<T extends string>({ rotulo, opcoes, valor, aoMudar }: {
   rotulo: string;
   opcoes: [T, string][];
@@ -107,19 +119,21 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
             <li
               key={t.id}
               className={["item", visto && "visto", t.id === seguinte?.id && "atual", !estreou && "futuro"].filter(Boolean).join(" ")}
-              style={{ "--cor": corDaFase(t.fase)[0], viewTransitionName: `item-${t.id}` } as React.CSSProperties}
+              style={{ "--cor": corDaFase(t.fase), viewTransitionName: `item-${t.id}` } as React.CSSProperties}
             >
-              <span className="no" aria-hidden="true">{i + 1}</span>
-              <article className="cartao">
+              <article className="cartao" onPointerMove={inclinar} onPointerLeave={endireitar}>
                 <Link href={`/titulo/${t.id}`} className="abrir">
                   <span className="moldura">
                     <Capa titulo={t} />
+                    <span className="numero" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+                    {visto && <span className="carimbo" aria-hidden="true">Visto</span>}
+                    {t.id === seguinte?.id && <span className="legenda">Você está aqui</span>}
+                    {!estreou && <span className="legenda">Em breve</span>}
                   </span>
                   <span className="texto">
                     <b>{t.titulo}</b>
                     <small>{resumo(t)}</small>
                     {pontes.some((p) => p.antesDe === t.id) && <em>Tem ponte</em>}
-                    {!estreou && <em>Em breve</em>}
                   </span>
                 </Link>
                 <button

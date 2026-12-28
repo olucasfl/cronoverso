@@ -4,7 +4,7 @@ import Link from "next/link";
 import { aparicaoLiberada, jaEstreou, podeMostrar, type Personagem, type Ponte, type Titulo } from "@/lib/cronoverso";
 import { useHoje, useVistos } from "@/lib/progresso";
 import { Capa, corDaFase } from "./Capa";
-import { Emblema } from "./Emblema";
+import { Retrato } from "./Retrato";
 import { usarPoder } from "./Poderes";
 import { Revelar } from "./Revelar";
 import { resumo } from "./resumo";
@@ -16,7 +16,7 @@ export function PaginaTitulo({ titulo, pontes, elenco, nomes }: Props) {
   const hoje = useHoje();
   const estreou = hoje === "" || jaEstreou(titulo, hoje);
   const visto = vistos.has(titulo.id);
-  const [cor] = corDaFase(titulo.fase);
+  const cor = corDaFase(titulo.fase);
 
   return (
     <main className="pagina ficha" style={{ "--cor": cor } as React.CSSProperties}>
@@ -63,7 +63,7 @@ export function PaginaTitulo({ titulo, pontes, elenco, nomes }: Props) {
               <li key={p.id}>
                 <Revelar liberado={aparicaoLiberada(p.aparicoes.find((a) => a.titulo === titulo.id)!, vistos)} aviso="Participação surpresa.">
                   <Link href={`/personagens/${p.id}`} className="pessoa" onClick={(e) => usarPoder(p.poder, e.clientX, e.clientY)}>
-                    <Emblema personagem={p} />
+                    <Retrato personagem={p} />
                     <span><b>{p.codinome}</b><small>{p.nome} · {p.lado}</small></span>
                   </Link>
                 </Revelar>

@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { aparicaoLiberada, type Personagem, type Titulo } from "@/lib/cronoverso";
+import { aparicaoLiberada, COR_PODER, type Personagem, type Titulo } from "@/lib/cronoverso";
 import { useVistos } from "@/lib/progresso";
 import { Capa } from "./Capa";
-import { corDoPoder, Emblema } from "./Emblema";
+import { Retrato } from "./Retrato";
 import { usarPoder } from "./Poderes";
 import { Revelar } from "./Revelar";
 import { resumo } from "./resumo";
@@ -18,12 +18,12 @@ export function PaginaPersonagem({ personagem, titulos }: { personagem: Personag
   });
 
   return (
-    <main className="pagina ficha" style={{ "--cor": corDoPoder(personagem.poder) } as React.CSSProperties}>
+    <main className="pagina ficha" style={{ "--cor": COR_PODER[personagem.poder] } as React.CSSProperties}>
       <aside className="ficha-capa retrato">
         <button type="button" aria-label="Usar poder" onClick={(e) => usarPoder(personagem.poder, e.clientX, e.clientY)}>
-          <Emblema personagem={personagem} />
+          <Retrato personagem={personagem} />
         </button>
-        <p className="meta">Toque no emblema</p>
+        <p className="meta">Toque na imagem para usar o poder</p>
       </aside>
       <div className="ficha-corpo">
         <Link href="/personagens" className="voltar">← Personagens</Link>
@@ -40,6 +40,7 @@ export function PaginaPersonagem({ personagem, titulos }: { personagem: Personag
               const t = titulos.find((x) => x.id === c.titulo)!;
               return (
                 <article key={c.titulo} className="capitulo">
+                  <Capa titulo={t} className="quadro" />
                   <h3><Link href={`/titulo/${t.id}`}>{t.titulo}</Link></h3>
                   <Revelar liberado={vistos.has(t.id)} aviso="Você ainda não marcou este título.">
                     <p>{c.texto}</p>

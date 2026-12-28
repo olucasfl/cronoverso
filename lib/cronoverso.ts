@@ -55,6 +55,11 @@ export type Personagem = {
   capitulos: { titulo: string; texto: string }[]; // spoiler do próprio título
 };
 
+export const COR_PODER: Record<Poder, string> = {
+  repulsor: "#35d0ee", raio: "#4d7cff", teia: "#e8262f", magia: "#ff9d1f", caos: "#e3164b",
+  escudo: "#2f6bff", po: "#8b45e0", foton: "#ffb800", impacto: "#ff5a1f",
+};
+
 // Participação surpresa só aparece para quem já viu o título (ou pede para revelar).
 export const aparicaoLiberada = (aparicao: { titulo: string; surpresa?: boolean }, vistos: Set<string>) =>
   !aparicao.surpresa || vistos.has(aparicao.titulo);

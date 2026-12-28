@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource/bangers";
+import "@fontsource/saira-condensed/600.css";
+import "@fontsource/saira-condensed/800.css";
+import "@fontsource/saira-condensed/900.css";
 import "@fontsource/barlow/400.css";
 import "@fontsource/barlow/500.css";
 import "@fontsource/barlow/700.css";
-import "@fontsource/barlow-condensed/600.css";
-import "@fontsource/barlow-condensed/800.css";
 import "./globals.css";
 import { Navegacao } from "@/components/Navegacao";
 import { Poderes } from "@/components/Poderes";
@@ -18,13 +18,16 @@ export const metadata: Metadata = {
 };
 
 // viewportFit "cover" libera as variáveis de área segura (notch e barra do aparelho).
-export const viewport: Viewport = { themeColor: "#141218", colorScheme: "light", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#08090b", colorScheme: "dark", viewportFit: "cover" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="pt-BR">
       <body>
         <div className="abertura" aria-hidden="true">
+          {["filme-1", "filme-4", "filme-5", "filme-14"].map((id) => (
+            <span key={id} style={{ backgroundImage: `url(/arte/${id}.webp)` }} />
+          ))}
           <p>Cronoverso</p>
         </div>
         <div className="nevoa" aria-hidden="true" />

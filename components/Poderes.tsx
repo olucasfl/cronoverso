@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { Poder } from "@/lib/cronoverso";
+import { COR_PODER, type Poder } from "@/lib/cronoverso";
 
 const EVENTO = "cronoverso:poder";
 
@@ -10,84 +10,86 @@ export function usarPoder(poder: Poder, x: number, y: number) {
   window.dispatchEvent(new CustomEvent(EVENTO, { detail: { poder, x, y } }));
 }
 
-const CORES: Record<Poder, string> = {
-  repulsor: "#35d0ee", raio: "#ffd21f", teia: "#fffdf6", magia: "#f28c0f", caos: "#e8262f",
-  escudo: "#3b7bff", po: "#b98cf0", foton: "#ffd21f", impacto: "#ff5a1f",
-};
 const GRITOS: Record<Poder, string> = {
   repulsor: "ZUUM!", raio: "KRAKOOM!", teia: "FLIT!", magia: "VUUSH!", caos: "KRZZT!",
   escudo: "KLANG!", po: "SNAP!", foton: "FWOOM!", impacto: "POW!",
 };
-const TINTA = "#141218";
 
 type Efeito = { poder: Poder; x: number; y: number; inicio: number; semente: number[] };
 
-/** Traço de gibi: contorno preto grosso por baixo da cor. */
-function tracar(c: CanvasRenderingContext2D, cor: string, caminho: () => void) {
-  c.beginPath(); caminho();
-  c.strokeStyle = TINTA; c.lineWidth = 9; c.stroke();
-  c.strokeStyle = cor; c.lineWidth = 4; c.stroke();
+/** Traço de energia: halo colorido e miolo branco. */
+function tracar(c: CanvasRenderingContext2D, cor: string, caminho: () => void, grossura = 5) {
+  c.beginPath();
+  caminho();
+  // Brilho feito com traços sobrepostos: shadowBlur travava os quadros.
+  const forca = c.globalAlpha;
+  c.strokeStyle = cor; c.globalAlpha = forca * 0.25; c.lineWidth = grossura * 3.5; c.stroke();
+  c.globalAlpha = forca; c.lineWidth = grossura; c.stroke();
+  c.strokeStyle = "#ffffff"; c.lineWidth = grossura * 0.35; c.stroke();
 }
 
 function desenhar(c: CanvasRenderingContext2D, e: Efeito, t: number) {
   const { x, y, poder, semente } = e;
-  const cor = CORES[poder];
-  const solta = 1 - (1 - Math.min(t * 1.6, 1)) ** 3;
-  c.globalAlpha = t > 0.7 ? (1 - t) / 0.3 : 1;
-  c.lineJoin = "round";
-  const anel = (r: number) => tracar(c, cor, () => c.arc(x, y, r, 0, Math.PI * 2));
+  const cor = COR_PODER[poder];
+  const solta = 1 - (1 - t) ** 4;
+  const some = (1 - t) ** 1.5;
+  const sorte = (i: number) => semente[i % semente.length];
+  c.globalCompositeOperation = "lighter";
+  c.globalAlpha = some;
 
-  if (poder === "teia") {
-    const raio = 140 * solta;
-    tracar(c, cor, () => {
+  // Clarão e onda de choque.
+  c.fillStyle = cor;
+  c.beginPath(); c.arc(x, y, 30 * (1 - t), 0, Math.PI * 2); c.fill();
+  tracar(c, cor, () => c.arc(x, y, 150 * solta, 0, Math.PI * 2), 3 * some + 1);
+
+  if (poder === "raio" || poder === "caos") {
+    for (let i = 0; i < 7; i++) {
+      const ang = sorte(i) * Math.PI * 2;
+      tracar(c, cor, () => {
+        c.moveTo(x, y);
+        for (let p = 1; p <= 7; p++) {
+          const d = p * 28 * solta, desvio = (sorte(i * 7 + p + Math.floor(t * 14)) - 0.5) * 46;
+          c.lineTo(x + Math.cos(ang) * d - Math.sin(ang) * desvio, y + Math.sin(ang) * d + Math.cos(ang) * desvio);
+        }
+      }, 4);
+    }
+  } else if (poder === "teia") {
+    const raio = 150 * solta;
+    tracar(c, "#dfe6ee", () => {
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
         c.moveTo(x, y); c.lineTo(x + Math.cos(a) * raio, y + Math.sin(a) * raio);
       }
-      for (let v = 1; v <= 3; v++) {
-        for (let i = 0; i <= 10; i++) {
-          const a = (i / 10) * Math.PI * 2, r = (raio * v) / 3.3;
-          c[i ? "lineTo" : "moveTo"](x + Math.cos(a) * r, y + Math.sin(a) * r);
-        }
+      for (let v = 1; v <= 4; v++) for (let i = 0; i <= 10; i++) {
+        const a = (i / 10) * Math.PI * 2, r = (raio * v) / 4.3;
+        c[i ? "lineTo" : "moveTo"](x + Math.cos(a) * r, y + Math.sin(a) * r);
       }
-    });
+    }, 2.4);
   } else if (poder === "magia" || poder === "escudo" || poder === "repulsor") {
-    if (poder === "magia") c.setLineDash([16, 10]);
-    [130, 90, 52].forEach((r) => anel(r * solta));
+    if (poder === "magia") { c.setLineDash([18, 9]); c.lineDashOffset = t * 160; }
+    [118, 82, 46].forEach((r) => tracar(c, cor, () => c.arc(x, y, r * solta, 0, Math.PI * 2), 3));
     c.setLineDash([]);
-  } else {
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + semente[i] * 0.4;
-      const d1 = 55 * solta + t * 40, d2 = (90 + semente[i + 14] * 70) * solta + t * 30;
-      tracar(c, cor, () => {
-        c.moveTo(x + Math.cos(a) * d1, y + Math.sin(a) * d1);
-        if (poder === "raio" || poder === "caos") {
-          const meio = (d1 + d2) / 2;
-          c.lineTo(x + Math.cos(a + 0.16) * meio, y + Math.sin(a + 0.16) * meio);
-        }
-        c.lineTo(x + Math.cos(a) * d2, y + Math.sin(a) * d2);
-      });
-    }
   }
 
-  // Balão de estouro com a onomatopeia.
-  const escala = t < 0.18 ? (t / 0.18) * 1.25 : 1.25 - Math.min((t - 0.18) * 2, 0.25);
-  c.save();
-  c.translate(Math.min(Math.max(x, 80), innerWidth - 80), Math.max(y - 30, 60));
-  c.rotate(-0.12 + semente[50] * 0.24);
-  c.scale(escala, escala);
-  c.beginPath();
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2, r = i % 2 ? 0.72 : 1;
-    c[i ? "lineTo" : "moveTo"](Math.cos(a) * 72 * r, Math.sin(a) * 46 * r);
+  // Faíscas com gravidade.
+  for (let i = 0; i < 46; i++) {
+    const a = sorte(i) * Math.PI * 2, v = 60 + sorte(i + 17) * 170;
+    const px = x + Math.cos(a) * v * solta, py = y + Math.sin(a) * v * solta + (poder === "po" ? -60 : 70) * t * t;
+    tracar(c, cor, () => { c.moveTo(px, py); c.lineTo(px - Math.cos(a) * 14 * some, py - Math.sin(a) * 14 * some); }, 1 + sorte(i + 31) * 2.5);
   }
-  c.closePath();
-  c.fillStyle = poder === "raio" || poder === "foton" ? "#e8262f" : "#ffd21f";
-  c.fill(); c.strokeStyle = TINTA; c.lineWidth = 4; c.stroke();
-  c.font = "30px Bangers, system-ui";
-  c.textAlign = "center"; c.textBaseline = "middle";
-  c.lineWidth = 6; c.strokeText(GRITOS[poder], 0, 2);
-  c.fillStyle = "#fffdf6"; c.fillText(GRITOS[poder], 0, 2);
+
+  // Toque de gibi: a onomatopeia.
+  c.globalCompositeOperation = "source-over";
+  c.globalAlpha = t < 0.65 ? 1 : (1 - t) / 0.35;
+  c.save();
+  c.translate(Math.min(Math.max(x, 90), innerWidth - 90), Math.max(y - 64, 50));
+  c.rotate(-0.14 + sorte(50) * 0.1);
+  const escala = 1 + Math.max(0, 0.16 - t) * 4;
+  c.scale(escala, escala);
+  c.font = "italic 900 42px 'Saira Condensed', system-ui";
+  c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round";
+  c.lineWidth = 8; c.strokeStyle = "#08090b"; c.strokeText(GRITOS[poder], 0, 0);
+  c.fillStyle = "#ffffff"; c.fillText(GRITOS[poder], 0, 0);
   c.restore();
 }
 
@@ -103,8 +105,8 @@ export function Poderes() {
 
     const passo = (agora: number) => {
       c.clearRect(0, 0, innerWidth, innerHeight);
-      efeitos = efeitos.filter((e) => agora - e.inicio < 800);
-      efeitos.forEach((e) => { c.save(); desenhar(c, e, Math.max(0, agora - e.inicio) / 800); c.restore(); });
+      efeitos = efeitos.filter((e) => agora - e.inicio < 900);
+      efeitos.forEach((e) => { c.save(); desenhar(c, e, Math.max(0, agora - e.inicio) / 900); c.restore(); });
       quadro = efeitos.length ? requestAnimationFrame(passo) : 0;
     };
 
