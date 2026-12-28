@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Dialogo } from "./Dialogo";
 import { useState } from "react";
 import { PERSONAGENS } from "@/data/personagens";
 import { COR_PODER, type Personagem, type Titulo } from "@/lib/cronoverso";
@@ -18,11 +19,14 @@ import { Revelar } from "./Revelar";
 type Props = { personagem: Personagem; titulos: Titulo[]; heroi?: Heroi };
 
 const ATRIBUTOS = [["intelligence", "Inteligência"], ["strength", "Força"], ["speed", "Velocidade"], ["durability", "Resistência"], ["power", "Poder"], ["combat", "Combate"]] as const;
+const DESTAQUES = 6; // quantos aparecem antes do "Ver todos"
 
 export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
   const { vistos } = useVistos();
   const libera = useLiberacao();
   const [aba, setAba] = useState("geral");
+  // Guarda de quem é a janela aberta: ao ir para outro personagem ela não continua aberta.
+  const [todos, setTodos] = useState("");
   // Na ordem da história.
   const aparicoes = titulos.flatMap((t) => {
     const aparicao = personagem.aparicoes.find((a) => a.titulo === t.id);
@@ -39,10 +43,12 @@ export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
   // Quem mais divide a tela, contando só participações que já podem aparecer.
   const meus = new Set(aparicoes.filter(({ aparicao }) => libera.aparicao(aparicao)).map(({ t }) => t.id));
   const juntos = PERSONAGENS.filter((p) => p.id !== personagem.id)
-    .map((p) => ({ p, n: p.aparicoes.filter((a) => meus.has(a.titulo) && libera.aparicao(a)).length }))
-    .filter((x) => x.n > 0)
-    .sort((a, b) => b.n - a.n)
-    .slice(0, 6);
+    .map((p) => {
+      const deles = new Set(p.aparicoes.filter((a) => libera.aparicao(a)).map((a) => a.titulo));
+      return { p, onde: aparicoes.filter(({ t }) => meus.has(t.id) && deles.has(t.id)).map(({ t }) => t) };
+    })
+    .filter((x) => x.onde.length > 0)
+    .sort((a, b) => b.onde.length - a.onde.length || a.p.codinome.localeCompare(b.p.codinome, "pt-BR"));
   const temHistoria = heroi && heroi.rank <= COM_HISTORIA;
   const abas: [string, string][] = [
     ["geral", "Geral"],
@@ -89,7 +95,8 @@ export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
               {juntos.length > 0 && (
                 <section>
                   <h2>Divide a tela com</h2>
-                  <div className="ligas">{juntos.map(({ p }) => <LigaPersonagem key={p.id} id={p.id} />)}</div>
+                  <div className="ligas">{juntos.slice(0, DESTAQUES).map(({ p }) => <LigaPersonagem key={p.id} id={p.id} />)}</div>
+                  {juntos.length > DESTAQUES && <button type="button" className="mais" onClick={() => setTodos(personagem.id)}>Ver todos ({juntos.length})</button>}
                 </section>
               )}
             </>
@@ -145,6 +152,22 @@ export function PaginaPersonagem({ personagem, titulos, heroi }: Props) {
           )}
         </div>
       </div>
+      {todos === personagem.id && (
+        <Dialogo titulo={`${personagem.codinome} divide a tela com`} fechar={() => setTodos("")}>
+          <p className="meta">{juntos.length} personagens, de quem mais aparece junto para quem menos aparece. Participações surpresa de títulos que você não marcou ficam de fora.</p>
+          <ul className="juntos">
+            {juntos.map(({ p, onde }) => (
+              <li key={p.id} onClick={(e) => (e.target as HTMLElement).closest("a") && setTodos("")}>
+                <LigaPersonagem id={p.id} />
+                <p><b>{onde.length === 1 ? "1 vez" : `${onde.length} vezes`}</b> juntos</p>
+                <p className="onde-juntos">
+                  {onde.map((t) => <Link key={t.id} href={`/titulo/${t.id}`}>{t.titulo}</Link>)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </Dialogo>
+      )}
     </main>
   );
 }
