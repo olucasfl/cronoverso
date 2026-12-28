@@ -130,6 +130,26 @@ footer a { text-decoration: underline; }
 .carta small { padding: 0.1rem 0.7rem 0.7rem; color: var(--fraco); }
 .poderes { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 40; pointer-events: none; }
 
+/* ---------- Ranking ---------- */
+.ranking { display: grid; gap: 0.8rem; margin-top: 1.4rem; max-width: 52rem; }
+.ranking li { display: grid; grid-template-columns: 2.6rem 5rem 1fr; gap: 0.8rem; align-items: start; padding: 0.7rem; background: var(--placa); border: 1px solid var(--linha); }
+.ranking li:first-child { border-color: var(--ouro); }
+.posicao { font-family: var(--font-titulo); font-weight: 900; font-style: italic; font-size: 2.4rem; line-height: 1; text-align: center; color: var(--fraco); }
+.ranking li:nth-child(-n + 3) .posicao { color: var(--ouro); }
+.ranking .retrato-img { width: 100%; height: auto; }
+.ranking div { display: grid; gap: 0.3rem; min-width: 0; }
+.ranking b { font-family: var(--font-titulo); font-weight: 800; text-transform: uppercase; font-size: 1.4rem; line-height: 1; }
+.ranking small { color: var(--fraco); }
+.fonte { display: inline-block; margin-top: 0.3rem; color: var(--ouro); font-size: 0.85rem; }
+.medidor { display: flex; align-items: center; gap: 0.6rem; font-family: var(--font-titulo); font-weight: 800; }
+.medidor i { flex: 1; height: 7px; background: var(--linha); box-shadow: none; position: relative; }
+.medidor i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--n); background: var(--vermelho); }
+@media (max-width: 39.99rem) {
+  .ranking li { grid-template-columns: 1.8rem 4rem 1fr; gap: 0.6rem; padding: 0.55rem; }
+  .posicao { font-size: 1.7rem; }
+  .menu a { min-width: 5rem; }
+}
+
 /* ---------- Imagens ---------- */
 .capa, .retrato-img { display: block; aspect-ratio: 2 / 3; object-fit: cover; }
 .retrato-img { aspect-ratio: 3 / 4; object-position: top; }

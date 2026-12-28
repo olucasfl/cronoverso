@@ -1,0 +1,186 @@
+{
+  "tony-stark": {
+    "intelligence": 100,
+    "strength": 85,
+    "speed": 58,
+    "durability": 85,
+    "power": 100,
+    "combat": 64
+  },
+  "steve-rogers": {
+    "intelligence": 69,
+    "strength": 19,
+    "speed": 38,
+    "durability": 55,
+    "power": 60,
+    "combat": 100
+  },
+  "thor": {
+    "intelligence": 69,
+    "strength": 100,
+    "speed": 83,
+    "durability": 100,
+    "power": 100,
+    "combat": 100
+  },
+  "natasha": {
+    "intelligence": 75,
+    "strength": 13,
+    "speed": 33,
+    "durability": 30,
+    "power": 36,
+    "combat": 100
+  },
+  "bruce": {
+    "intelligence": 88,
+    "strength": 100,
+    "speed": 63,
+    "durability": 100,
+    "power": 98,
+    "combat": 85
+  },
+  "clint": {
+    "intelligence": 56,
+    "strength": 12,
+    "speed": 21,
+    "durability": 10,
+    "power": 29,
+    "combat": 80
+  },
+  "peter-parker": {
+    "intelligence": 90,
+    "strength": 55,
+    "speed": 67,
+    "durability": 75,
+    "power": 74,
+    "combat": 85
+  },
+  "wanda": {
+    "intelligence": 100,
+    "strength": 10,
+    "speed": 29,
+    "durability": 70,
+    "power": 100,
+    "combat": 80
+  },
+  "visao": {
+    "intelligence": 100,
+    "strength": 72,
+    "speed": 54,
+    "durability": 95,
+    "power": 100,
+    "combat": 70
+  },
+  "strange": {
+    "intelligence": 100,
+    "strength": 10,
+    "speed": 12,
+    "durability": 84,
+    "power": 100,
+    "combat": 60
+  },
+  "tchalla": {
+    "intelligence": 88,
+    "strength": 16,
+    "speed": 30,
+    "durability": 60,
+    "power": 41,
+    "combat": 100
+  },
+  "carol": {
+    "intelligence": 84,
+    "strength": 88,
+    "speed": 71,
+    "durability": 95,
+    "power": 100,
+    "combat": 90
+  },
+  "bucky": {
+    "intelligence": 56,
+    "strength": 32,
+    "speed": 35,
+    "durability": 65,
+    "power": 60,
+    "combat": 84
+  },
+  "sam": {
+    "intelligence": 38,
+    "strength": 13,
+    "speed": 50,
+    "durability": 28,
+    "power": 22,
+    "combat": 64
+  },
+  "scott": {
+    "intelligence": 75,
+    "strength": 18,
+    "speed": 17,
+    "durability": 40,
+    "power": 53,
+    "combat": 30
+  },
+  "quill": {
+    "intelligence": 69,
+    "strength": 20,
+    "speed": 33,
+    "durability": 50,
+    "power": 25,
+    "combat": 70
+  },
+  "gamora": {
+    "intelligence": 75,
+    "strength": 85,
+    "speed": 42,
+    "durability": 85,
+    "power": 53,
+    "combat": 100
+  },
+  "fury": {
+    "intelligence": 75,
+    "strength": 11,
+    "speed": 23,
+    "durability": 42,
+    "power": 25,
+    "combat": 100
+  },
+  "loki": {
+    "intelligence": 88,
+    "strength": 63,
+    "speed": 46,
+    "durability": 85,
+    "power": 100,
+    "combat": 60
+  },
+  "thanos": {
+    "intelligence": 100,
+    "strength": 100,
+    "speed": 33,
+    "durability": 100,
+    "power": 100,
+    "combat": 80
+  },
+  "ultron": {
+    "intelligence": 88,
+    "strength": 83,
+    "speed": 42,
+    "durability": 100,
+    "power": 100,
+    "combat": 64
+  },
+  "caveira": {
+    "intelligence": 75,
+    "strength": 10,
+    "speed": 12,
+    "durability": 14,
+    "power": 19,
+    "combat": 80
+  },
+  "hela": {
+    "intelligence": 63,
+    "strength": 100,
+    "speed": 46,
+    "durability": 100,
+    "power": 100,
+    "combat": 45
+  }
+}

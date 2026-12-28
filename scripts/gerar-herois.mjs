@@ -17,10 +17,13 @@ const POR_NUMERO = { thor: 659, clint: 313, visao: 697, carol: 157, scott: 31 };
 const todos = await (await fetch(`${BASE}/all.json`)).json();
 const marvel = todos.filter((h) => h.biography.publisher?.includes("Marvel"));
 const saida = {};
+const atributos = {};
 for (const { id } of PERSONAGENS) {
   const heroi = todos.find((h) => h.id === POR_NUMERO[id]) ?? marvel.find((h) => h.name.toLowerCase() === NOMES[id]?.toLowerCase());
   if (!heroi) { console.warn("sem imagem:", id); continue; }
   saida[id] = heroi.images.lg;
+  atributos[id] = heroi.powerstats;
 }
 writeFileSync(new URL("../data/herois.json", import.meta.url), JSON.stringify(saida, null, 2) + "\n");
+writeFileSync(new URL("../data/atributos.json", import.meta.url), JSON.stringify(atributos, null, 2) + "\n");
 console.log(Object.keys(saida).length, "de", PERSONAGENS.length);

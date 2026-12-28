@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const DESTINOS = [
   { href: "/", nome: "Trilha", desenho: "M5 4v16M5 7h10M5 12h14M5 17h8" },
   { href: "/personagens", nome: "Personagens", desenho: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9c1-5 15-5 16 0" },
+  { href: "/ranking", nome: "Ranking", desenho: "M4 20v-6h4v6M10 20V4h4v16M16 20v-10h4v10" },
 ];
 
 /** Celular: barra embaixo. Tablet: trilho de ícones. Computador: menu lateral. */
