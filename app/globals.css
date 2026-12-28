@@ -750,3 +750,7 @@ fieldset.ajuste .modos { margin: 0; width: auto; display: inline-flex; }
 .onde-grupo li { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.8rem 0.35rem 0.35rem; border: 1px solid var(--linha); border-radius: 0.7rem; font-size: 0.9rem; }
 .onde-grupo img { border-radius: 0.5rem; }
 .onde-fonte a { text-decoration: underline; }
+/* Busca: retratos no mesmo formato dos pôsteres; seis itens no menu do celular */
+.posteres a > :first-child:not(.capa) { width: 100%; aspect-ratio: 2 / 3; height: auto; object-fit: cover; object-position: top; border-radius: 0.6rem; border: 1px solid var(--linha); }
+.subtitulo-busca { margin-block: 1.4rem 0.6rem; font-family: var(--font-titulo); text-transform: uppercase; }
+@media (max-width: 39.99rem) { nav.menu { padding-inline: 0.15rem; } nav.menu a { font-size: 0.66rem; padding-inline: 0; overflow: hidden; } }
