@@ -1,6 +1,7 @@
 import { ABILITY_KEYS } from "./abilityKeys.ts";
 import { ULT_CHARGE } from "./constants.ts";
 import { BODY, DT, GRAVITY } from "./constants.ts";
+import { emptyTerrain, groundAt, padAt, pushOut, solidAt, STEP, type Terrain } from "./terrain.ts";
 import type { Combatant, DamageOpts, FxEvent, HeroKit, Input, Projectile, ProjectileSpec, Team, World } from "./kit.ts";
 import { emptyInput } from "./kit.ts";
 import { add, clamp, dist, dist2D, distToSegment, dot, flat, len, makeRng, norm, scale, sub, v, yawDir, yawOf, type V } from "./math.ts";
@@ -9,7 +10,7 @@ import type { HeroId } from "./types";
 export const ARENA_RADIUS = 32;
 
 export interface Stat { kills: number; deaths: number; damage: number; blocked: number; heal: number }
-export interface Obstacle { x: number; z: number; r: number }
+export interface Obstacle { x: number; z: number; r: number; h?: number }
 
 export function makeCombatant(id: string, hero: HeroId | "dummy", team: Team, hp: number, pos: V = v(), ctrl: Combatant["ctrl"] = "dummy"): Combatant {
   const cd = {} as Combatant["cd"];
@@ -37,6 +38,7 @@ export class SimWorld implements World {
   rng: () => number;
   /** Pilares e muretas redondas: empurram quem encosta. */
   obstacles: Obstacle[] = [];
+  terrain: Terrain = emptyTerrain();
   arenaRadius = ARENA_RADIUS;
   stats = new Map<string, Stat>();
   /** Quanto cada ponto de dano causado carrega de Ultimate. */
@@ -71,7 +73,7 @@ export class SimWorld implements World {
   damage(target: Combatant, amount: number, source: Combatant, opts: DamageOpts = {}) {
     if (!target.alive || amount <= 0) return 0;
     if (this.hasStatus(target, "intangible") && !opts.pierce) { this.stat(target).blocked += amount; return 0; }
-    let final = amount;
+    let final = amount * (source !== target ? this.statusValue(source, "dmgBoost", 1) : 1);
     if (!opts.pierce) {
       const kit = this.kits.get(target.id);
       if (kit?.mitigate) final = kit.mitigate(target, final, source, this, opts);
@@ -159,12 +161,20 @@ export class SimWorld implements World {
       const acc = c.grounded ? BODY.accel : BODY.accel * 0.35;
       const dvx = want.x - c.vel.x, dvz = want.z - c.vel.z;
       const dl = Math.hypot(dvx, dvz), maxd = (Math.hypot(want.x, want.z) > 0 ? acc : BODY.decel) * this.dt;
-      if (dl > 1e-6) { const k = Math.min(1, maxd / dl); c.vel.x += dvx * k; c.vel.z += dvz * k; }
+      const padFlight = !c.grounded && this.hasStatus(c, "padFlight"); // no arco do jump-pad o corpo segue a trajetória
+      if (dl > 1e-6 && !padFlight) { const k = Math.min(1, maxd / dl); c.vel.x += dvx * k; c.vel.z += dvz * k; }
       if (input.jumpPressed && c.grounded && !rooted) { c.vel.y = BODY.jump; c.grounded = false; }
       c.vel.y -= GRAVITY * c.gravityScale * this.dt;
     }
+    const wasGrounded = c.grounded;
     c.pos = add(c.pos, scale(c.vel, this.dt));
-    if (c.pos.y <= 0) { c.pos.y = 0; if (c.vel.y < 0) c.vel.y = 0; c.grounded = true; } else c.grounded = false;
+    this.clampToWorld(c); // paredes primeiro, para a altura do chão ser a do lugar onde o corpo realmente está
+    const g = groundAt(this.terrain, c.pos.x, c.pos.z, wasGrounded ? c.pos.y : c.pos.y - 0.05);
+    if (c.pos.y <= g || (wasGrounded && c.vel.y <= 0 && c.pos.y - g < STEP)) { c.pos.y = g; if (c.vel.y < 0) { c.vel.y = 0; this.clearStatus(c, "padFlight"); } c.grounded = true; } else c.grounded = false;
+    if (c.grounded && c.ctrl !== "dummy") {
+      const pad = padAt(this.terrain, c.pos.x, c.pos.z);
+      if (pad) { this.applyStatus(c, "padFlight", 3); c.vel.y = pad.vy; c.vel.x = pad.vx; c.vel.z = pad.vz; c.grounded = false; this.fx("jumppad", c, { at: { x: pad.x, y: 0, z: pad.z } }); }
+    }
     this.clampToWorld(c);
     const mv = Math.hypot(input.aim.x, input.aim.z);
     if (mv > 0.01 && c.ctrl !== "dummy") c.yaw = yawOf(input.aim);
@@ -173,9 +183,10 @@ export class SimWorld implements World {
   private clampToWorld(c: Combatant) {
     const r = Math.hypot(c.pos.x, c.pos.z);
     if (r > this.arenaRadius) { c.pos.x *= this.arenaRadius / r; c.pos.z *= this.arenaRadius / r; }
+    pushOut(this.terrain, c.pos, c.radius, c.height);
     for (const o of this.obstacles) {
       const dx = c.pos.x - o.x, dz = c.pos.z - o.z, d = Math.hypot(dx, dz), min = o.r + c.radius;
-      if (d < min && c.pos.y < 3) { const k = d > 1e-6 ? min / d : 1; c.pos.x = o.x + (d > 1e-6 ? dx * k : min); c.pos.z = o.z + (d > 1e-6 ? dz * k : 0); }
+      if (d < min && c.pos.y < (o.h ?? 4.4) - 0.2) { const k = d > 1e-6 ? min / d : 1; c.pos.x = o.x + (d > 1e-6 ? dx * k : min); c.pos.z = o.z + (d > 1e-6 ? dz * k : 0); }
     }
   }
 
@@ -192,6 +203,7 @@ export class SimWorld implements World {
         for (let j = i + 1; j < list.length; j++) {
           const a = list[i], b = list[j];
           if (Math.abs(a.pos.y - b.pos.y) > Math.min(a.height, b.height) * 0.9) continue; // um voa por cima do outro
+          if ((a.moveLock && b.ctrl === "dummy" && !b.cls) || (b.moveLock && a.ctrl === "dummy" && !a.cls)) continue; // investida atravessa boneco de treino
           const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
           const min = a.radius + b.radius, d2 = dx * dx + dz * dz;
           if (d2 >= min * min) continue;
@@ -226,6 +238,7 @@ export class SimWorld implements World {
       }
     }
     if (p.pos.y < 0 && p.gravity > 0) { p.life = 0; }
+    if (!p.dead && (solidAt(this.terrain, p.pos.x, p.pos.y, p.pos.z) || this.obstacles.some((o) => p.pos.y < (o.h ?? 4.4) && Math.hypot(p.pos.x - o.x, p.pos.z - o.z) < o.r))) p.life = 0;
     if (!p.dead && p.life <= 0) { p.dead = true; p.onExpire?.(p, this); }
   }
 }

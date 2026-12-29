@@ -4,7 +4,7 @@ import { BotController, TUNING } from "./ai.ts";
 import { ULT_CHARGE } from "./constants.ts";
 import { BOSS_HP_MULT, BOSS_SCALE, MAX_ENEMIES, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
 import { emptyInput, type Combatant, type FxEvent, type Input, type Team } from "./kit.ts";
-import { DEFAULT_MAP, MAPS, type MapLayout } from "./maps.ts";
+import { DEFAULT_MAP, layoutFor, type MapLayout, type PedestalKind } from "./maps.ts";
 import { add, dist2D, flat, norm, scale, sub, v, yawOf, type V } from "./math.ts";
 import { rosterFor } from "./modes.ts";
 import type { AbilityKey, ArenaMapId, Difficulty, GameModeId, HeroId } from "./types";
@@ -24,7 +24,8 @@ export interface Summary {
   wave?: number; kills?: number; record?: { bestWave: number; bestKills: number; newWave: boolean; newKills: boolean };
 }
 
-export interface Orb { pos: V; kind: "health" | "ult"; amount: number; respawn: number; readyAt: number; active: boolean }
+/** Pedestal de recurso: fixo no mapa, com anel de recarga. `total` é a duração da espera atual (para o anel). */
+export interface Orb { pos: V; kind: PedestalKind; amount: number; respawn: number; readyAt: number; active: boolean; lockFor: number; every?: number; total: number; warned: boolean }
 export interface Beacon { id: number; victim: string; team: Team; pos: V; expires: number; progress: number }
 
 export interface HudSnap {
@@ -38,7 +39,9 @@ export interface HudSnap {
   strip: { id: string; hero: HeroId | "dummy"; hpPct: number; alive: boolean; team: Team; you: boolean }[];
   board: { id: string; nome: string; kills: number; you: boolean; leader: boolean; hero: HeroId | "dummy" }[];
   dps?: { now: number; peak: number; total: number };
-  wave?: number; breakIn?: number; enemiesLeft?: number; kills?: number; boss?: { nome: string; hp: number; max: number };
+  wave?: number; breakIn?: number; enemiesLeft?: number; kills?: number; boss?: { nome: string; hp: number; max: number; fury: boolean };
+  /** Portais por onde a onda sai (Horda) e segundos até o Orbe Supremo abrir (só nos últimos 5 s). */
+  portals?: string[]; supremeIn?: number;
   control?: { team: Team | null; progress: number; contested: boolean; overtime: boolean; pctA: number; pctB: number };
   beacons: { id: number; mine: boolean; progress: number; left: number }[];
   hitmarker: number; killmarker: number; damageTaken: number;
@@ -89,7 +92,7 @@ export class Match {
   zoneRadius: number | null = null;
   leaderId: string | null = null;
   hs = { phase: "break" as "break" | "wave", timer: RULES.horda.firstBreak as number };
-  private overtimeAt = 0;
+  overtimeAt = 0;
   private seq = 1;
   private seen = 0;
   private t0 = 0;
@@ -109,6 +112,10 @@ export class Match {
   private domOvertime = false;
   private tieOT = false;
   private minInputs = new Map<string, Input>();
+  /** Portais pelos quais a próxima onda (ou a atual) sai, e por onde cada inimigo entrou. */
+  waveSpawn: string[] = [];
+  private minWp = new Map<string, { x: number; z: number; until: number }>();
+  private furious = new Set<string>();
   private deadAt = new Map<string, number>();
   private mid = 1;
   private shotAt = 0;
@@ -117,9 +124,10 @@ export class Match {
   constructor(cfg: MatchConfig) {
     this.cfg = cfg;
     this.hero = cfg.hero;
-    this.map = MAPS[cfg.map ?? DEFAULT_MAP[cfg.mode]];
+    this.map = layoutFor(cfg.mode, cfg.map ?? DEFAULT_MAP[cfg.mode]);
     this.world = new SimWorld(cfg.seed ?? 11);
     this.world.obstacles = this.map.obstacles.map((o) => ({ ...o }));
+    this.world.terrain = this.map.terrain;
     this.world.arenaRadius = this.map.radius;
     this.ai = new BotController(cfg.difficulty);
     const ffa = cfg.mode === "caos";
@@ -130,6 +138,7 @@ export class Match {
     this.names.set("player", "Você");
     this.buildRoster();
     this.buildOrbs();
+    this.pickPortals();
     this.placeAll();
     const intro = cfg.mode === "duelo" || cfg.mode === "arena2v2" ? `ROUND ${this.round}` : "PREPARAR";
     this.banner("start", intro, cfg.mode === "horda" ? "Defendam a arena" : undefined);
@@ -167,15 +176,33 @@ export class Match {
     return q;
   }
   private buildOrbs() {
-    const R = this.map.radius, M = this.cfg.mode;
-    const o = (x: number, z: number, kind: Orb["kind"], amount: number, respawn: number, active = true): Orb => ({ pos: this.clearOf(v(x, 0, z)), kind, amount, respawn, readyAt: 0, active });
-    if (M === "duelo") this.orbs = [o(0, 0, "health", 100, 15), o(-R * 0.6, 0, "ult", 25, 20), o(R * 0.6, 0, "ult", 25, 20)];
-    else if (M === "arena2v2") this.orbs = [o(-R * 0.55, 0, "health", 100, 15), o(R * 0.55, 0, "health", 100, 15), o(0, 0, "ult", ULT_CHARGE.orb, 25)];
-    else if (M === "dominacao" || M === "caos") this.orbs = [o(-R * 0.62, 0, "health", 100, 15), o(R * 0.62, 0, "health", 100, 15), o(0, R * 0.55, "ult", 25, 20), o(0, -R * 0.55, "ult", 25, 20)];
-    else if (M === "horda") {
-      const h = RULES.horda;
-      this.orbs = [0, 1, 2, 3].map((i) => o(Math.cos(Math.PI / 4 + (i * Math.PI) / 2) * R * 0.5, Math.sin(Math.PI / 4 + (i * Math.PI) / 2) * R * 0.5, "health", h.orbHeal, Infinity, false))
-        .concat([o(-R * 0.25, 0, "ult", h.orbUlt, Infinity, false), o(R * 0.25, 0, "ult", h.orbUlt, Infinity, false)]);
+    const horde = this.cfg.mode === "horda";
+    this.orbs = this.map.pedestals.map((d) => ({
+      pos: v(d.x, d.y, d.z), kind: d.kind, amount: d.amount, respawn: d.respawn,
+      // bloqueados e eventos ficam "fechados" até a luta começar (resetOrbs)
+      readyAt: d.lockFor || d.every ? Infinity : 0, active: !horde, lockFor: d.lockFor ?? 0, every: d.every, total: d.lockFor ?? d.every ?? d.respawn, warned: false,
+    }));
+  }
+  /** Começo de cada round: os pedestais com trava ou evento abrem contando a partir de agora. */
+  private resetOrbs() {
+    const t = this.world.time;
+    for (const o of this.orbs) {
+      if (this.cfg.mode === "horda") continue;
+      o.warned = false;
+      o.readyAt = o.lockFor ? t + o.lockFor : o.every ? t + o.every : 0;
+      o.total = o.lockFor || o.every || o.respawn;
+    }
+  }
+  /** Efeito de cada recurso. Devolve false se não serve para quem encostou (vida cheia). */
+  private applyOrb(o: Orb, c: Combatant): string | null {
+    const w = this.world;
+    switch (o.kind) {
+      case "health": if (c.hp >= c.maxHp) return null; w.heal(c, o.amount); return `+${o.amount} HP`;
+      case "ult": c.ult = Math.min(100, c.ult + o.amount); return `+${o.amount}% Ultimate`;
+      case "cdr": for (const k of CD_KEYS) c.cd[k] = Math.max(0, c.cd[k] - o.amount); return `-${o.amount}s nas recargas`;
+      case "haste": w.applyStatus(c, "haste", 6, 1 + o.amount / 100); w.applyStatus(c, "dmgBoost", 6, 1 + o.amount / 100); return `+${o.amount}% velocidade e dano`;
+      case "supreme": c.ult = Math.min(100, c.ult + o.amount); w.applyStatus(c, "tempHp", 10, 80); return `Orbe Supremo: +${o.amount}% Ultimate e escudo`;
+      case "supply": if (c.hp >= c.maxHp && c.ult >= 100) return null; w.heal(c, o.amount); c.ult = Math.min(100, c.ult + 25); return "Suprimento: vida e Ultimate";
     }
   }
 
@@ -276,8 +303,15 @@ export class Match {
     let target: Combatant | undefined, bd = Infinity;
     for (const e of w.enemiesOf(c)) { const d = dist2D(e.pos, c.pos); if (d < bd) { bd = d; target = e; } }
     if (!target || !c.cls) return inp;
-    const dir = flat(sub(target.pos, c.pos));
-    const want = minionWants(c.cls, bd);
+    let dir = flat(sub(target.pos, c.pos));
+    let want = minionWants(c.cls, bd);
+    const wp = this.minWp.get(c.id);
+    if (wp) {
+      const dw = Math.hypot(wp.x - c.pos.x, wp.z - c.pos.z);
+      // o atirador só atira quando já chegou na laje (ou se o alvo estiver bem perto)
+      if (dw < 3 || w.time > wp.until) this.minWp.delete(c.id);
+      else { dir = flat(v(wp.x - c.pos.x, 0, wp.z - c.pos.z)); want = { move: 1, attack: c.cls === "gunner" && bd < 24 }; }
+    }
     const side = v(-dir.z, 0, dir.x);
     const lateral = c.cls === "gunner" ? Math.sin(w.time * 0.8 + hash(c.id)) * 0.7 : ((hash(c.id) % 3) - 1) * 0.25;
     const m = add(scale(dir, want.move), scale(side, bd > 3 ? lateral : 0));
@@ -373,6 +407,10 @@ export class Match {
       if (this.kills.length > 6) this.kills.shift();
     }
     if (killer === this.player && killer !== victim) this.killmarker = 1;
+    if (victim.boss && mode === "horda") {
+      for (const dx of [-1.6, 1.6]) this.orbs.push({ pos: v(victim.pos.x + dx, 0, victim.pos.z), kind: "supreme", amount: 35, respawn: Infinity, readyAt: 0, active: true, lockFor: 0, total: 0, warned: false });
+      this.alert("Chefe derrotado: 2 Orbes Supremos", "good");
+    }
     if (victim.cls || (victim.boss && mode === "horda")) { this.deadAt.set(victim.id, w.time); return; }
     if (victim.ctrl === "dummy") { this.respawnAt.set(victim.id, w.time + RULES.treino.dummyRespawn); return; }
     if (mode === "treino") { this.respawnAt.set(victim.id, w.time + 1); return; }
@@ -406,22 +444,23 @@ export class Match {
       else { this.resetCombatant(c); if (mode === "dominacao") w.applyStatus(c, "intangible", RULES.dom.shield, 1); else if (mode === "caos") w.applyStatus(c, "intangible", RULES.caos.shield, 1); if (c === this.player && mode !== "treino") this.alert("Renasceu", "info"); }
     }
     for (const o of this.orbs) {
+      if (o.every && o.active && !o.warned && o.readyAt - w.time <= 5 && isFinite(o.readyAt)) { o.warned = true; this.alert("Orbe Supremo abre em 5s", "info"); }
       if (!o.active || w.time < o.readyAt) continue;
       for (const c of w.combatants) {
-        if (!c.alive || c.hero === "dummy" || c.cls || dist2D(c.pos, o.pos) > 1.5) continue;
-        if (o.kind === "health" && c.hp >= c.maxHp) continue;
-        if (o.kind === "health") w.heal(c, o.amount); else c.ult = Math.min(100, c.ult + o.amount);
-        o.readyAt = w.time + o.respawn;
-        if (!isFinite(o.respawn)) o.active = false;
+        if (!c.alive || c.hero === "dummy" || c.cls || c.boss || dist2D(c.pos, o.pos) > 1.5 || Math.abs(c.pos.y - o.pos.y) > 2.2) continue;
+        const msg = this.applyOrb(o, c);
+        if (!msg) continue;
+        o.readyAt = w.time + (o.every ?? o.respawn); o.total = o.every ?? o.respawn; o.warned = false;
+        if (!isFinite(o.respawn) && !o.every) o.active = false;
         w.fx("orb", c, { kind: o.kind, at: { ...o.pos } });
-        if (c === this.player) this.alert(o.kind === "health" ? `+${o.amount} HP` : `+${o.amount}% Ultimate`, "good");
+        if (c === this.player) this.alert(msg, "good");
         break;
       }
     }
     if (this.phase === "over") return;
     if (this.phase === "countdown") {
       this.phaseT -= dt;
-      if (this.phaseT <= 0) { this.phase = "live"; this.t0 = w.time; this.banner("start", mode === "treino" ? "TREINO LIVRE" : "LUTEM!"); }
+      if (this.phaseT <= 0) { this.phase = "live"; this.t0 = w.time; this.resetOrbs(); this.banner("start", mode === "treino" ? "TREINO LIVRE" : "LUTEM!"); }
       return;
     }
     if (this.phase === "roundEnd") {
@@ -574,15 +613,19 @@ export class Match {
 
   // ---------- horda ----------
   private friendlies() { return this.world.combatants.filter((c) => c.team === "a" && c.hero !== "dummy"); }
+  /** Sorteia de quais portais a próxima onda sai (mais portais nas ondas altas). */
+  private pickPortals() {
+    if (this.cfg.mode !== "horda") return;
+    const n = this.wave + 1 < 3 ? 2 : this.wave + 1 < 8 ? 3 : 4;
+    const labels = this.map.portals.map((p) => p.label);
+    for (let i = labels.length - 1; i > 0; i--) { const j = Math.floor(this.world.rng() * (i + 1)); [labels[i], labels[j]] = [labels[j], labels[i]]; }
+    this.waveSpawn = labels.slice(0, n);
+  }
   private hordeSpawn(plan: ReturnType<typeof wavePlan>) {
     const w = this.world, R = this.map.radius;
-    const place = (): V => {
-      for (let i = 0; i < 12; i++) {
-        const a = w.rng() * Math.PI * 2, p = v(Math.cos(a) * R * 0.86, 0, Math.sin(a) * R * 0.86);
-        if (this.friendlies().every((f) => !f.alive || dist2D(f.pos, p) > 14)) return p;
-      }
-      return v(R * 0.86, 0, 0);
-    };
+    const portals = this.map.portals.filter((p) => this.waveSpawn.includes(p.label));
+    const pick = () => portals[Math.floor(w.rng() * portals.length)] ?? this.map.portals[0];
+    const place = (pt = pick()): V => v(pt.x * 0.97 + (w.rng() - 0.5) * 4, 0, pt.z * 0.97 + (w.rng() - 0.5) * 4);
     const room = () => MAX_ENEMIES - w.combatants.filter((c) => c.team === "b" && c.alive).length;
     const add1 = (cls: MinionCls) => {
       if (room() <= 0) return;
@@ -590,21 +633,39 @@ export class Match {
       const c = w.add(makeCombatant(id, "dummy", "b", Math.round(m.hp * plan.hpScale), place(), "bot"), minionKit(cls));
       c.cls = cls; c.radius = m.radius; c.height = m.height; this.names.set(id, m.nome);
       c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
+      this.assignRoute(c);
     };
     for (let i = 0; i < plan.boss; i++) {
       const h = bossHero(plan.wave, i), id = `boss${this.mid++}`;
       const c = w.add(makeCombatant(id, h, "b", HEROES[h].hp * BOSS_HP_MULT, place(), "bot"), KITS[h]);
       c.boss = true; c.scale = BOSS_SCALE; c.radius *= BOSS_SCALE; c.height *= BOSS_SCALE;
+      this.banner("boss", `${HEROES[h].nome} Sombrio`, "Chefe da onda " + plan.wave);
       this.names.set(id, `${HEROES[h].nome} Sombrio`);
       c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
     }
     (["scout", "gunner", "tank"] as MinionCls[]).forEach((cls) => { for (let i = 0; i < plan[cls]; i++) add1(cls); });
   }
+  /** Rota por classe: batedores flanqueiam pelos corredores laterais, atiradores sobem nas lajes, blindados vão pelo centro. */
+  private assignRoute(c: Combatant) {
+    const w = this.world;
+    if (c.cls === "scout") {
+      const n = Math.hypot(c.pos.x, c.pos.z) || 1, px = -c.pos.z / n, pz = c.pos.x / n, s = w.rng() < 0.5 ? -1 : 1;
+      this.minWp.set(c.id, { x: c.pos.x * 0.55 + px * s * 20, z: c.pos.z * 0.55 + pz * s * 20, until: w.time + 7 });
+    } else if (c.cls === "gunner") {
+      const spots = this.map.highSpots;
+      if (!spots.length) return;
+      let best = spots[0], bd = Infinity;
+      for (const sp of spots) { const d = dist2D(sp, c.pos) + w.rng() * 12; if (d < bd) { bd = d; best = sp; } }
+      this.minWp.set(c.id, { x: best.x, z: best.z, until: w.time + 14 });
+      (c.kit as { hoverY?: number }).hoverY = best.y + 1.8;
+    }
+  }
   private beginBreak() {
     const w = this.world;
     this.hs.phase = "break"; this.hs.timer = this.wave === 0 ? RULES.horda.firstBreak : RULES.horda.breakTime;
+    this.pickPortals();
     if (this.wave > 0) {
-      for (const o of this.orbs) { o.active = true; o.readyAt = 0; }
+      for (const o of this.orbs) { o.active = true; o.readyAt = 0; o.total = 0; }
       for (const c of this.friendlies()) if (!c.alive) { this.resetCombatant(c); w.applyStatus(c, "intangible", 2, 1); }
       this.banner("wave", `ONDA ${this.wave + 1} EM ${RULES.horda.breakTime}s`, "Orbes liberadas, aliados de volta");
       this.alert("Intervalo tático", "info");
@@ -615,10 +676,20 @@ export class Match {
     for (const [id, at] of [...this.deadAt]) if (w.time - at > 2.5) { this.deadAt.delete(id); w.remove(id); this.minInputs.delete(id); }
     if (this.friendlies().every((c) => !c.alive) && this.wave > 0 && H.phase === "wave") { this.finish("end", `Onda ${this.wave}`); return; }
     const foes = w.combatants.filter((c) => c.team === "b" && c.alive);
+    for (const b of foes) {
+      if (!b.boss) continue;
+      if (!this.furious.has(b.id) && b.hp <= b.maxHp * 0.5) {
+        this.furious.add(b.id);
+        w.applyStatus(b, "haste", 9999, 1.25);
+        this.banner("boss", "FÚRIA", `${this.names.get(b.id) ?? "Chefe"} acelera`);
+        w.fx("boss_fury", b, {});
+      }
+      if (this.furious.has(b.id)) for (const k of CD_KEYS) b.cd[k] = Math.max(0, b.cd[k] - dt * 0.35); // recargas 35% mais rápidas
+    }
     if (H.phase === "break") {
       H.timer -= dt;
       if (H.timer <= 0) {
-        this.wave++; H.phase = "wave";
+        this.wave++; H.phase = "wave"; this.waveSpawn = this.waveSpawn.length ? this.waveSpawn : [];
         for (const o of this.orbs) o.active = false;
         const plan = wavePlan(this.wave);
         this.hordeSpawn(plan);
@@ -677,7 +748,9 @@ export class Match {
       dps: M === "treino" ? { now: this.dpsLog.reduce((s, x) => s + x.a, 0) / 3, peak: this.dpsPeak, total: this.dpsTotal } : undefined,
       wave: M === "horda" ? this.wave : undefined, breakIn: M === "horda" && this.hs.phase === "break" ? Math.max(0, Math.ceil(this.hs.timer)) : undefined,
       enemiesLeft: foesLeft, kills: M === "horda" ? w.stat(p).kills : undefined,
-      boss: bosses.length ? { nome: bosses.length > 1 ? `Variantes Sombrias x${bosses.length}` : this.names.get(bosses[0].id) ?? "Chefe", hp: bosses.reduce((s, b) => s + b.hp, 0), max: bosses.reduce((s, b) => s + b.maxHp, 0) } : undefined,
+      boss: bosses.length ? { nome: bosses.length > 1 ? `Variantes Sombrias x${bosses.length}` : this.names.get(bosses[0].id) ?? "Chefe", hp: bosses.reduce((s, b) => s + b.hp, 0), max: bosses.reduce((s, b) => s + b.maxHp, 0), fury: bosses.some((b) => this.furious.has(b.id)) } : undefined,
+      portals: M === "horda" ? this.waveSpawn : undefined,
+      supremeIn: (() => { const o = this.orbs.find((q) => q.every && q.active && isFinite(q.readyAt) && q.readyAt - w.time > 0 && q.readyAt - w.time <= 5); return o ? Math.ceil(o.readyAt - w.time) : undefined; })(),
       control: M === "dominacao" ? { team: this.control.team, progress: this.control.capTeam ? this.control.cap : this.control.team ? 1 : 0, contested: this.control.contested, overtime: this.domOvertime || this.overtime, pctA: this.control.pctA, pctB: this.control.pctB } : undefined,
       beacons: this.beacons.map(bb),
       hitmarker: this.hitmarker, killmarker: this.killmarker, damageTaken: this.hurt,

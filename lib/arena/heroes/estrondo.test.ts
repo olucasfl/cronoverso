@@ -167,7 +167,7 @@ test("R: exige 100 de carga, avisa 0,6 s, causa 200 no centro e quem sai do cír
   assert.equal(dmg(w, "d0", "R")[0].amount, 200);
   assert.equal(dmg(w, "d1", "R").length, 0);
   assert.equal(dmg(w, "d2", "R").length, 0);
-  assert.ok(Math.abs(me.pos.z + 10) < 0.5 && me.pos.y === 0, "caiu no ponto marcado");
+  assert.ok(Math.abs(me.pos.z + 10) < 1.1 && me.pos.y === 0, "caiu no ponto marcado (o corpo do alvo o afasta 0,84 m)");
   assert.equal(me.moveLock, false);
   idle(w, 60);
   assert.ok(w.events.some((e) => e.kind === "ultImpact"));

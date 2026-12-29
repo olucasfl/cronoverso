@@ -1,12 +1,18 @@
 import * as THREE from "three";
-import { MAPS } from "../core/maps";
+import { MAPS, type MapLayout, type PedestalKind } from "../core/maps";
+import type { Orb } from "../core/match";
+import type { Terrain } from "../core/terrain";
 import type { ArenaMapId } from "../core/types";
 
 /** Cenário de cada arena: tudo gerado por código (texturas em canvas, instâncias), sem PointLight e com piso escuro para os efeitos aditivos aparecerem. */
 export interface ArenaScene {
   scene: THREE.Scene;
   sun: THREE.DirectionalLight;
-  orbs: { mesh: THREE.Object3D; kind: "health" | "ult" }[];
+  /** Atualiza os pedestais de recurso (anel de recarga, subida do cristal). Cria os que surgem depois (drops de chefe). */
+  syncPedestals(orbs: Orb[], time: number, dt: number): void;
+  /** Acende os portais de invasão da Horda por onde a onda sai. */
+  setPortals(active: string[]): void;
+  setPedestalsVisible(v: boolean): void;
   point: { ring: THREE.Mesh; fill: THREE.Mesh; mat: THREE.MeshBasicMaterial; fillMat: THREE.MeshBasicMaterial };
   update(dt: number, t: number): void;
   dispose(): void;
@@ -138,8 +144,8 @@ function windowsTexture() {
   }, true);
 }
 
-export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, orbDefs: { pos: { x: number; z: number }; kind: "health" | "ult" }[] = MAPS[id].orbs): ArenaScene {
-  const map = MAPS[id], th = THEMES[id], R = map.radius;
+export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, layout?: MapLayout): ArenaScene {
+  const map = layout ?? MAPS[id], th = THEMES[id], R = map.radius;
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(th.fog, th.fogDensity);
   renderer.toneMappingExposure = th.exposure;
@@ -149,8 +155,8 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, orbDef
   scene.add(new THREE.HemisphereLight(th.hemiSky, th.hemiGround, th.hemiI));
   const sun = new THREE.DirectionalLight(th.sun, th.sunI);
   sun.position.set(-18, 34, 14);
-  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-  const sc = sun.shadow.camera; const e = R + 4; sc.left = -e; sc.right = e; sc.top = e; sc.bottom = -e; sc.near = 4; sc.far = 90;
+  sun.castShadow = true; sun.shadow.mapSize.set(R > 40 ? 2048 : 1024, R > 40 ? 2048 : 1024);
+  const sc = sun.shadow.camera; const e = R + 4; sc.left = -e; sc.right = e; sc.top = e; sc.bottom = -e; sc.near = 4; sc.far = Math.max(90, R * 2 + 60);
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
   scene.add(sun);
   // contorno de luz (rim) vindo do lado oposto à câmera típica: separa o herói do fundo
@@ -175,9 +181,9 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, orbDef
   const colMat = keep(new THREE.MeshStandardMaterial({ map: id === "santuario" ? keep(marbleTexture()) : null, color: id === "bifrost" ? th.accent : id === "santuario" ? "#e8edf5" : id === "heliporto" ? "#6a7384" : id === "neon" ? "#251a40" : "#2a3858", metalness: id === "bifrost" ? 0.85 : 0.25, roughness: id === "bifrost" ? 0.35 : 0.6 }));
   const glowMat = keep(new THREE.MeshBasicMaterial({ color: th.line }));
   for (const o of map.obstacles) {
-    const h = id === "heliporto" ? 1.4 : 4.4;
+    const h = o.h ?? (id === "heliporto" ? 1.4 : 4.4);
     const g = new THREE.Group(); g.position.set(o.x, 0, o.z);
-    if (id === "heliporto") {
+    if (id === "heliporto" && o.h === undefined) {
       const b = new THREE.Mesh(keep(new THREE.BoxGeometry(o.r * 2.2, h, o.r * 1.1)), colMat); b.position.y = h / 2; b.rotation.y = Math.atan2(o.x, o.z); b.castShadow = b.receiveShadow = true; g.add(b);
       const s = new THREE.Mesh(keep(new THREE.BoxGeometry(o.r * 2.2, 0.08, 0.12)), glowMat); s.position.set(0, h + 0.02, o.r * 0.56); s.rotation.y = b.rotation.y; g.add(s);
     } else {
@@ -191,6 +197,9 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, orbDef
     }
     scene.add(g);
   }
+
+  // terreno do modo: lajes, muretas e rampas (volumes idênticos aos da simulação)
+  buildTerrain(scene, map.terrain, colMat, glowMat, keep);
 
   // cenário ao redor (instanciado)
   const around = new THREE.Group(); scene.add(around);
@@ -298,25 +307,9 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, orbDef
     band.position.y = 4; around.add(band);
   }
 
-  // orbes
-  const orbs: ArenaScene["orbs"] = [];
-  const crystalGeo = keep(new THREE.OctahedronGeometry(0.34, 0)), glowGeo = keep(new THREE.OctahedronGeometry(0.52, 0)), ringGeo = keep(new THREE.TorusGeometry(0.62, 0.018, 6, 40)), beamGeo = keep(new THREE.CylinderGeometry(0.16, 0.16, 3, 10, 1, true));
-  const crossGeo = keep(new THREE.BoxGeometry(0.5, 0.14, 0.14));
-  const add = (c: string, o: number) => keep(new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-  const orbAnim: { core: THREE.Object3D; glow: THREE.Object3D; ring?: THREE.Object3D }[] = [];
-  for (const o of orbDefs) {
-    const heal = o.kind === "health";
-    const g = new THREE.Group(); g.position.set(o.pos.x, 1, o.pos.z);
-    const core = new THREE.Mesh(crystalGeo, keep(new THREE.MeshStandardMaterial({ color: heal ? "#1fdc7a" : "#ffd23f", emissive: heal ? "#0aa85a" : "#ff9d00", emissiveIntensity: 1.4, roughness: 0.2, metalness: 0.2, flatShading: true })));
-    core.scale.y = 1.5; g.add(core);
-    const glow = new THREE.Mesh(glowGeo, add(heal ? "#5dffb0" : "#fff0a0", 0.28)); glow.scale.y = 1.5; g.add(glow);
-    let ring: THREE.Mesh | undefined;
-    if (heal) { const c1 = new THREE.Mesh(crossGeo, add("#c9ffe3", 0.85)), c2 = new THREE.Mesh(crossGeo, add("#c9ffe3", 0.85)); c2.rotation.z = Math.PI / 2; c1.position.z = c2.position.z = 0.42; g.add(c1, c2); }
-    else { ring = new THREE.Mesh(ringGeo, add("#59d8ff", 0.7)); ring.rotation.x = Math.PI / 2.4; g.add(ring); }
-    const beam = new THREE.Mesh(beamGeo, add(heal ? "#3dff8a" : "#ffc21a", 0.1)); beam.position.y = 0.5; g.add(beam);
-    const base = new THREE.Mesh(keep(new THREE.RingGeometry(0.55, 0.85, 32).rotateX(-Math.PI / 2)), add(heal ? "#3dff8a" : "#ffc21a", 0.35)); base.position.y = -0.97; g.add(base);
-    scene.add(g); orbs.push({ mesh: g, kind: o.kind }); orbAnim.push({ core, glow, ring });
-  }
+  // pedestais de recurso e portais
+  const ped = buildPedestals(scene, keep);
+  const portals = buildPortals(scene, map, keep);
 
   // ponto de Dominação
   const pt = map.point;
@@ -327,15 +320,128 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, orbDef
   scene.add(ring, fill);
 
   return {
-    scene, sun, orbs, point: { ring, fill, mat: pm, fillMat: fm },
+    scene, sun, point: { ring, fill, mat: pm, fillMat: fm },
+    syncPedestals: ped.sync, setPortals: portals.set, setPedestalsVisible: ped.setVisible,
     update(_dt, t) {
       sky.mat.uniforms.t.value = t;
-      orbs.forEach((o, i) => {
-        o.mesh.position.y = 1 + Math.sin(t * 2 + o.mesh.position.x) * 0.12; o.mesh.rotation.y = t * 1.4;
-        const pu = 1 + Math.sin(t * 4 + i) * 0.12; orbAnim[i].glow.scale.set(pu, 1.5 * pu, pu);
-        if (orbAnim[i].ring) orbAnim[i].ring!.rotation.z = t * 2.2;
-      });
+      portals.update(t);
     },
     dispose() { for (const d of dsp.splice(0)) d.dispose(); },
+  };
+}
+
+
+type Keep = <T extends { dispose(): void }>(x: T) => T;
+
+const PED_COLOR: Record<PedestalKind, { core: string; glow: string; ring: string }> = {
+  health: { core: "#1fdc7a", glow: "#5dffb0", ring: "#3dff8a" },
+  ult: { core: "#ffd23f", glow: "#fff0a0", ring: "#ffc21a" },
+  cdr: { core: "#33d6ff", glow: "#a6efff", ring: "#33d6ff" },
+  haste: { core: "#ff7a2f", glow: "#ffc08a", ring: "#ff7a2f" },
+  supreme: { core: "#c05cff", glow: "#e6b8ff", ring: "#d48cff" },
+  supply: { core: "#3de0c4", glow: "#b0fff0", ring: "#3de0c4" },
+};
+
+/** Lajes, muretas, rampas e jump-pads. Caixas em InstancedMesh (2 draw calls), rampas em cunhas. */
+function buildTerrain(scene: THREE.Scene, t: Terrain, mat: THREE.Material, glow: THREE.Material, keep: Keep) {
+  if (t.boxes.length) {
+    const geo = keep(new THREE.BoxGeometry(1, 1, 1)), trimGeo = keep(new THREE.BoxGeometry(1, 1, 1));
+    const body = new THREE.InstancedMesh(geo, mat, t.boxes.length), trim = new THREE.InstancedMesh(trimGeo, glow, t.boxes.length * 2);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+    t.boxes.forEach((b, i) => {
+      const h = b.top - b.y0;
+      body.setMatrixAt(i, m.compose(p.set(b.x, b.y0 + h / 2, b.z), q, sc.set(b.hx * 2, h, b.hz * 2)));
+      // faixa luminosa na borda de cima (lê a altura de longe) e na de baixo das lajes
+      trim.setMatrixAt(i * 2, m.compose(p.set(b.x, b.top + 0.02, b.z), q, sc.set(b.hx * 2 + 0.06, 0.07, b.hz * 2 + 0.06)));
+      trim.setMatrixAt(i * 2 + 1, m.compose(p.set(b.x, b.y0 > 0 ? b.y0 - 0.02 : -5, b.z), q, sc.set(b.hx * 2 + 0.06, 0.07, b.hz * 2 + 0.06)));
+    });
+    body.castShadow = body.receiveShadow = true;
+    scene.add(body, trim);
+  }
+  for (const r of t.ramps) {
+    const half = r.axis === "x" ? r.hx : r.hz, w = r.axis === "x" ? r.hz : r.hx;
+    const sh = new THREE.Shape(); sh.moveTo(-half, 0); sh.lineTo(half, 0); sh.lineTo(half, r.top); sh.closePath();
+    const g = keep(new THREE.ExtrudeGeometry(sh, { depth: w * 2, bevelEnabled: false })); g.translate(0, 0, -w);
+    const mesh = new THREE.Mesh(g, mat); mesh.position.set(r.x, 0, r.z);
+    mesh.rotation.y = r.axis === "x" ? (r.dir === 1 ? 0 : Math.PI) : (r.dir === 1 ? -Math.PI / 2 : Math.PI / 2);
+    mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh);
+    // faixas de aderência na rampa
+    const dirv = r.axis === "x" ? new THREE.Vector3(r.dir, 0, 0) : new THREE.Vector3(0, 0, r.dir);
+    for (let k = 1; k <= 3; k++) {
+      const f = k / 4, hh = r.top * f + 0.03, off = (f - 0.5) * 2 * half;
+      const strip = new THREE.Mesh(keep(new THREE.BoxGeometry(r.axis === "x" ? 0.12 : w * 2 - 0.4, 0.05, r.axis === "x" ? w * 2 - 0.4 : 0.12)), glow);
+      strip.position.set(r.x + dirv.x * off, hh, r.z + dirv.z * off); scene.add(strip);
+    }
+  }
+  for (const pd of t.pads) {
+    const g = new THREE.Group(); g.position.set(pd.x, 0.05, pd.z);
+    const disc = new THREE.Mesh(keep(new THREE.CylinderGeometry(pd.r, pd.r + 0.15, 0.12, 24)), keep(new THREE.MeshStandardMaterial({ color: "#10182a", metalness: 0.7, roughness: 0.3 })));
+    const rim = new THREE.Mesh(keep(new THREE.TorusGeometry(pd.r, 0.07, 6, 32).rotateX(Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: "#33e6ff" })));
+    rim.position.y = 0.08;
+    const arrow = new THREE.Mesh(keep(new THREE.ConeGeometry(0.55, 0.9, 4)), keep(new THREE.MeshBasicMaterial({ color: "#33e6ff", transparent: true, opacity: 0.55 })));
+    arrow.position.y = 0.7; g.add(disc, rim, arrow); scene.add(g);
+  }
+}
+
+/** Pedestal fixo: base metálica, anel de progresso no chão e cristal que sobe em 0,4 s quando o item abre. */
+function buildPedestals(scene: THREE.Scene, keep: Keep) {
+  interface Ped { g: THREE.Group; core: THREE.Mesh; glow: THREE.Mesh; ring: THREE.Mesh; baseRing: THREE.Mesh; rise: number; q: number; kind: PedestalKind }
+  const list: Ped[] = [];
+  const baseGeo = keep(new THREE.CylinderGeometry(0.85, 1.0, 0.14, 24)), crystal = keep(new THREE.OctahedronGeometry(0.34, 0)), halo = keep(new THREE.OctahedronGeometry(0.52, 0));
+  const baseMat = keep(new THREE.MeshStandardMaterial({ color: "#161c2c", metalness: 0.8, roughness: 0.3 }));
+  const addMat = (c: string, o: number) => keep(new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  let visible = true;
+  const ringGeo = (pct: number) => new THREE.RingGeometry(1.08, 1.3, 48, 1, 0, Math.max(0.001, pct * Math.PI * 2)).rotateX(-Math.PI / 2);
+  const make = (o: Orb): Ped => {
+    const c = PED_COLOR[o.kind], big = o.kind === "supreme" ? 1.4 : 1;
+    const g = new THREE.Group(); g.position.set(o.pos.x, o.pos.y + 0.07, o.pos.z); g.scale.setScalar(big);
+    const base = new THREE.Mesh(baseGeo, baseMat); base.receiveShadow = true;
+    const baseRing = new THREE.Mesh(keep(new THREE.RingGeometry(0.88, 1.0, 32).rotateX(-Math.PI / 2)), addMat(c.ring, 0.5)); baseRing.position.y = 0.09;
+    const ring = new THREE.Mesh(ringGeo(0), addMat(c.ring, 0.9)); ring.position.y = 0.1;
+    const core = new THREE.Mesh(crystal, keep(new THREE.MeshStandardMaterial({ color: c.core, emissive: c.core, emissiveIntensity: 1.2, roughness: 0.2, flatShading: true })));
+    const glow = new THREE.Mesh(halo, addMat(c.glow, 0.28));
+    core.scale.y = glow.scale.y = 1.5; core.position.y = glow.position.y = 1.0;
+    g.add(base, baseRing, ring, core, glow); scene.add(g);
+    return { g, core, glow, ring, baseRing, rise: 0, q: -1, kind: o.kind };
+  };
+  return {
+    sync(orbs: Orb[], time: number, dt: number) {
+      while (list.length < orbs.length) list.push(make(orbs[list.length]));
+      orbs.forEach((o, i) => {
+        const p = list[i];
+        p.g.visible = visible && o.active;
+        if (!p.g.visible) return;
+        const ready = time >= o.readyAt;
+        p.rise = ready ? Math.min(1, p.rise + dt / 0.4) : 0;
+        const e = 1 - Math.pow(1 - p.rise, 3);
+        p.core.visible = p.glow.visible = p.rise > 0.001;
+        p.core.scale.set(e, 1.5 * e, e); p.core.position.y = p.glow.position.y = 0.2 + 0.8 * e + Math.sin(time * 2 + o.pos.x) * 0.1 * e;
+        p.core.rotation.y = time * 1.4;
+        const pu = (1 + Math.sin(time * 4 + i) * 0.12) * e; p.glow.scale.set(pu, 1.5 * pu, pu);
+        const pct = ready ? 1 : isFinite(o.readyAt) && o.total > 0 ? Math.max(0, Math.min(1, 1 - (o.readyAt - time) / o.total)) : 0;
+        const qn = Math.round(pct * 48);
+        if (qn !== p.q) { p.q = qn; p.ring.geometry.dispose(); p.ring.geometry = ringGeo(qn / 48); }
+        (p.ring.material as THREE.MeshBasicMaterial).opacity = ready ? 0.35 : 0.9;
+        (p.baseRing.material as THREE.MeshBasicMaterial).opacity = ready ? 0.7 : 0.25;
+      });
+    },
+    setVisible(v: boolean) { visible = v; for (const p of list) p.g.visible = v; },
+  };
+}
+
+/** Portais de invasão da Horda: arco luminoso que acende quando a onda sai por ele. */
+function buildPortals(scene: THREE.Scene, map: MapLayout, keep: Keep) {
+  const items = map.portals.map((p) => {
+    const g = new THREE.Group(); g.position.set(p.x, 0, p.z); g.lookAt(0, 0, 0);
+    const mat = keep(new THREE.MeshBasicMaterial({ color: "#6b2cff", transparent: true, opacity: 0.35 }));
+    const frame = new THREE.Mesh(keep(new THREE.TorusGeometry(3.4, 0.22, 8, 40, Math.PI)), mat); frame.position.y = 0; 
+    const fill = new THREE.Mesh(keep(new THREE.CircleGeometry(3.2, 32, 0, Math.PI)), keep(new THREE.MeshBasicMaterial({ color: "#a05bff", transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
+    const pad = new THREE.Mesh(keep(new THREE.RingGeometry(2.4, 3.6, 32).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: "#6b2cff", transparent: true, opacity: 0.3, side: THREE.DoubleSide }))); pad.position.y = 0.05;
+    g.add(frame, fill, pad); scene.add(g);
+    return { label: p.label, mat, fillMat: fill.material as THREE.MeshBasicMaterial, on: false };
+  });
+  return {
+    set(active: string[]) { for (const it of items) it.on = active.includes(it.label); },
+    update(t: number) { for (const it of items) { const k = it.on ? 0.65 + 0.3 * Math.sin(t * 6) : 0.25; it.mat.opacity = k; it.mat.color.set(it.on ? "#ff3a5c" : "#6b2cff"); it.fillMat.opacity = it.on ? 0.3 : 0.08; } },
   };
 }

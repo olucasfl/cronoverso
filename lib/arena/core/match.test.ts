@@ -83,12 +83,12 @@ test("treino: alvo derrubado renasce e a regeneração dele não tem limite de p
 });
 
 // ---------------------------------------------------------------- DUELO
-test("duelo: 90 s por rodada, contagem 3-2-1, 1 cura (+100/15 s) e 2 orbes de Ultimate (+25%/20 s)", () => {
+test("duelo: 90 s por rodada, contagem 3-2-1, 2 pedestais de cura (+100/20 s) e 1 de Ultimate (+25%/30 s)", () => {
   const m = mk("duelo");
   assert.equal(m.phase, "countdown"); assert.equal(m.snapshot().countdown, 3);
   assert.equal(m.roundTimer, 90);
   const kinds = m.orbs.map((o) => `${o.kind}:${o.amount}:${o.respawn}`).sort();
-  assert.deepEqual(kinds, ["health:100:15", "ult:25:20", "ult:25:20"]);
+  assert.deepEqual(kinds, ["health:100:20", "health:100:20", "ult:25:30"]);
   assert.equal(m.world.combatants.filter((c) => c.hero !== "dummy").length, 2);
 });
 
@@ -122,8 +122,11 @@ test("duelo: tempo esgotado com os dois vivos ativa a Morte Súbita; o anel fech
   const r0 = m.zoneRadius!;
   assert.ok(r0 <= m.map.radius && r0 > m.map.radius - 3, "começa quase do tamanho da arena");
   m.player.pos = { x: 0, y: 0, z: 0 };
-  run(m, 15.2);
-  assert.ok(Math.abs(m.zoneRadius! - RULES.overtime.minRadius) < 0.05, `fechou em ${m.zoneRadius}`);
+  run(m, 8);
+  // o rival fica fora do anel e cai antes dos 15 s; por isso conferimos o anel no meio do caminho
+  const k = Math.min(1, (m.world.time - m.overtimeAt) / RULES.overtime.ring);
+  assert.ok(k > 0.4 && k < 1, "anel ainda fechando");
+  assert.ok(Math.abs(m.zoneRadius! - (m.map.radius + (RULES.overtime.minRadius - m.map.radius) * k)) < 0.2, `raio ${m.zoneRadius}`);
   assert.equal(m.player.hp, m.player.maxHp, "dentro da zona segura não toma dano");
   const foe = bots(m)[0];
   assert.ok(foe.hp < foe.maxHp, "fora da zona toma dano contínuo");
@@ -131,25 +134,30 @@ test("duelo: tempo esgotado com os dois vivos ativa a Morte Súbita; o anel fech
   assert.equal(m.scores.a >= 1 || phase(m) === "over", true, "o rival no escuro acaba caindo e a rodada fecha");
 });
 
-test("duelo: orbe de cura dá +100 HP e só volta em 15 s", () => {
+test("duelo: pedestais de cura ficam bloqueados nos 15 s iniciais, dão +100 HP e voltam em 20 s", () => {
   const m = mk("duelo"); live(m); stunBots(m);
   const orb = m.orbs.find((o) => o.kind === "health")!;
   m.player.hp = 100; m.player.pos = { ...orb.pos };
   m.step(emptyInput());
+  assert.equal(m.player.hp, 100, "trancado no começo do round");
+  m.player.pos = { x: 5, y: 0, z: 22 };
+  run(m, 15.2);
+  m.player.hp = 100; m.player.pos = { ...orb.pos };
+  m.step(emptyInput());
   assert.equal(m.player.hp, 200);
-  assert.ok(Math.abs(orb.readyAt - m.world.time - 15) < 0.05);
+  assert.ok(Math.abs(orb.readyAt - m.world.time - 20) < 0.05);
   m.player.hp = 100; m.step(emptyInput());
   assert.equal(m.player.hp, 100, "em recarga");
   m.player.pos = { x: 15, y: 0, z: 15 };
-  run(m, 15.1); m.player.hp = 100; m.player.pos = { ...orb.pos }; m.step(emptyInput());
+  run(m, 20.1); m.player.hp = 100; m.player.pos = { ...orb.pos }; m.step(emptyInput());
   assert.equal(m.player.hp, 200);
 });
 
 // ---------------------------------------------------------------- ARENA 2v2
-test("arena 2v2: 120 s por rodada, 2 curas (+100/15 s) e 1 Ultimate central (+25%/25 s)", () => {
+test("arena 2v2: 120 s por rodada, 2 curas (+100/18 s) e 2 cristais de recarga (-3 s/18 s)", () => {
   const m = mk("arena2v2");
   assert.equal(m.roundTimer, 120);
-  assert.deepEqual(m.orbs.map((o) => `${o.kind}:${o.amount}:${o.respawn}`).sort(), ["health:100:15", "health:100:15", "ult:25:25"]);
+  assert.deepEqual(m.orbs.map((o) => `${o.kind}:${o.amount}:${o.respawn}`).sort(), ["cdr:3:18", "cdr:3:18", "health:100:18", "health:100:18"]);
   assert.equal(m.world.combatants.filter((c) => c.team === "a").length, 2);
   assert.equal(m.world.combatants.filter((c) => c.team === "b").length, 2);
 });
@@ -358,7 +366,7 @@ test("horda: você + 3 aliados, 5 s antes da onda 1, depois inimigos das 3 class
   assert.ok(tank.maxHp >= MINION.tank.hp && tank.height === MINION.tank.height);
 });
 
-test("horda: intervalo de 8 s ao limpar, com 4 curas + 2 Ultimates e aliados caídos de volta", () => {
+test("horda: intervalo de 8 s ao limpar, com 4 suprimentos táticos e aliados caídos de volta", () => {
   const m = mk("horda");
   run(m, RULES.countdown + RULES.horda.firstBreak + 0.3);
   const ally = m.world.combatants.find((c) => c.team === "a" && c !== m.player)!;
@@ -368,8 +376,7 @@ test("horda: intervalo de 8 s ao limpar, com 4 curas + 2 Ultimates e aliados ca�
   assert.equal(m.hs.phase, "break");
   assert.equal(m.snapshot().breakIn, 8);
   assert.equal(ally.alive, true, "revive no intervalo");
-  assert.equal(m.orbs.filter((o) => o.active && o.kind === "health").length, 4);
-  assert.equal(m.orbs.filter((o) => o.active && o.kind === "ult").length, 2);
+  assert.equal(m.orbs.filter((o) => o.active && o.kind === "supply").length, 4);
   assert.ok(m.banners.some((b) => /ONDA 2 EM 8s/.test(b.text)));
   run(m, 8.2);
   assert.equal(m.wave, 2);

@@ -103,7 +103,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
     const urlMap = new URLSearchParams(window.location.search).get("mapa");
     const match = new Match({ ...cfg, map: (["bifrost", "heliporto", "neon", "santuario", "simulacao"].includes(urlMap ?? "") ? urlMap : cfg.map) as MatchConfig["map"] });
     const world = match.world, player = match.player;
-    const arena: ArenaScene = buildArena(renderer, match.map.id, match.orbs);
+    const arena: ArenaScene = buildArena(renderer, match.map.id, match.map);
     const scene = arena.scene;
     const minions = new Minions(scene);
     const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 400);
@@ -276,7 +276,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       for (const c of world.combatants) { const v = views.get(c.id); if (v && !podiumSlots.some((p) => p.id === c.id)) v.inst.pivot.visible = false; }
       for (const m of dummyMeshes.values()) m.visible = false;
       tags.current?.replaceChildren();
-      arena.orbs.forEach((o) => (o.mesh.visible = false));
+      arena.setPedestalsVisible(false);
       podiumBuilt = true;
     };
 
@@ -403,7 +403,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       for (const [id2, m] of dummyMeshes) if (!world.combatants.some((c) => c.id === id2)) { (m.userData as { tag: HTMLDivElement }).tag.remove(); scene.remove(m); dummyMeshes.delete(id2); }
 
       // orbes e ponto
-      match.orbs.forEach((o, i) => { const m = arena.orbs[i]; if (m && !ended) m.mesh.visible = o.active && world.time >= o.readyAt; });
+      if (!ended) { arena.syncPedestals(match.orbs, world.time, dt); arena.setPortals(match.waveSpawn); }
       if (!ended) minions.update(world.combatants, t); else minions.update([], t);
       // inimigos comuns da Horda: etiquetas de vida só nos 10 mais próximos
       const near = ended ? [] : world.combatants.filter((c) => c.cls && c.alive).map((c) => ({ c, d: Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) })).sort((a, b) => a.d - b.d).slice(0, mtags.length);

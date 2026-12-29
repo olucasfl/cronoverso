@@ -12,7 +12,7 @@ export const MINION = {
 } as const;
 
 export const BOSS_HP_MULT = 3;
-export const BOSS_SCALE = 1.15;
+export const BOSS_SCALE = 1.35;
 export const BOSS_EVERY = 5;
 export const WAVE_BREAK = 8;
 export const MAX_ENEMIES = 26;
@@ -41,7 +41,7 @@ export function minionKit(cls: MinionCls): HeroKit {
     init(self) { self.kit = { speedMult: M.speed / 7.5, next: 0, winding: false }; if (cls === "gunner") self.gravityScale = 0; },
     update(self: Combatant, input: Input, w: World) {
       const k = self.kit as { next: number; winding: boolean };
-      if (cls === "gunner") { self.pos.y += (MINION.gunner.hover - self.pos.y) * Math.min(1, 3 * w.dt); self.vel.y = 0; self.grounded = false; }
+      if (cls === "gunner") { const hy = (self.kit as { hoverY?: number }).hoverY ?? MINION.gunner.hover; self.pos.y += (hy - self.pos.y) * Math.min(1, 3 * w.dt); self.vel.y = 0; self.grounded = false; }
       if (w.hasStatus(self, "stun")) return;
       if (!input.lmb || k.winding || w.time < k.next) return;
       const aim = norm(flat(input.aim)); // golpe sempre no plano
