@@ -48,7 +48,8 @@ function marbleTexture() {
   }, true);
 }
 
-const dsp: { dispose(): void }[] = [];
+// Cada cenário tem a sua lista: o fundo do lobby e a partida podem existir ao mesmo tempo sem derrubar um ao outro.
+let dsp: { dispose(): void }[] = [];
 const keep = <T extends { dispose(): void }>(x: T): T => { dsp.push(x); return x; };
 
 function canvasTex(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, repeat = false) {
@@ -146,6 +147,7 @@ function windowsTexture() {
 }
 
 export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, layout?: MapLayout): ArenaScene {
+  const own: { dispose(): void }[] = (dsp = []);
   const map = layout ?? MAPS[id], R = map.radius, praca = map.scenery === "praca", th: Theme = praca ? PRACA_THEME : THEMES[id];
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(th.fog, th.fogDensity);
@@ -332,7 +334,7 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, layout
       sky.mat.uniforms.t.value = t;
       portals.update(t);
     },
-    dispose() { for (const d of dsp.splice(0)) d.dispose(); },
+    dispose() { for (const d of own.splice(0)) d.dispose(); },
   };
 }
 

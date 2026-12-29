@@ -2,7 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import type { HeroId } from "@/lib/arena/core/types";
+import type { GameModeId, HeroId } from "@/lib/arena/core/types";
+import { DEFAULT_MAP, layoutFor } from "@/lib/arena/core/maps";
+import { buildArena, type ArenaScene } from "@/lib/arena/render/ArenaScene";
 import { HEROES } from "@/lib/arena/heroes";
 import { HeroPhoto } from "./HeroPhoto";
 import { instantiateHero, type HeroInstance } from "@/lib/arena/render/AssetPipeline";
@@ -11,23 +13,30 @@ import { HeroPoser } from "@/lib/arena/render/Rig";
 import { buildStage } from "@/lib/arena/render/StageScene";
 
 /** Uma vaga do palco do esquadrão (4 pedestais). hero = null → vaga livre com botão "+". */
-export interface SlotView { key: string; hero: HeroId | null; team: "a" | "b" | "ffa" | "coop"; nome: string; host: boolean; ready: boolean; you: boolean; bot: boolean }
-interface Props { perfil?: boolean; heroId: HeroId; squad?: SlotView[] | null; onSlot?: (i: number) => void; onReady?: () => void; onFps?: (fps: number) => void }
+export interface SlotView { key: string; hero: HeroId | null; team: "a" | "b" | "ffa" | "coop"; nome: string; host: boolean; ready: boolean; you: boolean; bot: boolean; /** Sem sala: esconde "aguardando". */ offline?: boolean; /** Perfil que abre ao clicar no nome (só jogadores de verdade). */ username?: string }
+interface Props { perfil?: boolean; heroId: HeroId; squad?: SlotView[] | null; onSlot?: (i: number) => void; onRemove?: (i: number) => void; onPerfil?: (s: SlotView) => void; onReady?: () => void; onFps?: (fps: number) => void; /** Modo escolhido: o fundo do palco é o mapa dele. */ modo?: GameModeId; /** Nome gigante ao fundo; sem valor, usa o nome do herói. */ titulo?: string }
 interface Squad { key: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser }
-const SLOT_X = [-2.5, -0.83, 0.83, 2.5];
+// você no centro (índice 0), os outros três ao redor
+/** Ponto (z) do mapa onde o palco "fica em pé" para cada modo; o resto é só olhar para o lado certo. */
+const ANCHOR: Partial<Record<GameModeId, [number, number]>> = { horda: [2, 3] };
+// grupo compacto e escalonado em arco: você na frente, os outros um pouco atrás, cada um numa profundidade
+const SLOT_X = [0.2, -2.3, 2.4, 4.3];
+const SLOT_Z = [0.9, -0.5, -0.2, -1.1];
 const TEAM_COLOR: Record<SlotView["team"], number> = { a: 0x2f7bff, b: 0xff4057, ffa: 0x2fe6ff, coop: 0x2fe6ff };
 interface Current { id: HeroId; inst: HeroInstance; poser: HeroPoser }
 
 const FOV = 30;
 
 /** Palco cinematográfico em tela cheia: cenário real, herói grande visto de baixo, nome gigante atrás dele. */
-export function Lobby3D({ perfil = false, heroId, squad, onSlot, onReady, onFps }: Props) {
+export function Lobby3D({ perfil = false, heroId, squad, onSlot, onRemove, onPerfil, onReady, onFps, titulo, modo }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const api = useRef<{ setHero: (id: HeroId) => void; setSquad: (s: SlotView[] | null) => void; setPerfil: (on: boolean) => void } | null>(null);
+  const api = useRef<{ setHero: (id: HeroId) => void; setModo: (m: GameModeId) => void; setTitulo: (t?: string) => void; setSquad: (s: SlotView[] | null) => void; setPerfil: (on: boolean) => void } | null>(null);
   const tagRefs = useRef<(HTMLDivElement | null)[]>([]);
   const squadRef = useRef<SlotView[] | null>(squad ?? null);
   const slotRef = useRef(onSlot);
-  useEffect(() => { squadRef.current = squad ?? null; slotRef.current = onSlot; });
+  const perfilRef = useRef(onPerfil);
+  const removeRef = useRef(onRemove);
+  useEffect(() => { squadRef.current = squad ?? null; slotRef.current = onSlot; perfilRef.current = onPerfil; removeRef.current = onRemove; });
   const readyRef = useRef(onReady);
   const fpsRef = useRef(onFps);
   useEffect(() => { readyRef.current = onReady; fpsRef.current = onFps; });
@@ -88,8 +97,8 @@ export function Lobby3D({ perfil = false, heroId, squad, onSlot, onReady, onFps 
 
     // ---- palco do esquadrão: 4 pedestais luminosos, heróis lado a lado ----
     const squadGroup = new THREE.Group(); squadGroup.visible = false; stage.scene.add(squadGroup);
-    const ped = SLOT_X.map((x) => {
-      const g = new THREE.Group(); g.position.set(x, 0, 0);
+    const ped = SLOT_X.map((x, i) => {
+      const g = new THREE.Group(); g.position.set(x, 0, SLOT_Z[i]);
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.86, 0.12, 48), new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.5, metalness: 0.4 }));
       base.position.y = 0.06;
       const ringM = new THREE.MeshBasicMaterial({ color: 0x2fe6ff, toneMapped: false });
@@ -104,7 +113,7 @@ export function Lobby3D({ perfil = false, heroId, squad, onSlot, onReady, onFps 
     let squadOn = false;
     const setSquad = (slots: SlotView[] | null) => {
       squadOn = !!slots;
-      squadGroup.visible = squadOn; heroGroup.visible = !squadOn; stage.title.visible = !squadOn;
+      squadGroup.visible = squadOn; heroGroup.visible = !squadOn;
       if (!slots) { members.forEach((m, i) => { if (m) { squadGroup.remove(m.inst.pivot); m.inst.dispose(); members[i] = null; } }); return; }
       slots.slice(0, 4).forEach((s, i) => {
         const col = TEAM_COLOR[s.team];
@@ -116,7 +125,7 @@ export function Lobby3D({ perfil = false, heroId, squad, onSlot, onReady, onFps 
         void instantiateHero(s.hero, renderer.capabilities.getMaxAnisotropy()).then((inst) => {
           if (my !== tokens[i]) { inst.dispose(); return; }
           const old = members[i]; if (old) { squadGroup.remove(old.inst.pivot); old.inst.dispose(); }
-          inst.pivot.position.set(SLOT_X[i], 0.12, 0); inst.pivot.scale.setScalar(0.01);
+          inst.pivot.position.set(SLOT_X[i], 0.12, SLOT_Z[i]); inst.pivot.scale.setScalar(0.01);
           squadGroup.add(inst.pivot);
           members[i] = { key: s.key, hero: s.hero as HeroId, inst, poser: new HeroPoser(inst) };
         });
@@ -125,16 +134,18 @@ export function Lobby3D({ perfil = false, heroId, squad, onSlot, onReady, onFps 
     const proj = new THREE.Vector3();
     const place = (i: number, y: number) => {
       const el = tagRefs.current[i]; if (!el) return;
-      proj.set(SLOT_X[i], y, 0).project(camera);
+      proj.set(SLOT_X[i], y, SLOT_Z[i]).project(camera);
       const vis = proj.z < 1;
       el.style.transform = `translate(${(proj.x * 0.5 + 0.5) * (host.current?.clientWidth ?? 1)}px, ${(-proj.y * 0.5 + 0.5) * (host.current?.clientHeight ?? 1)}px) translate(-50%, -100%)`;
       el.style.visibility = squadOn && vis ? "visible" : "hidden";
     };
 
+    let heroNow: HeroId = heroId, tituloNow: string | undefined;
+    const setTitulo = (t?: string) => { tituloNow = t; stage.setTitle(t ?? HEROES[heroNow].nome); };
     const setHero = (id: HeroId) => {
       const my = ++token;
       accentTo.set(HEROES[id].cor);
-      stage.setTitle(HEROES[id].nome);
+      heroNow = id; stage.setTitle(tituloNow ?? HEROES[id].nome);
       instantiateHero(id, renderer.capabilities.getMaxAnisotropy()).then((inst) => {
         if (my !== token) { inst.dispose(); return; }
         if (current) { heroGroup.remove(current.inst.pivot); current.inst.dispose(); }
@@ -148,12 +159,29 @@ export function Lobby3D({ perfil = false, heroId, squad, onSlot, onReady, onFps 
     const setPerfil = (on: boolean) => {
       stage.scene.background = on ? null : bg0;
       stage.scene.fog = on ? null : fog0;
+      perfilOn = on;
       for (const c of stage.scene.children) {
         if (c === heroGroup || (c as THREE.Light).isLight) continue;
-        c.visible = !on;
+        c.visible = on ? false : (decor.includes(c) ? !backdrop : true);
       }
     };
-    api.current = { setHero, setSquad, setPerfil };
+    // Fundo: o mapa do modo escolhido, desenhado primeiro por uma câmera irmã deslocada até um ponto livre do mapa;
+    // depois o palco (heróis, pedestais, nome gigante) vai por cima. O cenário antigo do palco só aparece sem mapa.
+    const decor = stage.scene.children.filter((c) => !(c as THREE.Light).isLight && c !== heroGroup && c !== squadGroup && c !== stage.title);
+    const bgCam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 600);
+    let backdrop: ArenaScene | null = null, perfilOn = false;
+    const anchor = new THREE.Vector3();
+    const setModo = (m: GameModeId) => {
+      const layout = layoutFor(m, DEFAULT_MAP[m]);
+      const next = buildArena(renderer, layout.id, layout);
+      next.sun.castShadow = false;
+      next.scene.environment = stage.env;
+      backdrop?.dispose(); backdrop = next;
+      const [ax, az] = ANCHOR[m] ?? [0, 22]; anchor.set(ax, 0, az);
+      decor.forEach((c) => { c.visible = false; });
+      renderer.toneMappingExposure = 1.0;
+    };
+    api.current = { setHero, setModo, setTitulo, setSquad, setPerfil };
 
     let raf = 0, last = performance.now(), t = 0, frames = 0, fpsT = 0;
     const loop = (now: number) => {
@@ -172,13 +200,13 @@ export function Lobby3D({ perfil = false, heroId, squad, onSlot, onReady, onFps 
       if (squadOn) {
         // câmera recuada para caber os 4 pedestais; pedestais pulsam de leve
         const tt = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-        const d = Math.max(12.5 / (2 * tt * camera.aspect), 6.5);
-        camera.position.set(0.75, 1.45, d); camera.lookAt(0.75, 1.05, 0); // desloca para o miolo livre entre os painéis
+        const d = Math.max(10.6 / (2 * tt * camera.aspect), 5.2);
+        camera.position.set(2.1, 1.35, d); camera.lookAt(2.1, 1.0, 0); // desloca para o miolo livre entre os painéis
         ped.forEach((p, i) => { p.glowM.opacity = 0.2 + 0.08 * Math.sin(t * 2 + i); });
         members.forEach((m, i) => {
           if (!m) return;
           const sc = Math.min(1, m.inst.pivot.scale.x + dt * 2.4); m.inst.pivot.scale.setScalar(Math.max(0.01, sc * 0.9));
-          m.inst.pivot.rotation.y = -SLOT_X[i] * 0.07 + Math.sin(t * 0.6 + i) * 0.05;
+          m.inst.pivot.rotation.y = -(SLOT_X[i] - 1.3) * 0.12 + Math.sin(t * 0.6 + i) * 0.05;
           m.poser.pose(lobbyPose(m.hero), dt, Math.sin(t * 1.7 + i));
           placeProps(m.inst);
         });
@@ -198,7 +226,15 @@ export function Lobby3D({ perfil = false, heroId, squad, onSlot, onReady, onFps 
         poser.pose(lobbyPose(id), dt, Math.sin(t * 1.7));
         placeProps(inst);
       }
-      renderer.render(stage.scene, camera);
+      if (backdrop && !perfilOn) {
+        backdrop.update(dt, t);
+        bgCam.aspect = camera.aspect; bgCam.updateProjectionMatrix();
+        bgCam.position.copy(camera.position).add(anchor); bgCam.quaternion.copy(camera.quaternion);
+        renderer.autoClear = true; renderer.render(backdrop.scene, bgCam);
+        renderer.autoClear = false; renderer.clearDepth();
+        renderer.render(stage.scene, camera);
+        renderer.autoClear = true;
+      } else renderer.render(stage.scene, camera);
       if (current && !firstFrame) { firstFrame = true; requestAnimationFrame(() => readyRef.current?.()); }
       frames++; fpsT += dt;
       if (fpsT >= 0.5) { fpsRef.current?.(Math.round(frames / fpsT)); frames = 0; fpsT = 0; }
@@ -226,7 +262,9 @@ export function Lobby3D({ perfil = false, heroId, squad, onSlot, onReady, onFps 
   }, []);
 
   useEffect(() => { api.current?.setHero(heroId); }, [heroId]);
+  useEffect(() => { if (modo) api.current?.setModo(modo); }, [modo]);
   useEffect(() => { api.current?.setPerfil(perfil); }, [perfil]);
+  useEffect(() => { api.current?.setTitulo(titulo); }, [titulo]);
   const squadKey = squad ? squad.map((s) => `${s.key}:${s.hero}:${s.team}`).join("|") : "";
   useEffect(() => { api.current?.setSquad(squad ?? null); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [squadKey]);
@@ -237,8 +275,13 @@ export function Lobby3D({ perfil = false, heroId, squad, onSlot, onReady, onFps 
         <div key={i} className="ar-slot-tag" ref={(el) => { tagRefs.current[i] = el; }} data-team={s.team} data-empty={s.hero ? "0" : "1"}>
           {s.hero ? (
             <>
-              <span className="ar-tag-name">{s.host && <i className="ar-crown" aria-label="Host">♛</i>}<span className="ar-tag-ico"><HeroPhoto hero={s.hero} /></span><b>{s.nome}</b></span>
-              <span className="ar-tag-state" data-ready={s.ready ? "1" : "0"}>{s.ready ? "PRONTO" : "AGUARDANDO..."}</span>
+              <span className="ar-tag-row">
+                {s.username
+                  ? <button type="button" className={`ar-tag-name${s.you ? " ar-tag-you" : ""}`} data-click="1" aria-label={`Ver perfil de ${s.nome}`} onClick={() => perfilRef.current?.(s)}>{s.host && <i className="ar-crown" aria-label="Host">♛</i>}<span className="ar-tag-ico"><HeroPhoto hero={s.hero} /></span><b>{s.nome}</b></button>
+                  : <span className={`ar-tag-name${s.you ? " ar-tag-you" : ""}`}>{s.host && <i className="ar-crown" aria-label="Host">♛</i>}<span className="ar-tag-ico"><HeroPhoto hero={s.hero} /></span><b>{s.nome}</b></span>}
+                {s.bot && s.offline && <button type="button" className="ar-plus-sm" aria-label="Remover bot" onClick={() => removeRef.current?.(i)}>×</button>}
+              </span>
+              {!s.offline && <span className="ar-tag-state" data-ready={s.ready ? "1" : "0"}>{s.ready ? "PRONTO" : "AGUARDANDO..."}</span>}
             </>
           ) : (
             <button type="button" className="ar-plus" aria-label="Convidar para esta vaga" onClick={() => slotRef.current?.(i)}>+</button>
