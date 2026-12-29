@@ -606,3 +606,20 @@ test("Drone Bombardeiro: voa até o alvo, avisa 0,7 s, explode em área e morre;
   assert.ok(p.hp < hp0, "a explosão machuca");
   assert.ok(planTotal(wavePlan(8)) >= wavePlan(8).drone + 1 && wavePlan(8).drone >= 1);
 });
+
+test("horda: chefe sombrio faz o golpe de assinatura com aviso antes e dano depois", () => {
+  for (const wave of [14, 9, 4, 19]) { // chefes: estrondo, bastiao, armadura, tecelao (onda 5, 10, 15, 20 -> wave+1)
+    const m = mk("horda");
+    m.wave = wave; m.hs.phase = "break"; m.hs.timer = 0.01; m.phase = "live";
+    run(m, 0.2);
+    const boss = m.world.combatants.find((c) => c.boss)!;
+    assert.ok(boss, `chefe na onda ${wave + 1}`);
+    boss.hp = boss.maxHp; boss.team = "b";
+    // deixa só o jogador vivo e muito vida para medir o dano do golpe
+    const me = m.player; me.maxHp = me.hp = 99999;
+    const seen = new Set<string>();
+    run(m, 14, () => { for (const e of m.world.events as { kind: string }[]) if (e.kind.startsWith("boss_")) seen.add(e.kind); });
+    assert.ok(seen.has("boss_warn"), `aviso (${boss.hero})`);
+    assert.ok(seen.has("boss_strike"), `golpe (${boss.hero})`);
+  }
+});

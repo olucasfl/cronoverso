@@ -134,6 +134,8 @@ export class Match {
   obj: Objective | null = null;
   private nav: NavGrid | null = null; private navAt = -1;
   private furious = new Set<string>();
+  /** Próximo golpe de assinatura de cada chefe (tempo do mundo). */
+  private sigAt = new Map<string, number>();
   private deadAt = new Map<string, number>();
   private mid = 1;
   private shotAt = 0;
@@ -544,6 +546,45 @@ export class Match {
 
   // ---------- fases ----------
   private teamAlive(team: Team) { return this.world.combatants.filter((c) => c.hero !== "dummy" && !c.cls && c.team === team && c.alive); }
+  /**
+   * Golpe de assinatura de cada chefe sombrio, além do kit normal: avisa no chão, atinge depois. O ritmo acelera na fúria.
+   * Estrondo: tempestade de raios sobre o grupo. Armadura: chuva de mísseis. Bastião: abalo sísmico em volta. Tecelão: armadilhas de teia.
+   */
+  private bossSignature(b: Combatant) {
+    const w = this.world, SIG: Record<string, number> = { estrondo: 9, armadura: 10, bastiao: 11, tecelao: 8 };
+    const cd = SIG[b.hero]; if (!cd) return;
+    const next = this.sigAt.get(b.id) ?? w.time + 6;
+    if (!this.sigAt.has(b.id)) this.sigAt.set(b.id, next);
+    if (w.time < next) return;
+    const targets = this.friendlies().filter((c) => c.alive);
+    if (!targets.length) return;
+    this.sigAt.set(b.id, w.time + cd * (this.furious.has(b.id) ? 0.65 : 1));
+    const strike = (x: number, z: number, r: number, dmg: number, delay: number, extra?: (f: Combatant) => void) => {
+      w.fx("boss_warn", b, { center: { x, z }, radius: r, duration: delay });
+      w.schedule(delay, (ww) => {
+        ww.fx("boss_strike", b, { center: { x, z }, radius: r });
+        if (b.hero === "estrondo") ww.fx("thunder", b, { center: { x, y: 0, z }, radius: r });
+        for (const f of this.friendlies()) {
+          if (!f.alive || f.pos.y > 3.2 || dist2D(f.pos, { x, y: 0, z }) > r + 0.4) continue;
+          const away = v(f.pos.x - x, 0, f.pos.z - z), len = Math.hypot(away.x, away.z) || 1;
+          ww.damage(f, dmg, b, { tag: "boss_sig", from: v(x, 0, z), knockback: v((away.x / len) * 7, 5, (away.z / len) * 7) });
+          extra?.(f);
+        }
+      });
+    };
+    const around = (c: Combatant, spread: number) => ({ x: c.pos.x + (w.rng() - 0.5) * spread, z: c.pos.z + (w.rng() - 0.5) * spread });
+    if (b.hero === "estrondo") {
+      for (let i = 0; i < 4 + (this.furious.has(b.id) ? 2 : 0); i++) { const t = targets[i % targets.length], p = i < targets.length ? { x: t.pos.x, z: t.pos.z } : around(t, 9); strike(p.x, p.z, 3, 55, 1 + i * 0.18); }
+    } else if (b.hero === "armadura") {
+      for (let i = 0; i < 5; i++) { const t = targets[i % targets.length], p = i < targets.length ? { x: t.pos.x, z: t.pos.z } : around(t, 8); strike(p.x, p.z, 2.6, 42, 1.1 + i * 0.12); }
+    } else if (b.hero === "bastiao") {
+      strike(b.pos.x, b.pos.z, 7, 48, 1.1);
+    } else {
+      for (const t of targets) strike(t.pos.x, t.pos.z, 3, 22, 0.9, (f) => w.applyStatus(f, "webbed", 1.8));
+    }
+    this.banner("boss", "GOLPE DO CHEFE", ({ estrondo: "Tempestade sombria", armadura: "Chuva de mísseis", bastiao: "Abalo sísmico", tecelao: "Armadilhas de teia" } as Record<string, string>)[b.hero] ?? "");
+  }
+
   private fighters() { return this.world.combatants.filter((c) => c.hero !== "dummy" && !c.cls && !(c.boss && c.team === "b" && this.cfg.mode === "horda")); }
   private kc(c: Combatant) { return this.world.stat(c).kills; }
 
@@ -888,6 +929,7 @@ export class Match {
         w.fx("boss_fury", b, {});
       }
       if (this.furious.has(b.id)) for (const k of CD_KEYS) b.cd[k] = Math.max(0, b.cd[k] - dt * 0.35); // recargas 35% mais rápidas
+      if (!this.replica) this.bossSignature(b);
     }
     if (H.phase === "break") {
       H.timer -= dt;

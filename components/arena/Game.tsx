@@ -211,6 +211,16 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const minions = new Minions(scene);
     const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 400);
     const fxRoot = new THREE.Group(); scene.add(fxRoot);
+    interface Warn { mesh: THREE.Group; fill: THREE.Mesh; ring: THREE.Mesh; r: number; t: number; dur: number; blast: boolean }
+    const warns: Warn[] = [];
+    const mkWarn = (x: number, z: number, r: number, dur: number, blast: boolean, color: string) => {
+      const g = new THREE.Group(); g.position.set(x, 0.07, z);
+      const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
+      fill.renderOrder = ring.renderOrder = 3; g.add(fill, ring); fxRoot.add(g); warns.push({ mesh: g, fill, ring, r, t: 0, dur: Math.max(0.1, dur), blast });
+    };
+    const addWarn = (x: number, z: number, r: number, dur: number) => mkWarn(x, z, r, dur, false, "#ff3a5a");
+    const addBlast = (x: number, z: number, r: number) => mkWarn(x, z, r, 0.45, true, "#ffc21a");
     const nc = document.createElement("canvas"); nc.width = nc.height = 64;
     const nx = nc.getContext("2d")!; const id = nx.createImageData(64, 64);
     for (let i = 0; i < id.data.length; i += 4) { const r = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = r; id.data[i + 3] = 255; }
@@ -573,8 +583,22 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           else if (e.kind === "death") { const by = e.data.by === player.id; if (by) sfx.kill(); }
           else if (e.kind === "hitstop") { shake = Math.max(shake, 0.4); sfx.boom(); }
           else if (e.kind === "bastiao_parry" && e.owner === player.id) sfx.parry();
+          else if (e.kind === "boss_warn") { const c = e.data.center as { x: number; z: number }; addWarn(c.x, c.z, e.data.radius as number, e.data.duration as number); }
+          else if (e.kind === "boss_strike") {
+            const c = e.data.center as { x: number; z: number }, r = e.data.radius as number;
+            addBlast(c.x, c.z, r);
+            const d = Math.hypot(player.pos.x - c.x, player.pos.z - c.z); if (d < 14) { shake = Math.max(shake, 0.4 * (1 - d / 14)); sfx.boom(); }
+          }
           else if (e.kind === "boss_fury") { const bv = views.get(e.owner); if (bv && !bv.fury) { bv.fury = furyBoss(bv.inst); shake = Math.max(shake, 0.5); } }
         }
+      }
+
+      // avisos de chão e ondas de choque dos golpes de chefe: só transform e opacidade
+      for (let i = warns.length - 1; i >= 0; i--) {
+        const wn = warns[i]; wn.t += dt; const k = Math.min(1, wn.t / wn.dur);
+        if (wn.blast) { wn.mesh.scale.setScalar(wn.r * (1 + k * 0.35)); (wn.fill.material as THREE.MeshBasicMaterial).opacity = 0.6 * (1 - k); (wn.ring.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - k); }
+        else { wn.mesh.scale.setScalar(wn.r); (wn.fill.material as THREE.MeshBasicMaterial).opacity = 0.08 + 0.38 * k * k; (wn.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.4 * Math.sin(wn.t * 18) * Math.sin(wn.t * 18); }
+        if (wn.t >= wn.dur) { fxRoot.remove(wn.mesh); wn.mesh.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); warns.splice(i, 1); }
       }
 
       // quem a câmera acompanha: eu, ou (espectador) outro jogador / câmera livre

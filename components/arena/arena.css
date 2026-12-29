@@ -858,3 +858,15 @@
 .ar-game[data-touch="1"] .ar-dock-c { position: absolute; left: calc(env(safe-area-inset-left) + 16rem); width: min(15rem, 26vw); bottom: calc(env(safe-area-inset-bottom) + .9rem); }
 .ar-game[data-touch="1"] .ar-hp-n { font-size: .8rem; }
 .ar-game[data-touch="1"] .ar-mini { transform: scale(.7); transform-origin: top left; }
+
+/* ===== Celular deitado (altura curta): perfil de herói mais compacto ===== */
+@media (max-height: 30rem) and (orientation: landscape) {
+  .ar-prof-tabs { top: 2.9rem; padding: 0.1rem 1rem; }
+  .ar-prof-tabs button { min-height: 40px; padding: 0 1rem; font-size: 0.85rem; }
+  .ar-prof-panel { top: 5.8rem; width: min(46vw, 28rem); padding: 0.5rem 1.6rem 3.4rem 1rem; }
+  .ar-prof-title { gap: 0.6rem; }
+  .ar-prof-badge { width: 2.6rem; height: 2.6rem; padding: 0.4rem; box-shadow: 0 0 0 2px var(--cor); }
+  .ar-prof-title h1, .ar-prof-panel h1 { font-size: 1.7rem; line-height: 0.95; }
+  .ar-prof-alias { font-size: 0.75rem; padding: 0.15rem 0.6rem; }
+  .ar-prof-bg span { font-size: 18vw; bottom: 2vh; }
+}
