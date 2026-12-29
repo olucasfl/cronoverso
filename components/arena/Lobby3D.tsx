@@ -17,8 +17,9 @@ export interface SlotView { key: string; /** id do usuário (para gestos sincron
 interface Props { onGesto?: (g: number) => void; gesto?: { de: string; g: number; n: number } | null; perfil?: boolean; heroId: HeroId; squad?: SlotView[] | null; onSlot?: (i: number) => void; onRemove?: (i: number) => void; onPerfil?: (s: SlotView) => void; onReady?: () => void; onFps?: (fps: number) => void; /** Modo escolhido: o fundo do palco é o mapa dele. */ modo?: GameModeId; /** Nome gigante ao fundo; sem valor, usa o nome do herói. */ titulo?: string }
 interface Squad { key: string; hero: HeroId; inst: HeroInstance; actor: LobbyActor }
 // você no centro (índice 0), os outros três ao redor
-/** Ponto (z) do mapa onde o palco "fica em pé" para cada modo; o resto é só olhar para o lado certo. */
-const ANCHOR: Partial<Record<GameModeId, [number, number]>> = { horda: [2, 3] };
+/** Ponto (x, z) do mapa onde o palco "fica em pé" para cada modo e, no terceiro valor, para onde a câmera olha (giro em radianos; 0 = para -z).
+ * Cada ponto fica num espaço aberto com vários planos de profundidade (a lente é estreita: parede colada na frente vira cenário chapado). */
+const ANCHOR: Partial<Record<GameModeId, [number, number, number?]>> = { horda: [2, 3], dominacao: [-17, -6, -Math.PI / 2], caos: [-11, 8, -Math.PI / 2], duelo: [-10, 4, -Math.PI / 2], arena2v2: [-13, 5, -Math.PI / 2] };
 // grupo compacto e escalonado em arco: você na frente, os outros um pouco atrás, cada um numa profundidade
 const SLOT_X = [0.2, -2.3, 2.4, 4.3];
 const SLOT_Z = [0.9, -0.5, -0.2, -1.1];
@@ -184,14 +185,14 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
     const decor = stage.scene.children.filter((c) => !(c as THREE.Light).isLight && c !== heroGroup && c !== squadGroup && c !== stage.title);
     const bgCam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 600);
     let backdrop: ArenaScene | null = null, perfilOn = false;
-    const anchor = new THREE.Vector3();
+    const anchor = new THREE.Vector3(); let anchorYaw = 0; const yawQ = new THREE.Quaternion(), rel = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
     const setModo = (m: GameModeId) => {
       const layout = layoutFor(m, DEFAULT_MAP[m]);
       const next = buildArena(renderer, layout.id, layout);
       next.sun.castShadow = false;
       next.scene.environment = stage.env;
       backdrop?.dispose(); backdrop = next;
-      const [ax, az] = ANCHOR[m] ?? [0, 22]; anchor.set(ax, 0, az);
+      const [ax, az, yaw = 0] = ANCHOR[m] ?? [0, 22]; anchor.set(ax, 0, az); anchorYaw = yaw;
       decor.forEach((c) => { c.visible = false; });
       renderer.toneMappingExposure = 1.0;
     };
@@ -247,7 +248,8 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
       if (backdrop && !perfilOn) {
         backdrop.update(dt, t);
         bgCam.aspect = camera.aspect; bgCam.updateProjectionMatrix();
-        bgCam.position.copy(camera.position).add(anchor); bgCam.quaternion.copy(camera.quaternion);
+        yawQ.setFromAxisAngle(UP, anchorYaw); rel.copy(camera.position).applyQuaternion(yawQ);
+        bgCam.position.copy(rel).add(anchor); bgCam.quaternion.copy(yawQ).multiply(camera.quaternion);
         renderer.autoClear = true; renderer.render(backdrop.scene, bgCam);
         renderer.autoClear = false; renderer.clearDepth();
         renderer.render(stage.scene, camera);
