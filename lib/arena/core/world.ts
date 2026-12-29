@@ -142,6 +142,7 @@ export class SimWorld implements World {
       this.kits.get(c.id)?.update(c, input, this);
       this.physics(c, input);
     }
+    this.separateBodies();
     for (const p of this.projectiles) this.stepProjectile(p);
     this.projectiles = this.projectiles.filter((p) => !p.dead);
     const due = this.timers.filter((t) => t.at <= this.time);
@@ -164,14 +165,50 @@ export class SimWorld implements World {
     }
     c.pos = add(c.pos, scale(c.vel, this.dt));
     if (c.pos.y <= 0) { c.pos.y = 0; if (c.vel.y < 0) c.vel.y = 0; c.grounded = true; } else c.grounded = false;
+    this.clampToWorld(c);
+    const mv = Math.hypot(input.aim.x, input.aim.z);
+    if (mv > 0.01 && c.ctrl !== "dummy") c.yaw = yawOf(input.aim);
+  }
+  /** Mantém o corpo dentro da arena e fora dos pilares. */
+  private clampToWorld(c: Combatant) {
     const r = Math.hypot(c.pos.x, c.pos.z);
     if (r > this.arenaRadius) { c.pos.x *= this.arenaRadius / r; c.pos.z *= this.arenaRadius / r; }
     for (const o of this.obstacles) {
       const dx = c.pos.x - o.x, dz = c.pos.z - o.z, d = Math.hypot(dx, dz), min = o.r + c.radius;
       if (d < min && c.pos.y < 3) { const k = d > 1e-6 ? min / d : 1; c.pos.x = o.x + (d > 1e-6 ? dx * k : min); c.pos.z = o.z + (d > 1e-6 ? dz * k : 0); }
     }
-    const mv = Math.hypot(input.aim.x, input.aim.z);
-    if (mv > 0.01 && c.ctrl !== "dummy") c.yaw = yawOf(input.aim);
+  }
+
+  /**
+   * Colisão entre corpos: duas cápsulas nunca ocupam o mesmo lugar (distância mínima = soma dos raios, 0,84 m).
+   * Boneco de treino não se move; quem está numa investida (moveLock) é "pesado" e empurra o outro em vez de parar.
+   */
+  private separateBodies() {
+    const list = this.combatants.filter((c) => c.alive);
+    /** Mobilidade na separação: 0 = parado, 1 = cede normalmente. */
+    const weight = (c: Combatant) => (c.ctrl === "dummy" && !c.cls ? 0 : c.moveLock ? 0.12 : 1);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < list.length; i++) {
+        for (let j = i + 1; j < list.length; j++) {
+          const a = list[i], b = list[j];
+          if (Math.abs(a.pos.y - b.pos.y) > Math.min(a.height, b.height) * 0.9) continue; // um voa por cima do outro
+          const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
+          const min = a.radius + b.radius, d2 = dx * dx + dz * dz;
+          if (d2 >= min * min) continue;
+          const wa = weight(a), wb = weight(b);
+          const tot = wa + wb;
+          if (tot <= 0) continue;
+          const d = Math.sqrt(d2);
+          const nx = d > 1e-6 ? dx / d : 1, nz = d > 1e-6 ? dz / d : 0; // empate exato: empurra no eixo x
+          const push = min - d;
+          // quanto mais móvel, mais cede; boneco (0) fica parado e quem investe (0,12) quase não recua
+          const ma = wa / tot, mb = wb / tot;
+          a.pos.x -= nx * push * ma; a.pos.z -= nz * push * ma;
+          b.pos.x += nx * push * mb; b.pos.z += nz * push * mb;
+        }
+      }
+    }
+    for (const c of list) if (weight(c) > 0) this.clampToWorld(c);
   }
   private speedMult(c: Combatant) { return (this.kits.has(c.id) ? (c.kit.speedMult as number | undefined) ?? 1 : 1) * this.statusValue(c, "haste", 1); }
 

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { SimWorld, makeCombatant } from "./world.ts";
 import { v } from "./math.ts";
+import { emptyInput } from "./kit.ts";
 
 test("dano reduz vida, carrega ultimate de quem bate e mata no zero", () => {
   const w = new SimWorld();
@@ -89,4 +90,40 @@ test("carga da Ultimate: bonecos e inimigos da Horda não carregam barra", () =>
   const dummy = w.add(makeCombatant("d", "dummy", "b", 100, v(0, 0, -3)));
   for (let i = 0; i < 60; i++) w.step();
   assert.equal(dummy.ult, 0);
+});
+
+test("colisão entre personagens: dois corpos nunca ficam a menos de 0,84 m", () => {
+  const w = new SimWorld(1);
+  const a = w.add(makeCombatant("a", "armadura", "a", 250, v(0, 0, 0), "bot"));
+  const b = w.add(makeCombatant("b", "bastiao", "b", 375, v(0.1, 0, 0), "bot"));
+  for (let i = 0; i < 30; i++) w.step();
+  assert.ok(Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) >= 0.84 - 1e-6);
+  // quem anda para cima do outro é desviado, nunca atravessa o corpo
+  const c = w.add(makeCombatant("c", "tecelao", "a", 235, v(0, 0, 6), "bot"));
+  const d = w.add(makeCombatant("d", "estrondo", "b", 325, v(0, 0, 4), "bot"));
+  let minD = 99;
+  for (let i = 0; i < 120; i++) {
+    w.setInput("c", { ...emptyInput(), move: { x: 0, z: -1 } }); w.step();
+    minD = Math.min(minD, Math.hypot(c.pos.x - d.pos.x, c.pos.z - d.pos.z));
+  }
+  assert.ok(minD >= 0.84 - 1e-6, `menor distância ${minD}`);
+});
+
+test("colisão: boneco de treino não se move e bloqueia", () => {
+  const w = new SimWorld(1);
+  const me = w.add(makeCombatant("me", "bastiao", "a", 375, v(0, 0, 0), "bot"));
+  const dummy = w.add(makeCombatant("d", "dummy", "b", 500, v(0, 0, -0.5)));
+  w.step();
+  assert.equal(dummy.pos.z, -0.5);
+  assert.ok(Math.hypot(me.pos.x, me.pos.z - dummy.pos.z) >= 0.84 - 1e-6);
+});
+
+test("colisão: quem está em investida empurra o inimigo do caminho", () => {
+  const w = new SimWorld(1);
+  const me = w.add(makeCombatant("me", "bastiao", "a", 375, v(0, 0, 0), "bot"));
+  const e = w.add(makeCombatant("e", "armadura", "b", 250, v(0, 0, -6), "bot"));
+  me.moveLock = true;
+  for (let i = 0; i < 25; i++) { me.vel = v(0, 0, -24); w.step(); }
+  assert.ok(e.pos.z < -6.3, `empurrado: ${e.pos.z}`);
+  assert.ok(me.pos.z < -6, "seguiu em frente");
 });
