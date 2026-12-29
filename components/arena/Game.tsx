@@ -696,7 +696,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, menu, onRoun
       {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}
       {paused && !summary && (
         <PauseMenu
-          extra={menu} cfg={cfg} sound={sound} sens={sens} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
+          extra={menu} cfg={{ ...cfg, hero: (snap?.hero ?? cfg.hero) }} sound={sound} sens={sens} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
           onResume={resume} onExit={onExit} onRematch={onRematch}
           onMuted={(m) => { setSound((s) => ({ ...s, muted: m })); ctl.current?.setMuted(m); }}
           onVolume={(v) => { setSound((s) => ({ ...s, volume: v })); ctl.current?.setVolume(v); }}

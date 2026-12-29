@@ -97,7 +97,7 @@ export class HybridTransport implements Transport {
 
 /**
  * Transporte local (só para testar duas abas no mesmo navegador, sem Supabase): BroadcastChannel entre as janelas.
- * Ligado por `?netlocal=1` na URL da arena.
+ * Ligado por `?netlocal=1` na URL da arena, e só fora de produção.
  */
 export class LocalTransport implements Transport {
   readonly kind = "local";
@@ -116,7 +116,7 @@ export class LocalTransport implements Transport {
 
 /** Escolhe o transporte da partida: híbrido (WebRTC + Realtime) ou o local de testes. */
 export function criarTransporte(selfId: string, roomId: string, isHost: boolean): Transport & { routeOf?(id: string): "rtc" | "realtime" | "local" } {
-  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("netlocal") === "1") {
+  if (typeof window !== "undefined" && process.env.NODE_ENV !== "production" && new URLSearchParams(window.location.search).get("netlocal") === "1") {
     const t = new LocalTransport(isHost ? "host" : selfId, roomId);
     return Object.assign(t, { routeOf: () => "local" as const });
   }
