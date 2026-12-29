@@ -34,6 +34,13 @@ export class NavGrid {
     }
   }
 
+  /** Cópia que divide o mapa de bloqueios mas tem o próprio campo de distâncias: uma por bot, cada uma com o seu destino. */
+  fork(): NavGrid {
+    const f = Object.create(NavGrid.prototype) as NavGrid;
+    Object.assign(f, { cell: this.cell, n: this.n, half: this.half, blocked: this.blocked, dist: new Float32Array(this.n * this.n), queue: new Int32Array(this.n * this.n) });
+    return f;
+  }
+
   private cx(i: number) { return -this.half + (i + 0.5) * this.cell; }
   private cz(j: number) { return -this.half + (j + 0.5) * this.cell; }
   private ix(x: number) { return Math.min(this.n - 1, Math.max(0, Math.floor((x + this.half) / this.cell))); }

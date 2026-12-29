@@ -53,6 +53,8 @@ export interface BotContext {
   heals?: V[];
   /** Pontos de cobertura (pilares e muretas). */
   covers?: { x: number; z: number; r: number }[];
+  /** Mapas com ruas sinuosas: direção do caminho até o destino, ou null se a linha reta está livre. */
+  path?: (self: Combatant, goal: { x: number; z: number }) => { x: number; z: number } | null;
 }
 
 const ang = (a: V, b: V) => Math.acos(Math.max(-1, Math.min(1, a.x * b.x + a.y * b.y + a.z * b.z)));
@@ -112,7 +114,7 @@ export class BotController {
     if (!target) {
       if (ctx.point) {
         const to = sub(v(ctx.point.x, 0, ctx.point.z), self.pos);
-        if (Math.hypot(to.x, to.z) > ctx.point.r * 0.5) { const d = flat(to); inp.move = { x: d.x, z: d.z }; inp.aim = d; }
+        if (Math.hypot(to.x, to.z) > ctx.point.r * 0.5) { const pd = ctx.path?.(self, ctx.point); const d = pd ? v(pd.x, 0, pd.z) : flat(to); inp.move = { x: d.x, z: d.z }; inp.aim = d; }
       }
       return inp;
     }
@@ -155,7 +157,7 @@ export class BotController {
     // ---- movimento ----
     const dir = flat(sub(target.pos, self.pos));
     const side = v(-dir.z, 0, dir.x);
-    const goTo = (p: V, speed = 1) => { const t = flat(sub(p, self.pos)); return scale(t, speed); };
+    const goTo = (p: V, speed = 1) => { const pd = ctx.path?.(self, p); const t = pd ? v(pd.x, 0, pd.z) : flat(sub(p, self.pos)); return scale(t, speed); };
     let m = v();
     const retreating = b.mode === "retreat";
     if (retreating) {
@@ -187,6 +189,8 @@ export class BotController {
       if (m.x === 0 && m.z === 0) m = add(scale(dir, fwd), scale(side, sx));
       // sem linha de visão por mais de 1,2 s: contorna pelo lado em vez de insistir na parede
       if (b.noLosT > 1.2) m = add(scale(dir, 0.4), scale(side, b.strafe));
+      // ruas sinuosas: sem linha de visão ou longe demais, segue o caminho de verdade até o alvo
+      if (ctx.path && (b.noLosT > 0.25 || d2 > hi * 1.7)) { const pd = ctx.path(self, target.pos); if (pd) m = add(v(pd.x, 0, pd.z), scale(side, b.strafe * 0.08)); }
     }
     const ml = Math.hypot(m.x, m.z);
     if (ml > 0.01) inp.move = { x: m.x / Math.max(1, ml), z: m.z / Math.max(1, ml) };

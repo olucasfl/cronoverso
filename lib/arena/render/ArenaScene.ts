@@ -170,7 +170,7 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, layout
   const fillL = new THREE.DirectionalLight("#fff2e0", 1.0); fillL.position.set(-20, 6, 22); scene.add(fillL);
 
   // piso
-  const ftex = keep(cidade ? cidadeFloorTexture(R) : ilha ? ilhaFloorTexture(R) : praca ? pavingTexture(R) : floorTexture(id, th, R));
+  const ftex = keep(cidade ? cidadeFloorTexture(R, map) : ilha ? ilhaFloorTexture(R) : praca ? pavingTexture(R) : floorTexture(id, th, R));
   const floorMat = keep(new THREE.MeshStandardMaterial({ map: ftex, roughness: id === "neon" ? 0.28 : 0.7, metalness: id === "neon" || id === "bifrost" ? 0.55 : 0.1 }));
   const floor = new THREE.Mesh(keep(new THREE.CylinderGeometry(R, R + 0.6, 1.2, 64)), keep(new THREE.MeshStandardMaterial({ color: new THREE.Color(th.floor).multiplyScalar(0.8), roughness: 0.8 })));
   floor.position.y = -0.6; floor.receiveShadow = true;

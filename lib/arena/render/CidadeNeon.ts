@@ -16,19 +16,21 @@ export const CIDADE_THEME = {
 const NEON = ["#ff4fa3", "#35e0ff", "#ffb23a", "#9d6bff", "#4dff9a"];
 
 /** Mapa inteiro pintado: asfalto, calçadas, faixas, faixa de pedestre e o anel da praça. */
-export function cidadeFloorTexture(R: number) {
+export function cidadeFloorTexture(R: number, map?: MapLayout) {
   const S = 2048, r = rng(3), k = S / (2 * R), X = (x: number) => (x + R) * k;
+  const masses = (map?.terrain.boxes ?? []).filter((b) => b.y0 === 0 && b.top >= 10);
   const c = canvas(S, (g) => {
-    g.fillStyle = "#35304a"; g.fillRect(0, 0, S, S); // calçada
-    for (let i = 0; i < 5000; i++) { g.fillStyle = `rgba(${r() < 0.5 ? 0 : 255},${r() < 0.5 ? 0 : 255},255,0.03)`; g.fillRect(r() * S, r() * S, 2 + r() * 6, 2 + r() * 6); }
+    g.fillStyle = "#1a1826"; g.fillRect(0, 0, S, S); // asfalto
+    for (let i = 0; i < 12000; i++) { g.fillStyle = `rgba(${r() < 0.5 ? 0 : 90},${r() < 0.5 ? 0 : 60},${r() < 0.5 ? 60 : 160},0.03)`; g.fillRect(r() * S, r() * S, 2 + r() * 5, 2 + r() * 12); }
+    g.fillStyle = "#35304a"; // calçada: faixa de 1,6 m em volta de cada prédio
+    for (const b of masses) g.fillRect(X(b.x - b.hx - 1.6), X(b.z - b.hz - 1.6), (b.hx * 2 + 3.2) * k, (b.hz * 2 + 3.2) * k);
     g.strokeStyle = "rgba(10,8,24,0.45)"; g.lineWidth = 2;
     for (let v = -R; v <= R; v += 4) { g.beginPath(); g.moveTo(X(v), 0); g.lineTo(X(v), S); g.moveTo(0, X(v)); g.lineTo(S, X(v)); g.stroke(); }
-    g.fillStyle = "#1a1826"; g.fillRect(X(-7), 0, 14 * k, S); g.fillRect(0, X(-7), S, 14 * k); // avenida e rua
-    for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${r() < 0.5 ? 0 : 90},${r() < 0.5 ? 0 : 60},${r() < 0.5 ? 60 : 160},0.035)`; g.fillRect(X(-7) + r() * 14 * k, r() * S, 2 + r() * 5, 2 + r() * 14); g.fillRect(r() * S, X(-7) + r() * 14 * k, 2 + r() * 14, 2 + r() * 5); }
-    g.fillStyle = "#e8c24a";
-    for (let v = -R; v < R; v += 5) { if (Math.abs(v) > 9) { g.fillRect(X(-0.15), X(v), 0.3 * k, 2.6 * k); g.fillRect(X(v), X(-0.15), 2.6 * k, 0.3 * k); } }
-    g.fillStyle = "rgba(235,235,245,0.8)"; // faixas de pedestre
-    for (let i = -6; i <= 6; i += 1.6) { g.fillRect(X(i - 0.4), X(-10.5), 0.8 * k, 2.6 * k); g.fillRect(X(i - 0.4), X(7.9), 0.8 * k, 2.6 * k); g.fillRect(X(-10.5), X(i - 0.4), 2.6 * k, 0.8 * k); g.fillRect(X(7.9), X(i - 0.4), 2.6 * k, 0.8 * k); }
+    g.fillStyle = "#0e0c1a"; for (const b of masses) g.fillRect(X(b.x - b.hx), X(b.z - b.hz), b.hx * 2 * k, b.hz * 2 * k);
+    g.fillStyle = "#e8c24a"; // faixa tracejada nas vielas retas e na rua da base
+    for (let z = -60; z < 60; z += 5) { if (Math.abs(z) > 14) g.fillRect(X(-0.15), X(z), 0.3 * k, 2.4 * k); }
+    g.fillStyle = "rgba(235,235,245,0.8)"; // faixas de pedestre na boca da praça
+    for (let i = -18; i <= 18; i += 1.6) { g.fillRect(X(i - 0.4), X(-14.5), 0.8 * k, 2.2 * k); g.fillRect(X(i - 0.4), X(12.4), 0.8 * k, 2.2 * k); }
     g.fillStyle = "#26233a"; g.beginPath(); g.arc(X(0), X(0), 9.5 * k, 0, 7); g.fill(); // praça
     g.strokeStyle = "#ff4fa3"; g.lineWidth = 0.35 * k; g.beginPath(); g.arc(X(0), X(0), 9.6 * k, 0, 7); g.stroke();
     g.strokeStyle = "#35e0ff"; g.lineWidth = 0.2 * k; g.beginPath(); g.arc(X(0), X(0), 10.4 * k, 0, 7); g.stroke();
@@ -151,8 +153,8 @@ export function buildCidade(scene: THREE.Scene, map: MapLayout, keep: Keep) {
   });
 
   // ---- luzes coloridas (poucas, para o brilho no piso e nas fachadas) ----
-  for (const [x, y, z, c] of [[0, 7, 0, "#ff4fa3"], [24, 8, 10, "#35e0ff"], [-24, 8, -10, "#35e0ff"], [14, 8, 36, "#ffb23a"], [-14, 8, -36, "#ffb23a"], [-24, 8, 10, "#9d6bff"], [24, 8, -10, "#9d6bff"]] as const) {
-    const l = new THREE.PointLight(c, 95, 46, 2); l.position.set(x, y, z); scene.add(l);
+  for (const d of (map.decor ?? []).filter((d) => d.kind === "light")) {
+    const l = new THREE.PointLight(d.label ?? "#ff4fa3", 95, 46, 2); l.position.set(d.x, d.y ?? 8, d.z); scene.add(l);
   }
 
   // ---- muro da borda, chão escuro de cidade além da arena ----

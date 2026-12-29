@@ -133,6 +133,18 @@ export class Match {
   /** Objetivo da onda atual (Horda). */
   obj: Objective | null = null;
   private nav: NavGrid | null = null; private navAt = -1;
+  /** Mapas sinuosos: cada bot tem o seu campo de caminho até o destino atual, renovado a cada 0,5 s ou quando o destino anda. */
+  private botNavs = new Map<string, { g: NavGrid; at: number; gx: number; gz: number }>();
+  private botNavTpl: NavGrid | null = null;
+  private botPath = (c: Combatant, goal: { x: number; z: number }): { x: number; z: number } | null => {
+    const tpl = (this.botNavTpl ??= new NavGrid(this.map.terrain, this.map.obstacles, this.map.radius));
+    if (tpl.clear(c.pos.x, c.pos.z, goal.x, goal.z)) return null;
+    let e = this.botNavs.get(c.id);
+    if (!e) { e = { g: tpl.fork(), at: -9, gx: 1e9, gz: 1e9 }; this.botNavs.set(c.id, e); }
+    const t = this.world.time;
+    if (t - e.at >= 0.5 || Math.hypot(goal.x - e.gx, goal.z - e.gz) > 5) { e.at = t; e.gx = goal.x; e.gz = goal.z; e.g.flow([goal]); }
+    return e.g.dir(c.pos.x, c.pos.z);
+  };
   private furious = new Set<string>();
   /** Próximo golpe de assinatura de cada chefe (tempo do mundo). */
   private sigAt = new Map<string, number>();
@@ -379,7 +391,7 @@ export class Match {
       else if (c.ctrl === "remote") w.setInput(c.id, acting && c.alive ? (this.remoteInputs.get(c.id) ?? emptyInput()) : emptyInput());
       else if (c.ctrl === "bot") {
         const bc = myTeamBeacon(c.team);
-        w.setInput(c.id, acting && c.alive ? this.ai.think(c, w, { point: this.cfg.mode === "dominacao" ? this.map.point : undefined, chasePlayerId: undefined, terrain: this.map.terrain, pillars: this.map.obstacles, heals: this.healSpots(), covers: this.coverPoints, revive: bc ? { x: bc.pos.x, z: bc.pos.z } : undefined }) : emptyInput());
+        w.setInput(c.id, acting && c.alive ? this.ai.think(c, w, { point: this.cfg.mode === "dominacao" ? this.map.point : undefined, chasePlayerId: undefined, terrain: this.map.terrain, pillars: this.map.obstacles, heals: this.healSpots(), covers: this.coverPoints, path: this.map.winding ? this.botPath : undefined, revive: bc ? { x: bc.pos.x, z: bc.pos.z } : undefined }) : emptyInput());
       }
     }
     if (this.cfg.mode === "treino") this.dummyBrains();

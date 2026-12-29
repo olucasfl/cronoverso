@@ -1,6 +1,7 @@
 import type { V } from "./math.ts";
 import { GRAVITY } from "./constants.ts";
 import { emptyTerrain, type Terrain } from "./terrain.ts";
+import { cellX, cellZ, frontages, makePlan, rect, rot180, solidRects, type Rect } from "./plan.ts";
 import type { ArenaMapId, GameModeId } from "./types";
 
 export type PedestalKind = "health" | "ult" | "cdr" | "haste" | "supreme" | "supply";
@@ -38,9 +39,11 @@ export interface MapLayout {
   /** Pontos altos para a IA (atiradores, flancos). */
   highSpots: V[];
   /** Cenário próprio (substitui o visual do tema): a Praça Velha da Horda. */
+  /** Planta sinuosa (ruas e salas, sem linha reta entre as bases): os bots seguem caminhos de verdade. */
+  winding?: boolean;
   scenery?: "praca" | "ilha" | "cidade";
   /** Enfeites sem colisão (árvores, postes). */
-  decor?: { kind: "tree" | "lamp" | "sign"; x: number; z: number; /** Só placa: altura, direção da face (rad) e texto. */ y?: number; ry?: number; label?: string; w?: number }[];
+  decor?: { kind: "tree" | "lamp" | "sign" | "light"; x: number; z: number; /** Só placa: altura, direção da face (rad) e texto. */ y?: number; ry?: number; label?: string; w?: number }[];
 }
 
 const at = (x: number, z: number): V => ({ x, y: 0, z });
@@ -151,12 +154,27 @@ function duelStructure(mode: "duelo" | "arena2v2"): Partial<MapLayout> {
 
 /** Dominação: 110 m, 3 rotas (avenida central, galeria coberta à esquerda, ponte elevada à direita). */
 function dominationStructure(): Partial<MapLayout> {
-  // Cruzamento Neon, cidade à noite: avenida norte-sul, rua leste-oeste e a zona na praça do cruzamento.
-  // Cada quadrante é o mesmo desenho espelhado (justo para os dois times) com: loja de 2 andares, passagem coberta sob uma
-  // ponte, galeria com marquise, prédio baixo com rampa para o telhado e uma torre de 15 m com jump-pad vindo do telhado.
-  const R = 55, H = 7, DW = 4.4, DH = 3.6;
-  const sbox = (x: number, z: number, hx: number, hz: number, top: number, style: number, y0 = 0) => ({ ...box(x, z, hx, hz, top, y0), style });
+  // Cruzamento Neon, cidade à noite, em planta alongada (norte-sul). As bases ficam nas pontas e só se enxergam depois de
+  // três rotas diferentes: a Rota Oeste (viela longa com chicanes), o Salão (prédio com pilar, mezanino e telhado) e o Mercado
+  // (praça coberta pela metade). As três desembocam na praça da zona, com uma ponte elevada por cima. A metade de baixo é a de
+  // cima girada em 180 graus: os dois times têm exatamente as mesmas rotas.
+  const cols = 18, rows = 34, cell = 4, R = 76;
+  const top: Rect[] = [
+    rect(6, 1, 11, 4),                                              // base
+    rect(4, 2, 5, 3), rect(2, 2, 3, 3), rect(2, 4, 3, 9), rect(2, 8, 5, 9), rect(4, 10, 5, 13), // rota oeste (sai pela esquerda da base)
+    rect(7, 5, 8, 6), rect(7, 7, 10, 10), rect(6, 8, 6, 8), // saída sul da base -> salão (só sai pelas portas oeste e leste); porta oeste do salão
+    rect(12, 2, 15, 3), rect(14, 4, 15, 8), rect(12, 8, 16, 11), rect(11, 8, 11, 9), rect(12, 12, 13, 13), // rota leste: mercado
+    rect(4, 14, 13, 16),                                            // praça
+  ];
+  const plugsTop: Rect[] = [rect(2, 6, 2, 7), rect(3, 5, 3, 5), rect(7, 8, 8, 9), rect(13, 9, 13, 9), rect(15, 10, 15, 10)];
+  const mir = (r: Rect) => rot180(r, cols, rows);
+  const plan = makePlan(cols, rows, cell, [...top, ...top.map(mir)], [...plugsTop, ...plugsTop.map(mir)]);
+  const sbox = (x: number, z: number, hx: number, hz: number, topY: number, style: number, y0 = 0) => ({ ...box(x, z, hx, hz, topY, y0), style });
   const boxes: ReturnType<typeof sbox>[] = [];
+  for (const b of solidRects(plan, R)) { // massas sólidas: altura e fachada variam por posição (só visual)
+    const k = (b.c0 * 7 + b.r0 * 13 + b.c1 * 3) % 5;
+    boxes.push(sbox(b.x, b.z, b.hx, b.hz, 13 + k * 2.5, [0, 1, 2, 3, 1][k]));
+  }
   const ramps: Terrain["ramps"] = [];
   const pads: Terrain["pads"] = [];
   const obstacles: MapLayout["obstacles"] = [];
@@ -164,80 +182,48 @@ function dominationStructure(): Partial<MapLayout> {
   const pedestals: PedestalDef[] = [];
   const highSpots: V[] = [];
   const LABELS = ["RAMEN", "BAR", "ARCADE", "HOTEL", "KARAOKE", "NOODLE", "TAXI", "SUSHI"];
+  const SLAB = 0.4;
 
-  const quad = (sx: number, sz: number, qi: number) => {
-    const P = (x: number, z: number): [number, number] => [x * sx, z * sz];
-    const add = (x: number, z: number, hx: number, hz: number, top: number, style: number, y0 = 0) => { const [px, pz] = P(x, z); boxes.push(sbox(px, pz, hx, hz, top, style, y0)); };
-    const ramp = (x: number, z: number, hx: number, hz: number, axis: "x" | "z", dir: 1 | -1, top: number) => {
-      const [px, pz] = P(x, z); ramps.push({ x: px, z: pz, hx, hz, axis, dir: (dir * (axis === "x" ? sx : sz)) as 1 | -1, top });
-    };
-    const pad = (x: number, z: number, tx: number, tz: number, rel: number) => {
-      const [px, pz] = P(x, z), [qx, qz] = P(tx, tz); pads.push({ x: px, z: pz, r: 1.8, ...padTo(px, pz, qx, qz, rel) });
-    };
-    const sign = (x: number, y: number, z: number, nx: number, nz: number, i: number, w = 5) => {
-      const [px, pz] = P(x, z); decor.push({ kind: "sign", x: px, z: pz, y, ry: Math.atan2(nx * sx, nz * sz), label: LABELS[(i + qi * 3) % LABELS.length], w });
-    };
-    // prédio oco: 4 paredes com portas (vão de 4,4 m e verga a 3,6 m) e laje de teto
-    const shell = (cx: number, cz: number, hx: number, hz: number, style: number, h: number, doors: { px?: number; mx?: number; pz?: number; mz?: number }) => {
-      const t = 0.4;
-      const side = (axis: "x" | "z", sg: 1 | -1, door: number | undefined) => {
-        const fixed = axis === "x" ? cx + sg * (hx - t) : cz + sg * (hz - t), L = axis === "x" ? hz : hx, c0 = axis === "x" ? cz : cx;
-        const put = (a0: number, a1: number, y0: number) => {
-          if (a1 - a0 < 0.05) return; const mid = (a0 + a1) / 2, half = (a1 - a0) / 2;
-          if (axis === "x") add(fixed, mid, t, half, h, style, y0); else add(mid, fixed, half, t, h, style, y0);
-        };
-        if (door === undefined) { put(c0 - L, c0 + L, 0); return; }
-        const d0 = c0 + door - DW / 2, d1 = c0 + door + DW / 2;
-        put(c0 - L, d0, 0); put(d1, c0 + L, 0); put(d0, d1, DH);
-      };
-      side("x", 1, doors.px); side("x", -1, doors.mx); side("z", 1, doors.pz); side("z", -1, doors.mz);
-      add(cx, cz, hx, hz, h + 0.4, 5, h);
-    };
-
-    // S1: loja de dois andares (rampa interna junto à parede norte) com telhado e rota coberta pelo beco
-    shell(22, 22, 8, 7, 0, H, { mx: 0, mz: -3, px: 0 });
-    add(25.8, 22, 3.4, 6.6, 3.6, 5, 3.2);
-    ramp(18.6, 27.5, 3.8, 1.1, "x", 1, 3.6);
-    pedestals.push({ kind: "health", ...(() => { const [x, z] = P(26, 22); return { x, z }; })(), y: 3.6, amount: 100, respawn: 20 });
-    // S2: loja com mezanino, ligada ao S1 pela ponte (beco coberto por baixo)
-    shell(40, 22, 6, 7, 1, H, { mx: 0, mz: 0 });
-    add(42.7, 22, 2.5, 6.6, 3.6, 5, 3.2);
-    ramp(37.5, 27.5, 2.7, 1.1, "x", 1, 3.6);
-    add(32, 22, 2, 3.5, H + 0.4, 5, H);
-    // S3: prédio baixo junto à base, telhado por rampa externa
-    shell(19, 42, 7, 5, 2, 5, { mx: 0, mz: 0 });
-    ramp(29.5, 42, 3.5, 1.5, "x", -1, 5.4);
-    // T1: torre sólida de 15 m, alcançada por jump-pad do telhado do S2
-    add(35, 36, 3, 3, 15, 3);
-    pad(38, 26.5, 35, 36, 15 - (H + 0.4));
-    // galeria com marquise ao longo da rua leste-oeste e colunas
-    add(19, 11.5, 10, 1.9, 3.8, 4, 3.4);
-    for (const x of [11, 16, 21, 26]) { const [px, pz] = P(x, 9.8); obstacles.push({ x: px, z: pz, r: 0.35, h: 3.4 }); }
-    // pad da calçada para o telhado do S1
-    pad(8.5, 20, 18, 22, H + 0.4);
-    // base: muros laterais e mureta de cobertura com abertura no centro
-    add(8.6, 46, 0.6, 6, 3.4, 1);
-    add(5.5, 40.5, 2.5, 0.6, WALL, 2);
-    // rua: carros, barraca e jardineiras
-    add(4.6, 27, 1, 2.2, 1.5, 6); add(28, 4.6, 2.2, 1, 1.5, 6);
-    add(10.5, 33, 1.4, 1.4, 2.2, 6); add(10.5, 33, 2, 2, 2.8, 4, 2.5);
-    for (const [x, z] of [[10, 26], [9, 9.5], [30, 33]]) { const [px, pz] = P(x, z); obstacles.push({ x: px, z: pz, r: 1.1, h: 1.1 }); }
-    // decoração: palmeiras, postes e letreiros
-    for (const [x, z] of [[9.5, 9.5], [8.5, 46], [30, 11], [30, 31]]) { const [px, pz] = P(x, z); decor.push({ kind: "tree", x: px, z: pz }); }
-    for (const [x, z] of [[7.6, 20], [7.6, 38], [22, 8], [40, 8], [20, 34]]) { const [px, pz] = P(x, z); decor.push({ kind: "lamp", x: px, z: pz }); }
-    sign(13.5, 4.9, 22, -1, 0, 0); sign(19, 4.9, 14.5, 0, -1, 1); sign(40, 4.9, 14.5, 0, -1, 2); sign(33.5, 4.9, 22, -1, 0, 3, 3.6);
-    sign(11.5, 3.9, 42, -1, 0, 4); sign(19, 3.9, 36.5, 0, -1, 5); sign(35, 10.5, 32.4, 0, -1, 6, 7);
-    if (sx === sz) pedestals.push({ kind: "supreme", ...(() => { const [x, z] = P(35, 36); return { x, z }; })(), y: 15, amount: 35, respawn: 45, every: 45 });
-    else pedestals.push({ kind: "haste", ...(() => { const [x, z] = P(19, 42); return { x, z }; })(), y: 5.4, amount: 20, respawn: 24 });
-    for (const [x, y, z] of [[22, H + 0.4, 22], [40, H + 0.4, 22], [35, 15, 36], [26, 3.6, 22], [19, 5.4, 42]]) { const [px, pz] = P(x, z); highSpots.push({ x: px, y, z: pz }); }
-  };
-  quad(1, 1, 0); quad(-1, 1, 1); quad(-1, -1, 2); quad(1, -1, 3);
-
+  // elementos feitos à mão na metade de cima; sg = -1 gira 180 graus (x,z) -> (-x,-z)
+  for (const sg of [1, -1]) {
+    const P = (x: number, z: number): [number, number] => [x * sg, z * sg];
+    const add = (x: number, z: number, hx: number, hz: number, topY: number, style: number, y0 = 0) => { const [px, pz] = P(x, z); boxes.push(sbox(px, pz, hx, hz, topY, style, y0)); };
+    const pad = (x: number, z: number, tx: number, tz: number, rel: number) => { const [px, pz] = P(x, z), [qx, qz] = P(tx, tz); pads.push({ x: px, z: pz, r: 1.8, ...padTo(px, pz, qx, qz, rel) }); };
+    // salão: teto, mezanino (laje a 3,6 m) e pad do chão até ele
+    add(0, -32, 8, 8, 7.4, 5, 7); add(4, -30, 4, 6, 3.6, 5, 3.2); pad(-2, -25.5, 4, -30, 3.6);
+    pedestals.push({ kind: "health", ...(() => { const [x, z] = P(4, -30); return { x, z }; })(), y: 3.6, amount: 100, respawn: 20 });
+    highSpots.push({ ...(() => { const [x, z] = P(4, -30); return { x, z }; })(), y: 3.6 });
+    // mercado: metade leste coberta, mezanino e pad
+    add(26, -28, 6, 8, 7.4, 5, 7); add(28, -30, 4, 6, 3.6, 5, 3.2); pad(21, -33, 28, -31, 3.6);
+    pedestals.push({ kind: "health", ...(() => { const [x, z] = P(28, -30); return { x, z }; })(), y: 3.6, amount: 100, respawn: 20 });
+    highSpots.push({ ...(() => { const [x, z] = P(28, -30); return { x, z }; })(), y: 3.6 });
+    // vielas cobertas por lajes (túnel de sombra) e marquise sobre a calçada da praça
+    add(-24, -44, 4, 4, 7.4, 5, 7); add(24, -44, 4, 4, 7.4, 5, 7);
+    add(-16, -10, 4, 2, 3.8, 4, 3.4);
+    // cobertura baixa: carros, caixas e jardineiras
+    add(-24, -30, 1.1, 2.4, 1.5, 6); add(24, -52, 2.4, 1.1, 1.5, 6); add(-6, -50.5, 2.5, 0.6, WALL, 2); add(6, -50.5, 2.5, 0.6, WALL, 2);
+    add(14, -8, 1.4, 1.4, 2.2, 6); add(14, -8, 2, 2, 2.8, 4, 2.5);
+    for (const [x, z] of [[-14, -12], [10, -26], [6, -52]]) { const [px, pz] = P(x, z); obstacles.push({ x: px, z: pz, r: 1.1, h: 1.1 }); }
+    // ponte elevada sobre a zona (um lado; o outro vem da rotação), subida por pads nos cantos da praça
+    add(-9, 0, 9, 1.6, 7, 5, 6.6); pad(-10, -8, -9, -1, 7); pad(-3, -9, -3, -1, 7);
+    // luzes e decoração
+    for (const [x, y, z, c] of [[0, 8, -56, "#ff4fa3"], [0, 9, -32, "#ffb23a"], [26, 8, -26, "#35e0ff"]] as const) { const [px, pz] = P(x, z); decor.push({ kind: "light", x: px, z: pz, y, label: c }); }
+    for (const [x, z] of [[-10, -60], [10, -60], [14, -12], [-14, -12]]) { const [px, pz] = P(x, z); decor.push({ kind: "tree", x: px, z: pz }); }
+  }
+  // letreiros e postes pelas fachadas da planta (escolha estável por posição)
+  frontages(plan).forEach((f, n) => {
+    const h = (f.i * 31 + f.j * 17 + n * 7) % 23;
+    if (h === 0 || h === 11) decor.push({ kind: "sign", x: f.x + f.nx * 0.06, z: f.z + f.nz * 0.06, y: 4.4 + (n % 3) * 0.7, ry: Math.atan2(f.nx, f.nz), label: LABELS[(f.i + f.j + n) % LABELS.length], w: h === 0 ? 5 : 3.6 });
+    else if (h === 5) decor.push({ kind: "lamp", x: f.x + f.nx * 0.5, z: f.z + f.nz * 0.5 });
+  });
+  void SLAB; void cellX; void cellZ;
+  decor.push({ kind: "light", x: 0, z: 0, y: 9, label: "#ff4fa3" });
   for (const [x, z] of [[-5.5, -5.5], [5.5, -5.5], [-5.5, 5.5], [5.5, 5.5]]) obstacles.push({ x, z, r: 1.2, h: 5 });
-  pedestals.push({ kind: "health", x: 12, y: 0, z: 0, amount: 100, respawn: 18 }, { kind: "health", x: -12, y: 0, z: 0, amount: 100, respawn: 18 });
+  pedestals.push({ kind: "health", x: 14, y: 0, z: 0, amount: 100, respawn: 18 }, { kind: "health", x: -14, y: 0, z: 0, amount: 100, respawn: 18 }, { kind: "supreme", x: 0, y: 7, z: 0, amount: 35, respawn: 45, every: 45 });
   return {
-    radius: R, scenery: "cidade", decor,
-    spawnsA: side(47, 5), spawnsB: side(-47, 5), ffa: [at(0, 30), at(30, 0), at(-30, 0), at(0, -30), at(12, 0)], obstacles,
+    radius: R, scenery: "cidade", winding: true, decor, obstacles,
+    spawnsA: [at(0, 58), at(-6, 56), at(6, 56)], spawnsB: [at(0, -58), at(-6, -56), at(6, -56)],
+    ffa: [at(0, -56), at(0, 56), at(-14, 4), at(14, -4), at(0, 6)],
     point: { x: 0, z: 0, r: 8 },
     terrain: { boxes, ramps, pads },
     pedestals, highSpots,
