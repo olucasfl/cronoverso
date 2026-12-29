@@ -20,9 +20,9 @@ import type { HeroVisual } from "@/lib/arena/render/visual";
 import "./arena.css";
 import { Hud, PauseMenu, SummaryView, type Pop } from "./GameUi";
 import { Minimap } from "./Minimap";
+import { actionsFor, isHeld, loadBindings, saveBindings, type Bindings } from "@/lib/arena/core/keybinds";
 import { miniData, type MiniData } from "@/lib/arena/core/minimap";
 
-const KEYS: Record<string, AbilityKey> = { KeyQ: "Q", KeyE: "E", ShiftLeft: "SHIFT", ShiftRight: "SHIFT", KeyV: "V", KeyR: "R" };
 const ABS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R", "RMB"];
 
 interface View { id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement }
@@ -90,8 +90,10 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
   const [sens, setSens] = useState(1);
   const [pad, setPad] = useState(false);
   const [lockHint, setLockHint] = useState(false);
-  const state = useRef({ paused: false, sens: 1 });
+  const [binds, setBinds] = useState<Bindings>(() => loadBindings());
+  const state = useRef({ paused: false, sens: 1, binds });
   state.current.sens = sens;
+  state.current.binds = binds;
 
   const resume = useCallback(() => ctl.current?.resume(), []);
 
@@ -130,12 +132,21 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
     let paused = false, ended = false, summaryShown = false;
     const setPausedBoth = (p: boolean) => { paused = p; state.current.paused = p; setPaused(p); };
 
+    /** Roteia uma tecla ou botão do mouse pelas ações que o jogador configurou. Devolve true se alguma ação usa o código. */
+    const route = (code: string, d: boolean): boolean => {
+      const acts = actionsFor(state.current.binds, code);
+      for (const a of acts) {
+        if (a === "jump") { if (d && !paused) { jumpPressed = true; const n = performance.now(); if (n - lastJump < 280) doubleJump = true; lastJump = n; } }
+        else if (a === "lmb") { if (d) { if (!paused) { lmbDown = true; lmbPressed = true; } } else lmbDown = false; }
+        else if (a === "rmb") { if (d) { if (!paused) { rmbDown = true; pressedQ.RMB = true; } } else rmbDown = false; }
+        else if (a === "Q" || a === "E" || a === "SHIFT" || a === "V" || a === "R") { if (d && !paused) pressedQ[a] = true; }
+      }
+      return acts.length > 0;
+    };
     const onKey = (e: KeyboardEvent, d: boolean) => {
-      if (e.repeat) return;
+      if (e.repeat) { if (actionsFor(state.current.binds, e.code).length && !paused) e.preventDefault(); return; }
       if (d) down.add(e.code); else down.delete(e.code);
-      const k = KEYS[e.code];
-      if (k && d && !paused) pressedQ[k] = true;
-      if (e.code === "Space") { if (d && !paused) { jumpPressed = true; const n = performance.now(); if (n - lastJump < 280) doubleJump = true; lastJump = n; } e.preventDefault(); }
+      if (route(e.code, d) && !paused) e.preventDefault();
       if (d && !paused && cfg.mode === "treino") { if (e.code === "KeyH") match.cycleHero(); else if (e.code === "KeyU") match.fillUlt(); }
       if (d && (e.code === "KeyP" || e.code === "Escape") && !ended) { if (paused) ctl.current?.resume(); else ctl.current?.pause(); }
     };
@@ -151,10 +162,10 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
     const md = (e: MouseEvent) => {
       if (paused || ended) return;
       if (document.pointerLockElement !== canvas) lock();
-      if (e.button === 0) { lmbDown = true; lmbPressed = true; }
-      if (e.button === 2) { rmbDown = true; pressedQ.RMB = true; }
+      const code = `Mouse${e.button}`;
+      down.add(code); if (route(code, true) && e.button > 2) e.preventDefault();
     };
-    const mu = (e: MouseEvent) => { if (e.button === 0) lmbDown = false; if (e.button === 2) rmbDown = false; };
+    const mu = (e: MouseEvent) => { const code = `Mouse${e.button}`; down.delete(code); route(code, false); };
     const noMenu = (e: Event) => e.preventDefault();
     let ignoreMouseUntil = 0;
     // Chrome às vezes entrega um movementX gigante (ao travar o mouse ou num quadro lento): vira giro de câmera sem ninguém mexer.
@@ -323,16 +334,17 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
           if (performance.now() < freezeUntil) continue; // hitstop global: congela a simulação por alguns milissegundos
           for (const c of world.combatants) { let q = prevPos.get(c.id); if (!q) { q = { x: 0, y: 0, z: 0 }; prevPos.set(c.id, q); } q.x = c.pos.x; q.y = c.pos.y; q.z = c.pos.z; }
           const fwd = flat(yawDir(yaw)); const right = { x: -fwd.z, y: 0, z: fwd.x };
-          const f = (down.has("KeyW") ? 1 : 0) - (down.has("KeyS") ? 1 : 0) - (pd.connected ? pd.moveY : 0);
-          const r = (down.has("KeyD") ? 1 : 0) - (down.has("KeyA") ? 1 : 0) + (pd.connected ? pd.moveX : 0);
+          const B = state.current.binds;
+          const f = (isHeld(B, "forward", down) ? 1 : 0) - (isHeld(B, "back", down) ? 1 : 0) - (pd.connected ? pd.moveY : 0);
+          const r = (isHeld(B, "right", down) ? 1 : 0) - (isHeld(B, "left", down) ? 1 : 0) + (pd.connected ? pd.moveX : 0);
           const m = Math.max(1, Math.hypot(f, r));
           input.move.x = (fwd.x * f + right.x * r) / m; input.move.z = (fwd.z * f + right.z * r) / m;
           const cp = Math.cos(pitch);
           input.aim = { x: -Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp };
-          input.jump = down.has("Space") || pd.jump; input.jumpPressed = jumpPressed; input.doubleJump = doubleJump;
+          input.jump = isHeld(B, "jump", down) || pd.jump; input.jumpPressed = jumpPressed; input.doubleJump = doubleJump;
           input.lmb = lmbDown || pd.fire; input.lmbPressed = lmbPressed;
           input.pressed = { ...pressedQ };
-          input.held = { Q: down.has("KeyQ") || pd.Q, E: down.has("KeyE") || pd.E, SHIFT: down.has("ShiftLeft") || down.has("ShiftRight") || pd.SHIFT, V: down.has("KeyV") || pd.V, R: down.has("KeyR") || pd.R, RMB: rmbDown || pd.RMB };
+          input.held = { Q: isHeld(B, "Q", down) || pd.Q, E: isHeld(B, "E", down) || pd.E, SHIFT: isHeld(B, "SHIFT", down) || pd.SHIFT, V: isHeld(B, "V", down) || pd.V, R: isHeld(B, "R", down) || pd.R, RMB: rmbDown || pd.RMB };
           jumpPressed = false; doubleJump = false; lmbPressed = false; for (const k of Object.keys(pressedQ)) delete pressedQ[k as AbilityKey];
           match.step({ ...input, move: { ...input.move }, aim: { ...input.aim }, pressed: { ...input.pressed }, held: { ...input.held } });
           const hs = match.consumeHitstop();
@@ -540,12 +552,12 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       <div className="ar-stage" ref={host} />
       <div className="ar-tags" ref={tags} aria-hidden="true" />
       {snap && !summary && snap.phase !== "over" && <Minimap source={miniSrc} />}
-      {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} />}
+      {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} />}
       <span className="ar-fps" ref={fpsEl} aria-hidden="true" />
       {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}
       {paused && !summary && (
         <PauseMenu
-          cfg={cfg} sound={sound} sens={sens}
+          cfg={cfg} sound={sound} sens={sens} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
           onResume={resume} onExit={onExit} onRematch={onRematch}
           onMuted={(m) => { setSound((s) => ({ ...s, muted: m })); ctl.current?.setMuted(m); }}
           onVolume={(v) => { setSound((s) => ({ ...s, volume: v })); ctl.current?.setVolume(v); }}

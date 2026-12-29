@@ -15,7 +15,7 @@ import { buildStage } from "@/lib/arena/render/StageScene";
 import type { HeroVisual } from "@/lib/arena/render/visual";
 import "./arena.css";
 
-const KEYS: Record<string, AbilityKey> = { KeyQ: "Q", KeyE: "E", ShiftLeft: "SHIFT", ShiftRight: "SHIFT", KeyV: "V", KeyR: "R" };
+import { actionsFor, isHeld, loadBindings } from "@/lib/arena/core/keybinds";
 
 /** Campo de testes: um herói jogável com bonecos de treino. Serve para ver e depurar cada herói isolado (e para os prints). */
 export default function Sandbox() {
@@ -60,18 +60,26 @@ export default function Sandbox() {
     const down = new Set<string>();
     const pressedQ: Partial<Record<AbilityKey, boolean>> = {};
     let lmbDown = false, rmbDown = false, lmbPressed = false, jumpPressed = false, doubleJump = false, lastJump = -9;
+    const B = loadBindings();
+    const route = (code: string, d: boolean): boolean => {
+      const acts = actionsFor(B, code);
+      for (const a of acts) {
+        if (a === "jump") { if (d) { jumpPressed = true; const n = performance.now(); if (n - lastJump < 280) doubleJump = true; lastJump = n; } }
+        else if (a === "lmb") { lmbDown = d; if (d) lmbPressed = true; }
+        else if (a === "rmb") { rmbDown = d; if (d) pressedQ.RMB = true; }
+        else if (d && (a === "Q" || a === "E" || a === "SHIFT" || a === "V" || a === "R")) pressedQ[a] = true;
+      }
+      return acts.length > 0;
+    };
     const onKey = (e: KeyboardEvent, d: boolean) => {
       if (e.repeat) return;
       if (d) down.add(e.code); else down.delete(e.code);
-      const k = KEYS[e.code];
-      if (k && d) pressedQ[k] = true;
-      if (e.code === "Space" && d) { jumpPressed = true; const n = performance.now(); if (n - lastJump < 280) doubleJump = true; lastJump = n; }
-      if (e.code === "Space") e.preventDefault();
+      if (route(e.code, d)) e.preventDefault();
     };
     const kd = (e: KeyboardEvent) => onKey(e, true), ku = (e: KeyboardEvent) => onKey(e, false);
     window.addEventListener("keydown", kd); window.addEventListener("keyup", ku);
-    const md = (e: MouseEvent) => { if (e.button === 0) { lmbDown = true; lmbPressed = true; } if (e.button === 2) { rmbDown = true; pressedQ.RMB = true; } if (document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock?.(); };
-    const mu = (e: MouseEvent) => { if (e.button === 0) lmbDown = false; if (e.button === 2) rmbDown = false; };
+    const md = (e: MouseEvent) => { down.add(`Mouse${e.button}`); route(`Mouse${e.button}`, true); if (document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock?.(); };
+    const mu = (e: MouseEvent) => { down.delete(`Mouse${e.button}`); route(`Mouse${e.button}`, false); };
     const noMenu = (e: Event) => e.preventDefault();
     const mm = (e: MouseEvent) => { if (document.pointerLockElement === renderer.domElement) { yaw -= e.movementX * 0.0025; pitch = clamp(pitch - e.movementY * 0.0025, -1.1, 1.1); } };
     renderer.domElement.addEventListener("contextmenu", noMenu); renderer.domElement.addEventListener("mousedown", md); window.addEventListener("mouseup", mu); window.addEventListener("mousemove", mm);
@@ -114,14 +122,14 @@ export default function Sandbox() {
         acc -= world.dt;
         for (let i = script.length - 1; i >= 0; i--) if (script[i].at <= world.time) { script[i].fn(); script.splice(i, 1); }
         const fwd = flat(yawDir(yaw)); const right = { x: -fwd.z, y: 0, z: fwd.x };
-        const f = (down.has("KeyW") ? 1 : 0) - (down.has("KeyS") ? 1 : 0), r = (down.has("KeyD") ? 1 : 0) - (down.has("KeyA") ? 1 : 0);
+        const f = (isHeld(B, "forward", down) ? 1 : 0) - (isHeld(B, "back", down) ? 1 : 0), r = (isHeld(B, "right", down) ? 1 : 0) - (isHeld(B, "left", down) ? 1 : 0);
         const m = Math.hypot(f, r) || 1;
         input.move.x = (fwd.x * f + right.x * r) / m * (f || r ? 1 : 0); input.move.z = (fwd.z * f + right.z * r) / m * (f || r ? 1 : 0);
         const cp = Math.cos(pitch);
         input.aim = { x: -Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp };
-        input.jump = down.has("Space"); input.jumpPressed = jumpPressed; input.doubleJump = doubleJump;
+        input.jump = isHeld(B, "jump", down); input.jumpPressed = jumpPressed; input.doubleJump = doubleJump;
         input.lmb = lmbDown; input.lmbPressed = lmbPressed;
-        input.pressed = { ...pressedQ }; input.held = { Q: down.has("KeyQ"), E: down.has("KeyE"), SHIFT: down.has("ShiftLeft") || down.has("ShiftRight"), V: down.has("KeyV"), R: down.has("KeyR"), RMB: rmbDown };
+        input.pressed = { ...pressedQ }; input.held = { Q: isHeld(B, "Q", down), E: isHeld(B, "E", down), SHIFT: isHeld(B, "SHIFT", down), V: isHeld(B, "V", down), R: isHeld(B, "R", down), RMB: rmbDown };
         jumpPressed = false; doubleJump = false; lmbPressed = false; for (const k of Object.keys(pressedQ)) delete pressedQ[k as AbilityKey];
         world.setInput("player", { ...input, move: { ...input.move }, aim: { ...input.aim }, pressed: { ...input.pressed }, held: { ...input.held } });
         world.step();
@@ -178,7 +186,7 @@ export default function Sandbox() {
       <pre ref={hud} className="ar-sbx-hud" aria-live="off" />
       <div className="ar-sbx-pick">
         {HERO_ORDER.map((h) => <button key={h} type="button" aria-pressed={h === hero} onClick={() => setHero(h)}>{HEROES[h].nome}</button>)}
-        <span>WASD, Espaço, mouse (clique para travar), Q E Shift V R</span>
+        <span>Teclas do jogo (mude no Esc), mouse (clique para travar)</span>
       </div>
     </main>
   );

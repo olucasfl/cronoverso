@@ -1,15 +1,17 @@
 "use client";
-
+import { useState } from "react";
 import type { Alert, Banner, HudSnap, KillEntry, MatchConfig, Summary } from "@/lib/arena/core/match";
 import { MAPS } from "@/lib/arena/core/maps";
 import { DEFAULT_MAP } from "@/lib/arena/core/maps";
 import { MODES, MODE_RULES } from "@/lib/arena/core/modes";
 import type { AbilityKey, HeroId } from "@/lib/arena/core/types";
 import { HEROES } from "@/lib/arena/heroes";
+import { codeLabel, shortLabel, type Action, type Bindings } from "@/lib/arena/core/keybinds";
+import { ControlsPanel } from "./ControlsPanel";
 
 export interface Pop { id: number; amount: number; kill: boolean; x: number; y: number; on: boolean }
 
-const KEY_LABEL: Record<AbilityKey, string> = { Q: "Q", E: "E", SHIFT: "Shift", V: "V", R: "R", RMB: "RMB" };
+const ACTION_OF: Record<AbilityKey, Action> = { Q: "Q", E: "E", SHIFT: "SHIFT", V: "V", R: "R", RMB: "rmb" };
 const STATUS_LABEL: Record<string, string> = { slow: "Lento", root: "Preso", stun: "Atordoado", flightLock: "Voo bloqueado", dmgReduce: "Escudo", intangible: "Esquiva", lifted: "No ar" };
 const heroName = (h: HeroId | "dummy") => (h === "dummy" ? "Boneco" : HEROES[h].nome);
 const heroColor = (h: HeroId | "dummy") => (h === "dummy" ? "#d24a3a" : HEROES[h].cor);
@@ -106,7 +108,7 @@ function ScoreBoard({ snap }: { snap: HudSnap }) {
 }
 
 
-export function Hud({ snap, cfg, kills, banners, alerts, pops, pad }: { snap: HudSnap; cfg: MatchConfig; kills: KillEntry[]; banners: Banner[]; alerts: Alert[]; pops: Pop[]; pad: boolean }) {
+export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds }: { binds: Bindings; snap: HudSnap; cfg: MatchConfig; kills: KillEntry[]; banners: Banner[]; alerts: Alert[]; pops: Pop[]; pad: boolean }) {
   const h = HEROES[cfg.hero];
   const ready = snap.ult >= 100;
   const segs = Math.ceil(snap.maxHp / 25);
@@ -201,13 +203,13 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad }: { snap: Hu
             const on = a.remaining <= 0.05;
             return (
               <div key={a.key} className="ar-ab" data-ready={on ? "1" : "0"}>
-                <span className="ar-ab-box"><b>{KEY_LABEL[a.key]}</b>{!on && <i style={{ transform: `scaleY(${Math.min(1, a.remaining / a.total)})` }} />}{!on && <u>{a.remaining >= 10 ? Math.ceil(a.remaining) : a.remaining.toFixed(1)}</u>}</span>
+                <span className="ar-ab-box"><b>{shortLabel(binds[ACTION_OF[a.key]])}</b>{!on && <i style={{ transform: `scaleY(${Math.min(1, a.remaining / a.total)})` }} />}{!on && <u>{a.remaining >= 10 ? Math.ceil(a.remaining) : a.remaining.toFixed(1)}</u>}</span>
                 <small>{h.habilidades.find((x) => x.key === a.key)?.nome ?? ""}</small>
               </div>
             );
           })}
           <div className="ar-ult" data-ready={ready ? "1" : "0"}>
-            <span className="ar-ult-d"><b>{ready ? "R" : `${Math.floor(snap.ult)}%`}</b></span>
+            <span className="ar-ult-d"><b>{ready ? shortLabel(binds.R) : `${Math.floor(snap.ult)}%`}</b></span>
             <small>{ready ? "Ultimate pronta" : "Ultimate"}</small>
           </div>
         </div>
@@ -217,12 +219,16 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad }: { snap: Hu
   );
 }
 
-export function PauseMenu({ cfg, sound, sens, onResume, onExit, onRematch, onMuted, onVolume, onSens }: {
-  cfg: MatchConfig; sound: { muted: boolean; volume: number }; sens: number;
+export function PauseMenu({ cfg, sound, sens, binds, onBinds, onResume, onExit, onRematch, onMuted, onVolume, onSens }: {
+  cfg: MatchConfig; sound: { muted: boolean; volume: number }; sens: number; binds: Bindings; onBinds(b: Bindings): void;
   onResume(): void; onExit(): void; onRematch(): void; onMuted(m: boolean): void; onVolume(v: number): void; onSens(s: number): void;
 }) {
   const mode = MODES.find((m) => m.id === cfg.mode);
   const map = MAPS[cfg.map ?? DEFAULT_MAP[cfg.mode]];
+  const [view, setView] = useState<"menu" | "controls">("menu");
+  if (view === "controls") return (
+    <div className="ar-pause" role="dialog" aria-modal="true" aria-label="Controles"><div className="ar-pause-card ar-pause-wide"><ControlsPanel hero={cfg.hero} binds={binds} onChange={onBinds} onBack={() => setView("menu")} /></div></div>
+  );
   return (
     <div className="ar-pause" role="dialog" aria-modal="true" aria-label="Pausa">
       <div className="ar-pause-card">
@@ -231,6 +237,7 @@ export function PauseMenu({ cfg, sound, sens, onResume, onExit, onRematch, onMut
         <p className="ar-pause-sub">{map.nome} · {HEROES[cfg.hero].nome}</p>
         <ul className="ar-rules">{(MODE_RULES[cfg.mode] ?? []).map((r) => <li key={r}>{r}</li>)}</ul>
         <button type="button" className="ar-btn ar-btn-main" autoFocus onClick={onResume}><span>Continuar</span></button>
+        <button type="button" className="ar-btn" onClick={() => setView("controls")}><span>Controles</span></button>
         <button type="button" className="ar-btn" onClick={onRematch}><span>Reiniciar partida</span></button>
         <button type="button" className="ar-btn" onClick={onExit}><span>Voltar ao lobby</span></button>
         <div className="ar-opts">
@@ -238,7 +245,7 @@ export function PauseMenu({ cfg, sound, sens, onResume, onExit, onRematch, onMut
           <label>Volume <b>{sound.muted ? "Mudo" : `${Math.round(sound.volume * 100)}%`}</b><input type="range" min="0" max="1" step="0.05" value={sound.volume} onChange={(e) => onVolume(Number(e.target.value))} /></label>
           <label className="ar-check"><input type="checkbox" checked={sound.muted} onChange={(e) => onMuted(e.target.checked)} /> Silenciar efeitos</label>
         </div>
-        <p className="ar-keys">WASD mover · Espaço pular · Mouse mirar · Botão esquerdo atacar · Botão direito defender · Q E Shift V poderes · R Ultimate · Esc pausa</p>
+        <p className="ar-keys">{codeLabel(binds.forward)}{codeLabel(binds.left)}{codeLabel(binds.back)}{codeLabel(binds.right)} mover · {codeLabel(binds.jump)} pular · {codeLabel(binds.lmb)} atacar · {codeLabel(binds.rmb)} defender · {[binds.Q, binds.E, binds.SHIFT, binds.V].map(codeLabel).join(" ")} poderes · {codeLabel(binds.R)} Ultimate · Esc pausa</p>
       </div>
     </div>
   );
