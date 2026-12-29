@@ -573,3 +573,54 @@
 .ar-hgrid .ar-hcard { width: clamp(10rem, 19vw, 16.5rem); }
 .ar-hgrid .ar-hcard-label b { color: #fff; }
 .ar-pick .ar-picker { padding: 0.3rem; background: #0a1224; box-shadow: 0 12px 30px #000a; }
+
+/* perfil do herói: painel claro inclinado, fundo na cor do herói, herói à direita */
+.ar-lobby[data-detalhe="1"] .ar-stage { transform: translateX(20vw); transition: transform 0.4s; }
+.ar-prof { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.ar-prof > * { pointer-events: auto; }
+.ar-prof-bg { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 38%, color-mix(in srgb, var(--cor) 55%, #060a14) 38.2%, color-mix(in srgb, var(--cor) 25%, #060a14) 100%); clip-path: none; overflow: hidden; }
+.ar-prof-bg span { position: absolute; right: -3vw; bottom: 6vh; font: 900 italic 22vw/0.8 "Saira Condensed", sans-serif; text-transform: uppercase; color: transparent; -webkit-text-stroke: 2px color-mix(in srgb, var(--cor) 60%, #fff); opacity: 0.25; white-space: nowrap; }
+.ar-prof-sym { position: absolute; right: 8vw; top: 12vh; width: 34vw; color: var(--cor); opacity: 0.22; } .ar-prof-sym svg { width: 100%; height: auto; }
+.ar-prof-tabs { position: absolute; top: 4.4rem; left: 0; right: 0; display: flex; justify-content: center; gap: 0.2rem; padding: 0.3rem 1rem; background: rgba(7, 11, 20, 0.85); }
+.ar-prof-tabs button { min-height: 44px; padding: 0 1.3rem; background: transparent; border: 0; color: var(--ax-dim); font: 800 0.95rem "Saira Condensed", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; }
+.ar-prof-tabs button[aria-selected="true"] { color: #1b1300; background: #f5c518; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.ar-prof-panel { position: absolute; left: 0; top: 7.6rem; bottom: 0; width: min(40vw, 34rem); padding: 1.6rem 3rem 5rem 2rem; overflow-y: auto; color: #101733; scrollbar-width: none;
+  background: linear-gradient(170deg, #eef1fb 0%, #d8def2 100%); clip-path: polygon(0 0, 100% 0, calc(100% - 4.5rem) 100%, 0 100%); }
+.ar-prof-title { display: flex; align-items: center; gap: 1rem; }
+.ar-prof-badge { flex: none; width: 4.6rem; height: 4.6rem; padding: 0.8rem; border-radius: 50%; color: var(--cor); background: #101733; box-shadow: 0 0 0 4px var(--cor); } .ar-prof-badge svg { width: 100%; height: 100%; }
+.ar-prof-title small { display: block; font: 800 1rem "Saira Condensed", sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: #3a4573; }
+.ar-prof-title h1 { margin: 0; font: 900 italic clamp(2.4rem, 5.2vw, 4.4rem)/0.9 "Saira Condensed", sans-serif; text-transform: uppercase; color: #0b1030; }
+.ar-prof-alias { display: inline-block; margin: 0.9rem 0 1rem; padding: 0.25rem 1.6rem 0.25rem 0.8rem; background: var(--cor); color: #fff; font: 800 0.95rem "Saira Condensed", sans-serif; letter-spacing: 0.12em; text-transform: uppercase; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.ar-prof-body { display: grid; gap: 0.9rem; }
+.ar-prof .ar-stats { color: #101733; } .ar-prof .ar-stats * { color: inherit; }
+.ar-prof-text b { display: block; font: 800 0.9rem "Saira Condensed", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #2a3566; }
+.ar-prof-text p, .ar-prof-rules { margin: 0.2rem 0 0; font: 500 1rem/1.45 "Rajdhani", sans-serif; color: #1b2550; }
+.ar-prof-rules { padding-left: 1.1rem; }
+.ar-prof .ar-abils button { background: #1b2a66; color: #fff; } .ar-prof .ar-abils button[aria-selected="true"] { background: var(--cor); }
+.ar-prof .ar-abil-card { background: #fff; color: #101733; border-left: 4px solid var(--cor); } .ar-prof .ar-abil-card * { color: inherit; }
+.ar-prof-cmds { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
+.ar-prof-cmds li { display: grid; grid-template-columns: 5.5rem 1fr; align-items: center; gap: 0.8rem; min-height: 2.6rem; }
+.ar-prof-cmds kbd { justify-self: start; min-width: 3.4rem; padding: 0.3rem 0.7rem; text-align: center; background: #101733; color: #fff; font: 800 0.95rem "Saira Condensed", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 3px solid var(--cor); }
+.ar-prof-cmds span { font: 600 1rem "Rajdhani", sans-serif; color: #1b2550; }
+.ar-prof-back { position: absolute; right: 1.6rem; bottom: 1.4rem; min-height: 44px; padding: 0 1.8rem; background: #1b2a66; color: #fff; border: 0; cursor: pointer; font: 900 0.95rem "Saira Condensed", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+@media (prefers-reduced-motion: reduce) { .ar-lobby[data-detalhe="1"] .ar-stage { transition: none; } }
+@media (max-width: 760px) {
+  .ar-lobby[data-detalhe="1"] .ar-stage { transform: none; }
+  .ar-prof-panel { width: 100%; top: 7.4rem; bottom: 0; padding: 1rem 1rem 5rem; clip-path: none; background: rgba(232, 236, 250, 0.94); }
+  .ar-prof-tabs { top: 3.9rem; overflow-x: auto; justify-content: flex-start; } .ar-prof-tabs button { padding: 0 0.8rem; font-size: 0.8rem; }
+  .ar-prof-bg span { font-size: 40vw; }
+}
+
+.ar-foto-ini { display: grid; place-items: center; width: 100%; height: 100%; background: #0b0f19; color: var(--cor, #fff); font: 900 italic 1.6em "Saira Condensed", sans-serif; }
+.ar-prof-photo { position: absolute; right: 2vw; top: 4rem; bottom: 0; width: 46vw; opacity: 0.35; pointer-events: none; display: block; -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%); mask-image: linear-gradient(90deg, transparent, #000 30%); }
+.ar-prof-photo .ar-foto { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.ar-prof-badge { overflow: hidden; padding: 0 !important; } .ar-prof-badge .ar-foto { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.ar-hcard-foto .ar-foto-ini { font-size: 4rem; }
+
+.ar-prof { position: static; z-index: auto; }
+.ar-prof-bg { z-index: 1; }
+.ar-lobby[data-detalhe="1"] .ar-stage { z-index: 2; }
+.ar-lobby[data-detalhe="1"] .ar-vignette { display: none; }
+.ar-prof-tabs, .ar-prof-panel, .ar-prof-back { z-index: 6; }
+.ar-prof-photo { opacity: 0.18; }
+.ar-lobby[data-detalhe="1"] .ar-left, .ar-lobby[data-detalhe="1"] .ar-action { display: none; }

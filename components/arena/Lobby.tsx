@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import type { Difficulty, GameModeId, HeroId } from "@/lib/arena/core/types";
 import { DIFFICULTIES, MODES, MODE_RULES, rosterFor } from "@/lib/arena/core/modes";
 import { HEROES, HERO_ORDER } from "@/lib/arena/heroes";
-import { Emblem } from "./Emblem";
 import { HeroPhoto } from "./HeroPhoto";
 import { ExitLink } from "./ExitLink";
 import { Lobby3D, type SlotView } from "./Lobby3D";
@@ -52,6 +51,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
   const [social, setSocial] = useState(false);
   const [lista, setLista] = useState(false);
   const [detalhe, setDetalhe] = useState(false);
+  const [aba, setAba] = useState<"geral" | "habilidades" | "comandos" | "lore">("geral");
   const [classe, setClasse] = useState("todas");
   const classes = [...new Set(HERO_ORDER.map((id) => HEROES[id].funcao))];
   const meu = membros.find((x) => x.user_id === eu);
@@ -90,8 +90,8 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
   })();
 
   return (
-    <div className="ar-lobby" data-tab={tab} style={{ ["--cor" as string]: h.cor }}>
-      <Lobby3D heroId={hero} squad={squad} onSlot={() => setSocial(true)} onReady={onReady} onFps={setFps} />
+    <div className="ar-lobby" data-tab={tab} data-detalhe={tab === "herois" && detalhe ? "1" : "0"} style={{ ["--cor" as string]: h.cor }}>
+      <Lobby3D perfil={tab === "herois" && detalhe} heroId={hero} squad={squad} onSlot={() => setSocial(true)} onReady={onReady} onFps={setFps} />
       <div className="ar-vignette" aria-hidden="true" />
 
       <header className="ar-top">
@@ -109,7 +109,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
       <section className="ar-left">
         <div className="ar-pick" data-open={lista ? "1" : "0"} style={{ ["--cor" as string]: h.cor }}>
           <button type="button" className="ar-pick-cur" aria-haspopup="listbox" aria-expanded={lista} onClick={() => setLista((v) => !v)}>
-            <span className="ar-chip-foto"><HeroPhoto hero={hero} fallback={<Emblem id={hero} />} /></span>
+            <span className="ar-chip-foto"><HeroPhoto hero={hero} /></span>
             <span>{h.nome}</span>
             <i className="ar-pick-arrow" aria-hidden="true" />
           </button>
@@ -119,7 +119,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
                 const x = HEROES[id];
                 return (
                   <button key={id} type="button" role="option" aria-selected={hero === id} className="ar-chip" onClick={() => { void escolherHeroi(id); setLista(false); }} style={{ ["--cor" as string]: x.cor }}>
-                    <span className="ar-chip-foto"><HeroPhoto hero={id} fallback={<Emblem id={id} />} /></span>
+                    <span className="ar-chip-foto"><HeroPhoto hero={id} /></span>
                     <span>{x.nome}</span>
                   </button>
                 );
@@ -133,7 +133,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
             <ul>
               {membros.map((x) => (
                 <li key={x.id} data-team={x.team} data-you={x.user_id === eu ? "1" : undefined} style={{ ["--cor" as string]: HEROES[x.hero].cor }}>
-                  <span className="ar-slot-ico"><HeroPhoto hero={x.hero} fallback={<Emblem id={x.hero} />} /></span>
+                  <span className="ar-slot-ico"><HeroPhoto hero={x.hero} /></span>
                   <b>{x.user_id === sala.host && <i className="ar-crown">♛</i>}{nomeM(x)}</b>
                   <small>{HEROES[x.hero].nome} · {x.team === "spec" ? "Espectador" : x.ready ? "PRONTO" : "Aguardando"}</small>
                 </li>
@@ -143,7 +143,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
           <ul>
             {roster.map((r, i) => (
               <li key={`${r.nome}${i}`} data-team={r.team} data-you={i === 0 ? "1" : undefined} style={r.hero ? { ["--cor" as string]: HEROES[r.hero].cor } : undefined}>
-                <span className="ar-slot-ico">{r.hero ? <HeroPhoto hero={r.hero} fallback={<Emblem id={r.hero} />} /> : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="12" cy="12" r="1.6" fill="currentColor" /></svg>}</span>
+                <span className="ar-slot-ico">{r.hero ? <HeroPhoto hero={r.hero} /> : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="12" cy="12" r="1.6" fill="currentColor" /></svg>}</span>
                 <b>{r.nome}</b>
                 <small>{r.hero ? HEROES[r.hero].nome : r.rotulo}{i > 0 && r.hero ? ` · ${r.rotulo}` : ""}</small>
               </li>
@@ -169,9 +169,9 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
             {HERO_ORDER.filter((id) => classe === "todas" || HEROES[id].funcao === classe).map((id) => {
               const x = HEROES[id];
               return (
-                <button key={id} type="button" className="ar-hcard" style={{ ["--cor" as string]: x.cor }} onClick={() => { void escolherHeroi(id); setDetalhe(true); }}>
-                  <span className="ar-hcard-foto"><HeroPhoto hero={id} fallback={<Emblem id={id} />} /></span>
-                  <span className="ar-hcard-label"><b>{x.nome}</b><i aria-hidden="true"><Emblem id={id} /></i></span>
+                <button key={id} type="button" className="ar-hcard" style={{ ["--cor" as string]: x.cor }} onClick={() => { void escolherHeroi(id); setAba("geral"); setDetalhe(true); }}>
+                  <span className="ar-hcard-foto"><HeroPhoto hero={id} /></span>
+                  <span className="ar-hcard-label"><b>{x.nome}</b></span>
                   <small className="ar-sr">{x.funcao}</small>
                 </button>
               );
@@ -182,38 +182,70 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
       )}
 
       {tab === "herois" && detalhe && (
-      <aside className="ar-sheet" aria-label={`Ficha de ${h.nome}`}>
-        <button type="button" className="ar-sheet-back" onClick={() => setDetalhe(false)}>← Todos os heróis</button>
-        <div className="ar-sheet-head">
-          <small>{h.codinome}</small>
-          <h1>{h.nome}</h1>
-          <span className="ar-role">{h.funcao}</span>
-        </div>
-        <div className="ar-stats">
-          <Bar rotulo="Vida" valor={h.hp} max={400} texto={`${h.hp} HP`} />
-          <Bar rotulo="Velocidade" valor={h.velocidade} max={9} texto={`${h.velocidade.toLocaleString("pt-BR")} m/s`} />
-          <Bar rotulo="Dano" valor={h.danoIndice} max={5} texto={`${h.danoIndice}/5`} />
-        </div>
-        <div className="ar-abils" role="tablist" aria-label="Habilidades">
-          {AB_ORDER.map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={ab === k} data-ult={k === "R" ? "1" : undefined} onClick={() => setAb(k)}>
-              <span>{AB_LABEL[k]}</span>
-            </button>
+      <section className="ar-prof" aria-label={`Perfil de ${h.nome}`}>
+        <div className="ar-prof-bg" aria-hidden="true"><i className="ar-prof-photo"><HeroPhoto hero={hero} /></i><span>{h.nome}</span></div>
+        <nav className="ar-prof-tabs" role="tablist" aria-label="Seções do perfil">
+          {(["geral", "habilidades", "comandos", "lore"] as const).map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => setAba(k)}>{{ geral: "Visão geral", habilidades: "Habilidades", comandos: "Comandos", lore: "Lore" }[k]}</button>
           ))}
+        </nav>
+        <div className="ar-prof-panel">
+          <div className="ar-prof-title">
+            <i className="ar-prof-badge"><HeroPhoto hero={hero} /></i>
+            <div>
+              <small>{h.funcao}</small>
+              <h1>{h.nome}</h1>
+            </div>
+          </div>
+          <div className="ar-prof-alias">{h.codinome}</div>
+          {aba === "geral" && (
+            <div className="ar-prof-body">
+              <div className="ar-stats">
+                <Bar rotulo="Vida" valor={h.hp} max={400} texto={`${h.hp} HP`} />
+                <Bar rotulo="Velocidade" valor={h.velocidade} max={9} texto={`${h.velocidade.toLocaleString("pt-BR")} m/s`} />
+                <Bar rotulo="Dano" valor={h.danoIndice} max={5} texto={`${h.danoIndice}/5`} />
+              </div>
+              <div className="ar-prof-text"><b>{h.passiva.nome}</b><p>{h.passiva.texto}</p></div>
+              <div className="ar-prof-text"><b>Dica</b><p>{h.dica}</p></div>
+            </div>
+          )}
+          {aba === "habilidades" && (
+            <div className="ar-prof-body">
+              <div className="ar-abils" role="tablist" aria-label="Habilidades">
+                {AB_ORDER.map((k) => (
+                  <button key={k} type="button" role="tab" aria-selected={ab === k} data-ult={k === "R" ? "1" : undefined} onClick={() => setAb(k)}><span>{AB_LABEL[k]}</span></button>
+                ))}
+              </div>
+              <div className="ar-abil-card" role="tabpanel">
+                <small>{info.tag}</small>
+                <b>{info.nome}</b>
+                <p>{info.texto}</p>
+                {info.nums && <em>{info.nums}</em>}
+              </div>
+            </div>
+          )}
+          {aba === "comandos" && (
+            <div className="ar-prof-body">
+              <ul className="ar-prof-cmds">
+                {AB_ORDER.filter((k) => k !== "P").map((k) => {
+                  const a = k === "LMB" ? h.basico.nome : h.habilidades.find((x) => x.key === (k as string))?.nome;
+                  return <li key={k}><kbd>{AB_LABEL[k]}</kbd><span>{a ?? "—"}</span></li>;
+                })}
+                <li><kbd>Espaço</kbd><span>Pular (toque duplo no ar: impulso)</span></li>
+                <li><kbd>Esc</kbd><span>Menu e personalização de teclas</span></li>
+              </ul>
+            </div>
+          )}
+          {aba === "lore" && (
+            <div className="ar-prof-body">
+              <div className="ar-prof-text"><b>Pontos fortes</b><p>{h.contraJogo.vantagem}</p></div>
+              <div className="ar-prof-text"><b>Pontos fracos</b><p>{h.contraJogo.desvantagem}</p></div>
+              <ul className="ar-prof-rules">{h.contraJogo.regras.map((r) => <li key={r}>{r}</li>)}</ul>
+            </div>
+          )}
         </div>
-        <div className="ar-abil-card" role="tabpanel">
-          <small>{info.tag}</small>
-          <b>{info.nome}</b>
-          <p>{info.texto}</p>
-          {info.nums && <em>{info.nums}</em>}
-        </div>
-        <details className="ar-counter">
-          <summary>Pontos fortes e travas</summary>
-          <p><b>Vantagem:</b> {h.contraJogo.vantagem}</p>
-          <p><b>Desvantagem:</b> {h.contraJogo.desvantagem}</p>
-          <ul>{h.contraJogo.regras.map((r) => <li key={r}>{r}</li>)}</ul>
-        </details>
-      </aside>
+        <button type="button" className="ar-prof-back" onClick={() => setDetalhe(false)}>Voltar</button>
+      </section>
       )}
 
       <section className="ar-action">

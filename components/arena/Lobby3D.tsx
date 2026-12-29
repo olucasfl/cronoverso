@@ -4,7 +4,6 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import type { HeroId } from "@/lib/arena/core/types";
 import { HEROES } from "@/lib/arena/heroes";
-import { Emblem } from "./Emblem";
 import { HeroPhoto } from "./HeroPhoto";
 import { instantiateHero, type HeroInstance } from "@/lib/arena/render/AssetPipeline";
 import { lobbyPose, placeProps } from "@/lib/arena/render/lobbyPoses";
@@ -13,7 +12,7 @@ import { buildStage } from "@/lib/arena/render/StageScene";
 
 /** Uma vaga do palco do esquadrão (4 pedestais). hero = null → vaga livre com botão "+". */
 export interface SlotView { key: string; hero: HeroId | null; team: "a" | "b" | "ffa" | "coop"; nome: string; host: boolean; ready: boolean; you: boolean; bot: boolean }
-interface Props { heroId: HeroId; squad?: SlotView[] | null; onSlot?: (i: number) => void; onReady?: () => void; onFps?: (fps: number) => void }
+interface Props { perfil?: boolean; heroId: HeroId; squad?: SlotView[] | null; onSlot?: (i: number) => void; onReady?: () => void; onFps?: (fps: number) => void }
 interface Squad { key: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser }
 const SLOT_X = [-2.5, -0.83, 0.83, 2.5];
 const TEAM_COLOR: Record<SlotView["team"], number> = { a: 0x2f7bff, b: 0xff4057, ffa: 0x2fe6ff, coop: 0x2fe6ff };
@@ -22,9 +21,9 @@ interface Current { id: HeroId; inst: HeroInstance; poser: HeroPoser }
 const FOV = 30;
 
 /** Palco cinematográfico em tela cheia: cenário real, herói grande visto de baixo, nome gigante atrás dele. */
-export function Lobby3D({ heroId, squad, onSlot, onReady, onFps }: Props) {
+export function Lobby3D({ perfil = false, heroId, squad, onSlot, onReady, onFps }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const api = useRef<{ setHero: (id: HeroId) => void; setSquad: (s: SlotView[] | null) => void } | null>(null);
+  const api = useRef<{ setHero: (id: HeroId) => void; setSquad: (s: SlotView[] | null) => void; setPerfil: (on: boolean) => void } | null>(null);
   const tagRefs = useRef<(HTMLDivElement | null)[]>([]);
   const squadRef = useRef<SlotView[] | null>(squad ?? null);
   const slotRef = useRef(onSlot);
@@ -36,7 +35,8 @@ export function Lobby3D({ heroId, squad, onSlot, onReady, onFps }: Props) {
   useEffect(() => {
     const el = host.current;
     if (!el) return;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+    renderer.setClearColor(0x000000, 0);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
@@ -143,7 +143,17 @@ export function Lobby3D({ heroId, squad, onSlot, onReady, onFps }: Props) {
         pop = 0; slide = 0; yawOff = 0; yawVel = 0;
       });
     };
-    api.current = { setHero, setSquad };
+    // Perfil do herói: some o cenário e deixa o herói sobre o fundo colorido da tela (canvas transparente).
+    const bg0 = stage.scene.background, fog0 = stage.scene.fog;
+    const setPerfil = (on: boolean) => {
+      stage.scene.background = on ? null : bg0;
+      stage.scene.fog = on ? null : fog0;
+      for (const c of stage.scene.children) {
+        if (c === heroGroup || (c as THREE.Light).isLight) continue;
+        c.visible = !on;
+      }
+    };
+    api.current = { setHero, setSquad, setPerfil };
 
     let raf = 0, last = performance.now(), t = 0, frames = 0, fpsT = 0;
     const loop = (now: number) => {
@@ -216,6 +226,7 @@ export function Lobby3D({ heroId, squad, onSlot, onReady, onFps }: Props) {
   }, []);
 
   useEffect(() => { api.current?.setHero(heroId); }, [heroId]);
+  useEffect(() => { api.current?.setPerfil(perfil); }, [perfil]);
   const squadKey = squad ? squad.map((s) => `${s.key}:${s.hero}:${s.team}`).join("|") : "";
   useEffect(() => { api.current?.setSquad(squad ?? null); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [squadKey]);
@@ -226,7 +237,7 @@ export function Lobby3D({ heroId, squad, onSlot, onReady, onFps }: Props) {
         <div key={i} className="ar-slot-tag" ref={(el) => { tagRefs.current[i] = el; }} data-team={s.team} data-empty={s.hero ? "0" : "1"}>
           {s.hero ? (
             <>
-              <span className="ar-tag-name">{s.host && <i className="ar-crown" aria-label="Host">♛</i>}<span className="ar-tag-ico"><HeroPhoto hero={s.hero} fallback={<Emblem id={s.hero} />} /></span><b>{s.nome}</b></span>
+              <span className="ar-tag-name">{s.host && <i className="ar-crown" aria-label="Host">♛</i>}<span className="ar-tag-ico"><HeroPhoto hero={s.hero} /></span><b>{s.nome}</b></span>
               <span className="ar-tag-state" data-ready={s.ready ? "1" : "0"}>{s.ready ? "PRONTO" : "AGUARDANDO..."}</span>
             </>
           ) : (
