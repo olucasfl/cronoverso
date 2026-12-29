@@ -8,12 +8,18 @@ import { HEROES, HERO_ORDER } from "@/lib/arena/heroes";
 import { Emblem } from "./Emblem";
 import { HeroPhoto } from "./HeroPhoto";
 import { ExitLink } from "./ExitLink";
-import { Lobby3D } from "./Lobby3D";
+import { Lobby3D, type SlotView } from "./Lobby3D";
+import { SocialDrawer } from "./SocialDrawer";
+import { SalaChat } from "./SalaChat";
+import { configurarSala, criarSala, iniciarSala, meuEstado } from "@/lib/arena/online/salas";
+import type { useSala } from "@/lib/arena/online/useSala";
+import type { Atividade } from "@/lib/arena/online/tipos";
 
 interface Props {
   hero: HeroId; mode: GameModeId; difficulty: Difficulty;
   onHero(id: HeroId): void; onMode(id: GameModeId): void; onDifficulty(d: Difficulty): void;
   onPlay(): void; onReady(): void;
+  online: ReturnType<typeof useSala>; presenca: Record<string, Atividade>; logado: boolean; onAviso(t: string): void;
 }
 
 type Tab = "jogar" | "herois";
@@ -31,7 +37,7 @@ function Bar({ rotulo, valor, max, texto }: { rotulo: string; valor: number; max
   );
 }
 
-export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, onPlay, onReady }: Props) {
+export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, onPlay, onReady, online, presenca, logado, onAviso }: Props) {
   const h = HEROES[hero];
   const m = MODES.find((x) => x.id === mode) ?? MODES[0];
   const d = DIFFICULTIES.find((x) => x.id === difficulty) ?? DIFFICULTIES[1];
@@ -42,6 +48,28 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
   const [drawer, setDrawer] = useState(false);
   const [fps, setFps] = useState(0);
   const roster = rosterFor(mode, hero);
+  const { sala, membros, quem, eu, souHost } = online;
+  const [social, setSocial] = useState(false);
+  const meu = membros.find((x) => x.user_id === eu);
+  const nomeM = (x: (typeof membros)[number]) => online.nomeDe(x);
+  const jogadores = membros.filter((x) => x.team !== "spec").sort((a, b) => (a.slot ?? 9) - (b.slot ?? 9));
+  const squad: SlotView[] | null = sala
+    ? Array.from({ length: 4 }, (_, i) => {
+        const x = jogadores[i];
+        const t = x?.team === "a" || x?.team === "b" ? x.team : (sala.mode === "caos" ? "ffa" : "coop");
+        return x ? { key: x.id, hero: x.hero, team: t, nome: nomeM(x), host: x.user_id === sala.host, ready: x.ready, you: x.user_id === eu, bot: !!x.bot_name } : { key: `vazio${i}`, hero: null, team: "ffa" as const, nome: "", host: false, ready: false, you: false, bot: false };
+      })
+    : null;
+  const faltam = jogadores.filter((x) => !x.ready).length;
+
+  async function criar() {
+    const r = await criarSala(mode, null, difficulty, hero);
+    if (!r.ok) onAviso(r.aviso); else await online.recarregar();
+  }
+  async function escolherHeroi(id: HeroId) { onHero(id); if (sala) { const r = await meuEstado(id, null, null); if (!r.ok) onAviso(r.aviso); } }
+  async function escolherModo(id: GameModeId) { onMode(id); if (sala && souHost) { const r = await configurarSala(id, null, null); if (!r.ok) onAviso(r.aviso); } }
+  async function alternarPronto() { const r = await meuEstado(null, null, !meu?.ready); if (!r.ok) onAviso(r.aviso); }
+  async function iniciar() { const r = await iniciarSala(); onAviso(r.ok ? "Partida online sincronizada chega na próxima etapa." : r.aviso); }
 
   useEffect(() => {
     if (!drawer) return;
@@ -59,7 +87,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
 
   return (
     <div className="ar-lobby" data-tab={tab} style={{ ["--cor" as string]: h.cor }}>
-      <Lobby3D heroId={hero} onReady={onReady} onFps={setFps} />
+      <Lobby3D heroId={hero} squad={squad} onSlot={() => setSocial(true)} onReady={onReady} onFps={setFps} />
       <div className="ar-vignette" aria-hidden="true" />
 
       <header className="ar-top">
@@ -68,6 +96,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
           <button type="button" aria-current={tab === "jogar" ? "page" : undefined} onClick={() => setTab("jogar")}>Jogar</button>
           <button type="button" aria-current={tab === "herois" ? "page" : undefined} onClick={() => setTab("herois")}>Heróis</button>
           <button type="button" onClick={() => setDrawer(true)}>Modos</button>
+          <button type="button" className="ar-soc-open" onClick={() => setSocial(true)}>Social</button>
           <Link href="/arena/creditos">Créditos</Link>
         </nav>
         <span className="ar-fps" aria-label="Quadros por segundo">{fps ? `${fps} FPS` : ""}</span>
@@ -78,7 +107,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
           {HERO_ORDER.map((id) => {
             const x = HEROES[id];
             return (
-              <button key={id} type="button" role="radio" aria-checked={hero === id} className="ar-chip" onClick={() => onHero(id)} style={{ ["--cor" as string]: x.cor }}>
+              <button key={id} type="button" role="radio" aria-checked={hero === id} className="ar-chip" onClick={() => void escolherHeroi(id)} style={{ ["--cor" as string]: x.cor }}>
                 <span className="ar-chip-foto"><HeroPhoto hero={id} fallback={<Emblem id={id} />} /></span>
                 <span>{x.nome}</span>
               </button>
@@ -86,7 +115,18 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
           })}
         </div>
         <div className="ar-squad" aria-label="Esquadrão e adversários">
-          <h2>Esquadrão</h2>
+          <h2>Esquadrão{sala && <small className="ar-room-code"> · sala {sala.code}</small>}</h2>
+          {sala ? (
+            <ul>
+              {membros.map((x) => (
+                <li key={x.id} data-team={x.team} data-you={x.user_id === eu ? "1" : undefined} style={{ ["--cor" as string]: HEROES[x.hero].cor }}>
+                  <span className="ar-slot-ico"><HeroPhoto hero={x.hero} fallback={<Emblem id={x.hero} />} /></span>
+                  <b>{x.user_id === sala.host && <i className="ar-crown">♛</i>}{nomeM(x)}</b>
+                  <small>{HEROES[x.hero].nome} · {x.team === "spec" ? "Espectador" : x.ready ? "PRONTO" : "Aguardando"}</small>
+                </li>
+              ))}
+            </ul>
+          ) : (
           <ul>
             {roster.map((r, i) => (
               <li key={`${r.nome}${i}`} data-team={r.team} data-you={i === 0 ? "1" : undefined} style={r.hero ? { ["--cor" as string]: HEROES[r.hero].cor } : undefined}>
@@ -96,6 +136,8 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
               </li>
             ))}
           </ul>
+          )}
+          {!sala && <button type="button" className="ar-invite-btn" onClick={async () => { if (logado) await criar(); setSocial(true); }}><span aria-hidden="true">+</span> Jogar com amigos</button>}
         </div>
       </section>
 
@@ -134,14 +176,24 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
       <section className="ar-action">
         <div className="ar-mode-now">
           <div><small>Modo</small><b>{m.nome} · {d.nome}</b></div>
-          <button type="button" onClick={() => setDrawer(true)}>Alterar modo</button>
+          <button type="button" disabled={!!sala && !souHost} onClick={() => setDrawer(true)}>Alterar modo</button>
         </div>
         <ul className="ar-rules-card" aria-label={`Regras: ${m.nome}`}>
           {(MODE_RULES[m.id] ?? []).map((r) => <li key={r}>{r}</li>)}
         </ul>
-        <button type="button" className="ar-play" onClick={onPlay}><span>Jogar</span></button>
+        {sala ? (
+          <>
+            <button type="button" className="ar-play" data-ready={meu?.ready ? "1" : "0"} onClick={alternarPronto} disabled={!meu || meu.team === "spec"}><span>{meu?.ready ? "Pronto ✓" : "Pronto"}</span></button>
+            {souHost && <button type="button" className="ar-start" onClick={iniciar} disabled={faltam > 0}>{faltam > 0 ? `Aguardando ${faltam} ${faltam === 1 ? "jogador" : "jogadores"}` : "Iniciar partida"}</button>}
+          </>
+        ) : (
+          <button type="button" className="ar-play" onClick={onPlay}><span>Jogar</span></button>
+        )}
         <p className="ar-touch-note">A partida precisa de teclado e mouse. No celular você escolhe o herói e vê as habilidades.</p>
       </section>
+
+      {social && <SocialDrawer logado={logado} eu={eu} sala={sala} membros={membros} hero={hero} souHost={souHost} presenca={presenca} criar={criar} onClose={() => setSocial(false)} onAviso={onAviso} />}
+      {sala && <SalaChat msgs={online.msgs} quem={quem} eu={eu} mutados={online.mutados} onMutar={online.mutar} onEnviar={online.enviarChat} />}
 
       {drawer && (
         <div className="ar-drawer-bg" onClick={() => setDrawer(false)}>
@@ -149,7 +201,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
             <header><h2>Modo de jogo</h2><button type="button" onClick={() => setDrawer(false)} aria-label="Fechar">Fechar</button></header>
             <div className="ar-modes" role="radiogroup" aria-label="Modo de jogo">
               {MODES.map((x) => (
-                <button key={x.id} type="button" role="radio" aria-checked={mode === x.id} onClick={() => onMode(x.id)}>
+                <button key={x.id} type="button" role="radio" aria-checked={mode === x.id} onClick={() => void escolherModo(x.id)}>
                   <b>{x.nome}</b><small>{x.jogadores}</small><p>{x.resumo}</p><ul className="ar-rules-mini">{(MODE_RULES[x.id] ?? []).slice(0, 3).map((r) => <li key={r}>{r}</li>)}</ul>
                 </button>
               ))}

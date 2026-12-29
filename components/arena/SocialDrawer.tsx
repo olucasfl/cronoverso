@@ -1,0 +1,197 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import type { HeroId } from "@/lib/arena/core/types";
+import { HEROES, HERO_ORDER } from "@/lib/arena/heroes";
+import { adicionarBot, convidarAmigo, entrarPorCodigo, meuEstado, sairDaSala } from "@/lib/arena/online/salas";
+import type { Atividade, Membro, Sala, TimeSala } from "@/lib/arena/online/tipos";
+import { buscarPessoas, meusVinculos, pedirAmizade, responderPedido } from "@/lib/social/friends";
+import type { PessoaBusca, Vinculo } from "@/lib/social/types";
+
+type Aba = "amigos" | "adicionar" | "sala";
+
+const ATIV: Record<Atividade, string> = { lobby: "No Lobby", sala: "Em Sala (aguardando)", partida: "Em Partida", site: "No Cronoverso" };
+
+interface Props {
+  logado: boolean;
+  eu: string | null;
+  sala: Sala | null;
+  membros: Membro[];
+  hero: HeroId;
+  souHost: boolean;
+  presenca: Record<string, Atividade>;
+  criar(): Promise<void>;
+  onClose(): void;
+  onAviso(t: string): void;
+  abaInicial?: Aba;
+}
+
+/** Gaveta lateral do lobby (estilo painel Social): amigos, pedidos e código da sala. */
+export function SocialDrawer({ logado, eu, sala, membros, hero, souHost, presenca, criar, onClose, onAviso, abaInicial = "amigos" }: Props) {
+  const [aba, setAba] = useState<Aba>(abaInicial);
+  const [vinculos, setVinculos] = useState<Vinculo[]>([]);
+  const [convidados, setConvidados] = useState<Set<string>>(new Set());
+  const [q, setQ] = useState("");
+  const [achados, setAchados] = useState<PessoaBusca[]>([]);
+  const [codigo, setCodigo] = useState("");
+  const [copiado, setCopiado] = useState(false);
+
+  const recarregar = useCallback(async () => setVinculos(await meusVinculos()), []);
+  useEffect(() => {
+    if (!logado) return;
+    let vivo = true;
+    void meusVinculos().then((v) => { if (vivo) setVinculos(v); });
+    return () => { vivo = false; };
+  }, [logado]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  useEffect(() => {
+    if (q.trim().replace(/^@/, "").length < 2) { const t = setTimeout(() => setAchados([]), 0); return () => clearTimeout(t); }
+    let vivo = true;
+    const t = setTimeout(() => { void buscarPessoas(q).then((r) => { if (vivo) setAchados(r); }); }, 250);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [q]);
+
+  const amigos = vinculos.filter((v) => v.relation === "friend");
+  const pedidos = vinculos.filter((v) => v.relation === "incoming");
+  const enviados = new Set(vinculos.filter((v) => v.relation === "outgoing" || v.relation === "friend").map((v) => v.id));
+  const online = amigos.filter((a) => presenca[a.id]);
+  const ausentes = amigos.filter((a) => !presenca[a.id]);
+  const livres = 4 - membros.filter((m) => m.team !== "spec").length;
+  const euMembro = membros.find((m) => m.user_id === eu);
+
+  async function convidar(id: string) {
+    let ativa = sala;
+    if (!ativa) { await criar(); ativa = {} as Sala; }
+    const r = await convidarAmigo(id);
+    if (r.ok) setConvidados((s) => new Set(s).add(id)); else onAviso(r.aviso);
+  }
+  async function entrar() {
+    const r = await entrarPorCodigo(codigo, hero);
+    onAviso(r.ok ? "Você entrou na sala." : r.aviso);
+    if (r.ok) onClose();
+  }
+  async function copiar() {
+    if (!sala) return;
+    const url = `${window.location.origin}/arena?sala=${sala.code}`;
+    try { await navigator.clipboard.writeText(url); setCopiado(true); setTimeout(() => setCopiado(false), 1800); } catch { onAviso(`Código da sala: ${sala.code}`); }
+  }
+  async function time(t: TimeSala) {
+    const r = await meuEstado(null, t, null);
+    if (!r.ok) onAviso(r.aviso);
+  }
+
+  const nomeDe = (p: { username: string | null; display_name: string }) => (p.username ? `@${p.username}` : p.display_name || "Jogador");
+
+  const Linha = ({ p, extra }: { p: PessoaBusca; extra: React.ReactNode }) => (
+    <li className="ar-soc-row">
+      <span className="ar-soc-dot" data-on={presenca[p.id] ? "1" : "0"} aria-hidden="true" />
+      <div><b>{nomeDe(p)}</b><small>{presenca[p.id] ? ATIV[presenca[p.id]] : "Ausente"}</small></div>
+      {extra}
+    </li>
+  );
+
+  return (
+    <div className="ar-soc-bg" onClick={onClose}>
+      <aside className="ar-soc" role="dialog" aria-modal="true" aria-label="Social" onClick={(e) => e.stopPropagation()}>
+        <header>
+          <h2>Social</h2>
+          <button type="button" onClick={onClose} aria-label="Fechar">Fechar</button>
+        </header>
+        <nav role="tablist" aria-label="Abas sociais">
+          <button type="button" role="tab" aria-selected={aba === "amigos"} onClick={() => setAba("amigos")}>Amigos</button>
+          <button type="button" role="tab" aria-selected={aba === "adicionar"} onClick={() => setAba("adicionar")}>
+            Adicionar{pedidos.length > 0 && <i className="ar-soc-badge" aria-label={`${pedidos.length} pedidos`}>{pedidos.length}</i>}
+          </button>
+          <button type="button" role="tab" aria-selected={aba === "sala"} onClick={() => setAba("sala")}>Sala</button>
+        </nav>
+
+        {!logado && (
+          <div className="ar-soc-empty"><p>Entre na sua conta do Cronoverso para jogar com amigos.</p><Link className="ar-soc-cta" href="/conta">Entrar</Link></div>
+        )}
+
+        {logado && aba === "amigos" && (
+          <div className="ar-soc-body">
+            <h3>Online · Na Arena <em>{online.length}</em></h3>
+            <ul>
+              {online.map((a) => <Linha key={a.id} p={a} extra={
+                <button type="button" className="ar-soc-btn" data-done={convidados.has(a.id) ? "1" : "0"} disabled={convidados.has(a.id) || (!!sala && livres <= 0 && membros.length >= 12)} onClick={() => convidar(a.id)}>
+                  {convidados.has(a.id) ? "Convidado ✓" : "Convidar para Sala"}
+                </button>} />)}
+              {online.length === 0 && <li className="ar-soc-none">Nenhum amigo online agora.</li>}
+            </ul>
+            <h3>Ausentes · Offline <em>{ausentes.length}</em></h3>
+            <ul>{ausentes.map((a) => <Linha key={a.id} p={a} extra={null} />)}</ul>
+            {sala && souHost && livres > 0 && (
+              <div className="ar-soc-bot">
+                <h3>Completar com bot</h3>
+                <div className="ar-soc-heroes">
+                  {HERO_ORDER.map((h) => <button key={h} type="button" onClick={async () => { const r = await adicionarBot(h, null); if (!r.ok) onAviso(r.aviso); }}>{HEROES[h].nome}</button>)}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {logado && aba === "adicionar" && (
+          <div className="ar-soc-body">
+            <label className="ar-soc-search"><span>Buscar por @username</span>
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="@fulano" autoComplete="off" spellCheck={false} /></label>
+            <ul>
+              {achados.map((p) => <Linha key={p.id} p={p} extra={
+                enviados.has(p.id) ? <span className="ar-soc-tag">{amigos.some((a) => a.id === p.id) ? "Amigos ✓" : "Enviado"}</span> :
+                  <button type="button" className="ar-soc-btn" onClick={async () => { const r = await pedirAmizade(p.username ?? ""); onAviso(r === "sent" ? "Pedido enviado." : r === "accepted" ? "Agora vocês são amigos." : "Não deu certo."); void recarregar(); }}>Adicionar</button>} />)}
+              {q.trim().length >= 2 && achados.length === 0 && <li className="ar-soc-none">Ninguém com esse @.</li>}
+            </ul>
+            <h3>Pedidos pendentes {pedidos.length > 0 && <i className="ar-soc-badge">{pedidos.length}</i>}</h3>
+            <ul>
+              {pedidos.map((p) => <Linha key={p.id} p={p} extra={
+                <span className="ar-soc-duo">
+                  <button type="button" className="ar-soc-btn" onClick={async () => { await responderPedido(p.id, true); void recarregar(); }}>Aceitar</button>
+                  <button type="button" className="ar-soc-btn ghost" onClick={async () => { await responderPedido(p.id, false); void recarregar(); }}>Recusar</button>
+                </span>} />)}
+              {pedidos.length === 0 && <li className="ar-soc-none">Sem pedidos pendentes.</li>}
+            </ul>
+          </div>
+        )}
+
+        {logado && aba === "sala" && (
+          <div className="ar-soc-body">
+            {sala ? (
+              <>
+                <h3>Código da sala</h3>
+                <p className="ar-soc-code" aria-label={`Código ${sala.code.split("").join(" ")}`}>{sala.code}</p>
+                <button type="button" className="ar-soc-cta" onClick={copiar}>{copiado ? "Copiado ✓" : "Copiar convite"}</button>
+                <h3>Seu lugar</h3>
+                <div className="ar-soc-teams" role="group" aria-label="Time">
+                  {sala.mode === "caos" || sala.mode === "horda"
+                    ? <button type="button" aria-pressed={euMembro?.team !== "spec"} onClick={() => time(sala.mode === "caos" ? "ffa" : "coop")}>Jogador</button>
+                    : (<>
+                      <button type="button" data-t="a" aria-pressed={euMembro?.team === "a"} onClick={() => time("a")}>Time Azul</button>
+                      <button type="button" data-t="b" aria-pressed={euMembro?.team === "b"} onClick={() => time("b")}>Time Vermelho</button>
+                    </>)}
+                  <button type="button" aria-pressed={euMembro?.team === "spec"} onClick={() => time("spec")}>Espectador</button>
+                </div>
+                <button type="button" className="ar-soc-btn ghost" onClick={async () => { await sairDaSala(); onClose(); }}>Sair da sala</button>
+              </>
+            ) : (
+              <>
+                <p className="ar-soc-none">Você ainda não está numa sala.</p>
+                <button type="button" className="ar-soc-cta" onClick={() => void criar()}>Criar sala</button>
+              </>
+            )}
+            <h3>Entrar por código</h3>
+            <form className="ar-soc-join" onSubmit={(e) => { e.preventDefault(); void entrar(); }}>
+              <input value={codigo} onChange={(e) => setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))} placeholder="ABC123" aria-label="Código da sala" autoComplete="off" />
+              <button type="submit" className="ar-soc-btn" disabled={codigo.length !== 6}>Entrar</button>
+            </form>
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+}

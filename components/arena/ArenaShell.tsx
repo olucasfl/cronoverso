@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Difficulty, GameModeId, HeroId, ScreenState } from "@/lib/arena/core/types";
 import { HEROES } from "@/lib/arena/heroes";
 import { preloadAll } from "@/lib/arena/render/AssetPipeline";
@@ -9,6 +9,9 @@ import "./arena.css";
 import dynamic from "next/dynamic";
 import type { MatchConfig } from "@/lib/arena/core/match";
 import { Lobby } from "./Lobby";
+import { useSessao } from "@/lib/conta";
+import { useSala, usePresenca } from "@/lib/arena/online/useSala";
+import { entrarPorCodigo } from "@/lib/arena/online/salas";
 import { LoadingScreen } from "./LoadingScreen";
 
 const Game = dynamic(() => import("./Game"), { ssr: false });
@@ -22,6 +25,19 @@ export default function ArenaShell() {
   const [aviso, setAviso] = useState("");
   const [match, setMatch] = useState<MatchConfig | null>(null);
   const [round, setRound] = useState(0);
+  const sessao = useSessao();
+  const online = useSala();
+  const presenca = usePresenca(match ? "partida" : online.sala ? "sala" : "lobby", online.eu);
+  const entrou = useRef(false);
+
+  // link de convite: /arena?sala=ABC123 entra direto na sala
+  useEffect(() => {
+    if (entrou.current || !online.eu || online.sala) return;
+    const code = new URLSearchParams(window.location.search).get("sala");
+    if (!code) return;
+    entrou.current = true;
+    void entrarPorCodigo(code, prefs.hero).then((r) => { setAviso(r.ok ? "Você entrou na sala." : r.aviso); window.history.replaceState(null, "", "/arena"); if (r.ok) void online.recarregar(); });
+  }, [online, prefs.hero]);
 
   useEffect(() => {
     let vivo = true;
@@ -60,6 +76,7 @@ export default function ArenaShell() {
           onDifficulty={(d: Difficulty) => update({ difficulty: d })}
           onPlay={play}
           onReady={ready}
+          online={online} presenca={presenca} logado={!!sessao} onAviso={setAviso}
         />
       )}
       {screen === "LOADING" && <LoadingScreen fraction={load.fraction} label={load.label} hero={hero} />}

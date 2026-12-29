@@ -824,3 +824,12 @@ fieldset.ajuste .modos { margin: 0; width: auto; display: inline-flex; }
 .stats-arena { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem; margin: 0; }
 .stats-arena div { display: grid; } .stats-arena dt { font-size: 0.78rem; color: var(--texto-suave, #9aa3b2); } .stats-arena dd { margin: 0; font: 800 1.5rem var(--font-titulo); }
 .privacidade-perfil select { min-height: 44px; }
+
+/* ---- convite de sala (toast global) ---- */
+.convite-toast { position: fixed; z-index: 5000; right: max(1rem, env(safe-area-inset-right)); top: max(1rem, env(safe-area-inset-top)); width: min(22rem, calc(100vw - 2rem)); display: grid; gap: 0.7rem; padding: 1rem; background: #0d1424; border: 1px solid #2fc4ff; border-left: 4px solid #ffc21a; border-radius: 0.6rem; box-shadow: 0 12px 40px #000a; animation: convite-in 0.3s ease-out; }
+.convite-toast p { margin: 0; } .convite-toast small { color: #ff8a9a; }
+.convite-toast div { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.convite-toast button { min-height: 44px; padding: 0 1rem; border-radius: 0.4rem; font-weight: 800; }
+.convite-sim { background: #ffc21a; color: #0b0f19; } .convite-nao { background: transparent; border: 1px solid #ffffff44; color: #fff; }
+@keyframes convite-in { from { transform: translateY(-12px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .convite-toast { animation: none; } }

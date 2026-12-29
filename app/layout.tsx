@@ -1,4 +1,5 @@
 import { Abertura } from "@/components/Abertura";
+import { ConviteToast } from "@/components/ConviteToast";
 import { EscolherUsername } from "@/components/EscolherUsername";
 import { Sincronia } from "@/components/Sincronia";
 import type { Metadata, Viewport } from "next";
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <RegistrarSW />
         <Sincronia />
         <EscolherUsername />
+        <ConviteToast />
       </body>
     </html>
   );
