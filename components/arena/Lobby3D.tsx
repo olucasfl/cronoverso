@@ -215,19 +215,22 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
       if (squadOn) {
         // câmera recuada para caber os 4 pedestais; pedestais pulsam de leve
         const tt = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-        const d = Math.max(10.6 / (2 * tt * camera.aspect), 5.2);
+        const d = Math.max(9.4 / (2 * tt * camera.aspect), 4.4);
         camera.position.set(2.1, 1.35, d); camera.lookAt(2.1, 1.0, 0); // desloca para o miolo livre entre os painéis
         ped.forEach((p, i) => { p.glowM.opacity = 0.2 + 0.08 * Math.sin(t * 2 + i); });
         members.forEach((m, i) => {
           if (!m) return;
-          const sc = Math.min(1, m.inst.pivot.scale.x + dt * 2.4); m.inst.pivot.scale.setScalar(Math.max(0.01, sc * 0.9));
+          // entrada com ease; o progresso é guardado à parte (somar dt na própria escala encolhia o herói em telas de 120+ Hz)
+          const pp = Math.min(1, ((m.inst.pivot.userData.pop as number | undefined) ?? 0) + dt * 2.4); m.inst.pivot.userData.pop = pp;
+          m.inst.pivot.scale.setScalar(Math.max(0.01, (1 - Math.pow(1 - pp, 3)) * 1.08));
           m.inst.pivot.rotation.y = -(SLOT_X[i] - 1.3) * 0.12 + Math.sin(t * 0.6 + i) * 0.05;
           m.actor.update(dt, t + i * 3.7);
           placeProps(m.inst);
         });
         for (let i = 0; i < 4; i++) place(i, squadRef.current?.[i]?.hero ? 2.45 : 1.0);
       } else {
-        camera.position.x = (1 - es) * 0.9;
+        // volta ao enquadramento do perfil (o modo esquadrão afasta a câmera e ela não voltava)
+        camera.position.set((1 - es) * 0.9, camera.aspect < 1 ? 0.7 : 0.55, camDist);
         camera.lookAt(0, camera.aspect < 1 ? 0.45 : 1.0, 0);
       }
 
