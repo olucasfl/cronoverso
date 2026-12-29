@@ -432,3 +432,12 @@ test("todos os 6 modos montam o elenco certo, saem da contagem e têm placar pr�
     if (mode === "treino") assert.ok(s.dps);
   }
 });
+
+test("avisos iguais não empilham: Sentido Aranha aparece uma vez por janela de 2 s", () => {
+  const m = mk("duelo"); live(m);
+  const alert = (m as unknown as { alert(t: string, tone: string): void }).alert.bind(m);
+  alert("Sentido Aranha", "info"); alert("Sentido Aranha", "info"); alert("Sentido Aranha", "info");
+  assert.equal(m.drainUi().alerts.length, 1);
+  run(m, 2.1); alert("Sentido Aranha", "info");
+  assert.equal(m.drainUi().alerts.length, 1);
+});

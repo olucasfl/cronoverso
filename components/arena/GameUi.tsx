@@ -6,7 +6,6 @@ import { DEFAULT_MAP } from "@/lib/arena/core/maps";
 import { MODES, MODE_RULES } from "@/lib/arena/core/modes";
 import type { AbilityKey, HeroId } from "@/lib/arena/core/types";
 import { HEROES } from "@/lib/arena/heroes";
-import { portraitUrl } from "@/lib/arena/portraits";
 
 export interface Pop { id: number; amount: number; kill: boolean; x: number; y: number; on: boolean }
 
@@ -16,7 +15,7 @@ const heroName = (h: HeroId | "dummy") => (h === "dummy" ? "Boneco" : HEROES[h].
 const heroColor = (h: HeroId | "dummy") => (h === "dummy" ? "#d24a3a" : HEROES[h].cor);
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-/** Ícones vetoriais dos heróis, mostrados quando a foto não carrega (e sob ela). */
+/** Ícones vetoriais dos heróis: sem dependência de imagem externa. */
 function HeroIcon({ hero }: { hero: HeroId | "dummy" }) {
   const common = { viewBox: "0 0 48 48", fill: "currentColor", "aria-hidden": true } as const;
   if (hero === "armadura") return (
@@ -35,12 +34,9 @@ function HeroIcon({ hero }: { hero: HeroId | "dummy" }) {
 }
 
 function Portrait({ hero, size = "md" }: { hero: HeroId | "dummy"; size?: "sm" | "md" }) {
-  const src = hero === "dummy" ? undefined : portraitUrl(hero);
   return (
     <span className="ar-por" data-size={size} style={{ ["--cor" as string]: heroColor(hero) }} aria-hidden="true">
       <b className="ar-por-ic"><HeroIcon hero={hero} /></b>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {src && <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
     </span>
   );
 }

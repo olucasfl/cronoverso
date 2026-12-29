@@ -232,7 +232,14 @@ export class Match {
 
   // ---------- interface ----------
   private banner(kind: Banner["kind"], text: string, sub?: string) { this.banners.push({ id: this.seq++, kind, text, sub }); }
-  private alert(text: string, tone: Alert["tone"]) { this.alerts.push({ id: this.seq++, text, tone }); if (this.alerts.length > 6) this.alerts.shift(); }
+  private alertAt = new Map<string, number>();
+  /** Mesmo aviso não empilha: vários inimigos mirando juntos geram uma só faixa a cada 2 s. */
+  private alert(text: string, tone: Alert["tone"]) {
+    const last = this.alertAt.get(text) ?? -9;
+    if (this.world.time - last < 2) return;
+    this.alertAt.set(text, this.world.time);
+    this.alerts.push({ id: this.seq++, text, tone }); if (this.alerts.length > 6) this.alerts.shift();
+  }
   drainUi() { const out = { banners: this.banners, alerts: this.alerts, pops: this.pops }; this.banners = []; this.alerts = []; this.pops = []; return out; }
   drainFx(): FxEvent[] { this.seen = 0; return this.world.drainEvents(); }
   consumeHitstop() { const m = this.hitstopMs; this.hitstopMs = 0; return m; }
