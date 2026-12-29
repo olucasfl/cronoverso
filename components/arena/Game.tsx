@@ -399,7 +399,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     // ---------- laço ----------
     let lastSpecKey = "";
     let netWaitOn = !!netBoot && netBoot.role !== "host";
-    let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, hudT = 0, fov = 65, shake = 0, camReach = 4.4, podiumT = 0, overT = 0, lastShot = 0;
+    let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, hudT = 0, fov = 65, shake = 0, fovKick = 0, stepD = 0, wasGround = true, fallV = 0, camReach = 4.4, podiumT = 0, overT = 0, lastShot = 0;
     let wasCd: Record<string, number> = {}, prevPhase = match.phase, prevCount = 99, prevHp = player.hp, prevAlive = true, prevBanner = 0;
     const podiumGroup = new THREE.Group(); scene.add(podiumGroup);
     const zoneRing = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff4057", transparent: true, depthWrite: false, side: THREE.DoubleSide }));
@@ -522,8 +522,24 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         if (netBoot?.role === "host" && (snapPhase === "live" || snapPhase === "suddenDeath") !== (prevPhase === "live" || prevPhase === "suddenDeath")) onRoundRef.current?.(snapPhase === "live" || snapPhase === "suddenDeath");
         prevPhase = snapPhase;
         if (input.lmb && player.alive && match.phase !== "countdown" && performance.now() - lastShot > 260) { lastShot = performance.now(); sfx.shot(match.hero); }
+        // passos por piso e pouso (só o jogador local): a cada ~2 m andados; mais curto correndo
+        if (player.alive && !paused) {
+          const sp = Math.hypot(player.vel.x, player.vel.z);
+          if (player.grounded && sp > 2.5) {
+            stepD += sp * dt;
+            const stride = sp > 9 ? 2.6 : 1.9;
+            if (stepD >= stride) {
+              stepD = 0;
+              const nearFountain = match.map.id === "santuario" && Math.hypot(player.pos.x, player.pos.z) < 4;
+              sfx.step(nearFountain ? "agua" : player.pos.y > 0.5 ? "madeira" : "pedra", Math.min(3, sp / 4));
+            }
+          } else if (!player.grounded) { fallV = Math.max(fallV, -player.vel.y); }
+          if (player.grounded && !wasGround && fallV > 5) { sfx.land(fallV); shake = Math.max(shake, Math.min(0.3, fallV / 40)); fovKick = Math.max(fovKick, -2); }
+          if (player.grounded) fallV = 0;
+          wasGround = player.grounded;
+        }
         for (const e of events) {
-          if (e.kind === "hit" && e.owner === player.id) sfx.hit((e.data.amount as number) >= 45);
+          if (e.kind === "hit" && e.owner === player.id) { const amt = e.data.amount as number; sfx.hit(amt >= 45); if (amt >= 45) { shake = Math.max(shake, Math.min(0.3, amt / 220)); fovKick = Math.max(fovKick, Math.min(3, amt / 40)); } }
           else if (e.kind === "orb" && e.owner === player.id) sfx.orb();
           else if (e.kind === "death") { const by = e.data.by === player.id; if (by) sfx.kill(); }
           else if (e.kind === "hitstop") { shake = Math.max(shake, 0.4); sfx.boom(); }
@@ -648,10 +664,10 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
       // câmera
       const kfov = viewed.alive && viewed.hero !== "dummy" ? (KITS[viewed.hero as HeroId]?.fov?.(viewed) ?? 65) : 65;
-      fov += (kfov - fov) * (1 - Math.exp(-8 * dt));
+      fov += (kfov - fov) * (1 - Math.exp(-8 * dt)); fovKick -= fovKick * Math.min(1, dt * 9);
       shake = Math.max(0, shake - dt * 1.6);
       if (!ended) {
-        if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+        if (Math.abs(camera.fov - (fov + fovKick)) > 0.01) { camera.fov = fov + fovKick; camera.updateProjectionMatrix(); }
         if (specActive && viewed !== player) { yaw = viewed.yaw; pitch = -0.12; }
         const cp = Math.cos(pitch);
         const fwdA = { x: -Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp };

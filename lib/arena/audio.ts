@@ -60,6 +60,20 @@ export class Sfx {
     else if (key === "V") { this.tone(160, 0.3, { type: "square", to: 70, vol: 0.12 }); this.noise(0.28, { f: 900, to: 200, vol: 0.14 }); }
     else if (key === "R") { this.tone(80, 0.9, { type: "sawtooth", to: 400, vol: 0.2 }); this.noise(0.9, { f: 200, to: 2400, vol: 0.18 }); this.tone(660, 0.6, { type: "sine", to: 1320, vol: 0.1, delay: 0.3 }); }
   }
+  /** Passo: o timbre muda com o piso (pedra da praça, madeira das galerias, água do chafariz). */
+  step(surface: "pedra" | "madeira" | "agua", speed = 1) {
+    if (!this.gate("step", 90)) return;
+    const v = Math.min(1, 0.55 + speed * 0.12);
+    if (surface === "pedra") { this.noise(0.05, { f: 1800 + Math.random() * 500, to: 600, vol: 0.05 * v, type: "bandpass", q: 2 }); this.tone(110 + Math.random() * 20, 0.05, { type: "sine", vol: 0.04 * v }); }
+    else if (surface === "madeira") { this.tone(190 + Math.random() * 30, 0.07, { type: "triangle", to: 120, vol: 0.07 * v }); this.noise(0.04, { f: 900, vol: 0.04 * v, type: "bandpass", q: 3 }); }
+    else this.noise(0.09, { f: 3200, to: 1200, vol: 0.06 * v, type: "highpass" });
+  }
+  /** Pouso: mais forte quanto maior a queda. */
+  land(force: number) {
+    if (!this.gate("land", 150)) return;
+    const f = Math.max(0.2, Math.min(1, force / 14));
+    this.tone(80, 0.18, { type: "sine", to: 45, vol: 0.22 * f }); this.noise(0.1, { f: 700, to: 200, vol: 0.2 * f, type: "lowpass" });
+  }
   hit(big = false) { if (!this.gate("hit", 40)) return; this.tone(big ? 160 : 260, 0.08, { type: "square", to: 90, vol: big ? 0.2 : 0.12 }); this.noise(0.06, { f: 2200, vol: 0.1 }); }
   hurt() { if (!this.gate("hurt", 120)) return; this.tone(120, 0.18, { type: "sawtooth", to: 60, vol: 0.2 }); this.noise(0.12, { f: 400, type: "lowpass", vol: 0.18 }); }
   kill() { this.tone(520, 0.12, { type: "triangle", vol: 0.2 }); this.tone(780, 0.2, { type: "triangle", vol: 0.18, delay: 0.09 }); }
