@@ -3,11 +3,11 @@ import Link from "next/link";
 export const metadata = { title: "Créditos da Arena · Cronoverso" };
 
 const MODELOS = [
-  { heroi: "Tecelão", modelo: "spiderverse miles", autor: "victoregwuatu731", fonte: "https://sketchfab.com/3d-models/spiderverse-miles-d5b3db27579b431d939737b85ab185c5", licenca: "CC BY 4.0" },
-  { heroi: "Armadura", modelo: "Iron Man (Fortnite x Marvel)", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
-  { heroi: "Bastião", modelo: "Capitan America (idle)", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
-  { heroi: "Bastião (escudo)", modelo: "Escudo Capitán América", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
-  { heroi: "Estrondo", modelo: "Thor (texturizado e riggado)", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
+  { heroi: "Homem-Aranha", modelo: "spiderverse miles", autor: "victoregwuatu731", fonte: "https://sketchfab.com/3d-models/spiderverse-miles-d5b3db27579b431d939737b85ab185c5", licenca: "CC BY 4.0" },
+  { heroi: "Homem de Ferro", modelo: "Iron Man (Fortnite x Marvel)", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
+  { heroi: "Capitão América", modelo: "Capitan America (idle)", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
+  { heroi: "Capitão América (escudo)", modelo: "Escudo Capitán América", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
+  { heroi: "Thor", modelo: "Thor (texturizado e riggado)", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
 ];
 
 export default function Creditos() {
@@ -16,8 +16,8 @@ export default function Creditos() {
       <p><Link href="/arena">← Voltar à Arena</Link></p>
       <h1>Créditos da Arena de Heróis</h1>
       <p>
-        A Arena é um projeto de fã, sem fins comerciais. Os heróis usam codinomes próprios (Armadura, Tecelão, Bastião e Estrondo)
-        e não têm ligação com os titulares dos personagens que inspiram o visual.
+        A Arena é um projeto de fã, sem fins comerciais. Os heróis são Homem de Ferro, Homem-Aranha, Capitão América e Thor,
+        com as mesmas fotos do Cronoverso. Sem ligação com os titulares dos personagens.
       </p>
       <table>
         <thead><tr><th>Herói</th><th>Modelo</th><th>Autor</th><th>Licença</th></tr></thead>

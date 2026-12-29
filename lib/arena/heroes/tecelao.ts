@@ -8,7 +8,7 @@ import { createTecelaoVisualImpl } from "./tecelao.vfx.ts";
 /** Tecelão (inspirado em Homem-Aranha). Os números de recarga vêm de `habilidades` abaixo; o resto (dano, alcance) está nas constantes do kit. */
 export const TECELAO: HeroDefinition = {
   id: "tecelao",
-  nome: "Tecelão",
+  nome: "Homem-Aranha",
   codinome: "Vizinho Amigo",
   funcao: "Assassino e mobilidade",
   cor: "#ff3355",

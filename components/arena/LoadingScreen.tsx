@@ -1,4 +1,5 @@
 import { Emblem } from "./Emblem";
+import { HeroPhoto } from "./HeroPhoto";
 import { ExitLink } from "./ExitLink";
 import type { HeroDefinition } from "@/lib/arena/core/types";
 
@@ -29,7 +30,7 @@ export function LoadingScreen({ fraction, label, hero }: Props) {
 
       <div className="ar-load-bottom">
         <div className="ar-tip">
-          <span className="ar-tip-ico"><Emblem id={hero.id} /></span>
+          <span className="ar-tip-ico"><HeroPhoto hero={hero.id} fallback={<Emblem id={hero.id} />} /></span>
           <div><small>Dica tática · {hero.nome}</small><p>{hero.dica}</p></div>
         </div>
         <div className="ar-load-row"><span>{label}</span><b>{pct}%</b></div>

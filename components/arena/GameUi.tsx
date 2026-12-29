@@ -8,6 +8,7 @@ import type { AbilityKey, HeroId } from "@/lib/arena/core/types";
 import { HEROES } from "@/lib/arena/heroes";
 import { codeLabel, shortLabel, type Action, type Bindings } from "@/lib/arena/core/keybinds";
 import { ControlsPanel } from "./ControlsPanel";
+import { HeroPhoto } from "./HeroPhoto";
 
 export interface Pop { id: number; amount: number; kill: boolean; x: number; y: number; on: boolean }
 
@@ -36,9 +37,10 @@ function HeroIcon({ hero }: { hero: HeroId | "dummy" }) {
 }
 
 function Portrait({ hero, size = "md" }: { hero: HeroId | "dummy"; size?: "sm" | "md" }) {
+  const icon = <b className="ar-por-ic"><HeroIcon hero={hero} /></b>;
   return (
     <span className="ar-por" data-size={size} style={{ ["--cor" as string]: heroColor(hero) }} aria-hidden="true">
-      <b className="ar-por-ic"><HeroIcon hero={hero} /></b>
+      {hero === "dummy" ? icon : <HeroPhoto hero={hero} className="ar-foto" fallback={icon} />}
     </span>
   );
 }

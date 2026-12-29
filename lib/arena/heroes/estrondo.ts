@@ -9,7 +9,7 @@ import type { VisualFactory } from "../render/visual.ts";
 /** Estrondo (inspirado em Thor): lutador lento de dano em área; o ritmo dele é telegrafar e punir. */
 export const ESTRONDO: HeroDefinition = {
   id: "estrondo",
-  nome: "Estrondo",
+  nome: "Thor",
   codinome: "Senhor das Tempestades",
   funcao: "Lutador de dano em área",
   cor: "#4fd1ff",

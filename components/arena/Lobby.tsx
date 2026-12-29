@@ -6,6 +6,7 @@ import type { Difficulty, GameModeId, HeroId } from "@/lib/arena/core/types";
 import { DIFFICULTIES, MODES, MODE_RULES, rosterFor } from "@/lib/arena/core/modes";
 import { HEROES, HERO_ORDER } from "@/lib/arena/heroes";
 import { Emblem } from "./Emblem";
+import { HeroPhoto } from "./HeroPhoto";
 import { ExitLink } from "./ExitLink";
 import { Lobby3D } from "./Lobby3D";
 
@@ -78,7 +79,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
             const x = HEROES[id];
             return (
               <button key={id} type="button" role="radio" aria-checked={hero === id} className="ar-chip" onClick={() => onHero(id)} style={{ ["--cor" as string]: x.cor }}>
-                <Emblem id={id} />
+                <span className="ar-chip-foto"><HeroPhoto hero={id} fallback={<Emblem id={id} />} /></span>
                 <span>{x.nome}</span>
               </button>
             );
@@ -89,7 +90,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
           <ul>
             {roster.map((r, i) => (
               <li key={`${r.nome}${i}`} data-team={r.team} data-you={i === 0 ? "1" : undefined} style={r.hero ? { ["--cor" as string]: HEROES[r.hero].cor } : undefined}>
-                <span className="ar-slot-ico">{r.hero ? <Emblem id={r.hero} /> : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="12" cy="12" r="1.6" fill="currentColor" /></svg>}</span>
+                <span className="ar-slot-ico">{r.hero ? <HeroPhoto hero={r.hero} fallback={<Emblem id={r.hero} />} /> : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="12" cy="12" r="1.6" fill="currentColor" /></svg>}</span>
                 <b>{r.nome}</b>
                 <small>{r.hero ? HEROES[r.hero].nome : r.rotulo}{i > 0 && r.hero ? ` · ${r.rotulo}` : ""}</small>
               </li>

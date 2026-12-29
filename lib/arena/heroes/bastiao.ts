@@ -8,7 +8,7 @@ import { createBastiaoVisualImpl } from "./bastiao.vfx.ts";
 /** Bastião (inspirado em Capitão América). O comportamento de combate entra no Marco 2. */
 export const BASTIAO: HeroDefinition = {
   id: "bastiao",
-  nome: "Bastião",
+  nome: "Capitão América",
   codinome: "Sentinela da Liberdade",
   funcao: "Tanque na linha de frente",
   cor: "#3b82ff",

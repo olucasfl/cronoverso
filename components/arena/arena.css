@@ -446,3 +446,11 @@
 .ar-ctl-actions .ar-btn[disabled] { opacity: 0.4; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) { .ar-ctl-row[data-listen="1"] .ar-keycap { animation: none; } }
 @media (max-width: 760px) { .ar-ctl-row { flex-wrap: wrap; } .ar-keycap { min-width: 6rem; } }
+
+/* ---- fotos dos heróis (as mesmas do perfil e do ranking do Cronoverso) ---- */
+.ar-foto { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+.ar-chip-foto { display: block; width: 2.2rem; height: 2.2rem; flex: none; overflow: hidden; border-radius: 50%; border: 2px solid var(--cor, #fff); background: #0b0f19; }
+.ar-chip-foto svg { width: 100%; height: 100%; padding: 0.3rem; }
+.ar-slot-ico:has(.ar-foto) { width: 1.9rem; height: 1.9rem; overflow: hidden; border-radius: 50%; border: 2px solid var(--cor); }
+.ar-tip-ico:has(.ar-foto) { width: 2.6rem; height: 2.6rem; overflow: hidden; border-radius: 50%; border: 2px solid var(--cor); }
+.ar-por .ar-foto { position: absolute; inset: 0; }

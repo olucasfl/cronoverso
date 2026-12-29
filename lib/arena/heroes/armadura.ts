@@ -7,7 +7,7 @@ import { createArmaduraVisual as createVisual } from "./armadura.vfx.ts";
 /** Armadura (inspirado em Homem de Ferro). O comportamento de combate entra no Marco 2. */
 export const ARMADURA: HeroDefinition = {
   id: "armadura",
-  nome: "Armadura",
+  nome: "Homem de Ferro",
   codinome: "Tecnologia de Combate",
   funcao: "Atirador aéreo",
   cor: "#e5b654",
@@ -35,7 +35,7 @@ export const ARMADURA: HeroDefinition = {
     desvantagem: "Alvo exposto, sem cobertura, com combustível limitado",
     regras: [
       "O voo (Shift) tem barra de combustível de 4,0 s e entra em recarga ao tocar o chão.",
-      "Derrubada aérea: levar o Arremesso de Escudo do Bastião ou o Disparo de Teia do Tecelão no ar interrompe o voo por 1,5 s.",
+      "Derrubada aérea: levar o Arremesso de Escudo do Capitão América ou o Disparo de Teia do Homem-Aranha no ar interrompe o voo por 1,5 s.",
     ],
   },
   rig: {
