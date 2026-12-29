@@ -850,3 +850,20 @@ fieldset.ajuste .modos { margin: 0; width: auto; display: inline-flex; }
 .arena-vitrine-jogar { display: grid; place-items: center; min-height: 3.4rem; margin-top: 0.4rem; color: #1b1300; text-decoration: none; font: 900 1.25rem var(--font-titulo); letter-spacing: 0.14em; text-transform: uppercase; background: var(--ouro); clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); } .arena-vitrine-jogar:hover, .arena-vitrine-jogar:focus-visible { filter: brightness(1.1); }
 .arena-vitrine-nota { margin: 0; font-size: 0.8rem; color: var(--fraco); }
 @media (max-width: 767px) { .arena-vitrine-card { grid-template-columns: 1fr; } .arena-vitrine-arte { min-height: 15rem; } .arena-vitrine-corpo { padding: 1.4rem 1.2rem 1.6rem; } }
+
+/* ---- aba Social ---- */
+.social { display: grid; gap: 0.9rem; max-width: 46rem; padding: 1.6rem 1.5rem 3rem; } .social h1 { margin: 0; font-size: 3rem; line-height: 1; }
+.social-topo { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.8rem; }
+.social-arena { padding: 0.6rem 1.2rem; color: #fff; text-decoration: none; background: var(--vermelho); font-family: var(--font-titulo); font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; }
+.social .modos { display: flex; flex-wrap: wrap; gap: 0.4rem; } .social .modos button { min-height: 44px; }
+.social-badge { margin-left: 0.4rem; padding: 0 0.45rem; border-radius: 1rem; background: var(--vermelho); font-style: normal; font-size: 0.8rem; }
+.social-aviso { min-height: 1.2em; margin: 0; }
+.social-lista { display: grid; gap: 0.6rem; } .social-lista h2 { display: flex; align-items: center; gap: 0.5rem; margin: 0.4rem 0 0; font-size: 1rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ouro); } .social-lista h2 em { font-style: normal; color: var(--fraco); }
+.social-lista ul { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.social-linha { display: flex; align-items: center; gap: 0.8rem; padding: 0.55rem 0.8rem; background: #14161d; border: 1px solid var(--linha); border-radius: 0.6rem; }
+.social-foto { flex: none; width: 2.8rem; height: 3.6rem; overflow: hidden; border-radius: 0.4rem; background: #232733; display: grid; place-items: center; } .social-foto .retrato-img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+.social-quem { display: grid; flex: 1; min-width: 0; } .social-quem b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .social-quem small { color: var(--fraco); }
+.social-acoes { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.social-btn { display: inline-grid; place-items: center; min-height: 44px; padding: 0 0.9rem; color: #fff; text-decoration: none; cursor: pointer; border: 0; background: var(--vermelho); font-family: var(--font-titulo); font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.85rem; } .social-btn.ghost { background: #2a2e37; }
+.social-tag { color: var(--ouro); font-family: var(--font-titulo); font-weight: 800; text-transform: uppercase; font-size: 0.85rem; }
+.social-busca { display: grid; gap: 0.3rem; max-width: 26rem; } .social-busca input { min-height: 44px; padding: 0 0.8rem; color: inherit; background: #14161d; border: 1px solid var(--linha); border-radius: 0.5rem; }
