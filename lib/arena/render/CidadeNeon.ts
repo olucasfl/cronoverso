@@ -8,9 +8,9 @@ import { boxGeo, canvas, rng, tex, type Keep } from "./PracaVelha";
  * marquises, pontes, carros, palmeiras e um horizonte de torres. Tudo por código; peças iguais viram uma geometria mesclada.
  */
 export const CIDADE_THEME = {
-  top: "#120c3a", mid: "#4a2a7a", low: "#c4559a", fog: "#3a2358", fogDensity: 0.0075,
+  top: "#1a1650", mid: "#4b4a9a", low: "#d98fb0", fog: "#4a3f78", fogDensity: 0.0048,
   floor: "#1c1a2c", line: "#ff4fa3", accent: "#35e0ff", exposure: 1.05,
-  sun: "#9db8ff", sunI: 1.5, hemiSky: "#6a58c0", hemiGround: "#2a2038", hemiI: 1.0, rim: "#ff5fae",
+  sun: "#b8c8ff", sunI: 2.3, hemiSky: "#8a7ad8", hemiGround: "#3e3458", hemiI: 1.55, rim: "#ff8fc0",
 };
 
 const NEON = ["#ff4fa3", "#35e0ff", "#ffb23a", "#9d6bff", "#4dff9a"];
@@ -20,9 +20,9 @@ export function cidadeFloorTexture(R: number, map?: MapLayout) {
   const S = 2048, r = rng(3), k = S / (2 * R), X = (x: number) => (x + R) * k;
   const masses = (map?.terrain.boxes ?? []).filter((b) => b.y0 === 0 && b.top >= 10);
   const c = canvas(S, (g) => {
-    g.fillStyle = "#1a1826"; g.fillRect(0, 0, S, S); // asfalto
+    g.fillStyle = "#34314c"; g.fillRect(0, 0, S, S); // asfalto
     for (let i = 0; i < 12000; i++) { g.fillStyle = `rgba(${r() < 0.5 ? 0 : 90},${r() < 0.5 ? 0 : 60},${r() < 0.5 ? 60 : 160},0.03)`; g.fillRect(r() * S, r() * S, 2 + r() * 5, 2 + r() * 12); }
-    g.fillStyle = "#35304a"; // calçada: faixa de 1,6 m em volta de cada prédio
+    g.fillStyle = "#4e4a6c"; // calçada: faixa de 1,6 m em volta de cada prédio
     for (const b of masses) g.fillRect(X(b.x - b.hx - 1.6), X(b.z - b.hz - 1.6), (b.hx * 2 + 3.2) * k, (b.hz * 2 + 3.2) * k);
     g.strokeStyle = "rgba(10,8,24,0.45)"; g.lineWidth = 2;
     for (let v = -R; v <= R; v += 4) { g.beginPath(); g.moveTo(X(v), 0); g.lineTo(X(v), S); g.moveTo(0, X(v)); g.lineTo(S, X(v)); g.stroke(); }
@@ -31,7 +31,7 @@ export function cidadeFloorTexture(R: number, map?: MapLayout) {
     for (let z = -60; z < 60; z += 5) { if (Math.abs(z) > 14) g.fillRect(X(-0.15), X(z), 0.3 * k, 2.4 * k); }
     g.fillStyle = "rgba(235,235,245,0.8)"; // faixas de pedestre na boca da praça
     for (let i = -18; i <= 18; i += 1.6) { g.fillRect(X(i - 0.4), X(-14.5), 0.8 * k, 2.2 * k); g.fillRect(X(i - 0.4), X(12.4), 0.8 * k, 2.2 * k); }
-    g.fillStyle = "#26233a"; g.beginPath(); g.arc(X(0), X(0), 9.5 * k, 0, 7); g.fill(); // praça
+    g.fillStyle = "#403c60"; g.beginPath(); g.arc(X(0), X(0), 9.5 * k, 0, 7); g.fill(); // praça
     g.strokeStyle = "#ff4fa3"; g.lineWidth = 0.35 * k; g.beginPath(); g.arc(X(0), X(0), 9.6 * k, 0, 7); g.stroke();
     g.strokeStyle = "#35e0ff"; g.lineWidth = 0.2 * k; g.beginPath(); g.arc(X(0), X(0), 10.4 * k, 0, 7); g.stroke();
   });
@@ -71,8 +71,8 @@ export function buildCidade(scene: THREE.Scene, map: MapLayout, keep: Keep) {
     { base: "#233f4a", lit: ["#8ff0ff", "#ffe0a0"] },             // 2 azul-petróleo
     { base: "#27305e", lit: ["#8fd8ff", "#c6a6ff", "#ffffff"] },  // 3 torre de vidro
   ];
-  const mats = FAC.map((f, i) => { const t = nightFacade(f.base, f.lit, 51 + i, i === 3 ? 0.8 : 0.55); keep(t.map); keep(t.emissive); return keep(new THREE.MeshStandardMaterial({ map: t.map, emissiveMap: t.emissive, emissive: "#ffffff", emissiveIntensity: 1.0, roughness: 0.75, metalness: 0.1 })); });
-  const roofMat = keep(new THREE.MeshStandardMaterial({ color: "#2b2840", roughness: 0.85, emissive: "#3a3070", emissiveIntensity: 0.55 }));
+  const mats = FAC.map((f, i) => { const t = nightFacade(f.base, f.lit, 51 + i, i === 3 ? 0.55 : 0.32); keep(t.map); keep(t.emissive); return keep(new THREE.MeshStandardMaterial({ map: t.map, emissiveMap: t.emissive, emissive: "#ffffff", emissiveIntensity: 0.6, roughness: 0.75, metalness: 0.1 })); });
+  const roofMat = keep(new THREE.MeshStandardMaterial({ color: "#3a3656", roughness: 0.85 }));
   const canopyMat = keep(new THREE.MeshStandardMaterial({ color: "#1d1b2e", emissive: "#ff4fa3", emissiveIntensity: 0.28, roughness: 0.6 }));
   const neonPink = keep(new THREE.MeshBasicMaterial({ color: "#ff4fa3", toneMapped: false })), neonCyan = keep(new THREE.MeshBasicMaterial({ color: "#35e0ff", toneMapped: false }));
   const carMat = keep(new THREE.MeshStandardMaterial({ color: "#c93a68", roughness: 0.35, metalness: 0.5 }));
@@ -104,6 +104,7 @@ export function buildCidade(scene: THREE.Scene, map: MapLayout, keep: Keep) {
       continue;
     }
     by[Math.min(st, 3)].push(g);
+    if (b.y0 === 0 && b.top <= 6) roofs.push(boxGeo(w + 0.1, 0.3, d + 0.1, b.x, b.top - 0.13, b.z)); // telhado baixo: tampa lisa em cima, a janela fica só na parede
   }
   const mergeTo = (geos: THREE.BufferGeometry[], mat: THREE.Material, shadow = true) => {
     if (!geos.length) return; const m = new THREE.Mesh(keep(mergeGeometries(geos)!), mat); geos.forEach((x) => x.dispose()); m.castShadow = shadow; m.receiveShadow = true; scene.add(m);
@@ -120,7 +121,7 @@ export function buildCidade(scene: THREE.Scene, map: MapLayout, keep: Keep) {
   let ri = 0;
   for (const o of map.obstacles) {
     if ((o.h ?? 0) < 2) { planG.push(new THREE.CylinderGeometry(o.r, o.r * 1.05, o.h ?? 1, 14).translate(o.x, (o.h ?? 1) / 2, o.z)); greenG.push(new THREE.SphereGeometry(o.r * 0.85, 10, 8).scale(1, 0.8, 1).translate(o.x, (o.h ?? 1) + 0.2, o.z)); }
-    else { colG.push(new THREE.CylinderGeometry(o.r, o.r * 1.1, o.h ?? 4, 12).translate(o.x, (o.h ?? 4) / 2, o.z)); if (o.r > 1) (ri++ % 2 ? ringC : ringP).push(new THREE.TorusGeometry(o.r * 1.02, 0.08, 6, 20).rotateX(Math.PI / 2).translate(o.x, (o.h ?? 4) * 0.7, o.z), new THREE.TorusGeometry(o.r * 1.02, 0.08, 6, 20).rotateX(Math.PI / 2).translate(o.x, (o.h ?? 4) * 0.25, o.z)); }
+    else { colG.push(new THREE.CylinderGeometry(o.r, o.r * 1.1, o.h ?? 4, 12).translate(o.x, (o.h ?? 4) / 2, o.z)); if (false as boolean) (ri++ % 2 ? ringC : ringP).push(new THREE.TorusGeometry(o.r * 1.02, 0.08, 6, 20).rotateX(Math.PI / 2).translate(o.x, (o.h ?? 4) * 0.7, o.z), new THREE.TorusGeometry(o.r * 1.02, 0.08, 6, 20).rotateX(Math.PI / 2).translate(o.x, (o.h ?? 4) * 0.25, o.z)); }
   }
   mergeTo(colG, steel); mergeTo(planG, planter); mergeTo(greenG, green, false); mergeTo(ringP, neonPink, false); mergeTo(ringC, neonCyan, false);
 

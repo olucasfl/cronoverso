@@ -29,10 +29,10 @@ test("cidade: o caminho até a zona é bem mais longo que a linha reta e há mai
   const a = map.spawnsA[0];
   nav.flow([map.point]);
   const walk = nav.cost(a.x, a.z), straight = Math.hypot(a.x - map.point.x, a.z - map.point.z);
-  assert.ok(walk > straight * 1.25, `caminho ${walk.toFixed(0)} vs reta ${straight.toFixed(0)}`);
-  // fecha a rota do meio (salão): ainda tem de chegar
+  assert.ok(walk > straight * 1.2, `caminho ${walk.toFixed(0)} vs reta ${straight.toFixed(0)}`);
+  // fecha o túnel central do lado do time A: as ruas laterais ainda levam à zona
   const blocked = layoutFor("dominacao", "neon");
-  blocked.terrain.boxes.push({ x: -4, z: -44, hx: 4, hz: 4, y0: 0, top: 10 } as never);
+  blocked.terrain.boxes.push({ x: 0, z: 38, hx: 4, hz: 10, y0: 0, top: 10 } as never);
   const n2 = new NavGrid(blocked.terrain, blocked.obstacles, blocked.radius); n2.flow([blocked.point]);
   assert.ok(Number.isFinite(n2.cost(a.x, a.z)), "sem rota alternativa");
 });

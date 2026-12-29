@@ -164,80 +164,65 @@ function duelStructure(mode: "duelo" | "arena2v2"): Partial<MapLayout> {
   };
 }
 
-/** Dominação: 110 m, 3 rotas (avenida central, galeria coberta à esquerda, ponte elevada à direita). */
+/** Dominação: cidade em planta simples e legível. Duas bases, duas ruas laterais, um túnel central que faz curva e uma praça com a zona. */
 function dominationStructure(): Partial<MapLayout> {
-  // Cruzamento Neon, cidade à noite, em planta alongada (norte-sul). As bases ficam nas pontas e só se enxergam depois de
-  // três rotas diferentes: a Rota Oeste (viela longa com chicanes), o Salão (prédio com pilar, mezanino e telhado) e o Mercado
-  // (praça coberta pela metade). As três desembocam na praça da zona, com uma ponte elevada por cima. A metade de baixo é a de
-  // cima girada em 180 graus: os dois times têm exatamente as mesmas rotas.
-  const cols = 18, rows = 34, cell = 4, R = 76;
-  const top: Rect[] = [
-    rect(6, 1, 11, 4),                                              // base
-    rect(4, 2, 5, 3), rect(2, 2, 3, 3), rect(2, 4, 3, 9), rect(2, 8, 5, 9), rect(4, 10, 5, 13), // rota oeste (sai pela esquerda da base)
-    rect(7, 5, 8, 6), rect(7, 7, 10, 10), rect(6, 8, 6, 8), // saída sul da base -> salão (só sai pelas portas oeste e leste); porta oeste do salão
-    rect(12, 2, 15, 3), rect(14, 4, 15, 8), rect(12, 8, 16, 11), rect(11, 8, 11, 9), rect(12, 12, 13, 13), // rota leste: mercado
-    rect(4, 14, 13, 16),                                            // praça
+  // Planta (metade de cima; a de baixo é a mesma girada 180 graus e cada lado é espelho do outro):
+  //   base nas pontas, com três saídas: porta oeste e porta leste (ruas laterais) e porta sul (túnel central);
+  //   as ruas laterais descem até a praça e se ligam por uma galeria larga que também recebe o túnel (todo caminho leva a algum lugar);
+  //   a galeria só desce para a praça pelas pontas, com um prédio no meio: não dá para ir reto da base ao centro nem enxergar a praça.
+  const cols = 20, rows = 32, cell = 4, R = 76;
+  const half: Rect[] = [
+    rect(6, 0, 13, 3),                       // base
+    rect(4, 2, 5, 3), rect(2, 2, 3, 14), rect(4, 13, 4, 14), // porta oeste, rua oeste e entrada na praça
+    rect(9, 4, 10, 8), rect(4, 9, 15, 10),   // túnel central e galeria (antecâmara larga que também liga as duas ruas)
+    rect(5, 11, 6, 12), rect(13, 11, 14, 12), // saídas da galeria para a praça, longe do túnel (o miolo é um prédio fechado)
+    rect(5, 13, 14, 15),                     // praça
   ];
-  const plugsTop: Rect[] = [rect(2, 6, 2, 7), rect(3, 5, 3, 5), rect(7, 8, 8, 9), rect(13, 9, 13, 9), rect(15, 10, 15, 10)];
-  const mir = (r: Rect) => rot180(r, cols, rows);
-  const plan = makePlan(cols, rows, cell, [...top, ...top.map(mir)], [...plugsTop, ...plugsTop.map(mir)]);
+  const mirX = (r: Rect) => rect(cols - 1 - r.c1, r.r0, cols - 1 - r.c0, r.r1);
+  const top = [...half, ...half.filter((r) => r.c0 < 9).map(mirX)];
+  const plan = makePlan(cols, rows, cell, [...top, ...top.map((r) => rot180(r, cols, rows))]);
   const sbox = (x: number, z: number, hx: number, hz: number, topY: number, style: number, y0 = 0) => ({ ...box(x, z, hx, hz, topY, y0), style });
   const boxes: ReturnType<typeof sbox>[] = [];
-  for (const b of solidRects(plan, R)) { // massas sólidas: altura e fachada variam por posição (só visual)
-    const k = (b.c0 * 7 + b.r0 * 13 + b.c1 * 3) % 5;
-    boxes.push(sbox(b.x, b.z, b.hx, b.hz, 13 + k * 2.5, [0, 1, 2, 3, 1][k]));
+  const ROOF = 4.4;
+  for (const b of solidRects(plan, R)) {
+    const inner = b.c0 >= 4 && b.c1 <= 15 && b.r0 >= 4 && b.r1 <= 8 && b.c1 - b.c0 >= 3; // blocos entre rua e túnel: telhado baixo, dá para subir
+    const inner2 = b.c0 >= 4 && b.c1 <= 15 && b.r0 >= 23 && b.r1 <= 27 && b.c1 - b.c0 >= 3;
+    const k = (b.c0 * 7 + b.r0 * 13 + b.c1 * 3) % 4;
+    boxes.push(inner || inner2 ? sbox(b.x, b.z, b.hx, b.hz, ROOF, 1) : sbox(b.x, b.z, b.hx, b.hz, 14 + k * 3, [0, 2, 3, 0][k]));
   }
-  const ramps: Terrain["ramps"] = [];
   const pads: Terrain["pads"] = [];
   const obstacles: MapLayout["obstacles"] = [];
   const decor: NonNullable<MapLayout["decor"]> = [];
   const pedestals: PedestalDef[] = [];
   const highSpots: V[] = [];
-  const LABELS = ["RAMEN", "BAR", "ARCADE", "HOTEL", "KARAOKE", "NOODLE", "TAXI", "SUSHI"];
-  const SLAB = 0.4;
-
-  // elementos feitos à mão na metade de cima; sg = -1 gira 180 graus (x,z) -> (-x,-z)
-  for (const sg of [1, -1]) {
-    const P = (x: number, z: number): [number, number] => [x * sg, z * sg];
+  const LABELS = ["RAMEN", "BAR", "ARCADE", "HOTEL", "NOODLE", "SUSHI"];
+  for (const sg of [1, -1]) for (const mx of [1, -1]) {
+    const P = (x: number, z: number): [number, number] => [x * mx * sg, z * sg];
     const add = (x: number, z: number, hx: number, hz: number, topY: number, style: number, y0 = 0) => { const [px, pz] = P(x, z); boxes.push(sbox(px, pz, hx, hz, topY, style, y0)); };
     const pad = (x: number, z: number, tx: number, tz: number, rel: number) => { const [px, pz] = P(x, z), [qx, qz] = P(tx, tz); pads.push({ x: px, z: pz, r: 1.8, ...padTo(px, pz, qx, qz, rel) }); };
-    // salão: teto, mezanino (laje a 3,6 m) e pad do chão até ele
-    add(0, -32, 8, 8, 7.4, 5, 7); add(4, -30, 4, 6, 3.6, 5, 3.2); pad(-2, -25.5, 4, -30, 3.6);
-    pedestals.push({ kind: "health", ...(() => { const [x, z] = P(4, -30); return { x, z }; })(), y: 3.6, amount: 100, respawn: 20 });
-    highSpots.push({ ...(() => { const [x, z] = P(4, -30); return { x, z }; })(), y: 3.6 });
-    // mercado: metade leste coberta, mezanino e pad
-    add(26, -28, 6, 8, 7.4, 5, 7); add(28, -30, 4, 6, 3.6, 5, 3.2); pad(21, -33, 28, -31, 3.6);
-    pedestals.push({ kind: "health", ...(() => { const [x, z] = P(28, -30); return { x, z }; })(), y: 3.6, amount: 100, respawn: 20 });
-    highSpots.push({ ...(() => { const [x, z] = P(28, -30); return { x, z }; })(), y: 3.6 });
-    // vielas cobertas por lajes (túnel de sombra) e marquise sobre a calçada da praça
-    add(-24, -44, 4, 4, 7.4, 5, 7); add(24, -44, 4, 4, 7.4, 5, 7);
-    add(-16, -10, 4, 2, 3.8, 4, 3.4);
-    // cobertura baixa: carros, caixas e jardineiras
-    add(-24, -30, 1.1, 2.4, 1.5, 6); add(24, -52, 2.4, 1.1, 1.5, 6); add(-6, -50.5, 2.5, 0.6, WALL, 2); add(6, -50.5, 2.5, 0.6, WALL, 2);
-    add(14, -8, 1.4, 1.4, 2.2, 6); add(14, -8, 2, 2, 2.8, 4, 2.5);
-    for (const [x, z] of [[-14, -12], [10, -26], [6, -52]]) { const [px, pz] = P(x, z); obstacles.push({ x: px, z: pz, r: 1.1, h: 1.1 }); }
-    // ponte elevada sobre a zona (um lado; o outro vem da rotação), subida por pads nos cantos da praça
-    add(-9, 0, 9, 1.6, 7, 5, 6.6); pad(-10, -8, -9, -1, 7); pad(-3, -9, -3, -1, 7);
-    // luzes e decoração
-    for (const [x, y, z, c] of [[0, 8, -56, "#ff4fa3"], [0, 9, -32, "#ffb23a"], [26, 8, -26, "#35e0ff"]] as const) { const [px, pz] = P(x, z); decor.push({ kind: "light", x: px, z: pz, y, label: c }); }
-    for (const [x, z] of [[-10, -60], [10, -60], [14, -12], [-14, -12]]) { const [px, pz] = P(x, z); decor.push({ kind: "tree", x: px, z: pz }); }
+    // telhado do bloco: duas muretas de cobertura, vida no meio e subida por pad (da rua e da passagem)
+    add(-12.5, -38, 0.6, 4, ROOF + 1.3, 2, ROOF); add(-18, -44.5, 3, 0.6, ROOF + 1.3, 2, ROOF);
+    pad(-29.5, -40, -20.5, -40, ROOF); pad(-18, -21.5, -18, -31, ROOF);
+    const [hx, hz] = P(-14, -33); pedestals.push({ kind: "health", x: hx, y: ROOF, z: hz, amount: 100, respawn: 20 }); highSpots.push({ x: hx, y: ROOF, z: hz });
+    // plaza: muretas e jardineira
+    add(-5, -4, 2.5, 0.6, WALL, 2); obstacles.push(((): { x: number; z: number; r: number; h: number } => { const [px, pz] = P(-16, -9); return { x: px, z: pz, r: 1.3, h: 1 }; })());
+    for (const [x, z] of [[-10, -5]]) { const [px, pz] = P(x, z); obstacles.push({ x: px, z: pz, r: 1.2, h: 5 }); }
+    const [tx, tz] = P(-16, -10.5); decor.push({ kind: "tree", x: tx, z: tz });
   }
-  // letreiros e postes pelas fachadas da planta (escolha estável por posição)
+  // letreiros e postes pelas fachadas (poucos, só para dar vida)
   frontages(plan).forEach((f, n) => {
-    const h = (f.i * 31 + f.j * 17 + n * 7) % 23;
-    if (h === 0 || h === 11) decor.push({ kind: "sign", x: f.x + f.nx * 0.06, z: f.z + f.nz * 0.06, y: 4.4 + (n % 3) * 0.7, ry: Math.atan2(f.nx, f.nz), label: LABELS[(f.i + f.j + n) % LABELS.length], w: h === 0 ? 5 : 3.6 });
-    else if (h === 5) decor.push({ kind: "lamp", x: f.x + f.nx * 0.5, z: f.z + f.nz * 0.5 });
+    const h = (f.i * 31 + f.j * 17 + n * 7) % 29;
+    if (h === 0) decor.push({ kind: "sign", x: f.x + f.nx * 0.06, z: f.z + f.nz * 0.06, y: 4.6, ry: Math.atan2(f.nx, f.nz), label: LABELS[(f.i + f.j + n) % LABELS.length], w: 4.2 });
+    else if (h === 7 || h === 15) decor.push({ kind: "lamp", x: f.x + f.nx * 0.5, z: f.z + f.nz * 0.5 });
   });
-  void SLAB; void cellX; void cellZ;
-  decor.push({ kind: "light", x: 0, z: 0, y: 9, label: "#ff4fa3" });
-  for (const [x, z] of [[-5.5, -5.5], [5.5, -5.5], [-5.5, 5.5], [5.5, 5.5]]) obstacles.push({ x, z, r: 1.2, h: 5 });
-  pedestals.push({ kind: "health", x: 14, y: 0, z: 0, amount: 100, respawn: 18 }, { kind: "health", x: -14, y: 0, z: 0, amount: 100, respawn: 18 }, { kind: "supreme", x: 0, y: 7, z: 0, amount: 35, respawn: 45, every: 45 });
+  pedestals.push({ kind: "health", x: 17, y: 0, z: 0, amount: 100, respawn: 18 }, { kind: "health", x: -17, y: 0, z: 0, amount: 100, respawn: 18 }, { kind: "supreme", x: 0, y: 0, z: 0, amount: 35, respawn: 45, every: 45 });
+  void cellX; void cellZ;
   return {
     radius: R, scenery: "cidade", winding: true, decor, obstacles,
-    spawnsA: [at(0, 58), at(-6, 56), at(6, 56)], spawnsB: [at(0, -58), at(-6, -56), at(6, -56)],
+    spawnsA: [at(0, 57), at(-6, 56), at(6, 56)], spawnsB: [at(0, -57), at(-6, -56), at(6, -56)],
     ffa: [at(0, -56), at(0, 56), at(-14, 4), at(14, -4), at(0, 6)],
     point: { x: 0, z: 0, r: 8 },
-    terrain: { boxes, ramps, pads },
+    terrain: { boxes, ramps: [], pads },
     pedestals, highSpots,
   };
 }
