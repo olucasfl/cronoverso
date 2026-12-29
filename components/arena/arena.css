@@ -637,3 +637,9 @@
 .ar-onl-row button[aria-pressed="true"] { background: var(--ax-yellow); color: #1b1300; } .ar-onl-row button[data-team="a"][aria-pressed="false"] { box-shadow: inset 0 -3px #2f7bff; } .ar-onl-row button[data-team="b"][aria-pressed="false"] { box-shadow: inset 0 -3px #ff4057; }
 .ar-onl button:disabled { opacity: 0.5; cursor: default; }
 .ar-onl-msg { margin: 0; font: 600 0.9rem "Rajdhani", sans-serif; color: var(--ax-yellow); }
+
+/* ---- Modo Diretor (?director=1): nada de interface por cima da cena, só o 3D e as plaquetas de PRONTO ---- */
+.ar-lobby[data-director="1"] > :not(.ar-stage) { display: none !important; }
+.ar-lobby[data-director="1"] .ar-stage { cursor: default; }
+.ar-game[data-director="1"] .ar-tags { display: none !important; }
+.ar-game[data-director="1"] .ar-fps { display: none !important; }

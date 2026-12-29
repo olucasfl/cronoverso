@@ -24,6 +24,7 @@ import { Minimap } from "./Minimap";
 import { registrarPartida } from "@/lib/social/friends";
 import { actionsFor, isHeld, loadBindings, saveBindings, type Bindings } from "@/lib/arena/core/keybinds";
 import { miniData, type MiniData } from "@/lib/arena/core/minimap";
+import { getDirector, type Anchor, type TargetRef } from "@/lib/arena/director";
 
 const ABS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R", "RMB"];
 
@@ -146,6 +147,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, menu, onRoun
     renderer.domElement.className = "ar-canvas"; el.appendChild(renderer.domElement);
 
     const urlMap = new URLSearchParams(window.location.search).get("mapa");
+    const dir = getDirector(); // modo Diretor (?director=1): câmera scriptada, sem HUD; null no jogo normal
     const match = new Match({ ...cfg, map: (["bifrost", "heliporto", "neon", "santuario", "simulacao"].includes(urlMap ?? "") ? urlMap : cfg.map) as MatchConfig["map"] });
     const netBoot = netProp.current;
     const world = match.world, player = match.player;
@@ -348,12 +350,28 @@ export default function Game({ cfg, onExit, onRematch, net, roster, menu, onRoun
     const buildPodium = (s: Summary) => {
       const rows = [...s.rows].sort((a, b) => (b.mvp ? 1 : 0) - (a.mvp ? 1 : 0) || b.kills - a.kills || b.damage - a.damage).slice(0, 6);
       const mvp = rows.findIndex((r) => r.mvp);
-      if (mvp > 0) { const [m] = rows.splice(mvp, 1); rows.splice(Math.floor(rows.length / 2), 0, m); }
+      if (dir ? mvp >= 0 : mvp > 0) { const [m] = rows.splice(mvp, 1); rows.splice(Math.floor(rows.length / 2), 0, m); } // no modo Diretor o MVP fica no centro do pódio
       const cz = match.map.radius * 0.5;
       const plat = new THREE.Mesh(new THREE.BoxGeometry(rows.length * 2.2 + 1, 0.4, 3.6), new THREE.MeshStandardMaterial({ color: "#10131c", metalness: 0.6, roughness: 0.4 }));
       plat.position.set(0, 0.2, cz); plat.receiveShadow = true; podiumGroup.add(plat);
       const edge = new THREE.Mesh(new THREE.BoxGeometry(rows.length * 2.2 + 1, 0.06, 0.1), new THREE.MeshBasicMaterial({ color: "#ffc21a" })); edge.position.set(0, 0.43, cz + 1.8); podiumGroup.add(edge);
       rows.forEach((r, i) => { const x = (i - (rows.length - 1) / 2) * 2.2; podiumSlots.push({ id: r.id, x, z: cz + (r.mvp ? 0.5 : 0), rows: r }); });
+      if (dir) {
+        // selo MVP (só no modo Diretor): medalhão dourado flutuando sobre o melhor da partida
+        const m = podiumSlots.find((p) => p.rows.mvp);
+        if (m) {
+          const cv = document.createElement("canvas"); cv.width = cv.height = 256;
+          const g = cv.getContext("2d")!; g.translate(128, 128);
+          const ring = g.createRadialGradient(0, 0, 40, 0, 0, 120); ring.addColorStop(0, "#fff1b8"); ring.addColorStop(0.6, "#ffc21a"); ring.addColorStop(1, "#b07800");
+          g.fillStyle = ring; g.beginPath(); for (let i = 0; i < 24; i++) { const r = i % 2 ? 108 : 124, a = (i / 24) * Math.PI * 2; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill();
+          g.fillStyle = "#1a1204"; g.beginPath(); g.arc(0, 0, 92, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = "#ffc21a"; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 84, 0, Math.PI * 2); g.stroke();
+          g.fillStyle = "#ffd34d"; g.font = "700 96px 'Saira Condensed', sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("MVP", 0, 6);
+          const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false }));
+          sp.scale.setScalar(1.25); sp.position.set(m.x, 3.35, m.z); sp.name = "mvpSeal"; podiumGroup.add(sp);
+        }
+      }
       for (const c of world.combatants) { const v = views.get(c.id); if (v && !podiumSlots.some((p) => p.id === c.id)) v.inst.pivot.visible = false; }
       for (const m of dummyMeshes.values()) m.visible = false;
       tags.current?.replaceChildren();
@@ -374,7 +392,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, menu, onRoun
 
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const dtRaw = Math.min(0.05, (now - last) / 1000); last = now;
+      const dt = dir ? dtRaw * dir.tick(dtRaw) : dtRaw;
       if (!paused) t += dt;
       const pd = readPad();
       if (pd.connected !== undefined) setPad((p) => (p === pd.connected ? p : pd.connected));
@@ -434,7 +453,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, menu, onRoun
       // sons e tremor a partir do estado
       if (!paused) {
         for (const k of ABS) { const was = wasCd[k] ?? 0; if (was <= 0 && player.cd[k] > 0 && k !== "R") sfx.ability(k); }
-        if (player.ult < wasCd.ult && wasCd.ult >= 100) { sfx.ability("R"); shake = Math.max(shake, 0.5); }
+        if (player.ult < wasCd.ult && wasCd.ult >= 100) { sfx.ability("R"); shake = Math.max(shake, 0.5); dir?.onUltimate(); }
         wasCd = { ...player.cd, ult: player.ult };
         if (player.hp < prevHp - 0.5) { sfx.hurt(); shake = Math.max(shake, Math.min(0.5, (prevHp - player.hp) / 80)); }
         prevHp = player.hp;
@@ -608,11 +627,12 @@ export default function Game({ cfg, onExit, onRematch, net, roster, menu, onRoun
           summaryShown = true; const s = match.summary();
           if (cfg.mode !== "treino") { const me = s.rows.find((r) => r.id === match.me.id); if (me) void registrarPartida({ venceu: s.result === "win", abates: me.kills, mortes: me.deaths, onda: s.wave ?? 0 }); } // perfil público; só com conta
           if (cfg.mode === "horda") { const r = nextRecord(loadRecord(), s.wave ?? 0, s.kills ?? 0); saveRecord(r.record); s.record = { ...r.record, newWave: r.newWave, newKills: r.newKills }; }
-          buildPodium(s); setSummary(s);
+          buildPodium(s); if (!dir) setSummary(s);
         }
       }
       if (podiumBuilt) {
         podiumT += dt;
+        const seal = podiumGroup.getObjectByName("mvpSeal"); if (seal) { const k = Math.min(1, podiumT * 1.6); seal.scale.setScalar((1.25 + Math.sin(podiumT * 3) * 0.04) * (1 - Math.pow(1 - k, 3))); }
         const cz = match.map.radius * 0.5;
         camera.fov = 38; camera.updateProjectionMatrix();
         const orbit = Math.sin(podiumT * 0.35) * 0.9;
@@ -630,6 +650,21 @@ export default function Game({ cfg, onExit, onRematch, net, roster, menu, onRoun
       }
 
       arena.update(dt, t);
+      if (dir?.active) {
+        const resolve = (r: TargetRef): Anchor | null => {
+          if (typeof r === "object" && "x" in r) return { ...r, yaw: 0, vx: 0, vz: 0, height: 0 };
+          const c = r === "player" ? player : r === "boss" ? world.combatants.find((x) => x.boss && x.alive) : "hero" in r ? world.combatants.find((x) => x.hero === r.hero && x.alive && !x.boss) : world.combatants.find((x) => x.id === r.id);
+          if (!c) return null;
+          const q = rp(c);
+          return { x: q.x, y: q.y, z: q.z, yaw: c.yaw, vx: c.vel.x, vz: c.vel.z, height: c.height };
+        };
+        const f = dir.frame(dt, resolve);
+        if (f) {
+          camera.position.set(f.pos.x, f.pos.y, f.pos.z); camera.lookAt(f.look.x, f.look.y, f.look.z);
+          if (f.roll) camera.rotateZ((f.roll * Math.PI) / 180);
+          if (Math.abs(camera.fov - f.fov) > 0.001) { camera.fov = f.fov; camera.updateProjectionMatrix(); }
+        }
+      }
       const co = (window as unknown as { __arenaCam?: number[] }).__arenaCam; // gancho de inspeção: câmera livre para capturas
       if (co) { camera.position.set(co[0], co[1], co[2]); camera.lookAt(co[3], co[4], co[5]); }
       renderer.render(scene, camera);
@@ -679,13 +714,14 @@ export default function Game({ cfg, onExit, onRematch, net, roster, menu, onRoun
   }, [cfg]);
 
   const hero = HEROES[snap?.hero ?? cfg.hero];
+  const dirOn = !!getDirector();
   return (
-    <div className="ar-game" style={{ ["--cor" as string]: hero.cor }} data-paused={paused ? "1" : "0"}>
+    <div className="ar-game" style={{ ["--cor" as string]: hero.cor }} data-paused={paused ? "1" : "0"} data-director={dirOn ? "1" : undefined}>
       <div className="ar-stage" ref={host} />
       <div className="ar-tags" ref={tags} aria-hidden="true" />
-      {snap && !summary && snap.phase !== "over" && <Minimap source={miniSrc} />}
-      {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} />}
-      <span className="ar-fps" ref={fpsEl} aria-hidden="true" />
+      {snap && !summary && snap.phase !== "over" && !dirOn && <Minimap source={miniSrc} />}
+      {snap && !summary && !dirOn && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} />}
+      {!dirOn && <span className="ar-fps" ref={fpsEl} aria-hidden="true" />}
       {netWait && <div className="ar-netwait" role="status">Conectando à partida…</div>}
       {spec && !summary && (
         <div className="ar-spec" role="status">
@@ -693,7 +729,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, menu, onRoun
           <small>{spec.modo === "livre" ? "WASD + mouse · Shift acelera · C volta para os jogadores" : `A / D ou clique para trocar${spec.papel === "espectador" ? " · C câmera livre" : ""}`}</small>
         </div>
       )}
-      {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}
+      {lockHint && !dirOn && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}
       {paused && !summary && (
         <PauseMenu
           extra={menu} cfg={cfg} sound={sound} sens={sens} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}

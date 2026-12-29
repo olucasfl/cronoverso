@@ -1,0 +1,5 @@
+node_modules
+out
+# tomadas e trilha são geradas por scripts/trailer (takes.cjs, encode.sh, audio.py)
+public/takes
+public/trailer-audio.wav

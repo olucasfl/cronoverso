@@ -9,6 +9,7 @@ import { instantiateHero, type HeroInstance } from "@/lib/arena/render/AssetPipe
 import { lobbyPose, placeProps } from "@/lib/arena/render/lobbyPoses";
 import { HeroPoser } from "@/lib/arena/render/Rig";
 import { buildStage } from "@/lib/arena/render/StageScene";
+import { getDirector } from "@/lib/arena/director";
 
 /** Uma vaga do palco do esquadrão (4 pedestais). hero = null → vaga livre com botão "+". */
 export interface SlotView { key: string; hero: HeroId | null; team: "a" | "b" | "ffa" | "coop"; nome: string; host: boolean; ready: boolean; you: boolean; bot: boolean }
@@ -182,6 +183,14 @@ export function Lobby3D({ perfil = false, heroId, squad, onSlot, onReady, onFps 
           m.poser.pose(lobbyPose(m.hero), dt, Math.sin(t * 1.7 + i));
           placeProps(m.inst);
         });
+        // modo Diretor: a câmera do lobby segue a tomada scriptada (window.__director)
+        const dir = getDirector();
+        const cf = dir?.active ? dir.frame(dt, () => null) : null;
+        if (cf) {
+          camera.position.set(cf.pos.x, cf.pos.y, cf.pos.z); camera.lookAt(cf.look.x, cf.look.y, cf.look.z);
+          if (Math.abs(camera.fov - cf.fov) > 0.001) { camera.fov = cf.fov; camera.updateProjectionMatrix(); }
+          camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); // as plaquetas projetam com a câmera deste quadro
+        }
         for (let i = 0; i < 4; i++) place(i, squadRef.current?.[i]?.hero ? 2.45 : 1.0);
       } else {
         camera.position.x = (1 - es) * 0.9;

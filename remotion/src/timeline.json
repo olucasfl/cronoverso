@@ -1,0 +1,50 @@
+{
+  "fps": 30,
+  "frames": 900,
+  "bpm": 120,
+  "segments": [
+    { "from": 0, "dur": 120, "clip": "t1", "src": 15, "zoom": [1.0, 1.06] },
+
+    { "from": 120, "dur": 30, "clip": "t2a", "src": 0, "fx": "punch", "zoom": [1.0, 1.08] },
+    { "from": 150, "dur": 30, "clip": "t2b", "src": 14, "fx": "punch" },
+    { "from": 180, "dur": 30, "clip": "t2a", "src": 35, "fx": "punch" },
+    { "from": 210, "dur": 30, "clip": "t2b", "src": 75, "fx": "punch" },
+    { "from": 240, "dur": 30, "clip": "t2a", "src": 75, "fx": "punch" },
+
+    { "from": 270, "dur": 36, "clip": "t3a", "src": 172, "fx": "punch" },
+    { "from": 306, "dur": 24, "clip": "t3a2", "src": 5, "fx": "punch" },
+    { "from": 330, "dur": 30, "clip": "t3b", "src": 5, "fx": "punch" },
+    { "from": 360, "dur": 24, "clip": "t3a", "src": 208, "fx": "punch" },
+    { "from": 384, "dur": 30, "clip": "t3b", "src": 50, "fx": "punch" },
+    { "from": 414, "dur": 18, "clip": "t3a2", "src": 30, "fx": "punch" },
+    { "from": 432, "dur": 18, "clip": "t3b", "src": 100, "fx": "punch" },
+
+    { "from": 450, "dur": 45, "clip": "t4a", "src": 8, "fx": "shake", "shake": 1 },
+    { "from": 495, "dur": 45, "clip": "t4b", "src": 8, "fx": "shake", "shake": 1 },
+    { "from": 540, "dur": 45, "clip": "t4c", "src": 8, "fx": "shake", "shake": 1 },
+    { "from": 585, "dur": 45, "clip": "t4d", "src": 8, "fx": "shake", "shake": 1 },
+
+    { "from": 630, "dur": 52, "clip": "t5a", "src": 60, "fx": "diag" },
+    { "from": 680, "dur": 52, "clip": "t5b", "src": 60, "fx": "diag" },
+    { "from": 730, "dur": 50, "clip": "t5c", "src": 20, "fx": "diag" },
+
+    { "from": 780, "dur": 120, "clip": "t6", "src": 100, "zoom": [1.0, 1.05] }
+  ],
+  "flashes": [
+    { "f": 90, "color": "#ffffff", "len": 8 },
+    { "f": 450, "color": "#ffffff", "len": 9 },
+    { "f": 495, "color": "#ffc21a", "len": 9 },
+    { "f": 540, "color": "#ffffff", "len": 9 },
+    { "f": 585, "color": "#ffc21a", "len": 9 },
+    { "f": 780, "color": "#ffc21a", "len": 8 }
+  ],
+  "titles": [
+    { "kind": "presenta", "from": 12, "dur": 72 },
+    { "kind": "logo", "from": 90, "dur": 34 },
+    { "kind": "text", "text": "DOMINE OS CÉUS E A ARENA", "from": 132, "dur": 108 },
+    { "kind": "text", "text": "4 HERÓIS · PODERES ÚNICOS", "from": 282, "dur": 150 },
+    { "kind": "text", "text": "LIBERE SEU PODER SUPREMO", "from": 458, "dur": 166 },
+    { "kind": "text", "text": "JOGUE SOLO OU COM AMIGOS", "from": 640, "dur": 132 },
+    { "kind": "end", "from": 834 }
+  ]
+}

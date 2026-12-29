@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Pacote isolado do trailer (Remotion), com dependências próprias.
+    "remotion/**",
+    "scripts/trailer/**",
   ]),
 ]);
 

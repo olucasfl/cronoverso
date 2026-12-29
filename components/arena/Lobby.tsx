@@ -8,6 +8,7 @@ import { HEROES, HERO_ORDER } from "@/lib/arena/heroes";
 import { HeroPhoto } from "./HeroPhoto";
 import { ExitLink } from "./ExitLink";
 import { Lobby3D, type SlotView } from "./Lobby3D";
+import { getDirector } from "@/lib/arena/director";
 import { SocialDrawer } from "./SocialDrawer";
 import { SalaChat } from "./SalaChat";
 import { configurarSala, criarSala, iniciarSala, meuEstado } from "@/lib/arena/online/salas";
@@ -20,6 +21,9 @@ interface Props {
   onPlay(): void; onReady(): void;
   online: ReturnType<typeof useSala>; presenca: Record<string, Atividade>; logado: boolean; onAviso(t: string): void;
 }
+
+/** Modo Diretor (?director=1): esquadrão fictício de 4 heróis, todos prontos, para a tomada do lobby do trailer. */
+const DIRECTOR_SQUAD: SlotView[] = (["armadura", "tecelao", "bastiao", "estrondo"] as const).map((hero, i) => ({ key: `dir${i}`, hero, team: "coop", nome: HEROES[hero].nome.toUpperCase(), host: i === 0, ready: true, you: i === 0, bot: false }));
 
 type Tab = "jogar" | "herois";
 type AbId = "P" | "LMB" | "RMB" | "Q" | "E" | "SHIFT" | "V" | "R";
@@ -63,7 +67,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
         const t = x?.team === "a" || x?.team === "b" ? x.team : (sala.mode === "caos" ? "ffa" : "coop");
         return x ? { key: x.id, hero: x.hero, team: t, nome: nomeM(x), host: x.user_id === sala.host, ready: x.ready, you: x.user_id === eu, bot: !!x.bot_name } : { key: `vazio${i}`, hero: null, team: "ffa" as const, nome: "", host: false, ready: false, you: false, bot: false };
       })
-    : null;
+    : getDirector() ? DIRECTOR_SQUAD : null;
   const faltam = jogadores.filter((x) => !x.ready).length;
 
   async function criar() {
@@ -90,7 +94,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
   })();
 
   return (
-    <div className="ar-lobby" data-tab={tab} data-detalhe={tab === "herois" && detalhe ? "1" : "0"} style={{ ["--cor" as string]: h.cor }}>
+    <div className="ar-lobby" data-director={getDirector() ? "1" : undefined} data-tab={tab} data-detalhe={tab === "herois" && detalhe ? "1" : "0"} style={{ ["--cor" as string]: h.cor }}>
       <Lobby3D perfil={tab === "herois" && detalhe} heroId={hero} squad={squad} onSlot={() => setSocial(true)} onReady={onReady} onFps={setFps} />
       <div className="ar-vignette" aria-hidden="true" />
 
