@@ -409,9 +409,13 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
         }
         case "pulse": {
           _a.set(self.pos.x, self.pos.y + 0.9, self.pos.z);
-          ringP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.6, 1, 6, 0.9, CYAN);
-          glowP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.2, 3.4, 0.45, 0.8, HOT, CYAN);
-          burst(_a.x, _a.y, _a.z, 24, 10, true, CYAN);
+          const pr = (e.data.radius as number) || 6;
+          // três ondas de choque escalonadas até o raio real do Pulso + clarão e faíscas
+          ringP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.55, 1, pr * 1.05, 1, HOT);
+          ringP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.75, 1, pr, 0.9, CYAN);
+          ringP.emit(_a.x, _a.y - 0.7, _a.z, 0, 0, 0, 0.95, 0.6, pr * 0.8, 0.8, CYAN);
+          glowP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.25, 4, 0.5, 0.9, HOT, CYAN);
+          burst(_a.x, _a.y, _a.z, 40, 13, true, CYAN);
           break;
         }
         case "shield": {
@@ -539,7 +543,7 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
     const elapsed = k.beamDur - k.beamT;
     const w = clamp(elapsed / 0.15, 0, 1) * clamp(k.beamT / 0.25, 0, 1);
     const pulse = 1 + 0.1 * Math.sin(t * 38) + 0.06 * Math.sin(t * 23 + 1);
-    let L = k.beamLen;
+    let L = Math.min(k.beamLen, k.beamHit ?? k.beamLen);
     if (_b.y < -0.02) L = Math.min(L, Math.max(0.5, (_a.y - 0.02) / -_b.y));
     beamG.position.copy(_a);
     beamG.quaternion.setFromUnitVectors(Z, _b);

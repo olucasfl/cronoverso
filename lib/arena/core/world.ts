@@ -118,6 +118,16 @@ export class SimWorld implements World {
       return Math.acos(clamp(dot(flat(to), d), -1, 1)) <= halfAngle + Math.atan2(o.radius, dd);
     });
   }
+  /** Fim real de um tiro instantâneo de `a` até `b`: para na primeira parede, laje, rampa ou pilar. */
+  rayEnd(a: V, b: V): { end: V; blocked: boolean } {
+    const d = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), n = Math.max(1, Math.ceil(d / 0.25));
+    for (let i = 1; i <= n; i++) {
+      const k = i / n, x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k, z = a.z + (b.z - a.z) * k;
+      const hit = solidAt(this.terrain, x, y, z) || this.obstacles.some((o) => y < (o.h ?? 4.4) && Math.hypot(x - o.x, z - o.z) < o.r) || y < 0;
+      if (hit) { const j = Math.max(0, (i - 1) / n); return { end: v(a.x + (b.x - a.x) * j, a.y + (b.y - a.y) * j, a.z + (b.z - a.z) * j), blocked: true }; }
+    }
+    return { end: b, blocked: false };
+  }
   inCapsule(owner: Combatant, a: V, b: V, radius: number) {
     return this.enemiesOf(owner).filter((o) => distToSegment(add(o.pos, v(0, o.height / 2, 0)), a, b) <= radius + o.radius);
   }

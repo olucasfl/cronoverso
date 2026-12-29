@@ -108,6 +108,7 @@ export interface World {
   inCone(owner: Combatant, origin: V, dir: V, range: number, halfAngle: number): Combatant[];
   /** Alvos tocados por um segmento grosso (raio, feixe). */
   inCapsule(owner: Combatant, a: V, b: V, radius: number): Combatant[];
+  rayEnd(a: V, b: V): { end: V; blocked: boolean };
   spawnProjectile(spec: ProjectileSpec): Projectile;
   /** Executa `fn` daqui a `seconds` (telegrafar antes de um impacto). */
   schedule(seconds: number, fn: (w: World) => void): void;

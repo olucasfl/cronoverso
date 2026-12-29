@@ -25,7 +25,7 @@ import { miniData, type MiniData } from "@/lib/arena/core/minimap";
 
 const ABS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R", "RMB"];
 
-interface View { id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement }
+interface View { id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
 /** Trajes escuros (Tecelão): um brilho de base azulado para o preto não virar silhueta nos mapas noturnos. */
 function liftDark(inst: HeroInstance) {
   inst.model.traverse((o) => {
@@ -69,6 +69,20 @@ function tintBoss(inst: HeroInstance) {
       if (s.emissive) { s.emissive.lerp(new THREE.Color("#8a0a30"), 0.65); s.emissiveIntensity = Math.max(0.6, s.emissiveIntensity ?? 0); }
     }
   });
+}
+/** Fúria do chefe: o traje escuro ganha brilho roxo emissivo que pulsa (guarda os materiais para animar). */
+function furyBoss(inst: HeroInstance): THREE.MeshStandardMaterial[] {
+  const mats: THREE.MeshStandardMaterial[] = [];
+  inst.model.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh) return;
+    for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
+      const s = mt as THREE.MeshStandardMaterial;
+      if (!s.emissive) continue;
+      s.emissive.set("#7a2bff"); s.emissiveIntensity = 1.4; if (s.color) s.color.lerp(new THREE.Color("#2a0a50"), 0.5);
+      mats.push(s);
+    }
+  });
+  return mats;
 }
 interface Props { cfg: MatchConfig; onExit(): void; onRematch(): void }
 
@@ -258,7 +272,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
     (window as unknown as { __arenaGame: typeof api }).__arenaGame = api;
 
     // ---------- laço ----------
-    let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, hudT = 0, fov = 65, shake = 0, podiumT = 0, overT = 0, lastShot = 0;
+    let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, hudT = 0, fov = 65, shake = 0, camReach = 4.4, podiumT = 0, overT = 0, lastShot = 0;
     let wasCd: Record<string, number> = {}, prevPhase = match.phase, prevCount = 99, prevHp = player.hp, prevAlive = true, prevBanner = 0;
     const podiumGroup = new THREE.Group(); scene.add(podiumGroup);
     const zoneRing = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff4057", transparent: true, depthWrite: false, side: THREE.DoubleSide }));
@@ -375,6 +389,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
           else if (e.kind === "death") { const by = e.data.by === player.id; if (by) sfx.kill(); }
           else if (e.kind === "hitstop") { shake = Math.max(shake, 0.4); sfx.boom(); }
           else if (e.kind === "bastiao_parry" && e.owner === player.id) sfx.parry();
+          else if (e.kind === "boss_fury") { const bv = views.get(e.owner); if (bv && !bv.fury) { bv.fury = furyBoss(bv.inst); shake = Math.max(shake, 0.5); } }
         }
       }
 
@@ -456,6 +471,8 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
         pt.mat.color.set(col); pt.fillMat.color.set(col); pt.fillMat.opacity = 0.1 + (c?.progress ?? 0) * 0.18;
       }
 
+      for (const v of views.values()) if (v.fury) { const k = 1.1 + 0.55 * Math.sin(t * 7); for (const m of v.fury) m.emissiveIntensity = k; }
+
       // câmera
       const kfov = player.alive ? (KITS[match.hero].fov?.(player) ?? 65) : 65;
       fov += (kfov - fov) * (1 - Math.exp(-8 * dt));
@@ -467,7 +484,19 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
         const fl = flat(yawDir(yaw)); const rt = { x: -fl.z, z: fl.x };
         const rpl = rp(player); const head = { x: rpl.x, y: rpl.y + 1.6, z: rpl.z };
         const sh = shake * shake * 0.35;
-        camera.position.set(head.x - fwdA.x * 4.4 + rt.x * 0.8 + (Math.random() - 0.5) * sh, Math.max(0.4, head.y - fwdA.y * 4.4 + 0.2) + (Math.random() - 0.5) * sh, head.z - fwdA.z * 4.4 + rt.z * 0.8 + (Math.random() - 0.5) * sh);
+        // colisão: o ombro e a câmera nunca passam de parede, laje ou pilar; encurta na hora e volta devagar
+        const hv = { x: head.x, y: head.y, z: head.z };
+        const sho = world.rayEnd(hv, { x: head.x + rt.x * 0.8, y: head.y, z: head.z + rt.z * 0.8 });
+        const px = sho.blocked ? sho.end.x - rt.x * 0.15 : sho.end.x, pz = sho.blocked ? sho.end.z - rt.z * 0.15 : sho.end.z;
+        const want = { x: head.x - fwdA.x * 4.4 + rt.x * 0.8, y: Math.max(0.4, head.y - fwdA.y * 4.4 + 0.2), z: head.z - fwdA.z * 4.4 + rt.z * 0.8 };
+        const pv = { x: px, y: head.y, z: pz };
+        const arm = world.rayEnd(pv, want);
+        const full = Math.hypot(want.x - pv.x, want.y - pv.y, want.z - pv.z) || 1;
+        let reach = arm.blocked ? Math.max(0.6, Math.hypot(arm.end.x - pv.x, arm.end.y - pv.y, arm.end.z - pv.z) - 0.35) : full;
+        reach = Math.min(reach, full);
+        camReach = reach < camReach ? reach : camReach + (reach - camReach) * (1 - Math.exp(-6 * dt));
+        const kk = camReach / full;
+        camera.position.set(pv.x + (want.x - pv.x) * kk + (Math.random() - 0.5) * sh, pv.y + (want.y - pv.y) * kk + (Math.random() - 0.5) * sh, pv.z + (want.z - pv.z) * kk + (Math.random() - 0.5) * sh);
         camera.lookAt(head.x + fwdA.x * 14 + rt.x * 0.8, head.y + fwdA.y * 14, head.z + fwdA.z * 14 + rt.z * 0.8);
       }
 

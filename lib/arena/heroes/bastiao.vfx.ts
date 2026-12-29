@@ -60,7 +60,7 @@ function glowTexture(): THREE.CanvasTexture {
 }
 
 // cores saturadas: o palco é claro, então brilho aditivo some; usamos mistura normal
-const WHITE = new THREE.Color(0xf4faff), BLUE = new THREE.Color(0x1f5bff), RED = new THREE.Color(0xff3350), ICE = new THREE.Color(0x6cc4ff);
+const WHITE = new THREE.Color(0xf4faff), BLUE = new THREE.Color(0x1f5bff), GOLD = new THREE.Color(0xffc21a), RED = new THREE.Color(0xff3350), ICE = new THREE.Color(0x6cc4ff);
 
 // temporários de módulo (reaproveitados)
 const _pq = new THREE.Quaternion(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _n = new THREE.Vector3();
@@ -261,9 +261,11 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
         break;
       case "bastiao_cry": {
         const rr = d.radius as number;
-        ring(GEO.full, ICE, self.pos.x, 0.1, self.pos.z, 0, 0.5, rr, 0.5, 0.9);
-        ring(GEO.full, BLUE, self.pos.x, 0.1, self.pos.z, 0, 0.3, rr * 0.7, 0.7, 0.8);
-        burst(self.pos.x, self.pos.y + 1.2, self.pos.z, 18, 6, true);
+        ring(GEO.full, GOLD, self.pos.x, 0.1, self.pos.z, 0, 0.5, rr, 0.55, 1);
+        ring(GEO.full, ICE, self.pos.x, 0.12, self.pos.z, 0, 0.4, rr * 0.8, 0.8, 0.9);
+        ring(GEO.full, BLUE, self.pos.x, 0.14, self.pos.z, 0, 0.3, rr * 0.55, 1.1, 0.8);
+        burst(self.pos.x, self.pos.y + 1.2, self.pos.z, 30, 7, true);
+        cryT = (d.seconds as number) || 3; cryPulse = 0; // aura dourada e azul acompanha o herói enquanto o bônus vale
         break;
       }
       case "hit": if (at) burst(at.x, at.y + 1, at.z, 5, 4); break;
@@ -271,11 +273,20 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
     }
   }
 
+  let cryT = 0, cryPulse = 0;
   function update(self: Combatant, events: FxEvent[], dt: number, t: number) {
     void t;
     for (const e of events) if (e.owner === self.id) handle(self, e);
     if (freeze > 0) { freeze = Math.max(0, freeze - dt); dt = 0; }
     vt += dt;
+    if (cryT > 0) {
+      cryT -= dt; cryPulse -= dt;
+      if (cryPulse <= 0) { // anel dourado que sobe pelo corpo, e faíscas subindo
+        cryPulse = 0.28;
+        ring(GEO.full, GOLD, self.pos.x, 0.1, self.pos.z, 0, 0.4, 2.2, 0.45, 0.75);
+        for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28; spark(self.pos.x + Math.cos(a) * 0.9, self.pos.y + 0.2, self.pos.z + Math.sin(a) * 0.9, 0, 2.6 + Math.random(), 0, 0.7, 0.22, i % 2 ? GOLD : ICE); }
+      }
+    }
     placeShield(self);
     const s = self.kit as unknown as BastiaoState;
 

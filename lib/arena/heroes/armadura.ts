@@ -83,7 +83,7 @@ export interface ArmaduraState {
   over: number; overUntil: number;
   castId: number; castOf: Record<string, number>; chargedOf: Record<string, number>;
   /** 0 nada, 1 carregando o reator, 2 feixe aceso. */
-  beam: 0 | 1 | 2; beamT: number; beamTicks: number; beamMult: number; beamLen: number; beamDur: number;
+  beam: 0 | 1 | 2; beamT: number; beamTicks: number; beamMult: number; beamLen: number; beamHit: number; beamDur: number;
   ax: number; ay: number; az: number;
   shieldUntil: number; shielding: boolean; shieldT0: number;
   lastShotT: number; lastQT: number; lastVT: number; lastET: number;
@@ -94,7 +94,7 @@ const fresh = (): ArmaduraState => ({
   dashing: false, dashUntil: 0, dashDir: v(0, 0, -1), dashUsed: false, dashReadyAt: 0, dashQueuedAt: -1,
   nextShot: 0, over: 0, overUntil: 0,
   castId: 0, castOf: {}, chargedOf: {},
-  beam: 0, beamT: 0, beamTicks: 0, beamMult: 1, beamLen: T.r.length, beamDur: T.r.duration,
+  beam: 0, beamT: 0, beamTicks: 0, beamMult: 1, beamLen: T.r.length, beamHit: T.r.length, beamDur: T.r.duration,
   ax: 0, ay: 0, az: -1, shieldUntil: 0, shielding: false, shieldT0: 0,
   lastShotT: -9, lastQT: -9, lastVT: -9, lastET: -9,
 });
@@ -225,7 +225,7 @@ function spawnMissile(self: Combatant, k: ArmaduraState, w: World, i: number) {
 
 function startBeam(self: Combatant, k: ArmaduraState, w: World) {
   k.flying = false; k.dashing = false;
-  k.beam = 1; k.beamT = T.r.charge; k.beamTicks = 0; k.beamLen = T.r.length; k.beamDur = T.r.duration;
+  k.beam = 1; k.beamT = T.r.charge; k.beamTicks = 0; k.beamLen = T.r.length; k.beamHit = T.r.length; k.beamDur = T.r.duration;
   k.castId++; k.castOf.R = k.castId;
   self.ult = 0; self.vel = v();
   w.fx("beamCharge", self, { dur: T.r.charge });
@@ -253,7 +253,9 @@ function tickBeam(self: Combatant, k: ArmaduraState, w: World) {
   while (k.beamTicks < due) {
     k.beamTicks++;
     const o = beamOrigin(self, k);
-    const end = add(o, scale(aimOf(k), T.r.length));
+    const ray = w.rayEnd(o, add(o, scale(aimOf(k), T.r.length)));
+    const end = ray.end;
+    k.beamHit = Math.max(0.5, Math.hypot(end.x - o.x, end.y - o.y, end.z - o.z)); // o visual para no ponto de impacto
     for (const t of w.inCapsule(self, o, end, T.r.width)) w.damage(t, (T.r.total / ticks) * k.beamMult, self, { tag: "R", from: o });
   }
   self.ult = 0;

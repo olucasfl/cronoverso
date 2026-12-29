@@ -1,6 +1,6 @@
 import { emptyInput, type Combatant, type Input, type World } from "./kit.ts";
 import { add, dist2D, flat, norm, scale, sub, v, type V } from "./math.ts";
-import { lineClear, type Terrain } from "./terrain.ts";
+import { lineClear, solidAt, type Terrain } from "./terrain.ts";
 import type { AbilityKey, Difficulty, HeroId } from "./types";
 
 /** Quanto cada dificuldade muda. Nenhuma é "aimbot": toda mira tem atraso, velocidade de giro limitada e dispersão. */
@@ -37,6 +37,8 @@ interface Brain {
   target: string | null; nextThink: number; err: V; strafe: number; nextStrafe: number; lastHp: number; ultReadyAt: number; input: Input;
   aim: V | null; want: V; burstUntil: number; pauseUntil: number; burstErr: V;
   mode: Mode; modeUntil: number; coverSpot: V | null; guardUntil: number; lastDist: number; nextJump: number; noLosT: number;
+  /** anti-travamento: onde estava, há quanto tempo está preso e o desvio lateral em curso */
+  lastPos?: V; stuckT?: number; steerUntil?: number; steerDir?: V;
 }
 
 export interface BotContext {
@@ -188,6 +190,34 @@ export class BotController {
     }
     const ml = Math.hypot(m.x, m.z);
     if (ml > 0.01) inp.move = { x: m.x / Math.max(1, ml), z: m.z / Math.max(1, ml) };
+
+    // ---- desvio de obstáculo: querendo andar e quase sem sair do lugar por 0,35 s => contorna e pula ----
+    {
+      const moved = b.lastPos ? Math.hypot(self.pos.x - b.lastPos.x, self.pos.z - b.lastPos.z) : 1;
+      b.lastPos = v(self.pos.x, self.pos.y, self.pos.z);
+      const wants = Math.hypot(inp.move.x, inp.move.z) > 0.3 && !self.moveLock;
+      const expect = 5 * w.dt * 0.25; // um quarto de uma caminhada lenta
+      b.stuckT = wants && moved < Math.max(0.004, expect) ? (b.stuckT ?? 0) + w.dt : 0;
+      if (b.stuckT >= 0.35 && w.time >= (b.steerUntil ?? 0)) {
+        const fwd = norm(v(inp.move.x, 0, inp.move.z));
+        const probe = (sign: number) => { // "bigode" de 45 graus: quanto espaço livre há de cada lado
+          const c = Math.SQRT1_2, dx = fwd.x * c - sign * fwd.z * c, dz = fwd.z * c + sign * fwd.x * c;
+          let free = 0;
+          for (let s = 0.75; s <= 3; s += 0.75) {
+            const x = self.pos.x + dx * s, z = self.pos.z + dz * s;
+            const blocked = (ctx.terrain && solidAt(ctx.terrain, x, self.pos.y + 0.9, z)) || (ctx.pillars ?? []).some((p) => Math.hypot(x - p.x, z - p.z) < p.r + 0.5);
+            if (blocked) break;
+            free = s;
+          }
+          return { dx, dz, free };
+        };
+        const L = probe(1), Rr = probe(-1);
+        const pick = L.free === Rr.free ? (w.rng() < 0.5 ? L : Rr) : L.free > Rr.free ? L : Rr;
+        b.steerDir = v(pick.dx, 0, pick.dz); b.steerUntil = w.time + 0.6; b.stuckT = 0;
+        if (self.grounded) { inp.jumpPressed = true; b.nextJump = w.time + 0.8; }
+      }
+      if (b.steerDir && w.time < (b.steerUntil ?? 0)) inp.move = { x: b.steerDir.x, z: b.steerDir.z };
+    }
 
     // saltos de vez em quando
     if (decide && self.grounded && w.time >= b.nextJump && w.rng() < tune.jump * tune.reaction * 6 && d2 < 24) { inp.jumpPressed = true; b.nextJump = w.time + 1.2; }

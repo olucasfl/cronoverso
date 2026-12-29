@@ -152,7 +152,7 @@ function fireBolt(self: Combatant, input: Input, k: EstrondoState, w: World) {
   self.yaw = yawOf(input.aim);
   const aim = norm(input.aim);
   const from = add(self.pos, v(0, 1.45, 0));
-  const to = add(from, scale(aim, EST.boltRange));
+  const to = w.rayEnd(from, add(from, scale(aim, EST.boltRange))).end; // parede ou laje corta o raio
   let best: Combatant | null = null, bt = Infinity;
   for (const t of w.inCapsule(self, from, to, 0.25)) {
     const d = dist2D(t.pos, self.pos);

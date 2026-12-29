@@ -127,3 +127,13 @@ test("colisão: quem está em investida empurra o inimigo do caminho", () => {
   assert.ok(e.pos.z < -6.3, `empurrado: ${e.pos.z}`);
   assert.ok(me.pos.z < -6, "seguiu em frente");
 });
+
+test("rayEnd para o tiro instantâneo na parede e deixa passar no vazio", () => {
+  const w = new SimWorld();
+  w.terrain = { boxes: [{ x: 5, z: 0, hx: 0.5, hz: 4, y0: 0, top: 3 }], ramps: [], pads: [] };
+  const hit = w.rayEnd({ x: 0, y: 1.4, z: 0 }, { x: 20, y: 1.4, z: 0 });
+  assert.equal(hit.blocked, true);
+  assert.ok(hit.end.x > 4 && hit.end.x < 4.6, `parou em ${hit.end.x}`);
+  const over = w.rayEnd({ x: 0, y: 4, z: 0 }, { x: 20, y: 4, z: 0 });
+  assert.equal(over.blocked, false);
+});

@@ -455,7 +455,7 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
   });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), floorMat); floor.position.y = 0.05; floor.renderOrder = 6; field.add(floor);
   own.push({ dispose() { dome.geometry.dispose(); floor.geometry.dispose(); domeMat.dispose(); floorMat.dispose(); field.removeFromParent(); } });
-  let fieldT = 0, fieldR = 5.5, fieldAlpha = 0, fieldArc = 0;
+  let fieldT = 0, fieldR = 5.5, fieldAlpha = 0, fieldArc = 0, spinT = 0;
 
   // ---- estado visual
   let clock = 0;
@@ -751,6 +751,18 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
             const rr = fieldR * Math.sqrt(Math.max(0.05, 1 - (h2 / fieldR) ** 2));
             P2.set(self.pos.x + Math.cos(a2) * rr, h2, self.pos.z + Math.sin(a2) * rr);
             arc(P1, P2, 0.03, 0.14, 0.7);
+          }
+          // barreira giratória: dois arcos de raio orbitam o herói, o que dá o efeito de rotação
+          spinT -= dt;
+          if (spinT <= 0 && fieldR < 4) {
+            spinT = 0.05;
+            const sa = clock * 7;
+            for (let q = 0; q < 2; q++) {
+              const b0 = sa + q * Math.PI, b1 = b0 + 0.75;
+              P1.set(self.pos.x + Math.cos(b0) * 1.9, self.pos.y + 1.1, self.pos.z + Math.sin(b0) * 1.9);
+              P2.set(self.pos.x + Math.cos(b1) * 1.9, self.pos.y + 1.1 + Math.sin(clock * 9 + q) * 0.35, self.pos.z + Math.sin(b1) * 1.9);
+              arc(P1, P2, 0.02, 0.08, 0.35);
+            }
           }
         }
       }

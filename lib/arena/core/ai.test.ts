@@ -106,3 +106,18 @@ test("estilos: Armadura mantém distância, Bastião só usa a investida perto, 
   for (let i = 0; i < 60 * 3; i++) { w.step(); if (ai.think(bas, w).pressed.SHIFT) farShift = true; }
   assert.equal(farShift, false, "não investe de longe");
 });
+
+test("bot preso contra uma parede contorna e continua andando", () => {
+  const w = new SimWorld(5);
+  w.terrain = { boxes: [{ x: 0, z: -6, hx: 8, hz: 0.5, y0: 0, top: 3 }], ramps: [], pads: [] };
+  const bot = w.add(makeCombatant("bot", "bastiao", "b", 3000, v(0, 0, -5), "bot"));
+  w.add(makeCombatant("me", "armadura", "a", 3000, v(0, 0, -20), "player"));
+  const ai = new BotController("medio");
+  let maxX = 0;
+  for (let i = 0; i < 60 * 1.3; i++) { // em 1,3 s já tem que ter saído da reta
+    w.setInput(bot.id, ai.think(bot, w, { terrain: w.terrain, pillars: [], heals: [], covers: [] }));
+    w.step();
+    maxX = Math.max(maxX, Math.abs(bot.pos.x));
+  }
+  assert.ok(maxX > 1.2 || bot.pos.z < -6, `o bot ficou preso (x máx ${maxX.toFixed(2)}, z ${bot.pos.z.toFixed(2)})`);
+});
