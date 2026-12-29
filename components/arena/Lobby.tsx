@@ -275,7 +275,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
         ) : (
           <button type="button" className="ar-play" onClick={() => onPlay(botHeroes)}><span>Jogar</span></button>
         )}
-        <p className="ar-touch-note">A partida precisa de teclado e mouse. No celular você escolhe o herói e vê as habilidades.</p>
+        <p className="ar-touch-note">No celular, jogue com o aparelho deitado: joystick à esquerda, arraste à direita para mirar.</p>
       </section>
 
       {menuVaga && (

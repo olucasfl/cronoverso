@@ -9,7 +9,9 @@ import { createGameNet, type NetBoot } from "@/lib/arena/online/net/gameNet";
 import { Match, type Orb, type OnlineSlot, type Alert, type Banner, type HudSnap, type KillEntry, type MatchConfig, type Summary } from "@/lib/arena/core/match";
 import { clamp, flat, yawDir } from "@/lib/arena/core/math";
 import type { AbilityKey, HeroId } from "@/lib/arena/core/types";
-import { readPad } from "@/lib/arena/gamepad";
+import { readPad, EMPTY_PAD, type PadState } from "@/lib/arena/gamepad";
+import { touch, isTouchDevice, loadTouchPrefs, assistAim } from "@/lib/arena/touch";
+import TouchControls from "./TouchControls";
 import { HEROES } from "@/lib/arena/heroes";
 import { KITS, VISUALS } from "@/lib/arena/kits";
 import { loadRecord, nextRecord, saveRecord } from "@/lib/arena/records";
@@ -172,6 +174,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   useEffect(() => { ctl.current?.setQualidade(qualidade); }, [qualidade]);
   const [pad, setPad] = useState(false);
   const [lockHint, setLockHint] = useState(false);
+  const [touchMode, setTouchMode] = useState(false);
+  useEffect(() => { if (isTouchDevice()) { loadTouchPrefs(); setTouchMode(true); } }, []);
   const [binds, setBinds] = useState<Bindings>(() => loadBindings());
   const state = useRef({ paused: false, sens: 1, binds });
   state.current.sens = sens;
@@ -296,8 +300,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     document.addEventListener("pointerlockchange", plc);
     const vis = () => { if (document.hidden && !ended && !paused) ctl.current?.pause(); };
     document.addEventListener("visibilitychange", vis);
-    lock();
-    setLockHint(!noLock);
+    const onTouchDev = isTouchDevice();
+    if (!onTouchDev) lock();
+    setLockHint(!noLock && !onTouchDev);
 
     // ---------- visuais ----------
     const views = new Map<string, View>();
@@ -462,8 +467,22 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       raf = requestAnimationFrame(loop);
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (!paused) t += dt;
-      const pd = readPad();
-      if (pd.connected !== undefined) setPad((p) => (p === pd.connected ? p : pd.connected));
+      const real = readPad();
+      setPad((p) => (p === real.connected ? p : real.connected));
+      // toque: mira assistida e tiro automático puxam a mira para o inimigo mais próximo do centro
+      let autoFire = false;
+      if (touch.active && !paused && !ended && player.alive) {
+        const s = 0.0034 * state.current.sens;
+        yaw -= touch.lookDX * s; pitch = clamp(pitch - touch.lookDY * s, -1.1, 1.1); touch.lookDX = touch.lookDY = 0;
+        const eye = { x: player.pos.x, y: player.pos.y + 1.55, z: player.pos.z };
+        const pts: { x: number; y: number; z: number }[] = [];
+        for (const c of world.combatants) if (c.alive && c.team !== player.team) pts.push({ x: c.pos.x, y: c.pos.y + c.height * 0.62, z: c.pos.z });
+        const rate = touch.fire ? 9 : 1.6, a = assistAim(yaw, pitch, eye, pts, touch.assist ? 1 - Math.exp(-dt * rate) : 0, touch.fire ? 0.24 : 0.16, 34);
+        yaw = a.yaw; pitch = clamp(a.pitch, -1.1, 1.1); autoFire = touch.autoFire && a.onTarget;
+      }
+      const pd: PadState = touch.active
+        ? { ...EMPTY_PAD, connected: true, moveX: touch.moveX, moveY: touch.moveY, fire: touch.fire || autoFire, jump: touch.jump, Q: touch.Q, E: touch.E, SHIFT: touch.SHIFT, V: touch.V, R: touch.R, RMB: touch.RMB }
+        : real;
 
       // pausa pelo controle
       if (pd.pause && !padPrev.pause && !ended) { if (paused) api.resume(); else api.pause(); }
@@ -809,7 +828,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
   const hero = HEROES[snap?.hero ?? cfg.hero];
   return (
-    <div className="ar-game" style={{ ["--cor" as string]: hero.cor }} data-paused={paused ? "1" : "0"}>
+    <div className="ar-game" style={{ ["--cor" as string]: hero.cor }} data-paused={paused ? "1" : "0"} data-touch={touchMode ? "1" : "0"}>
       <div className="ar-stage" ref={host} />
       <div className="ar-tags" ref={tags} aria-hidden="true" />
       {snap && !summary && snap.phase !== "over" && <Minimap source={miniSrc} />}
@@ -822,6 +841,12 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           <b>{spec.modo === "livre" ? "CÂMERA LIVRE" : `ESPECTANDO: ${spec.nome}`}</b>
           <small>{spec.modo === "livre" ? "WASD + mouse · Shift acelera · C volta para os jogadores" : `A / D ou clique para trocar${spec.papel === "espectador" ? " · C câmera livre" : ""}`}</small>
         </div>
+      )}
+      {touchMode && snap && !summary && !spec && snap.phase !== "over" && (
+        <TouchControls
+          abilities={snap.abilities.map((a) => ({ ...a, nome: hero.habilidades.find((x) => x.key === a.key)?.nome ?? "" }))}
+          ult={snap.ult} onPause={() => ctl.current?.pause()} hidden={paused}
+        />
       )}
       {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}
       {paused && !summary && room && (
