@@ -172,9 +172,12 @@ export class Minions {
         fx.setRGB(1 + slash * 2.5, 1 + slash, 1 + slash);
         if (sniper) fx.setRGB(0.5 + wind * 3, 0.4, 0.4);
         this.limb("scout.blade", 0.36, 1.4, 0, aR, fx); this.limb("scout.blade", -0.36, 1.4, 0, aL, fx);
-      } else if (o.cls === "gunner") {
+      } else if (o.cls === "gunner" || o.cls === "drone") {
+        const drone = o.cls === "drone";
+        if (drone) { tintC.setRGB(tint * 1.1, tint * 0.6, tint * 0.35); this.s.set(0.65, 0.65, 0.65); }
         const bob = Math.sin(t * 2 + o.pos.x) * 0.1, charge = k?.winding ? 1 : 0, pulse = 0.5 + 0.5 * Math.sin(t * 24);
         this.p.set(o.pos.x, o.pos.y + 0.9 + bob, o.pos.z); this.base.compose(this.p, this.q, this.s);
+        if (drone) this.s.set(1, 1, 1);
         this.m.copy(this.base); this.put("gunner.body", tintC);
         this.put("gunner.glow", fx.setRGB(charge ? 2.5 + pulse * 2.5 : 0.7, charge ? 0.25 : 0.1, charge ? 0.25 : 0.1));
         this.tmp.makeRotationY(t * 2.4 + ph * 0.1); this.rot.makeRotationZ(Math.sin(t * 1.3) * 0.35); this.m.multiplyMatrices(this.base, this.tmp).multiply(this.rot); this.put("gunner.ring", tintC);
@@ -183,12 +186,12 @@ export class Minions {
         this.tmp.makeRotationY(Math.PI); this.rot.makeRotationZ(flap); this.m.multiplyMatrices(this.base, this.tmp).multiply(this.rot); this.put("gunner.wing", tintC);
       } else if (o.cls === "tank" || o.cls === "tower") {
         const tower = o.cls === "tower";
-        if (tower) { tintC.setRGB(tint * 1.1, tint * 0.45, tint * 0.5); this.s.set(1.9, 1.9, 1.9); }
+        if (tower) { tintC.setRGB(tint * 0.55, tint * 0.22, tint * 0.28); this.s.set(1.5, 2.7, 1.5); }
         const wind = k?.winding ? 1 : 0, sw = Math.sin(ph * 1.1) * Math.min(1, 0.25 + speed * 0.2), bob = Math.abs(Math.sin(ph * 1.1)) * 0.05 * Math.min(1, speed);
         this.p.set(o.pos.x, o.pos.y + bob, o.pos.z); this.base.compose(this.p, this.q, this.s);
         if (tower) this.s.set(1, 1, 1);
         this.m.copy(this.base); this.put("tank.body", tintC);
-        const core = 0.9 + 0.6 * (0.5 + 0.5 * Math.sin(t * 4 + o.pos.x)) + wind * 1.2; this.put("tank.glow", fx.setRGB(core, core * 0.5, core * 0.1));
+        const core = 0.9 + 0.6 * (0.5 + 0.5 * Math.sin(t * 4 + o.pos.x)) + wind * 1.2 + (tower ? 1.6 : 0); this.put("tank.glow", fx.setRGB(core, core * 0.5, core * 0.1));
         this.limb("tank.leg", 0.28, 1.02, 0, sw * 0.5, tintC); this.limb("tank.leg", -0.28, 1.02, 0, -sw * 0.5, tintC);
         const up = -Math.PI * 0.93;
         this.limb("tank.arm", 0.9, 1.9, 0, wind ? up : -sw * 0.3 - 0.15, tintC); this.limb("tank.arm", -0.9, 1.9, 0, wind ? up : sw * 0.3 - 0.15, tintC);

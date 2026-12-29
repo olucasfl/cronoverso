@@ -5,7 +5,7 @@ import { ULT_CHARGE } from "./constants.ts";
 import { makeObjective, objectiveSnap, type ObjSnap, tickGenerators, fountainDrain, FOUNTAIN, type Objective } from "./objective.ts";
 import { BOSS_HP_MULT, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, partyScale, pickSpawnSet, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
 import { emptyInput, type Combatant, type FxEvent, type Input, type Team } from "./kit.ts";
-import { DEFAULT_MAP, layoutFor, type MapLayout, type PedestalKind } from "./maps.ts";
+import { DEFAULT_MAP, PORTAL_INFO, layoutFor, type MapLayout, type PedestalKind } from "./maps.ts";
 import { add, dist2D, flat, norm, scale, sub, v, yawOf, type V } from "./math.ts";
 import { NavGrid } from "./nav.ts";
 import { rosterFor } from "./modes.ts";
@@ -401,7 +401,7 @@ export class Match {
     let dir = flat(sub(target.pos, c.pos));
     let want = minionWants(c.cls, bd);
     // sem linha reta (prédio, muro): segue o caminho calculado em vez de bater na parede
-    if (c.cls !== "gunner" && this.nav && !this.nav.clear(c.pos.x, c.pos.z, target.pos.x, target.pos.z)) {
+    if (c.cls !== "gunner" && c.cls !== "drone" && this.nav && !this.nav.clear(c.pos.x, c.pos.z, target.pos.x, target.pos.z)) {
       const nd = this.nav.dir(c.pos.x, c.pos.z);
       if (nd) { dir = v(nd.x, 0, nd.z); want = { move: 1, attack: false }; }
     }
@@ -422,6 +422,7 @@ export class Match {
     // movimento menos robótico: batedores e saltadores ziguezagueiam e só disparam na reta final; o franco-atirador não se mexe de lado
     const hs = hash(c.id);
     const lateral = c.cls === "gunner" ? Math.sin(w.time * 0.8 + hs) * 0.7
+      : c.cls === "drone" ? Math.sin(w.time * 2.4 + hs) * 0.8
       : c.cls === "scout" || c.cls === "leaper" ? Math.sin(w.time * 1.7 + hs) * 0.6
       : c.cls === "sniper" ? 0 : ((hs % 3) - 1) * 0.25;
     if ((c.cls === "scout" || c.cls === "leaper") && bd > 14 && want.move > 0) want = { ...want, move: 0.7 + 0.3 * Math.sin(w.time * 0.9 + hs * 1.3) };
@@ -755,10 +756,15 @@ export class Match {
     const pick = () => { let r = w.rng() * sumW; for (let i = 0; i < order.length; i++) { r -= this.spawnWeights[i] ?? 1; if (r <= 0) return order[i]; } return order[0] ?? this.map.portals[0]; };
     const place = (pt = pick()): V => v(pt.x * 0.97 + (w.rng() - 0.5) * 4, 0, pt.z * 0.97 + (w.rng() - 0.5) * 4);
     const room = () => this.party().maxEnemies - w.combatants.filter((c) => c.team === "b" && c.alive).length;
-    const add1 = (cls: MinionCls) => {
+    // cada portão tem um tipo preferido: metade das vezes o inimigo sai do portão ativo que "gosta" dele
+    const pickFor = (cls: string) => {
+      const fav = order.find((p) => PORTAL_INFO[p.label]?.prefere === cls);
+      return fav && w.rng() < 0.55 ? fav : pick();
+    };
+    const add1 = (cls: Exclude<MinionCls, "tower">) => {
       if (room() <= 0) return;
       const m = MINION[cls], id = `m${this.mid++}`;
-      const c = w.add(makeCombatant(id, "dummy", "b", Math.round(m.hp * plan.hpScale), place(), "bot"), minionKit(cls));
+      const c = w.add(makeCombatant(id, "dummy", "b", Math.round(m.hp * plan.hpScale), place(pickFor(cls)), "bot"), minionKit(cls));
       c.cls = cls; c.radius = m.radius; c.height = m.height; this.names.set(id, m.nome);
       c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
       this.assignRoute(c);
@@ -771,7 +777,7 @@ export class Match {
       this.names.set(id, `${HEROES[h].nome} Sombrio`);
       c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
     }
-    (["scout", "leaper", "sniper", "gunner", "tank"] as const).forEach((cls) => { for (let i = 0; i < plan[cls]; i++) add1(cls); });
+    (["scout", "leaper", "sniper", "drone", "gunner", "tank"] as const).forEach((cls) => { for (let i = 0; i < plan[cls]; i++) add1(cls); });
   }
   /** Último chefe da onda caiu: levanta os aliados caídos e dá Sobrecarga da Vitória (recargas +20% por 12 s). */
   private victoryReward() {

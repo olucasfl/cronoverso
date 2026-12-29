@@ -3,7 +3,7 @@ import { add, dist2D, flat, norm, scale, sub, v, yawDir } from "./math.ts";
 import { GRAVITY } from "./constants.ts";
 import type { HeroId } from "./types";
 
-export type MinionCls = "scout" | "gunner" | "tank" | "leaper" | "sniper" | "tower";
+export type MinionCls = "scout" | "gunner" | "tank" | "leaper" | "sniper" | "tower" | "drone";
 
 /** Números das 3 classes comuns da Horda (vida base; cresce 6% por onda). */
 export const MINION = {
@@ -14,6 +14,8 @@ export const MINION = {
   leaper: { nome: "Saltador", hp: 115, speed: 7.5, radius: 0.42, height: 1.6, dmg: 16, range: 2.3, cooldown: 0.9, leapMin: 6, leapMax: 17, leapCd: 5, leapWind: 0.5, leapDmg: 26, leapRadius: 2.5 },
   /** Fica longe e dá um tiro só, forte: a linha vermelha mostra o caminho por 1,1 s antes. */
   sniper: { nome: "Franco-atirador", hp: 105, speed: 4.4, radius: 0.4, height: 1.8, dmg: 38, range: 48, cooldown: 5.2, wind: 1.1 },
+  /** Voa baixo e rápido até você, pisca e explode em área depois de 0,7 s. Dá para derrubar antes. */
+  drone: { nome: "Drone Bombardeiro", hp: 55, speed: 9.5, radius: 0.4, height: 1, dmg: 0, range: 4, cooldown: 99, hover: 4.5, fuse: 0.7, boomDmg: 36, boomRadius: 3.2 },
   /** Objetivo da onda: parada, alta, atira bolas lentas com aviso. Não conta no limite de inimigos. */
   tower: { nome: "Torre Sombria", hp: 1100, speed: 0.01, radius: 1.3, height: 7, dmg: 30, range: 44, cooldown: 3.4, wind: 0.9 },
 } as const;
@@ -77,24 +79,25 @@ export function pickSpawnSet(rng: () => number, labels: string[], prev: string[]
 }
 export const SOLO_SCALE = partyScale(1, 0);
 
-export interface WavePlan { wave: number; scout: number; gunner: number; tank: number; leaper: number; sniper: number; boss: number; isBoss: boolean; hpScale: number }
+export interface WavePlan { wave: number; scout: number; gunner: number; tank: number; leaper: number; sniper: number; drone: number; boss: number; isBoss: boolean; hpScale: number }
 
 /** Composição de cada onda. Onda de chefe (5, 10, 15...) traz 1 chefe (2 a partir da onda 25) e só um punhado de batedores. */
 export function wavePlan(wave: number, party: PartyScale = partyScale(2.2, 0)): WavePlan {
   const isBoss = wave % BOSS_EVERY === 0;
   const hpScale = (1 + 0.06 * (wave - 1)) * party.hp;
   const k = party.count, r = (x: number) => Math.round(x * k);
-  if (isBoss) return { wave, scout: Math.max(2, r(4)), gunner: 0, tank: 0, leaper: wave >= 10 ? r(2) : 0, sniper: 0, boss: wave >= BOSS_PAIR_FROM ? 2 : 1, isBoss, hpScale };
+  if (isBoss) return { wave, scout: Math.max(2, r(4)), gunner: 0, tank: 0, leaper: wave >= 10 ? r(2) : 0, sniper: 0, drone: wave >= 10 ? r(2) : 0, boss: wave >= BOSS_PAIR_FROM ? 2 : 1, isBoss, hpScale };
   const gunner = wave >= 2 ? Math.min(6 + party.extraGunner * 2, r(1 + Math.floor((wave - 2) / 2)) + (wave >= 4 ? party.extraGunner : 0)) : 0;
   const tank = Math.min(4 + party.extraTank, r(Math.floor(wave / 3)) + (wave >= 6 ? party.extraTank : 0));
   const leaper = wave >= 3 ? Math.min(6, r(1 + Math.floor((wave - 3) / 2))) : 0;
   const sniper = wave >= 5 ? Math.min(3, r(Math.floor(wave / 5)) + (wave >= 12 ? 1 : 0)) : 0;
   // quem pula e quem atira de longe entra no lugar de parte dos batedores, para o total não explodir
   const scout = Math.max(2, Math.min(Math.round(14 * k), r(3 + wave)) - Math.floor((leaper + sniper) / 2));
-  return { wave, scout, gunner, tank, leaper, sniper, boss: 0, isBoss, hpScale };
+  const drone = wave >= 4 ? Math.min(5, r(Math.floor(wave / 4))) : 0;
+  return { wave, scout, gunner, tank, leaper, sniper, drone, boss: 0, isBoss, hpScale };
 }
 
-export const planTotal = (p: WavePlan) => p.scout + p.gunner + p.tank + p.leaper + p.sniper + p.boss;
+export const planTotal = (p: WavePlan) => p.scout + p.gunner + p.tank + p.leaper + p.sniper + p.drone + p.boss;
 export const BOSS_ORDER: HeroId[] = ["armadura", "bastiao", "estrondo", "tecelao"];
 export const bossHero = (wave: number, i: number): HeroId => BOSS_ORDER[(Math.floor(wave / BOSS_EVERY) - 1 + i) % 4];
 
@@ -105,7 +108,7 @@ export function minionKit(cls: MinionCls): HeroKit {
   const M = MINION[cls];
   return {
     id: FAKE_ID,
-    init(self) { self.kit = { speedMult: M.speed / 7.5, next: 0, winding: false, air: false, airAt: 0, leapNext: 0 }; if (cls === "gunner") self.gravityScale = 0; },
+    init(self) { self.kit = { speedMult: M.speed / 7.5, next: 0, winding: false, air: false, airAt: 0, leapNext: 0 }; if (cls === "gunner" || cls === "drone") self.gravityScale = 0; },
     update(self: Combatant, input: Input, w: World) {
       const k = self.kit as { next: number; winding: boolean; air: boolean; airAt: number; leapNext: number };
       if (cls === "leaper" && k.air) {                       // no ar: a gravidade é nossa (moveLock) e o pouso causa o dano
@@ -120,6 +123,7 @@ export function minionKit(cls: MinionCls): HeroKit {
         }
         return;
       }
+      if (cls === "drone") { const hy = k.winding ? 1 : MINION.drone.hover; self.pos.y += (hy - self.pos.y) * Math.min(1, 4 * w.dt); self.vel.y = 0; self.grounded = false; }
       if (cls === "gunner") { const hy = (self.kit as { hoverY?: number }).hoverY ?? MINION.gunner.hover; self.pos.y += (hy - self.pos.y) * Math.min(1, 3 * w.dt); self.vel.y = 0; self.grounded = false; }
       if (w.hasStatus(self, "stun")) return;
       if (!input.lmb || k.winding || w.time < k.next) return;
@@ -144,6 +148,18 @@ export function minionKit(cls: MinionCls): HeroKit {
         k.next = w.time + M.cooldown;
         w.fx("minion_swing", self, { cls });
         for (const t of w.inCone(self, self.pos, aim, MINION.leaper.range, 0.9)) w.damage(t, MINION.leaper.dmg, self, { tag: "leaper", knockback: scale(aim, 3) });
+        return;
+      }
+      if (cls === "drone") {
+        k.winding = true;
+        w.fx("telegraph", self, { kind: "circle", at: { x: self.pos.x, y: 0, z: self.pos.z }, radius: MINION.drone.boomRadius, seconds: MINION.drone.fuse });
+        w.schedule(MINION.drone.fuse, (ww) => {
+          if (!self.alive) return;
+          const at = { x: self.pos.x, y: 0, z: self.pos.z };
+          for (const t of ww.inCircle(self, at, MINION.drone.boomRadius)) ww.damage(t, MINION.drone.boomDmg, self, { tag: "drone", knockback: scale(norm(flat(sub(t.pos, at))), 8) });
+          ww.fx("minion_slam", self, { at, radius: MINION.drone.boomRadius });
+          ww.damage(self, 99999, self, { pierce: true, tag: "drone" });
+        });
         return;
       }
       if (cls === "tower") {
@@ -220,6 +236,7 @@ export function minionKit(cls: MinionCls): HeroKit {
 /** Distância em que cada classe prefere ficar do alvo. */
 export function minionWants(cls: MinionCls, d: number): { move: number; attack: boolean } {
   if (cls === "gunner") return { move: d > 22 ? 1 : d < 12 ? -1 : 0, attack: d < 30 };
+  if (cls === "drone") return { move: d > 2.5 ? 1 : 0, attack: d < MINION.drone.range };
   if (cls === "tower") return { move: 0, attack: d < MINION.tower.range };
   if (cls === "sniper") return { move: d > 36 ? 1 : d < 22 ? -1 : 0, attack: d < MINION.sniper.range };
   if (cls === "leaper") return { move: d > MINION.leaper.range - 0.4 ? 1 : 0, attack: d <= MINION.leaper.leapMax };

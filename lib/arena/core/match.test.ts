@@ -589,3 +589,20 @@ test("objetivos da Horda: rodízio, geradores enchem com aliado em cima, chafari
   assert.ok(m.player.hp > 10 + m.player.maxHp * 0.3, "recompensa cura");
   assert.ok(m.snapshot().objective === undefined || m.snapshot().objective!.kind === "tower");
 });
+
+test("Drone Bombardeiro: voa até o alvo, avisa 0,7 s, explode em área e morre; portões têm nome e cor", async () => {
+  const { PORTAL_INFO } = await import("./maps.ts");
+  assert.deepEqual(Object.keys(PORTAL_INFO).sort(), ["L", "N", "O", "S"]);
+  const m = mk("horda");
+  m.phase = "live"; m.hs.phase = "break"; m.hs.timer = 999;
+  const w = m.world, p = w.combatants.find((c) => c.id === "player")!;
+  for (const c of w.combatants) if (c.id !== "player") c.pos.x = 999;
+  p.pos.x = 0; p.pos.z = 0;
+  const d = w.add(makeCombatant("drn", "dummy", "b", MINION.drone.hp, v(0, 4.5, 14), "bot"), minionKit("drone"));
+  d.cls = "drone"; d.radius = MINION.drone.radius; d.height = MINION.drone.height;
+  const hp0 = p.hp; let flew = false;
+  for (let i = 0; i < 60 * 6 && d.alive; i++) { m.step(emptyInput()); if (d.pos.y > 2) flew = true; }
+  assert.ok(flew && !d.alive, "voou e explodiu");
+  assert.ok(p.hp < hp0, "a explosão machuca");
+  assert.ok(planTotal(wavePlan(8)) >= wavePlan(8).drone + 1 && wavePlan(8).drone >= 1);
+});

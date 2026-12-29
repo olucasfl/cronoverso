@@ -1,4 +1,5 @@
 "use client";
+import { PORTAL_INFO } from "@/lib/arena/core/maps";
 import { useState } from "react";
 import type { Alert, Banner, HudSnap, KillEntry, MatchConfig, Summary, TableRow } from "@/lib/arena/core/match";
 import { MAPS } from "@/lib/arena/core/maps";
@@ -190,7 +191,7 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab }
         </div>
       )}
       {snap.portals && snap.portals.length > 0 && snap.mode === "horda" && (
-        <p className="ar-portals" aria-label="Portais da onda">Invasão: {snap.portals.map((p) => <b key={p}>{p}</b>)}</p>
+        <p className="ar-portals" aria-label="Portais da onda">Invasão: {snap.portals.map((p) => <b key={p} title={PORTAL_INFO[p]?.nome} style={PORTAL_INFO[p] ? { background: PORTAL_INFO[p].cor, color: "#10131c" } : undefined}>{p}</b>)}</p>
       )}
       {snap.boss && (
         <div className="ar-boss" data-fury={snap.boss.fury ? "1" : "0"} aria-label={`Chefe: ${snap.boss.nome}`}>

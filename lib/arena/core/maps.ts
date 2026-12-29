@@ -15,6 +15,13 @@ export interface PedestalDef {
   every?: number;
 }
 export interface Portal { x: number; z: number; label: string }
+/** Identidade de cada portão da Horda: nome, cor e o tipo de inimigo que mais sai dele. */
+export const PORTAL_INFO: Record<string, { nome: string; cor: string; prefere: string }> = {
+  N: { nome: "Portão Norte", cor: "#ff5a3c", prefere: "scout" },
+  S: { nome: "Portão Sul", cor: "#ffc21a", prefere: "tank" },
+  L: { nome: "Portão Leste", cor: "#2fc4ff", prefere: "sniper" },
+  O: { nome: "Portão Oeste", cor: "#b36bff", prefere: "leaper" },
+};
 
 /** Dados puros de cada arena: onde nascem os times, as orbes, os pilares com colisão e o ponto de Dominação. */
 export interface MapLayout {

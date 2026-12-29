@@ -103,7 +103,14 @@ export function applyLoco(spec: Spec, st: LocoState, c: Combatant) {
   if (c.grounded) return;
   // no ar
   const vy = c.vel.y, a = st.airT;
-  if (a < LOCO.launch) {
+  if (a < 0.07) {
+    // antecipação (agachar): só visual, os primeiros quadros do pulo mostram o corpo carregado antes de esticar
+    const q = (1 - a / 0.07) * 0.75;
+    mixKey(spec, "thighL", [0.12, -0.45, 0.9], q); mixKey(spec, "calfL", [0.05, -0.55, -0.85], q);
+    mixKey(spec, "thighR", [-0.12, -0.45, 0.9], q); mixKey(spec, "calfR", [-0.05, -0.55, -0.85], q);
+    mixKey(spec, "upperArmL", [0.55, -0.55, 0.6], q * 0.6); mixKey(spec, "upperArmR", [-0.55, -0.55, 0.6], q * 0.6);
+    spec.lift = ((spec.lift as number | undefined) ?? 0) - 0.1 * q;
+  } else if (a < LOCO.launch) {
     // impulso: pernas esticam para baixo, braços sobem
     const w = Math.sin((a / LOCO.launch) * Math.PI * 0.5);
     mixKey(spec, "thighL", [0.05, -1, -0.15], w); mixKey(spec, "calfL", [0.02, -1, -0.1], w);

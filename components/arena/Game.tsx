@@ -360,7 +360,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         mk.g.position.set(n.x, 0, n.z); mk.ring.scale.set(r, r, r);
         const p = o.kind === "generators" ? n.pct : 1;
         mk.fill.scale.set(r * Math.max(0.001, p), r * Math.max(0.001, p), 1);
-        mk.pillar.scale.set(r * 0.8, 1, r * 0.8); (mk.pillar.material as THREE.MeshBasicMaterial).opacity = 0.12 + 0.05 * Math.sin(t * 3);
+        mk.pillar.scale.set(r * 0.8, 1, r * 0.8); (mk.pillar.material as THREE.MeshBasicMaterial).opacity = 0.28 + 0.08 * Math.sin(t * 3);
         mk.pillar.visible = o.kind !== "fountain" || true;
       });
     };

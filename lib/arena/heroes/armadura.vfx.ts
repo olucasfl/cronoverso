@@ -259,33 +259,49 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
     return { y: k.ay * Math.cos(pitch) + f * Math.sin(pitch), z: -k.ay * Math.sin(pitch) + f * Math.cos(pitch) };
   };
 
+  let wasFly = false, landFlare = 0;
   function pose(self: Combatant, t: number, dt: number): VisualPose {
     const k = st(self); const now = world.time;
     const sp = Math.hypot(self.vel.x, self.vel.z);
     const fly = k.flying || k.dashing;
     const beam = k.beam > 0;
     const airborne = !self.grounded;
+    // estados do voo: decolagem (0,25 s agachado com propulsão), pairar (parado no ar), cruzeiro, arrancada, combustível acabando e pouso (flare)
+    const speed3 = Math.hypot(self.vel.x, self.vel.y, self.vel.z);
+    const takeoff = k.flying && !k.dashing && k.flightT < 0.25;
+    const hover = k.flying && !k.dashing && !takeoff && speed3 < 3;
+    const lowFuel = k.flying && k.fuel < 0.8;
+    if (!fly && wasFly) landFlare = 0.45;
+    wasFly = fly;
+    landFlare = Math.max(0, landFlare - dt);
+    const flare = landFlare > 0 && !fly;
 
     // inclinação do corpo
     let pT = 0.04 + Math.sin(t * 1.6) * 0.02;
-    if (beam) pT = clamp(-Math.asin(clamp(k.ay, -1, 1)) * 0.9 - 0.06, -0.9, 0.9);
+    if (takeoff) pT = 0.25;
+    else if (hover) pT = 0.06 + Math.sin(t * 1.7) * 0.03;
+    else if (beam) pT = clamp(-Math.asin(clamp(k.ay, -1, 1)) * 0.9 - 0.06, -0.9, 0.9);
     else if (fly) {
       const vl = Math.hypot(self.vel.x, self.vel.y, self.vel.z) || 1;
       pT = 1.3 - 0.83 * Math.asin(clamp(self.vel.y / vl, -1, 1));
-    } else if (airborne) pT = 0.14;
+    } else if (flare) pT = -0.1;
+    else if (airborne) pT = 0.14;
     else if (sp > 1) pT = clamp(sp * 0.014, 0, 0.12);
     pitchS += (pT - pitchS) * Math.min(1, (fly ? 6 : 9) * dt);
 
     let dy = self.yaw - prevYaw; prevYaw = self.yaw;
     if (dy > Math.PI) dy -= Math.PI * 2; else if (dy < -Math.PI) dy += Math.PI * 2;
     yawRate += ((dt > 0 ? dy / dt : 0) - yawRate) * Math.min(1, 8 * dt);
-    const rT = fly ? clamp(yawRate * 0.18, -0.55, 0.55) : 0;
+    const rT = fly ? clamp(yawRate * 0.18, -0.55, 0.55) + (lowFuel ? Math.sin(t * 58) * 0.07 * (1 - k.fuel / 0.8) : 0) : 0; // tremor quando o combustível está acabando
     rollS += (rT - rollS) * Math.min(1, 6 * dt);
 
     // braços de descanso por estado
     const shieldPose = now - k.lastET < 0.5;
     if (beam) { setV(rest.ul, 0.2, -0.93, -0.22); setV(rest.fl, 0.1, 0.12, 0.98); } // cotovelos dobrados rente ao tronco, antebraços e palmas para a frente
     else if (shieldPose) { setV(rest.ul, 0.25, -0.8, 0.5); setV(rest.fl, -0.6, -0.1, 0.8); }
+    else if (takeoff) { setV(rest.ul, 0.3, -0.9, -0.35); setV(rest.fl, 0.2, -0.9, -0.2); }
+    else if (hover) { setV(rest.ul, 0.85, -0.25, 0.12); setV(rest.fl, 0.5, -0.45, 0.3); }
+    else if (flare) { setV(rest.ul, 0.8, -0.35, 0.2); setV(rest.fl, 0.4, -0.6, 0.4); }
     else if (fly) { setV(rest.ul, 0.1, -1, -0.12); setV(rest.fl, 0.08, -1, -0.1); }
     else if (airborne) { setV(rest.ul, 0.5, -0.8, 0.1); setV(rest.fl, 0.35, -0.65, 0.55); }
     else { setV(rest.ul, 0.3, -0.93, 0.05); setV(rest.fl, 0.2, -0.9, 0.35); }
@@ -309,7 +325,10 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
     const tl = arr(P.thighL), tr = arr(P.thighR), cl = arr(P.calfL), cr = arr(P.calfR), ftl = arr(P.footL), ftr = arr(P.footR);
     let lift = 0;
     if (beam) { both(tl, tr, 0.16, -1, -0.04); both(cl, cr, 0.1, -1, -0.2); both(ftl, ftr, 0, -0.85, 0.5); lift = 0.08 + Math.sin(t * 5) * 0.03; }
-    else if (fly) { both(tl, tr, 0.05, -1, -0.04); both(cl, cr, 0.04, -1, -0.04); both(ftl, ftr, 0, -0.9, 0.35); }
+    else if (takeoff) { both(tl, tr, 0.1, -0.72, 0.62); both(cl, cr, 0.06, -0.72, -0.62); both(ftl, ftr, 0, -0.8, 0.55); lift = -0.1; }
+    else if (hover) { both(tl, tr, 0.07, -1, -0.04); both(cl, cr, 0.05, -1, -0.2); both(ftl, ftr, 0, -0.85, 0.5); lift = Math.sin(t * 2.2) * 0.05; }
+    else if (flare) { both(tl, tr, 0.07, -1, 0.08); both(cl, cr, 0.05, -1, -0.12); both(ftl, ftr, 0, -0.95, 0.2); }
+    else if (fly) { both(tl, tr, 0.05, -1, -0.04); both(cl, cr, 0.04, -1, -0.04); both(ftl, ftr, 0, -0.9, 0.35); if (lowFuel) lift = Math.sin(t * 50) * 0.02; }
     else if (airborne) { both(tl, tr, 0.1, -1, 0.3); both(cl, cr, 0.06, -0.8, -0.5); both(ftl, ftr, 0, -0.75, 0.6); }
     else if (sp > 1.2) {
       const kk = clamp(sp / 7, 0, 1);
@@ -493,6 +512,10 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
     if (k.dashing) {
       chestPos(self, _a);
       for (let i = 0; i < 3; i++) glowP.emit(_a.x + rs() * 0.15, _a.y + rs() * 0.25, _a.z + rs() * 0.15, 0, 0, 0, 0.45, 0.8, 0.05, 0.7, 0xb8f0ff, 0x1a8cff, 0.5);
+    }
+    if (k.flying && k.fuel < 0.8 && rnd() < 0.8) { // combustível acabando: fumaça escura sai dos propulsores
+      chestPos(self, _a);
+      smokeP.emit(_a.x + rs() * 0.25, _a.y - 0.35, _a.z + rs() * 0.25, -self.vel.x * 0.05 + rs() * 0.3, -0.4, -self.vel.z * 0.05 + rs() * 0.3, 0.8, 0.3, 1.1, 0.4, 0x3a3a3a, 0x151515, 1);
     }
     if (k.flying && rnd() < 0.5) {
       chestPos(self, _a);

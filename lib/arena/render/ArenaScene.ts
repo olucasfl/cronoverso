@@ -1,3 +1,4 @@
+import { PORTAL_INFO } from "../core/maps.ts";
 import * as THREE from "three";
 import { MAPS, type MapLayout, type PedestalKind } from "../core/maps";
 import type { Orb } from "../core/match";
@@ -447,10 +448,10 @@ function buildPortals(scene: THREE.Scene, map: MapLayout, keep: Keep) {
     const fill = new THREE.Mesh(keep(new THREE.CircleGeometry(3.2, 32, 0, Math.PI)), keep(new THREE.MeshBasicMaterial({ color: "#a05bff", transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
     const pad = new THREE.Mesh(keep(new THREE.RingGeometry(2.4, 3.6, 32).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: "#6b2cff", transparent: true, opacity: 0.3, side: THREE.DoubleSide }))); pad.position.y = 0.05;
     g.add(frame, fill, pad); scene.add(g);
-    return { label: p.label, mat, fillMat: fill.material as THREE.MeshBasicMaterial, on: false };
+    return { label: p.label, cor: PORTAL_INFO[p.label]?.cor ?? "#ff3a5c", mat, fillMat: fill.material as THREE.MeshBasicMaterial, on: false };
   });
   return {
     set(active: string[]) { for (const it of items) it.on = active.includes(it.label); },
-    update(t: number) { for (const it of items) { const k = it.on ? 0.65 + 0.3 * Math.sin(t * 6) : 0.25; it.mat.opacity = k; it.mat.color.set(it.on ? "#ff3a5c" : "#6b2cff"); it.fillMat.opacity = it.on ? 0.3 : 0.08; } },
+    update(t: number) { for (const it of items) { const k = it.on ? 0.65 + 0.3 * Math.sin(t * 6) : 0.25; it.mat.opacity = k; it.mat.color.set(it.on ? it.cor : "#3a3560"); it.fillMat.opacity = it.on ? 0.3 : 0.08; } },
   };
 }
