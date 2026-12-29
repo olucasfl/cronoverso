@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Difficulty, GameModeId, HeroId } from "@/lib/arena/core/types";
-import { DIFFICULTIES, MODES, rosterFor } from "@/lib/arena/core/modes";
+import { DIFFICULTIES, MODES, MODE_RULES, rosterFor } from "@/lib/arena/core/modes";
 import { HEROES, HERO_ORDER } from "@/lib/arena/heroes";
 import { Emblem } from "./Emblem";
 import { ExitLink } from "./ExitLink";
@@ -135,6 +135,9 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
           <div><small>Modo</small><b>{m.nome} · {d.nome}</b></div>
           <button type="button" onClick={() => setDrawer(true)}>Alterar modo</button>
         </div>
+        <ul className="ar-rules-card" aria-label={`Regras: ${m.nome}`}>
+          {(MODE_RULES[m.id] ?? []).map((r) => <li key={r}>{r}</li>)}
+        </ul>
         <button type="button" className="ar-play" onClick={onPlay}><span>Jogar</span></button>
         <p className="ar-touch-note">A partida precisa de teclado e mouse. No celular você escolhe o herói e vê as habilidades.</p>
       </section>
@@ -146,7 +149,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
             <div className="ar-modes" role="radiogroup" aria-label="Modo de jogo">
               {MODES.map((x) => (
                 <button key={x.id} type="button" role="radio" aria-checked={mode === x.id} onClick={() => onMode(x.id)}>
-                  <b>{x.nome}</b><small>{x.jogadores}</small><p>{x.resumo}</p>
+                  <b>{x.nome}</b><small>{x.jogadores}</small><p>{x.resumo}</p><ul className="ar-rules-mini">{(MODE_RULES[x.id] ?? []).slice(0, 3).map((r) => <li key={r}>{r}</li>)}</ul>
                 </button>
               ))}
             </div>

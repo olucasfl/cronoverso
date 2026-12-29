@@ -3,9 +3,10 @@
 import type { Alert, Banner, HudSnap, KillEntry, MatchConfig, Summary } from "@/lib/arena/core/match";
 import { MAPS } from "@/lib/arena/core/maps";
 import { DEFAULT_MAP } from "@/lib/arena/core/maps";
-import { MODES } from "@/lib/arena/core/modes";
+import { MODES, MODE_RULES } from "@/lib/arena/core/modes";
 import type { AbilityKey, HeroId } from "@/lib/arena/core/types";
 import { HEROES } from "@/lib/arena/heroes";
+import { portraitUrl } from "@/lib/arena/portraits";
 
 export interface Pop { id: number; amount: number; kill: boolean; x: number; y: number; on: boolean }
 
@@ -16,48 +17,99 @@ const heroColor = (h: HeroId | "dummy") => (h === "dummy" ? "#d24a3a" : HEROES[h
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 function Portrait({ hero, size = "md" }: { hero: HeroId | "dummy"; size?: "sm" | "md" }) {
+  const src = hero === "dummy" ? undefined : portraitUrl(hero);
   return (
     <span className="ar-por" data-size={size} style={{ ["--cor" as string]: heroColor(hero) }} aria-hidden="true">
       <b>{heroName(hero).slice(0, 1)}</b>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {src && <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
     </span>
   );
 }
 
-function modeLabels(snap: HudSnap): { a: string; b: string } {
-  if (snap.mode === "caos") return { a: "Você", b: "Líder rival" };
-  if (snap.mode === "dominacao") return { a: "Aliados", b: "Rivais" };
-  return { a: "Aliados", b: "Rivais" };
+function Pips({ n, of }: { n: number; of: number }) {
+  return <span className="ar-pips" aria-hidden="true">{Array.from({ length: of }, (_, i) => <i key={i} data-on={i < n ? "1" : "0"} />)}</span>;
 }
+
+/** Cada modo tem o seu próprio placar no topo da tela. */
+function ScoreBoard({ snap }: { snap: HudSnap }) {
+  const ot = snap.overtime;
+  switch (snap.mode) {
+    case "treino":
+      return (
+        <div className="ar-score" data-mode="treino">
+          <p className="ar-score-wave">Treino livre</p>
+          <p className="ar-score-target">H troca de herói · U enche a Ultimate · sem tempo</p>
+        </div>
+      );
+    case "duelo":
+    case "arena2v2":
+      return (
+        <div className="ar-score" data-mode={snap.mode}>
+          <div className="ar-score-row">
+            <div className="ar-score-side" data-side="a"><small>{snap.mode === "duelo" ? "Você" : "Sua dupla"}</small><Pips n={snap.scoreA} of={snap.target} /></div>
+            <div className="ar-score-mid" data-ot={ot ? "1" : "0"}>{ot ? "SÚBITA" : mmss(snap.timer ?? 0)}</div>
+            <div className="ar-score-side" data-side="b"><Pips n={snap.scoreB} of={snap.target} /><small>{snap.mode === "duelo" ? "Rival" : "Rivais"}</small></div>
+          </div>
+          <p className="ar-score-target">Round {snap.round} · melhor de 3</p>
+        </div>
+      );
+    case "dominacao": {
+      const c = snap.control!;
+      const state = c.overtime ? "PRORROGAÇÃO" : c.contested ? "ZONA EM DISPUTA" : c.team === "a" ? "ZONA SUA" : c.team === "b" ? "ZONA RIVAL" : "ZONA NEUTRA";
+      return (
+        <div className="ar-score" data-mode="dominacao">
+          <div className="ar-score-row">
+            <div className="ar-dom-side" data-side="a"><b>{Math.floor(c.pctA)}%</b><i><u style={{ transform: `scaleX(${c.pctA / 100})` }} /></i></div>
+            <div className="ar-score-mid">{mmss(snap.timer ?? 0)}</div>
+            <div className="ar-dom-side" data-side="b"><b>{Math.floor(c.pctB)}%</b><i><u style={{ transform: `scaleX(${c.pctB / 100})` }} /></i></div>
+          </div>
+          <p className="ar-zone" data-state={c.overtime ? "ot" : c.contested ? "contested" : c.team ?? "none"}>{state}</p>
+        </div>
+      );
+    }
+    case "caos":
+      return (
+        <div className="ar-score" data-mode="caos">
+          <div className="ar-board-head"><b>{mmss(snap.timer ?? 0)}</b><span>{ot ? "Prorrogação: o próximo abate decide" : `Primeiro a ${snap.target} abates`}</span></div>
+          <ol className="ar-board">
+            {snap.board.map((r) => (
+              <li key={r.id} data-you={r.you ? "1" : "0"} data-leader={r.leader ? "1" : "0"}>
+                <span>{r.leader && <em className="ar-crown">Líder</em>}{r.you ? "Você" : r.nome}</span><b>{r.kills}</b>
+              </li>
+            ))}
+          </ol>
+        </div>
+      );
+    case "horda":
+      return (
+        <div className="ar-score" data-mode="horda">
+          <p className="ar-score-wave">{snap.breakIn !== undefined ? `Onda ${(snap.wave ?? 0) + 1} em ${snap.breakIn}s` : `Onda ${snap.wave}`}</p>
+          <p className="ar-score-target">{snap.breakIn !== undefined ? "Intervalo tático: pegue as orbes" : `${snap.enemiesLeft} inimigos`} · {snap.kills} abates</p>
+        </div>
+      );
+  }
+}
+
 
 export function Hud({ snap, cfg, kills, banners, alerts, pops, pad }: { snap: HudSnap; cfg: MatchConfig; kills: KillEntry[]; banners: Banner[]; alerts: Alert[]; pops: Pop[]; pad: boolean }) {
   const h = HEROES[cfg.hero];
   const ready = snap.ult >= 100;
-  const lab = modeLabels(snap);
   const segs = Math.ceil(snap.maxHp / 25);
+  const myBeacon = snap.beacons.find((b) => b.mine);
   const active = Object.keys(snap.statuses ?? []).length ? snap.statuses : [];
   const hpPct = Math.max(0, snap.hp / snap.maxHp);
   return (
     <div className="ar-hud" data-hit={snap.hitmarker > 0.05 ? "1" : "0"} data-low={hpPct < 0.3 && snap.alive ? "1" : "0"}>
       <div className="ar-hurt" style={{ opacity: Math.min(0.7, snap.damageTaken * 0.7) }} />
 
-      {/* placar e relógio */}
-      <div className="ar-score" data-mode={snap.mode}>
-        {snap.scoreLabel && snap.mode !== "treino" && <p className="ar-score-wave">{snap.scoreLabel}</p>}
-        {snap.mode === "treino" ? <p className="ar-score-wave">TREINO LIVRE</p> : snap.mode === "horda" ? <p className="ar-score-wave">{snap.scoreLabel}</p> : (
-          <div className="ar-score-row">
-            <div className="ar-score-side" data-side="a"><small>{lab.a}</small><b>{snap.scoreA}</b></div>
-            <div className="ar-score-mid">{snap.timer !== null ? mmss(snap.timer) : "SÚBITA"}</div>
-            <div className="ar-score-side" data-side="b"><b>{snap.scoreB}</b><small>{lab.b}</small></div>
-          </div>
-        )}
-        {snap.target > 0 && <p className="ar-score-target">{snap.mode === "dominacao" ? `Primeiro a ${snap.target} pontos` : snap.mode === "caos" ? `Primeiro a ${snap.target} abates` : `Melhor de ${snap.target * 2 - 1}`}</p>}
-        {snap.control && (
-          <div className="ar-point" data-team={snap.control.contested ? "contested" : snap.control.team ?? "none"}>
-            <span>{snap.control.contested ? "PONTO EM DISPUTA" : snap.control.team === "a" ? "PONTO SEU" : snap.control.team === "b" ? "PONTO RIVAL" : "PONTO LIVRE"}</span>
-            <i><b style={{ transform: `scaleX(${snap.control.progress})` }} /></i>
-          </div>
-        )}
-      </div>
+      <ScoreBoard snap={snap} />
+      {snap.boss && (
+        <div className="ar-boss" aria-label={`Chefe: ${snap.boss.nome}`}>
+          <b>{snap.boss.nome}</b>
+          <i><u style={{ transform: `scaleX(${Math.max(0, snap.boss.hp / snap.boss.max)})` }} /></i>
+        </div>
+      )}
 
       {/* tira de retratos */}
       <ul className="ar-strip" aria-label="Lutadores">
@@ -73,9 +125,9 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad }: { snap: Hu
       <ul className="ar-feed" aria-label="Abates">
         {kills.slice(-5).map((k) => (
           <li key={k.id} data-mine={k.mine ? "1" : "0"} data-me={k.me ? "1" : "0"} data-side={k.killerTeam === "b" ? "foe" : "ally"}>
-            <Portrait hero={k.killerHero} size="sm" /><em>{k.killer === "player" ? "Você" : heroName(k.killerHero)}</em>
+            <Portrait hero={k.killerHero} size="sm" /><em>{k.killerName}</em>
             <span className="ar-feed-ico" aria-hidden="true">{k.tag || "Golpe"}</span>
-            <em>{k.victim === "player" ? "Você" : heroName(k.victimHero)}</em><Portrait hero={k.victimHero} size="sm" />
+            <em>{k.victimName}</em><Portrait hero={k.victimHero} size="sm" />
           </li>
         ))}
       </ul>
@@ -85,6 +137,9 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad }: { snap: Hu
 
       {/* avisos de estado */}
       <ul className="ar-alerts" aria-live="polite">{alerts.slice(-3).map((a) => <li key={a.id} data-tone={a.tone}>{a.text}</li>)}</ul>
+      {myBeacon && <div className="ar-revive"><span>Reviver aliado: fique perto do sinalizador ({myBeacon.left.toFixed(0)}s)</span><i><u style={{ transform: `scaleX(${myBeacon.progress})` }} /></i></div>}
+      {snap.shielded && <p className="ar-shield">Proteção de renascimento</p>}
+      {snap.mode === "treino" && <p className="ar-chips"><kbd>H</kbd> Trocar herói <kbd>U</kbd> Ultimate 100%</p>}
       {active.length > 0 && <ul className="ar-status">{active.map((s) => <li key={s}>{STATUS_LABEL[s] ?? s}</li>)}</ul>}
 
       {/* números de dano flutuantes */}
@@ -156,6 +211,7 @@ export function PauseMenu({ cfg, sound, sens, onResume, onExit, onRematch, onMut
         <p className="ar-eyebrow">Pausado</p>
         <h2>{mode?.nome}</h2>
         <p className="ar-pause-sub">{map.nome} · {HEROES[cfg.hero].nome}</p>
+        <ul className="ar-rules">{(MODE_RULES[cfg.mode] ?? []).map((r) => <li key={r}>{r}</li>)}</ul>
         <button type="button" className="ar-btn ar-btn-main" autoFocus onClick={onResume}><span>Continuar</span></button>
         <button type="button" className="ar-btn" onClick={onRematch}><span>Reiniciar partida</span></button>
         <button type="button" className="ar-btn" onClick={onExit}><span>Voltar ao lobby</span></button>
@@ -186,6 +242,15 @@ export function SummaryView({ summary, view, onView, onRematch, onExit }: { summ
           <button type="button" role="tab" aria-selected={view === "table"} onClick={() => onView("table")}>Estatísticas</button>
         </div>
       </div>
+
+      {summary.record && (
+        <div className="ar-record" data-new={summary.record.newWave || summary.record.newKills ? "1" : "0"}>
+          <b>{summary.record.newWave || summary.record.newKills ? "Novo recorde!" : "Recordes"}</b>
+          <span>Maior onda: {summary.record.bestWave}{summary.record.newWave ? " (nova)" : ""}</span>
+          <span>Mais abates: {summary.record.bestKills}{summary.record.newKills ? " (novo)" : ""}</span>
+          <span>Nesta partida: onda {summary.wave} · {summary.kills} abates</span>
+        </div>
+      )}
 
       {view === "podium" && (
         <ul className="ar-podium-tags" aria-label="Destaques">

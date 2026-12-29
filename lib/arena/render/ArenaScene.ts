@@ -68,7 +68,8 @@ function floorTexture(id: ArenaMapId, th: Theme, R: number) {
       g.globalAlpha = 0.18; g.lineWidth = 2; for (let i = -12; i <= 12; i++) { g.beginPath(); g.moveTo(m + i * 2 * k, 0); g.lineTo(m + i * 2 * k, s); g.stroke(); g.beginPath(); g.moveTo(0, m + i * 2 * k); g.lineTo(s, m + i * 2 * k); g.stroke(); }
       g.globalAlpha = 1; g.strokeStyle = th.accent; g.lineWidth = 4;
       g.fillStyle = "#ffffff"; g.font = `800 ${1.5 * k}px "Saira Condensed", sans-serif`; g.textAlign = "left"; g.textBaseline = "middle";
-      for (const d of [5, 10, 15, 20]) { g.globalAlpha = 0.9; g.beginPath(); g.moveTo(m - 6 * k, m - d * k); g.lineTo(m + 6 * k, m - d * k); g.stroke(); g.globalAlpha = 0.95; g.fillText(`${d}M`, m + 6.4 * k, m - d * k); }
+      // 10, 20 e 30 m contados a partir do ponto onde o jogador nasce (z = 14)
+      for (const d of [10, 20, 30]) { const yy = m + (14 - d) * k; g.globalAlpha = 0.9; g.beginPath(); g.moveTo(m - 8 * k, yy); g.lineTo(m + 8 * k, yy); g.stroke(); g.globalAlpha = 0.95; g.fillText(`${d}M`, m + 8.4 * k, yy); }
       g.globalAlpha = 1; g.strokeStyle = th.line; circ(5, 4);
     }
     g.globalAlpha = 1;
@@ -122,7 +123,7 @@ function windowsTexture() {
   }, true);
 }
 
-export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId): ArenaScene {
+export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, orbDefs: { pos: { x: number; z: number }; kind: "health" | "ult" }[] = MAPS[id].orbs): ArenaScene {
   const map = MAPS[id], th = THEMES[id], R = map.radius;
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(th.fog, th.fogDensity);
@@ -257,7 +258,7 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId): Arena
   const orbs: ArenaScene["orbs"] = [];
   const orbGeo = keep(new THREE.IcosahedronGeometry(0.28, 1)), ringGeo = keep(new THREE.TorusGeometry(0.55, 0.035, 8, 28)), beamGeo = keep(new THREE.CylinderGeometry(0.22, 0.22, 3.2, 12, 1, true));
   const hm = keep(new THREE.MeshBasicMaterial({ color: "#3dff8a" })), um = keep(new THREE.MeshBasicMaterial({ color: "#ffc21a" }));
-  for (const o of map.orbs) {
+  for (const o of orbDefs) {
     const g = new THREE.Group(); g.position.set(o.pos.x, 1, o.pos.z);
     g.add(new THREE.Mesh(orbGeo, o.kind === "health" ? hm : um));
     const r = new THREE.Mesh(ringGeo, o.kind === "health" ? hm : um); r.rotation.x = Math.PI / 2; g.add(r);

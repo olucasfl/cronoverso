@@ -28,7 +28,7 @@ const PROFILE: Record<HeroId, { prefer: number; attack: number; shiftMin: number
 
 interface Brain { target: string | null; nextThink: number; err: V; strafe: number; nextStrafe: number; lastHp: number; ultReadyAt: number; input: Input }
 
-export interface BotContext { point?: { x: number; z: number; r: number }; chasePlayerId?: string }
+export interface BotContext { point?: { x: number; z: number; r: number }; chasePlayerId?: string; /** Sinalizador de revive do meu time: vou até lá se não há inimigo perto. */ revive?: { x: number; z: number } }
 
 /** Controla todos os bots: cada um sorteia erro de mira e decide de tempos em tempos (tempo de reação). */
 export class BotController {
@@ -66,6 +66,13 @@ export class BotController {
     b.lastHp = self.hp;
 
     inp.move = { x: 0, z: 0 }; inp.lmb = false; inp.held = {};
+    const nearFoe = target ? dist2D(target.pos, self.pos) < 11 : false;
+    if (ctx.revive && !nearFoe) {
+      const to = sub(v(ctx.revive.x, 0, ctx.revive.z), self.pos);
+      const d = Math.hypot(to.x, to.z);
+      if (d > 1.2) { const n = flat(to); inp.move = { x: n.x, z: n.z }; inp.aim = n; } else inp.aim = target ? norm(sub(add(target.pos, v(0, 1, 0)), add(self.pos, v(0, 1.5, 0)))) : inp.aim;
+      return inp;
+    }
     if (!target) {
       // sem inimigo: vai ao ponto de Dominação, se houver
       if (ctx.point) {

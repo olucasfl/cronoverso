@@ -32,6 +32,12 @@ export default function Creditos() {
           ))}
         </tbody>
       </table>
+      <h2>Agradecimentos</h2>
+      <p>
+        Aos autores da comunidade Sketchfab que publicaram modelos para uso livre, em especial <b>TheSitthikorn</b> e <b>CipherFilms</b>,
+        e a toda a comunidade que compartilha o seu trabalho. A atribuição exata de cada arquivo está na tabela acima e será
+        completada conforme a origem de cada modelo for confirmada.
+      </p>
       <p>
         Os modelos foram convertidos para GLB, tiveram as texturas reduzidas e as animações originais removidas.
         Onde a licença consta como não informada, a origem precisa ser confirmada antes de publicar o jogo.

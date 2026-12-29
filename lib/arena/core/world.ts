@@ -52,6 +52,8 @@ export class SimWorld implements World {
   }
   setInput(id: string, input: Input) { this.inputs.set(id, input); }
   kitOf(c: Combatant) { return this.kits.get(c.id); }
+  setKit(c: Combatant, kit: HeroKit) { this.kits.set(c.id, kit); kit.init(c); }
+  remove(id: string) { this.combatants = this.combatants.filter((c) => c.id !== id); this.kits.delete(id); this.inputs.delete(id); }
 
   enemiesOf(c: Combatant) { return this.combatants.filter((o) => o.alive && o !== c && (c.team === "solo" || o.team === "solo" ? true : o.team !== c.team)); }
   alliesOf(c: Combatant) { return this.combatants.filter((o) => o.alive && o !== c && c.team !== "solo" && o.team === c.team); }
@@ -139,7 +141,7 @@ export class SimWorld implements World {
     const stunned = this.hasStatus(c, "stun");
     const rooted = this.hasStatus(c, "root") || stunned;
     if (!c.moveLock) {
-      const speed = BODY.walk * (c.hero === "dummy" ? 0 : this.speedMult(c)) * (this.hasStatus(c, "slow") ? 1 - clamp(this.statusValue(c, "slow", 0.5), 0, 1) : 1);
+      const speed = BODY.walk * (c.ctrl === "dummy" ? 0 : this.speedMult(c)) * (this.hasStatus(c, "slow") ? 1 - clamp(this.statusValue(c, "slow", 0.5), 0, 1) : 1);
       const want = rooted ? { x: 0, z: 0 } : { x: input.move.x * speed, z: input.move.z * speed };
       const acc = c.grounded ? BODY.accel : BODY.accel * 0.35;
       const dvx = want.x - c.vel.x, dvz = want.z - c.vel.z;

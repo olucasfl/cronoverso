@@ -10,6 +10,8 @@ import type { AbilityKey, HeroId } from "@/lib/arena/core/types";
 import { readPad } from "@/lib/arena/gamepad";
 import { HEROES } from "@/lib/arena/heroes";
 import { KITS, VISUALS } from "@/lib/arena/kits";
+import { loadRecord, nextRecord, saveRecord } from "@/lib/arena/records";
+import { Minions } from "@/lib/arena/render/Minions";
 import { buildArena, type ArenaScene } from "@/lib/arena/render/ArenaScene";
 import { instantiateHero, type HeroInstance } from "@/lib/arena/render/AssetPipeline";
 import { locoPose } from "@/lib/arena/render/locoPose";
@@ -22,6 +24,17 @@ const KEYS: Record<string, AbilityKey> = { KeyQ: "Q", KeyE: "E", ShiftLeft: "SHI
 const ABS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R"];
 
 interface View { id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement }
+/** Chefe da Horda: o mesmo modelo do herói, escurecido, com brilho vermelho. */
+function tintBoss(inst: HeroInstance) {
+  inst.model.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh) return;
+    for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
+      const s = mt as THREE.MeshStandardMaterial;
+      if (s.color) s.color.multiplyScalar(0.32);
+      if (s.emissive) { s.emissive.lerp(new THREE.Color("#8a0a30"), 0.65); s.emissiveIntensity = Math.max(0.6, s.emissiveIntensity ?? 0); }
+    }
+  });
+}
 interface Props { cfg: MatchConfig; onExit(): void; onRematch(): void }
 
 export default function Game({ cfg, onExit, onRematch }: Props) {
@@ -57,8 +70,9 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
     const urlMap = new URLSearchParams(window.location.search).get("mapa");
     const match = new Match({ ...cfg, map: (["bifrost", "heliporto", "neon", "santuario", "simulacao"].includes(urlMap ?? "") ? urlMap : cfg.map) as MatchConfig["map"] });
     const world = match.world, player = match.player;
-    const arena: ArenaScene = buildArena(renderer, match.map.id);
+    const arena: ArenaScene = buildArena(renderer, match.map.id, match.orbs);
     const scene = arena.scene;
+    const minions = new Minions(scene);
     const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 400);
     const fxRoot = new THREE.Group(); scene.add(fxRoot);
     const nc = document.createElement("canvas"); nc.width = nc.height = 64;
@@ -85,6 +99,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       const k = KEYS[e.code];
       if (k && d && !paused) pressedQ[k] = true;
       if (e.code === "Space") { if (d && !paused) { jumpPressed = true; const n = performance.now(); if (n - lastJump < 280) doubleJump = true; lastJump = n; } e.preventDefault(); }
+      if (d && !paused && cfg.mode === "treino") { if (e.code === "KeyH") match.cycleHero(); else if (e.code === "KeyU") match.fillUlt(); }
       if (d && (e.code === "KeyP" || e.code === "Escape") && !ended) { if (paused) ctl.current?.resume(); else ctl.current?.pause(); }
     };
     const kd = (e: KeyboardEvent) => onKey(e, true), ku = (e: KeyboardEvent) => onKey(e, false);
@@ -125,18 +140,22 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
     const dummyMeshes = new Map<string, THREE.Mesh>();
     const makeTag = (c: Combatant) => {
       const tag = document.createElement("div"); tag.className = "ar-tag";
-      const nm = document.createElement("span"); nm.textContent = c.hero === "dummy" ? "Boneco" : match.nameOf(c.id);
+      const nm = document.createElement("span"); nm.textContent = match.nameOf(c.id);
+      const st = document.createElement("em");
       const bar = document.createElement("i"); const fill = document.createElement("b"); bar.appendChild(fill);
-      tag.append(nm, bar); tags.current?.appendChild(tag);
+      tag.append(nm, st, bar); tags.current?.appendChild(tag);
+      if (c.boss) tag.dataset.boss = "1";
       tag.dataset.team = c.team === player.team && c.team !== "solo" ? "ally" : "foe";
-      return { tag, fill };
+      return { tag, fill, st };
     };
     const ensureView = (c: Combatant) => {
+      if (c.cls) return;
       if (c.hero === "dummy") {
-        if (dummyMeshes.has(c.id)) return;
-        const m = new THREE.Mesh(new THREE.CapsuleGeometry(c.radius, c.height - c.radius * 2, 6, 12), new THREE.MeshStandardMaterial({ color: 0xd24a3a, roughness: 0.55, emissive: 0x330806 }));
+        if (dummyMeshes.has(c.id) || c.cls) return;
+        const color = ({ dummy0: 0xd24a3a, dummy1: 0xe08a2f, dummy2: 0x9b4cff } as Record<string, number>)[c.id] ?? 0xd24a3a;
+        const m = new THREE.Mesh(new THREE.CapsuleGeometry(c.radius, c.height - c.radius * 2, 6, 12), new THREE.MeshStandardMaterial({ color, roughness: 0.55, emissive: color, emissiveIntensity: 0.18 }));
         m.castShadow = true; scene.add(m); dummyMeshes.set(c.id, m);
-        const { tag, fill } = makeTag(c); (m.userData as { tag: HTMLDivElement; fill: HTMLElement }) = { tag, fill };
+        const { tag, fill, st } = makeTag(c); (m.userData as { tag: HTMLDivElement; fill: HTMLElement; st: HTMLElement; last: string }) = { tag, fill, st, last: "" };
         return;
       }
       if (views.has(c.id) || loading.has(c.id)) return;
@@ -147,6 +166,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
         scene.add(inst.pivot); inst.pivot.rotation.order = "YXZ";
         const poser = new HeroPoser(inst);
         const visual = VISUALS[c.hero as HeroId]({ inst, fxRoot, camera, world, noise });
+        if (c.boss) { tintBoss(inst); inst.pivot.scale.setScalar(c.scale ?? 1); }
         const { tag, fill } = makeTag(c);
         views.set(c.id, { id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill });
       }).catch(() => loading.delete(c.id));
@@ -185,6 +205,24 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
     let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, hudT = 0, fov = 65, shake = 0, podiumT = 0, overT = 0, lastShot = 0;
     let wasCd: Record<string, number> = {}, prevPhase = match.phase, prevCount = 99, prevHp = player.hp, prevAlive = true, prevBanner = 0;
     const podiumGroup = new THREE.Group(); scene.add(podiumGroup);
+    const zoneRing = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff4057", transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    const zoneOut = new THREE.Mesh(new THREE.RingGeometry(1, 3, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff2040", transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }));
+    zoneRing.position.y = zoneOut.position.y = 0.08; zoneRing.visible = zoneOut.visible = false; scene.add(zoneRing, zoneOut);
+    const beaconMeshes = Array.from({ length: 4 }, () => {
+      const group = new THREE.Group(); const mat = new THREE.MeshBasicMaterial({ color: "#3dff8a", transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+      group.add(new THREE.Mesh(new THREE.CircleGeometry(1.5, 32).rotateX(-Math.PI / 2), mat));
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.42, 1.5, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#3dff8a", side: THREE.DoubleSide }));
+      const fill = new THREE.Mesh(new THREE.CircleGeometry(1.4, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.45, depthWrite: false }));
+      fill.position.y = 0.01;
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3, 8, 1, true), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.35, depthWrite: false })); beam.position.y = 1.5;
+      group.add(ring, fill, beam); group.visible = false; scene.add(group);
+      return { group, mat, ring: ring as THREE.Mesh & { material: THREE.MeshBasicMaterial }, fill };
+    });
+    const mtags = Array.from({ length: 10 }, () => {
+      const el = document.createElement("div"); el.className = "ar-tag"; el.dataset.team = "foe"; el.style.display = "none";
+      const name = document.createElement("span"); const bar = document.createElement("i"); const fill = document.createElement("b"); bar.appendChild(fill); el.append(name, bar);
+      tags.current?.appendChild(el); return { el, name, fill };
+    });
     let podiumBuilt = false;
     const podiumSlots: { id: string; x: number; z: number; rows: Summary["rows"][number] }[] = [];
     const buildPodium = (s: Summary) => {
@@ -260,7 +298,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
         if (snapPhase === "countdown") { const c = Math.ceil(match.phaseT); if (c !== prevCount) { prevCount = c; if (c > 0) sfx.countdown(false); } }
         if (prevPhase === "countdown" && snapPhase === "live") sfx.countdown(true);
         prevPhase = snapPhase;
-        if (input.lmb && player.alive && match.phase !== "countdown" && performance.now() - lastShot > 260) { lastShot = performance.now(); sfx.shot(cfg.hero); }
+        if (input.lmb && player.alive && match.phase !== "countdown" && performance.now() - lastShot > 260) { lastShot = performance.now(); sfx.shot(match.hero); }
         for (const e of events) {
           if (e.kind === "hit" && e.owner === player.id) sfx.hit((e.data.amount as number) >= 45);
           else if (e.kind === "orb" && e.owner === player.id) sfx.orb();
@@ -273,11 +311,16 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       // visuais dos combatantes
       const hide = new Set(views.keys());
       for (const c of world.combatants) {
-        const v = views.get(c.id);
+        let v = views.get(c.id);
+        if (v && c.hero !== "dummy" && v.hero !== c.hero) { v.tag.remove(); v.visual.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(c.id); v = undefined; }
+        if (c.cls) continue;
         if (c.hero === "dummy") {
           const m = dummyMeshes.get(c.id); if (!m) continue;
           m.visible = c.alive && !ended; m.position.set(c.pos.x, c.pos.y + c.height / 2, c.pos.z);
-          const ud = m.userData as { tag: HTMLDivElement; fill: HTMLElement };
+          const ud = m.userData as { tag: HTMLDivElement; fill: HTMLElement; st: HTMLElement; last: string };
+          const info = match.dummyInfo(c.id);
+          const txt = info ? `Dano ${info.total} · DPS ${info.dps}` : "";
+          if (txt !== ud.last) { ud.last = txt; ud.st.textContent = txt; }
           const sp = toScreen(c.pos.x, c.pos.y + c.height + 0.5, c.pos.z);
           ud.tag.style.display = c.alive && sp.on && !ended ? "" : "none"; ud.tag.style.transform = `translate(${sp.x}px,${sp.y}px) translate(-50%,-100%)`; ud.fill.style.transform = `scaleX(${clamp(c.hp / c.maxHp, 0, 1)})`;
           continue;
@@ -308,7 +351,34 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       for (const [id2, m] of dummyMeshes) if (!world.combatants.some((c) => c.id === id2)) { (m.userData as { tag: HTMLDivElement }).tag.remove(); scene.remove(m); dummyMeshes.delete(id2); }
 
       // orbes e ponto
-      match.orbs.forEach((o, i) => { const m = arena.orbs[i]; if (m && !ended) m.mesh.visible = world.time >= o.readyAt; });
+      match.orbs.forEach((o, i) => { const m = arena.orbs[i]; if (m && !ended) m.mesh.visible = o.active && world.time >= o.readyAt; });
+      if (!ended) minions.update(world.combatants, t); else minions.update([], t);
+      // inimigos comuns da Horda: etiquetas de vida só nos 10 mais próximos
+      const near = ended ? [] : world.combatants.filter((c) => c.cls && c.alive).map((c) => ({ c, d: Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) })).sort((a, b) => a.d - b.d).slice(0, mtags.length);
+      mtags.forEach((mt, i) => {
+        const n = near[i];
+        if (!n) { mt.el.style.display = "none"; return; }
+        const sp = toScreen(n.c.pos.x, n.c.pos.y + n.c.height + 0.4, n.c.pos.z);
+        mt.el.style.display = sp.on ? "" : "none";
+        mt.el.style.transform = `translate(${sp.x}px,${sp.y}px) translate(-50%,-100%)`;
+        mt.fill.style.transform = `scaleX(${clamp(n.c.hp / n.c.maxHp, 0, 1)})`;
+        const nm = match.nameOf(n.c.id); if (mt.name.textContent !== nm) mt.name.textContent = nm;
+      });
+      // anel da Morte Súbita
+      const zr = match.zoneRadius;
+      zoneRing.visible = zoneOut.visible = zr !== null && !ended;
+      if (zr !== null) { zoneRing.scale.set(zr, 1, zr); zoneOut.scale.set(zr, 1, zr); (zoneRing.material as THREE.MeshBasicMaterial).opacity = 0.75 + Math.sin(t * 6) * 0.25; }
+      // sinalizadores de revive (Arena 2v2)
+      beaconMeshes.forEach((b, i) => {
+        const bc = match.beacons[i];
+        b.group.visible = !!bc && !ended;
+        if (!bc) return;
+        const mine = bc.team === player.team;
+        b.group.position.set(bc.pos.x, 0.06, bc.pos.z);
+        b.mat.color.set(mine ? "#3dff8a" : "#ff4057"); b.ring.material.color.set(mine ? "#3dff8a" : "#ff4057");
+        b.fill.scale.setScalar(Math.max(0.001, bc.progress / 2.5));
+        b.group.scale.setScalar(1 + Math.sin(t * 5) * 0.04);
+      });
       const pt = arena.point; const pmode = cfg.mode === "dominacao";
       pt.ring.visible = pt.fill.visible = pmode;
       if (pmode) {
@@ -317,7 +387,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       }
 
       // câmera
-      const kfov = player.alive ? (KITS[cfg.hero].fov?.(player) ?? 65) : 65;
+      const kfov = player.alive ? (KITS[match.hero].fov?.(player) ?? 65) : 65;
       fov += (kfov - fov) * (1 - Math.exp(-8 * dt));
       shake = Math.max(0, shake - dt * 1.6);
       if (!ended) {
@@ -335,7 +405,11 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       if (match.phase === "over") {
         if (!ended) { ended = true; overT = 0; document.exitPointerLock?.(); if (match.result === "win") sfx.victory(); else sfx.defeat(); }
         overT += dt;
-        if (overT > 2.6 && !summaryShown) { summaryShown = true; const s = match.summary(); buildPodium(s); setSummary(s); }
+        if (overT > 2.6 && !summaryShown) {
+          summaryShown = true; const s = match.summary();
+          if (cfg.mode === "horda") { const r = nextRecord(loadRecord(), s.wave ?? 0, s.kills ?? 0); saveRecord(r.record); s.record = { ...r.record, newWave: r.newWave, newKills: r.newKills }; }
+          buildPodium(s); setSummary(s);
+        }
       }
       if (podiumBuilt) {
         podiumT += dt;
@@ -395,17 +469,17 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       if (document.pointerLockElement === canvas) document.exitPointerLock?.();
       for (const v of views.values()) { v.visual.dispose(); v.inst.dispose(); }
       for (const m of dummyMeshes.values()) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
-      arena.dispose(); noise.dispose(); renderer.dispose(); canvas.remove();
+      minions.dispose(); arena.dispose(); noise.dispose(); renderer.dispose(); canvas.remove();
       delete (window as unknown as { __arenaGame?: unknown }).__arenaGame;
     };
   }, [cfg]);
 
-  const hero = HEROES[cfg.hero];
+  const hero = HEROES[snap?.hero ?? cfg.hero];
   return (
     <div className="ar-game" style={{ ["--cor" as string]: hero.cor }} data-paused={paused ? "1" : "0"}>
       <div className="ar-stage" ref={host} />
       <div className="ar-tags" ref={tags} aria-hidden="true" />
-      {snap && !summary && <Hud snap={snap} cfg={cfg} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} />}
+      {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} />}
       <span className="ar-fps" ref={fpsEl} aria-hidden="true" />
       {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}
       {paused && !summary && (
