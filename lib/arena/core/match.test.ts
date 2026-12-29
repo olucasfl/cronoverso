@@ -631,3 +631,11 @@ test("caos na ilha: bots brigam sozinhos e sobem aos terraços", () => {
   assert.ok(bots(m).some((c) => c.hp < c.maxHp), "ninguém tomou dano");
   assert.ok(hi > 3, `altura máxima dos bots: ${hi.toFixed(1)}`);
 });
+
+test("dominação na cidade: bots dos dois times cruzam a cidade e brigam", () => {
+  const m = mk("dominacao"); live(m);
+  let near = 0, hi = 0;
+  run(m, 90, () => { for (const c of bots(m)) { if (Math.hypot(c.pos.x, c.pos.z) < 14) near++; hi = Math.max(hi, c.pos.y); } });
+  assert.ok(near > 60, `bots perto da zona: ${near}`);
+  assert.ok(bots(m).some((c) => c.hp < c.maxHp), "ninguém tomou dano");
+});

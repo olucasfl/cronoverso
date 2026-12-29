@@ -38,9 +38,9 @@ export interface MapLayout {
   /** Pontos altos para a IA (atiradores, flancos). */
   highSpots: V[];
   /** Cenário próprio (substitui o visual do tema): a Praça Velha da Horda. */
-  scenery?: "praca" | "ilha";
+  scenery?: "praca" | "ilha" | "cidade";
   /** Enfeites sem colisão (árvores, postes). */
-  decor?: { kind: "tree" | "lamp"; x: number; z: number }[];
+  decor?: { kind: "tree" | "lamp" | "sign"; x: number; z: number; /** Só placa: altura, direção da face (rad) e texto. */ y?: number; ry?: number; label?: string; w?: number }[];
 }
 
 const at = (x: number, z: number): V => ({ x, y: 0, z });
@@ -151,28 +151,96 @@ function duelStructure(mode: "duelo" | "arena2v2"): Partial<MapLayout> {
 
 /** Dominação: 110 m, 3 rotas (avenida central, galeria coberta à esquerda, ponte elevada à direita). */
 function dominationStructure(): Partial<MapLayout> {
-  const R = 55;
-  const cover = [[-5, 22], [5, -22], [5, 22], [-5, -22], [0, 31], [0, -31], [-6, 37], [6, -37], [6, 37], [-6, -37]].map(([x, z]) => box(x, z, 2.8, 0.6, WALL));
-  const gallery = [
-    box(-42, 0, 0.7, 20, 3.4), box(-25, 15, 0.7, 5, 3.4), box(-25, -15, 0.7, 5, 3.4),
-    box(-33.5, 0, 8.5, 20, 3.8, 3.4), // teto parcial
-  ];
-  const bridge = [box(32, 0, 6, 26, PLAT_TOP, PLAT_Y0)];
-  const ramps: Terrain["ramps"] = [
-    { x: 32, z: 31, hx: 3.5, hz: 5, axis: "z", dir: -1, top: PLAT_TOP },
-    { x: 32, z: -31, hx: 3.5, hz: 5, axis: "z", dir: 1, top: PLAT_TOP },
-  ];
-  const pil = [[-5.5, -5.5], [5.5, -5.5], [-5.5, 5.5], [5.5, 5.5]].map(([x, z]) => ({ x, z, r: 1.2, h: 5 }));
+  // Cruzamento Neon, cidade à noite: avenida norte-sul, rua leste-oeste e a zona na praça do cruzamento.
+  // Cada quadrante é o mesmo desenho espelhado (justo para os dois times) com: loja de 2 andares, passagem coberta sob uma
+  // ponte, galeria com marquise, prédio baixo com rampa para o telhado e uma torre de 15 m com jump-pad vindo do telhado.
+  const R = 55, H = 7, DW = 4.4, DH = 3.6;
+  const sbox = (x: number, z: number, hx: number, hz: number, top: number, style: number, y0 = 0) => ({ ...box(x, z, hx, hz, top, y0), style });
+  const boxes: ReturnType<typeof sbox>[] = [];
+  const ramps: Terrain["ramps"] = [];
+  const pads: Terrain["pads"] = [];
+  const obstacles: MapLayout["obstacles"] = [];
+  const decor: NonNullable<MapLayout["decor"]> = [];
+  const pedestals: PedestalDef[] = [];
+  const highSpots: V[] = [];
+  const LABELS = ["RAMEN", "BAR", "ARCADE", "HOTEL", "KARAOKE", "NOODLE", "TAXI", "SUSHI"];
+
+  const quad = (sx: number, sz: number, qi: number) => {
+    const P = (x: number, z: number): [number, number] => [x * sx, z * sz];
+    const add = (x: number, z: number, hx: number, hz: number, top: number, style: number, y0 = 0) => { const [px, pz] = P(x, z); boxes.push(sbox(px, pz, hx, hz, top, style, y0)); };
+    const ramp = (x: number, z: number, hx: number, hz: number, axis: "x" | "z", dir: 1 | -1, top: number) => {
+      const [px, pz] = P(x, z); ramps.push({ x: px, z: pz, hx, hz, axis, dir: (dir * (axis === "x" ? sx : sz)) as 1 | -1, top });
+    };
+    const pad = (x: number, z: number, tx: number, tz: number, rel: number) => {
+      const [px, pz] = P(x, z), [qx, qz] = P(tx, tz); pads.push({ x: px, z: pz, r: 1.8, ...padTo(px, pz, qx, qz, rel) });
+    };
+    const sign = (x: number, y: number, z: number, nx: number, nz: number, i: number, w = 5) => {
+      const [px, pz] = P(x, z); decor.push({ kind: "sign", x: px, z: pz, y, ry: Math.atan2(nx * sx, nz * sz), label: LABELS[(i + qi * 3) % LABELS.length], w });
+    };
+    // prédio oco: 4 paredes com portas (vão de 4,4 m e verga a 3,6 m) e laje de teto
+    const shell = (cx: number, cz: number, hx: number, hz: number, style: number, h: number, doors: { px?: number; mx?: number; pz?: number; mz?: number }) => {
+      const t = 0.4;
+      const side = (axis: "x" | "z", sg: 1 | -1, door: number | undefined) => {
+        const fixed = axis === "x" ? cx + sg * (hx - t) : cz + sg * (hz - t), L = axis === "x" ? hz : hx, c0 = axis === "x" ? cz : cx;
+        const put = (a0: number, a1: number, y0: number) => {
+          if (a1 - a0 < 0.05) return; const mid = (a0 + a1) / 2, half = (a1 - a0) / 2;
+          if (axis === "x") add(fixed, mid, t, half, h, style, y0); else add(mid, fixed, half, t, h, style, y0);
+        };
+        if (door === undefined) { put(c0 - L, c0 + L, 0); return; }
+        const d0 = c0 + door - DW / 2, d1 = c0 + door + DW / 2;
+        put(c0 - L, d0, 0); put(d1, c0 + L, 0); put(d0, d1, DH);
+      };
+      side("x", 1, doors.px); side("x", -1, doors.mx); side("z", 1, doors.pz); side("z", -1, doors.mz);
+      add(cx, cz, hx, hz, h + 0.4, 5, h);
+    };
+
+    // S1: loja de dois andares (rampa interna junto à parede norte) com telhado e rota coberta pelo beco
+    shell(22, 22, 8, 7, 0, H, { mx: 0, mz: -3, px: 0 });
+    add(25.8, 22, 3.4, 6.6, 3.6, 5, 3.2);
+    ramp(18.6, 27.5, 3.8, 1.1, "x", 1, 3.6);
+    pedestals.push({ kind: "health", ...(() => { const [x, z] = P(26, 22); return { x, z }; })(), y: 3.6, amount: 100, respawn: 20 });
+    // S2: loja com mezanino, ligada ao S1 pela ponte (beco coberto por baixo)
+    shell(40, 22, 6, 7, 1, H, { mx: 0, mz: 0 });
+    add(42.7, 22, 2.5, 6.6, 3.6, 5, 3.2);
+    ramp(37.5, 27.5, 2.7, 1.1, "x", 1, 3.6);
+    add(32, 22, 2, 3.5, H + 0.4, 5, H);
+    // S3: prédio baixo junto à base, telhado por rampa externa
+    shell(19, 42, 7, 5, 2, 5, { mx: 0, mz: 0 });
+    ramp(29.5, 42, 3.5, 1.5, "x", -1, 5.4);
+    // T1: torre sólida de 15 m, alcançada por jump-pad do telhado do S2
+    add(35, 36, 3, 3, 15, 3);
+    pad(38, 26.5, 35, 36, 15 - (H + 0.4));
+    // galeria com marquise ao longo da rua leste-oeste e colunas
+    add(19, 11.5, 10, 1.9, 3.8, 4, 3.4);
+    for (const x of [11, 16, 21, 26]) { const [px, pz] = P(x, 9.8); obstacles.push({ x: px, z: pz, r: 0.35, h: 3.4 }); }
+    // pad da calçada para o telhado do S1
+    pad(8.5, 20, 18, 22, H + 0.4);
+    // base: muros laterais e mureta de cobertura com abertura no centro
+    add(8.6, 46, 0.6, 6, 3.4, 1);
+    add(5.5, 40.5, 2.5, 0.6, WALL, 2);
+    // rua: carros, barraca e jardineiras
+    add(4.6, 27, 1, 2.2, 1.5, 6); add(28, 4.6, 2.2, 1, 1.5, 6);
+    add(10.5, 33, 1.4, 1.4, 2.2, 6); add(10.5, 33, 2, 2, 2.8, 4, 2.5);
+    for (const [x, z] of [[10, 26], [9, 9.5], [30, 33]]) { const [px, pz] = P(x, z); obstacles.push({ x: px, z: pz, r: 1.1, h: 1.1 }); }
+    // decoração: palmeiras, postes e letreiros
+    for (const [x, z] of [[9.5, 9.5], [8.5, 46], [30, 11], [30, 31]]) { const [px, pz] = P(x, z); decor.push({ kind: "tree", x: px, z: pz }); }
+    for (const [x, z] of [[7.6, 20], [7.6, 38], [22, 8], [40, 8], [20, 34]]) { const [px, pz] = P(x, z); decor.push({ kind: "lamp", x: px, z: pz }); }
+    sign(13.5, 4.9, 22, -1, 0, 0); sign(19, 4.9, 14.5, 0, -1, 1); sign(40, 4.9, 14.5, 0, -1, 2); sign(33.5, 4.9, 22, -1, 0, 3, 3.6);
+    sign(11.5, 3.9, 42, -1, 0, 4); sign(19, 3.9, 36.5, 0, -1, 5); sign(35, 10.5, 32.4, 0, -1, 6, 7);
+    if (sx === sz) pedestals.push({ kind: "supreme", ...(() => { const [x, z] = P(35, 36); return { x, z }; })(), y: 15, amount: 35, respawn: 45, every: 45 });
+    else pedestals.push({ kind: "haste", ...(() => { const [x, z] = P(19, 42); return { x, z }; })(), y: 5.4, amount: 20, respawn: 24 });
+    for (const [x, y, z] of [[22, H + 0.4, 22], [40, H + 0.4, 22], [35, 15, 36], [26, 3.6, 22], [19, 5.4, 42]]) { const [px, pz] = P(x, z); highSpots.push({ x: px, y, z: pz }); }
+  };
+  quad(1, 1, 0); quad(-1, 1, 1); quad(-1, -1, 2); quad(1, -1, 3);
+
+  for (const [x, z] of [[-5.5, -5.5], [5.5, -5.5], [-5.5, 5.5], [5.5, 5.5]]) obstacles.push({ x, z, r: 1.2, h: 5 });
+  pedestals.push({ kind: "health", x: 12, y: 0, z: 0, amount: 100, respawn: 18 }, { kind: "health", x: -12, y: 0, z: 0, amount: 100, respawn: 18 });
   return {
-    radius: R, spawnsA: side(47, 5), spawnsB: side(-47, 5), ffa: ring(5, 30, 0.2), obstacles: pil,
+    radius: R, scenery: "cidade", decor,
+    spawnsA: side(47, 5), spawnsB: side(-47, 5), ffa: [at(0, 30), at(30, 0), at(-30, 0), at(0, -30), at(12, 0)], obstacles,
     point: { x: 0, z: 0, r: 8 },
-    terrain: { boxes: [...cover, ...gallery, ...bridge], ramps, pads: [] },
-    pedestals: [
-      { kind: "health", x: -33, y: 0, z: 10, amount: 100, respawn: 18 }, { kind: "health", x: -33, y: 0, z: -10, amount: 100, respawn: 18 },
-      { kind: "health", x: 32, y: 0, z: 12, amount: 100, respawn: 18 }, { kind: "health", x: 32, y: 0, z: -12, amount: 100, respawn: 18 },
-      { kind: "supreme", x: 32, y: PLAT_TOP, z: 0, amount: 35, respawn: 45, every: 45 },
-    ],
-    highSpots: [at(32, 12), at(32, -12), at(32, 0)].map((p) => ({ ...p, y: PLAT_TOP })),
+    terrain: { boxes, ramps, pads },
+    pedestals, highSpots,
   };
 }
 
