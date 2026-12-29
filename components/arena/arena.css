@@ -627,7 +627,7 @@
 
 /* partida online */
 .ar-netwait { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; background: #070b14; color: var(--ax-text); font: 900 italic 2rem "Saira Condensed", sans-serif; letter-spacing: 0.1em; text-transform: uppercase; }
-.ar-spec { position: absolute; left: 50%; bottom: 2.2rem; z-index: 12; transform: translateX(-50%); display: grid; gap: 0.2rem; padding: 0.7rem 1.6rem; text-align: center; background: rgba(7, 11, 20, 0.82); border-bottom: 3px solid var(--ax-yellow); pointer-events: none; }
+.ar-spec { position: absolute; left: 50%; bottom: 9.5rem; z-index: 12; transform: translateX(-50%); display: grid; gap: 0.2rem; padding: 0.7rem 1.6rem; text-align: center; background: rgba(7, 11, 20, 0.82); border-bottom: 3px solid var(--ax-yellow); pointer-events: none; }
 .ar-spec b { font: 900 italic 1.5rem "Saira Condensed", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; }
 .ar-spec small { color: var(--ax-dim); font: 600 0.85rem "Rajdhani", sans-serif; }
 .ar-onl { display: grid; gap: 0.7rem; margin: 0.3rem 0; padding: 0.7rem 0; border-block: 1px solid var(--ax-line); }

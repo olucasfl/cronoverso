@@ -104,11 +104,6 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
           Crono<span>verso</span>
         </h1>
         <p className="chamada">Toda a história na ordem certa, sem spoiler do que você ainda não viu.</p>
-        <Link href="/arena" className="entrada-arena">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l7.5 2.8v6.1c0 4.6-3.2 8.3-7.5 10.1-4.3-1.8-7.5-5.5-7.5-10.1V5.3zM13 7l-3 5h4l-3 5" /></svg>
-          <span><small>Novo · jogo</small><b>Arena de Heróis</b><em>4 heróis, 6 modos, 5 arenas</em></span>
-          <i aria-hidden="true">Jogar</i>
-        </Link>
 
         <div className="painel">
           <div className="anel">

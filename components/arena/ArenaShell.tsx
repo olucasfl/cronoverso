@@ -97,7 +97,7 @@ export default function ArenaShell() {
 
   return (
     <main className="ar-root">
-      {assets && cfgOnline && partida && papel && screen !== "LOADING" && (
+      {assets && cfgOnline && partida && papel && (
         <Game key={`${sala!.id}-${papel}-${onlineKey}`} cfg={cfgOnline} onExit={saindo} onRematch={saindo} roster={rosterSlots}
           net={{ role: papel, myId: partida.myId, roomId: partida.roomId, clients: bootClients }}
           onRound={partida.role === "host" ? (live) => void rodadaValendo(live) : undefined}
@@ -116,7 +116,7 @@ export default function ArenaShell() {
           online={online} presenca={presenca} logado={!!sessao} onAviso={setAviso}
         />
       )}
-      {screen === "LOADING" && <LoadingScreen fraction={load.fraction} label={load.label} hero={hero} />}
+      {screen === "LOADING" && !(partida && assets) && <LoadingScreen fraction={load.fraction} label={load.label} hero={hero} />}
       <p className="ar-toast" role="status" aria-live="polite" data-on={aviso ? "1" : "0"} onTransitionEnd={() => undefined}>{aviso}</p>
       {aviso && <button type="button" className="ar-toast-x" onClick={() => setAviso("")}>Fechar aviso</button>}
     </main>

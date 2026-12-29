@@ -7,7 +7,7 @@ import type { Convite, Membro, Quem, Sala, TimeSala } from "./tipos";
 const arena = () => supabase!.schema("arena");
 const social = () => supabase!.schema("social");
 
-export const meuId = async (): Promise<string | null> => (supabase ? (await supabase.auth.getSession()).data.session?.user.id ?? null : null);
+export const meuId = async (): Promise<string | null> => (typeof window !== "undefined" && process.env.NODE_ENV !== "production" && (window as unknown as { __arenaTestUser?: string }).__arenaTestUser) || (supabase ? (await supabase.auth.getSession()).data.session?.user.id ?? null : null);
 
 /** Mensagem curta em português para os erros que o banco levanta. */
 export function erroDaSala(msg: string): string {
