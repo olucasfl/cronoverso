@@ -493,7 +493,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       // quem a câmera acompanha: eu, ou (espectador) outro jogador / câmera livre
       const meC = match.me;
       const isSpecRole = netBoot?.role === "spectator";
-      const dead = !!gnet && !isSpecRole && !meC.alive && !match.respawning(meC.id) && match.phase !== "over";
+      // morto sem renascer: online sempre espectra; offline só onde há aliados vivos para acompanhar (Horda e 2v2)
+      const dead = (!!gnet || cfg.mode === "horda" || cfg.mode === "arena2v2") && !isSpecRole && !meC.alive && !match.respawning(meC.id) && match.phase !== "over";
       specActive = (isSpecRole || dead) && !ended;
       let viewed: Combatant = player;
       if (specActive) {
