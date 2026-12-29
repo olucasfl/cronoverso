@@ -1,4 +1,5 @@
 import { Abertura } from "@/components/Abertura";
+import { EscolherUsername } from "@/components/EscolherUsername";
 import { Sincronia } from "@/components/Sincronia";
 import type { Metadata, Viewport } from "next";
 import "@fontsource/saira-condensed/600.css";
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Poderes />
         <RegistrarSW />
         <Sincronia />
+        <EscolherUsername />
       </body>
     </html>
   );
