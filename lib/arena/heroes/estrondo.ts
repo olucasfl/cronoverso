@@ -62,7 +62,7 @@ export const EST = {
   rmbMax: 2.5, rmbMin: 0.4, rmbReduce: 0.65, rmbRadius: 2.2, rmbDps: 20, rmbCd: 8,
   qSpeed: 30, qReach: 22, qBackSpeed: 34, qOut: 60, qBack: 40, qRadius: 0.7,
   eDuration: 3, eRadius: 5.5, eDps: 25, eTick: 0.25, ePush: 6,
-  flightSpeed: 32, flightTime: 0.42, flightDamage: 45, flightRadius: 1.0,
+  flightSpeed: 30, flightTime: 0.5, flightRamp: 0.2, flightSteer: 1.5, flightDamage: 45, flightRadius: 1.0,
   telegraph: 0.6, vRadius: 3, vDamage: 75, vRange: 18,
   rRadius: 4.5, rDamage: 320, rRange: 16, rBolts: 9, rBoltRadius: 2.6, rBoltDamage: 60, rBoltSpread: 9,
 } as const;
@@ -223,12 +223,18 @@ function castShift(self: Combatant, input: Input, k: EstrondoState, w: World) {
   const dir = norm(v(input.aim.x, clamp(input.aim.y, -0.4, 0.6), input.aim.z));
   k.flightT = 0; k.flightDir = dir; k.flightHit = new Set();
   self.yaw = yawOf(dir); self.moveLock = true; self.gravityScale = 0; self.grounded = false;
-  self.vel = scale(dir, EST.flightSpeed);
+  self.vel = scale(dir, EST.flightSpeed * 0.4);               // sai pesado e ganha velocidade (inércia do martelo)
   w.fx("flight", self, { dir, duration: EST.flightTime });
 }
-function tickFlight(self: Combatant, k: EstrondoState, w: World) {
+function tickFlight(self: Combatant, input: Input, k: EstrondoState, w: World) {
   k.flightT += w.dt;
-  self.vel = scale(k.flightDir, EST.flightSpeed);
+  // o martelo puxa o corpo: curva devagar para onde você mira (no máximo 1,5 rad/s) e acelera em 0,2 s
+  const want = norm(v(input.aim.x, clamp(input.aim.y, -0.4, 0.6), input.aim.z));
+  const cross = k.flightDir.x * want.z - k.flightDir.z * want.x, dotp = k.flightDir.x * want.x + k.flightDir.z * want.z;
+  const ang = Math.atan2(cross, dotp), turn = clamp(ang, -EST.flightSteer * w.dt, EST.flightSteer * w.dt), cs = Math.cos(turn), sn = Math.sin(turn);
+  k.flightDir = norm(v(k.flightDir.x * cs - k.flightDir.z * sn, k.flightDir.y + (want.y - k.flightDir.y) * Math.min(1, 3 * w.dt), k.flightDir.x * sn + k.flightDir.z * cs));
+  self.yaw = yawOf(k.flightDir);
+  self.vel = scale(k.flightDir, EST.flightSpeed * Math.min(1, 0.4 + 0.6 * (k.flightT / EST.flightRamp)));
   const a = add(self.pos, v(0, 0.9, 0));
   for (const t of w.inCapsule(self, a, add(a, scale(k.flightDir, 1.5)), EST.flightRadius)) {
     if (k.flightHit.has(t.id)) continue;
@@ -238,7 +244,7 @@ function tickFlight(self: Combatant, k: EstrondoState, w: World) {
   if (k.flightT >= EST.flightTime) {
     const d = k.flightDir;
     k.flightT = -1; self.moveLock = false; self.gravityScale = 1;
-    self.vel = v(d.x * 5, Math.min(d.y * 6, 3), d.z * 5);
+    self.vel = v(d.x * 13, Math.min(d.y * 8, 3), d.z * 13); // continua deslizando um pouco ao largar o voo
     k.flightEnd = w.time;
     w.fx("flightEnd", self, {});
   }
@@ -339,7 +345,7 @@ export const ESTRONDO_KIT: HeroKit = {
     const noFlight = w.hasStatus(self, "flightLock");
     if (noFlight) { cancelFlight(self, k); cancelUlt(self, k, w); }
 
-    if (k.flightT >= 0) tickFlight(self, k, w);
+    if (k.flightT >= 0) tickFlight(self, input, k, w);
     if (k.ultT >= 0) tickUlt(self, k, w);
     if (k.fieldT > 0) tickField(self, k, w);
     if (k.swingT >= 0 && !k.swingDone && k.swingT >= EST.swingWindup) { k.swingDone = true; resolveSwing(self, input, k, w); }
