@@ -182,6 +182,13 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab }
       <ScoreBoard snap={snap} />
       {tab && <TabBoard snap={snap} />}
       {snap.supremeIn !== undefined && <p className="ar-supreme" key={snap.supremeIn}>Orbe Supremo abre em <b>{snap.supremeIn}</b></p>}
+      {snap.objective && snap.mode === "horda" && (
+        <div className={`ar-obj ar-obj-${snap.objective.kind}${snap.objective.failed ? " is-failed" : ""}`} role="status">
+          <b>{snap.objective.failed ? "Objetivo perdido" : snap.objective.title}</b>
+          <i style={{ ["--p" as string]: String(Math.max(0, Math.min(1, snap.objective.pct))) }} aria-hidden="true" />
+          <span>{snap.objective.detail}</span>
+        </div>
+      )}
       {snap.portals && snap.portals.length > 0 && snap.mode === "horda" && (
         <p className="ar-portals" aria-label="Portais da onda">Invasão: {snap.portals.map((p) => <b key={p}>{p}</b>)}</p>
       )}

@@ -2,6 +2,7 @@ import { HEROES } from "../heroes/index.ts";
 import { KITS } from "../kits.ts";
 import { BotController, TUNING } from "./ai.ts";
 import { ULT_CHARGE } from "./constants.ts";
+import { makeObjective, objectiveSnap, type ObjSnap, tickGenerators, fountainDrain, FOUNTAIN, type Objective } from "./objective.ts";
 import { BOSS_HP_MULT, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, partyScale, pickSpawnSet, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
 import { emptyInput, type Combatant, type FxEvent, type Input, type Team } from "./kit.ts";
 import { DEFAULT_MAP, layoutFor, type MapLayout, type PedestalKind } from "./maps.ts";
@@ -45,7 +46,7 @@ export interface HudSnap {
   dps?: { now: number; peak: number; total: number };
   wave?: number; breakIn?: number; enemiesLeft?: number; kills?: number; boss?: { nome: string; hp: number; max: number; fury: boolean };
   /** Portais por onde a onda sai (Horda) e segundos até o Orbe Supremo abrir (só nos últimos 5 s). */
-  portals?: string[]; supremeIn?: number;
+  portals?: string[]; supremeIn?: number; objective?: ObjSnap;
   control?: { team: Team | null; progress: number; contested: boolean; overtime: boolean; pctA: number; pctB: number };
   beacons: { id: number; mine: boolean; progress: number; left: number }[];
   hitmarker: number; killmarker: number; damageTaken: number;
@@ -129,6 +130,8 @@ export class Match {
   /** Navegação dos inimigos terrestres da Horda (nasce na primeira vez que precisa; o mapa não muda). */
   /** Peso de cada portal ativo da onda (um despeja mais que os outros). */
   private spawnWeights: number[] = [];
+  /** Objetivo da onda atual (Horda). */
+  obj: Objective | null = null;
   private nav: NavGrid | null = null; private navAt = -1;
   private furious = new Set<string>();
   private deadAt = new Map<string, number>();
@@ -409,6 +412,12 @@ export class Match {
       if (dw < 3 || w.time > wp.until) this.minWp.delete(c.id);
       else { dir = flat(v(wp.x - c.pos.x, 0, wp.z - c.pos.z)); want = { move: 1, attack: c.cls === "gunner" && bd < 24 }; }
     }
+    // objetivo do chafariz: um em cada três (batedor, saltador, blindado) vai atrás dele em vez de atrás de você
+    const ob = this.obj;
+    if (ob && ob.kind === "fountain" && !ob.failed && (c.cls === "scout" || c.cls === "leaper" || c.cls === "tank") && hash(c.id) % 3 === 0 && this.nav?.clear(c.pos.x, c.pos.z, FOUNTAIN.x, FOUNTAIN.z)) {
+      if (Math.hypot(c.pos.x, c.pos.z) > FOUNTAIN.r + 0.3) { dir = flat(v(-c.pos.x, 0, -c.pos.z)); want = { move: 1, attack: false }; }
+      else want = { move: 0, attack: false };
+    }
     const side = v(-dir.z, 0, dir.x);
     // movimento menos robótico: batedores e saltadores ziguezagueiam e só disparam na reta final; o franco-atirador não se mexe de lado
     const hs = hash(c.id);
@@ -421,7 +430,7 @@ export class Match {
     if (ml > 0.01) inp.move = { x: m.x / Math.max(1, ml), z: m.z / Math.max(1, ml) };
     const mid = add(target.pos, v(0, target.height * 0.55, 0));
     const err = TUNING[this.cfg.difficulty].aimError * 1.4;
-    inp.aim = norm(add(norm(sub(mid, add(c.pos, v(0, c.cls === "gunner" ? 1.4 : 1.2, 0)))), v((w.rng() - 0.5) * err, 0, (w.rng() - 0.5) * err)));
+    inp.aim = norm(add(norm(sub(mid, add(c.pos, v(0, c.cls === "gunner" ? 1.4 : c.cls === "tower" ? 6 : 1.2, 0)))), v((w.rng() - 0.5) * err, 0, (w.rng() - 0.5) * err)));
     inp.lmb = want.attack;
     return inp;
   }
@@ -762,7 +771,7 @@ export class Match {
       this.names.set(id, `${HEROES[h].nome} Sombrio`);
       c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
     }
-    (["scout", "leaper", "sniper", "gunner", "tank"] as MinionCls[]).forEach((cls) => { for (let i = 0; i < plan[cls]; i++) add1(cls); });
+    (["scout", "leaper", "sniper", "gunner", "tank"] as const).forEach((cls) => { for (let i = 0; i < plan[cls]; i++) add1(cls); });
   }
   /** Último chefe da onda caiu: levanta os aliados caídos e dá Sobrecarga da Vitória (recargas +20% por 12 s). */
   private victoryReward() {
@@ -789,8 +798,58 @@ export class Match {
       (c.kit as { hoverY?: number }).hoverY = best.y + 1.8;
     }
   }
+  /** Cria o objetivo da onda; a torre nasce como um inimigo parado e alto. */
+  private startObjective(plan: ReturnType<typeof wavePlan>) {
+    this.obj = makeObjective(plan.wave, () => this.world.rng(), this.party().n, plan.hpScale);
+    const o = this.obj;
+    if (!o) return;
+    if (o.kind === "tower") {
+      const w = this.world, id = `tower${this.mid++}`, n = o.nodes[0];
+      const c = w.add(makeCombatant(id, "dummy", "b", o.maxHp, v(n.x, 0, n.z), "bot"), minionKit("tower"));
+      c.cls = "tower"; c.radius = MINION.tower.radius; c.height = MINION.tower.height; this.names.set(id, MINION.tower.nome);
+      c.yaw = yawOf(v(-n.x, 0, -n.z)); o.towerId = id;
+    }
+    this.banner("point", o.title.toUpperCase(), o.detail);
+  }
+  private tickObjective(dt: number, foes: Combatant[]) {
+    const o = this.obj, w = this.world;
+    if (!o || o.done || o.failed) return;
+    if (o.kind === "fountain") {
+      o.hp = Math.max(0, o.hp - fountainDrain(foes, dt)); o.nodes[0].pct = o.hp / o.maxHp;
+      if (o.hp <= 0) {
+        o.failed = true;
+        this.banner("point", "CHAFARIZ DESTRUÍDO", "Reforços chegando");
+        this.alert("Chafariz destruído", "bad");
+        for (let i = 0; i < 4; i++) this.extraMinion("scout");
+      }
+    } else if (o.kind === "generators") {
+      if (tickGenerators(o, this.friendlies().filter((c) => c.alive).map((c) => c.pos), foes.map((c) => c.pos), dt)) this.completeObjective();
+    } else if (o.kind === "tower") {
+      const t = w.combatants.find((c) => c.id === o.towerId);
+      if (!t || !t.alive) this.completeObjective();
+      else o.hp = t.hp, o.nodes[0].pct = t.hp / t.maxHp;
+    }
+  }
+  private completeObjective() {
+    const o = this.obj; if (!o || o.done) return;
+    o.done = true;
+    for (const c of this.friendlies()) if (c.alive) { this.world.heal(c, c.maxHp * 0.4); c.ult = Math.min(100, c.ult + 30); }
+    this.banner("point", "OBJETIVO CUMPRIDO", "Todos recuperam vida · +30% de Ultimate");
+  }
+  /** Reforço fora do plano (chafariz perdido): sai de um portal ativo. */
+  private extraMinion(cls: "scout" | "leaper" | "gunner" | "tank" | "sniper") {
+    const w = this.world, m = MINION[cls];
+    const portals = this.map.portals.filter((p) => this.waveSpawn.includes(p.label));
+    const pt = portals[Math.floor(w.rng() * portals.length)] ?? this.map.portals[0];
+    const id = `m${this.mid++}`;
+    const c = w.add(makeCombatant(id, "dummy", "b", Math.round(m.hp * wavePlan(this.wave, this.party()).hpScale), v(pt.x * 0.97 + (w.rng() - 0.5) * 4, 0, pt.z * 0.97 + (w.rng() - 0.5) * 4), "bot"), minionKit(cls));
+    c.cls = cls; c.radius = m.radius; c.height = m.height; this.names.set(id, m.nome); c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
+    this.assignRoute(c);
+  }
   private beginBreak() {
     const w = this.world;
+    if (this.obj && this.obj.kind !== "generators" && !this.obj.failed && !this.obj.done) this.completeObjective(); // chafariz de pé ou torre caída
+    this.obj = null;
     this.hs.phase = "break"; this.hs.timer = this.wave === 0 ? RULES.horda.firstBreak : RULES.horda.breakTime;
     this.pickPortals();
     if (this.wave > 0) {
@@ -825,9 +884,11 @@ export class Match {
         for (const o of this.orbs) o.active = false;
         const plan = wavePlan(this.wave, this.party());
         this.hordeSpawn(plan);
+        this.startObjective(plan);
         this.banner(plan.isBoss ? "boss" : "wave", plan.isBoss ? `ONDA ${this.wave}: CHEFE` : `ONDA ${this.wave}`, `${planTotal(plan)} inimigos`);
       }
     } else if (!foes.length) this.beginBreak();
+    else this.tickObjective(dt, foes);
     this.scores.a = this.wave;
   }
 
@@ -880,7 +941,7 @@ export class Match {
       hs: { ...this.hs }, res: this.result, t0: this.t0,
       ob: this.orbs.map((o) => ({ x: o.pos.x, y: o.pos.y, z: o.pos.z, kind: o.kind, amount: o.amount, respawn: isFinite(o.respawn) ? o.respawn : -1, readyAt: isFinite(o.readyAt) ? o.readyAt : null, active: o.active, lockFor: o.lockFor, every: o.every, total: isFinite(o.total) ? o.total : 0, warned: o.warned })),
       bc: this.beacons.map((b) => ({ id: b.id, victim: b.victim, team: b.team, x: b.pos.x, z: b.pos.z, expires: b.expires, progress: b.progress })),
-      kl: this.kills.slice(-6), ctl: { ...this.control }, dom: this.domOvertime, tie: this.tieOT, rsp, st, ws: [...this.waveSpawn],
+      kl: this.kills.slice(-6), ctl: { ...this.control }, dom: this.domOvertime, tie: this.tieOT, rsp, st, ws: [...this.waveSpawn], ob2: this.obj ? { ...this.obj, nodes: this.obj.nodes.map((n) => ({ ...n })) } : null,
     };
     void t;
   }
@@ -892,7 +953,7 @@ export class Match {
     const w = this.world, p = this.player;
     w.time = time;
     this.phase = m.ph; this.phaseT = m.pt; this.scores = { a: m.sc[0], b: m.sc[1] }; this.round = m.rd; this.wave = m.wv; this.roundTimer = m.rt; this.overtime = m.ot; this.zoneRadius = m.zr; this.leaderId = m.ld;
-    this.hs = { ...m.hs }; this.t0 = m.t0; this.domOvertime = m.dom; this.tieOT = m.tie; this.waveSpawn = [...m.ws];
+    this.hs = { ...m.hs }; this.t0 = m.t0; this.domOvertime = m.dom; this.tieOT = m.tie; this.waveSpawn = [...m.ws]; this.obj = m.ob2 ? { ...m.ob2, nodes: m.ob2.nodes.map((n) => ({ ...n })) } : null;
     this.control = { ...this.control, team: m.ctl.team as Team | null, capTeam: m.ctl.capTeam as Team | null, cap: m.ctl.cap, contested: m.ctl.contested, pctA: m.ctl.pctA, pctB: m.ctl.pctB };
     this.orbs = m.ob.map((o) => ({ pos: v(o.x, o.y, o.z), kind: o.kind as PedestalKind, amount: o.amount, respawn: o.respawn < 0 ? Infinity : o.respawn, readyAt: o.readyAt ?? Infinity, active: o.active, lockFor: o.lockFor, every: o.every, total: o.total, warned: o.warned }));
     this.beacons = m.bc.map((b) => ({ id: b.id, victim: b.victim, team: b.team as Team, pos: v(b.x, 0, b.z), expires: b.expires, progress: b.progress }));
@@ -967,6 +1028,7 @@ export class Match {
       enemiesLeft: foesLeft, kills: M === "horda" ? w.stat(p).kills : undefined,
       boss: bosses.length ? { nome: bosses.length > 1 ? `Variantes Sombrias x${bosses.length}` : this.names.get(bosses[0].id) ?? "Chefe", hp: bosses.reduce((s, b) => s + b.hp, 0), max: bosses.reduce((s, b) => s + b.maxHp, 0), fury: bosses.some((b) => this.furious.has(b.id)) } : undefined,
       portals: M === "horda" ? this.waveSpawn : undefined,
+      objective: M === "horda" && this.obj ? objectiveSnap(this.obj) : undefined,
       supremeIn: (() => { const o = this.orbs.find((q) => q.every && q.active && isFinite(q.readyAt) && q.readyAt - w.time > 0 && q.readyAt - w.time <= 5); return o ? Math.ceil(o.readyAt - w.time) : undefined; })(),
       control: M === "dominacao" ? { team: this.control.team, progress: this.control.capTeam ? this.control.cap : this.control.team ? 1 : 0, contested: this.control.contested, overtime: this.domOvertime || this.overtime, pctA: this.control.pctA, pctB: this.control.pctB } : undefined,
       beacons: this.beacons.map(bb),

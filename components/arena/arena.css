@@ -801,3 +801,11 @@
 .ar-orbtip[hidden] { display: none; }
 .ar-orbtip b { font: 800 0.95rem "Saira Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.1em; }
 .ar-orbtip span { font: 500 0.78rem "Barlow", sans-serif; color: #d3dcec; }
+.ar-obj { position: absolute; top: 5.4rem; left: 50%; transform: translateX(-50%); z-index: 3; display: grid; gap: 0.25rem; justify-items: center; min-width: 15rem; padding: 0.4rem 1rem 0.5rem; background: #0b1220cc; border-top: 2px solid #ffc21a; color: #fff; pointer-events: none; text-align: center; }
+.ar-obj b { font: 800 0.95rem "Saira Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.12em; }
+.ar-obj span { font: 500 0.74rem "Barlow", sans-serif; color: #c5d0e4; }
+.ar-obj i { display: block; width: 100%; height: 5px; background: #ffffff22; position: relative; overflow: hidden; }
+.ar-obj i::after { content: ""; position: absolute; inset: 0; background: #ffc21a; transform-origin: left; transform: scaleX(var(--p, 0)); }
+.ar-obj-fountain { border-top-color: #2fc4ff; } .ar-obj-fountain i::after { background: #2fc4ff; }
+.ar-obj-tower { border-top-color: #ff4057; } .ar-obj-tower i::after { background: #ff4057; }
+.ar-obj.is-failed { border-top-color: #ff4057; opacity: 0.8; }

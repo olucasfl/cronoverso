@@ -181,9 +181,12 @@ export class Minions {
         const flap = Math.sin(t * 5 + o.pos.z) * 0.12;
         this.rot.makeRotationZ(flap); this.m.multiplyMatrices(this.base, this.rot); this.put("gunner.wing", tintC);
         this.tmp.makeRotationY(Math.PI); this.rot.makeRotationZ(flap); this.m.multiplyMatrices(this.base, this.tmp).multiply(this.rot); this.put("gunner.wing", tintC);
-      } else if (o.cls === "tank") {
+      } else if (o.cls === "tank" || o.cls === "tower") {
+        const tower = o.cls === "tower";
+        if (tower) { tintC.setRGB(tint * 1.1, tint * 0.45, tint * 0.5); this.s.set(1.9, 1.9, 1.9); }
         const wind = k?.winding ? 1 : 0, sw = Math.sin(ph * 1.1) * Math.min(1, 0.25 + speed * 0.2), bob = Math.abs(Math.sin(ph * 1.1)) * 0.05 * Math.min(1, speed);
         this.p.set(o.pos.x, o.pos.y + bob, o.pos.z); this.base.compose(this.p, this.q, this.s);
+        if (tower) this.s.set(1, 1, 1);
         this.m.copy(this.base); this.put("tank.body", tintC);
         const core = 0.9 + 0.6 * (0.5 + 0.5 * Math.sin(t * 4 + o.pos.x)) + wind * 1.2; this.put("tank.glow", fx.setRGB(core, core * 0.5, core * 0.1));
         this.limb("tank.leg", 0.28, 1.02, 0, sw * 0.5, tintC); this.limb("tank.leg", -0.28, 1.02, 0, -sw * 0.5, tintC);
@@ -191,7 +194,7 @@ export class Minions {
         this.limb("tank.arm", 0.9, 1.9, 0, wind ? up : -sw * 0.3 - 0.15, tintC); this.limb("tank.arm", -0.9, 1.9, 0, wind ? up : sw * 0.3 - 0.15, tintC);
         // escudo energético: cobre exatamente o arco frontal de 100° da regra de dano
         this.tmp.makeTranslation(0, 1.25, 0); this.m.multiplyMatrices(this.base, this.tmp);
-        const flick = 0.85 + 0.15 * Math.sin(t * 9 + o.pos.z); this.put("tank.shield", fx.setRGB(flick, flick, flick));
+        const flick = 0.85 + 0.15 * Math.sin(t * 9 + o.pos.z); if (!tower) this.put("tank.shield", fx.setRGB(flick, flick, flick));
       }
     }
     for (const s of this.slots.values()) { s.mesh.count = s.n; s.mesh.instanceMatrix.needsUpdate = true; if (s.mesh.instanceColor) s.mesh.instanceColor.needsUpdate = true; }

@@ -337,6 +337,33 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     // ---------- tela ----------
     const fit = () => { const w = el.clientWidth || 1, h = el.clientHeight || 1; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const ro = new ResizeObserver(fit); ro.observe(el); fit();
+    // marcadores do objetivo da Horda: anel no chão, preenchimento pelo progresso e uma coluna de luz
+    const objMarks = [0, 1].map(() => {
+      const g = new THREE.Group(); g.visible = false;
+      const mk = (geo: THREE.BufferGeometry, color: number, op: number, add = true) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false }));
+      const ring = mk(new THREE.RingGeometry(0.94, 1, 48), 0xffffff, 0.9); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06;
+      const fill = mk(new THREE.CircleGeometry(1, 40), 0xffffff, 0.35); fill.rotation.x = -Math.PI / 2; fill.position.y = 0.05;
+      const pillar = mk(new THREE.CylinderGeometry(1, 1, 36, 20, 1, true), 0xffffff, 0.16); pillar.position.y = 18;
+      g.add(ring, fill, pillar); scene.add(g);
+      return { g, ring, fill, pillar };
+    });
+    const objColor = { fountain: 0x2fc4ff, generators: 0xffc21a, tower: 0xff4057 } as const;
+    const syncObj = (t: number) => {
+      const o = match.obj;
+      objMarks.forEach((mk, i) => {
+        const n = o && !o.done ? o.nodes[i] : null;
+        mk.g.visible = !!n;
+        if (!n || !o) return;
+        const col = o.failed ? 0x666666 : objColor[o.kind];
+        for (const m of [mk.ring, mk.fill, mk.pillar]) (m.material as THREE.MeshBasicMaterial).color.setHex(col);
+        const r = n.r;
+        mk.g.position.set(n.x, 0, n.z); mk.ring.scale.set(r, r, r);
+        const p = o.kind === "generators" ? n.pct : 1;
+        mk.fill.scale.set(r * Math.max(0.001, p), r * Math.max(0.001, p), 1);
+        mk.pillar.scale.set(r * 0.8, 1, r * 0.8); (mk.pillar.material as THREE.MeshBasicMaterial).opacity = 0.12 + 0.05 * Math.sin(t * 3);
+        mk.pillar.visible = o.kind !== "fountain" || true;
+      });
+    };
     const proj = new THREE.Vector3();
     const toScreen = (x: number, y: number, z: number) => { proj.set(x, y, z).project(camera); return { x: (proj.x * 0.5 + 0.5) * el.clientWidth, y: (-proj.y * 0.5 + 0.5) * el.clientHeight, on: proj.z < 1 && proj.z > -1 }; };
 
@@ -359,6 +386,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       skip: () => { if (match.phase === "countdown") match.phaseT = 0.02; },
       teleport: (x: number, z: number) => { player.pos.x = x; player.pos.z = z; },
       orbs: () => match.orbs.map((o) => ({ kind: o.kind, active: o.active, x: o.pos.x, y: o.pos.y, z: o.pos.z, amount: o.amount })),
+      objMarks: () => objMarks.map((m) => [m.g.visible, m.g.position.x, m.g.position.z, m.fill.scale.x]),
       openOrbs: () => { for (const o of match.orbs) { o.active = true; o.readyAt = 0; } },
       wave: (n: number) => { match.wave = n - 1; match.hs.phase = "break"; match.hs.timer = 0.05; },
       hurtBoss: (pct: number) => { for (const c of world.combatants) if (c.boss && c.alive) c.hp = c.maxHp * pct; },
@@ -581,7 +609,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       for (const [id2, m] of dummyMeshes) if (!world.combatants.some((c) => c.id === id2)) { (m.userData as { tag: HTMLDivElement }).tag.remove(); scene.remove(m); dummyMeshes.delete(id2); }
 
       // orbes e ponto
-      if (!ended) { arena.syncPedestals(match.orbs, world.time, dt); arena.setPortals(match.waveSpawn); }
+      if (!ended) { arena.syncPedestals(match.orbs, world.time, dt); syncObj(world.time); arena.setPortals(match.waveSpawn); }
       if (!ended) minions.update(world.combatants, t, world.time); else minions.update([], t, world.time);
       // inimigos comuns da Horda: etiquetas de vida só nos 10 mais próximos
       const near = ended ? [] : world.combatants.filter((c) => c.cls && c.alive).map((c) => ({ c, d: Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) })).sort((a, b) => a.d - b.d).slice(0, mtags.length);

@@ -3,7 +3,7 @@ import { add, dist2D, flat, norm, scale, sub, v, yawDir } from "./math.ts";
 import { GRAVITY } from "./constants.ts";
 import type { HeroId } from "./types";
 
-export type MinionCls = "scout" | "gunner" | "tank" | "leaper" | "sniper";
+export type MinionCls = "scout" | "gunner" | "tank" | "leaper" | "sniper" | "tower";
 
 /** Números das 3 classes comuns da Horda (vida base; cresce 6% por onda). */
 export const MINION = {
@@ -14,6 +14,8 @@ export const MINION = {
   leaper: { nome: "Saltador", hp: 115, speed: 7.5, radius: 0.42, height: 1.6, dmg: 16, range: 2.3, cooldown: 0.9, leapMin: 6, leapMax: 17, leapCd: 5, leapWind: 0.5, leapDmg: 26, leapRadius: 2.5 },
   /** Fica longe e dá um tiro só, forte: a linha vermelha mostra o caminho por 1,1 s antes. */
   sniper: { nome: "Franco-atirador", hp: 105, speed: 4.4, radius: 0.4, height: 1.8, dmg: 38, range: 48, cooldown: 5.2, wind: 1.1 },
+  /** Objetivo da onda: parada, alta, atira bolas lentas com aviso. Não conta no limite de inimigos. */
+  tower: { nome: "Torre Sombria", hp: 1100, speed: 0.01, radius: 1.3, height: 7, dmg: 30, range: 44, cooldown: 3.4, wind: 0.9 },
 } as const;
 
 export const BOSS_HP_MULT = 3;
@@ -144,6 +146,19 @@ export function minionKit(cls: MinionCls): HeroKit {
         for (const t of w.inCone(self, self.pos, aim, MINION.leaper.range, 0.9)) w.damage(t, MINION.leaper.dmg, self, { tag: "leaper", knockback: scale(aim, 3) });
         return;
       }
+      if (cls === "tower") {
+        k.winding = true; k.next = w.time + M.cooldown;
+        const origin = () => add(self.pos, v(0, 6, 0));
+        const dir = norm({ ...input.aim });
+        w.fx("telegraph", self, { kind: "line", at: origin(), dir, length: 50, seconds: MINION.tower.wind });
+        w.schedule(MINION.tower.wind, (ww) => {
+          k.winding = false;
+          if (!self.alive) return;
+          ww.fx("minion_shot", self, { heavy: true });
+          ww.spawnProjectile({ owner: self, tag: "tower", pos: origin(), vel: scale(dir, 22), radius: 0.55, life: 2.6, onHit: (t, p, w4) => { w4.damage(t, MINION.tower.dmg, p.owner, { tag: "tower", from: p.pos }); return true; } });
+        });
+        return;
+      }
       if (cls === "sniper") {
         k.winding = true; k.next = w.time + M.cooldown;
         const origin = () => add(self.pos, v(0, 1.5, 0));
@@ -205,6 +220,7 @@ export function minionKit(cls: MinionCls): HeroKit {
 /** Distância em que cada classe prefere ficar do alvo. */
 export function minionWants(cls: MinionCls, d: number): { move: number; attack: boolean } {
   if (cls === "gunner") return { move: d > 22 ? 1 : d < 12 ? -1 : 0, attack: d < 30 };
+  if (cls === "tower") return { move: 0, attack: d < MINION.tower.range };
   if (cls === "sniper") return { move: d > 36 ? 1 : d < 22 ? -1 : 0, attack: d < MINION.sniper.range };
   if (cls === "leaper") return { move: d > MINION.leaper.range - 0.4 ? 1 : 0, attack: d <= MINION.leaper.leapMax };
   return { move: d > MINION[cls].range - 0.4 ? 1 : 0, attack: d <= MINION[cls].range };

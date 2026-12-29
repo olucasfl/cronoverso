@@ -552,3 +552,40 @@ test("Saltador pousa em área em cima do alvo; Franco-atirador demora 1,1 s e er
   assert.equal(first, -1, "andar para o lado desvia da linha travada");
   assert.ok(sn.alive);
 });
+
+test("objetivos da Horda: rodízio, geradores enchem com aliado em cima, chafariz cai com inimigos, torre dá recompensa", async () => {
+  const { objectiveKindFor, makeObjective, tickGenerators, fountainDrain, GEN_SPOTS, TOWER_SPOTS } = await import("./objective.ts");
+  const { NavGrid } = await import("./nav.ts");
+  assert.equal(objectiveKindFor(1), null); assert.equal(objectiveKindFor(5), null); assert.equal(objectiveKindFor(10), null);
+  assert.deepEqual([2, 3, 4, 6, 7, 8].map(objectiveKindFor), ["fountain", "generators", "tower", "generators", "tower", "fountain"]);
+  const m = mk("horda");
+  const nav = new NavGrid(m.map.terrain, m.map.obstacles, m.map.radius);
+  for (const p of [...GEN_SPOTS, ...TOWER_SPOTS]) {
+    assert.ok(!nav.isBlocked(p.x, p.z), `ponto livre ${p.x},${p.z}`);
+  }
+  // geradores
+  const g = makeObjective(3, () => 0.1, 2, 1)!;
+  assert.equal(g.nodes.length, 2);
+  const at = { x: g.nodes[0].x, y: 0, z: g.nodes[0].z };
+  for (let i = 0; i < 60 * 3; i++) tickGenerators(g, [at], [], 1 / 60);
+  assert.ok(g.nodes[0].pct > 0.3 && g.nodes[0].pct < 0.6 && g.nodes[1].pct === 0);
+  for (let i = 0; i < 60 * 2; i++) tickGenerators(g, [at], [at], 1 / 60); // inimigo em cima trava e esvazia
+  assert.ok(g.nodes[0].pct < 0.35);
+  const at2 = { x: g.nodes[1].x, y: 0, z: g.nodes[1].z };
+  let done = false; for (let i = 0; i < 60 * 40 && !done; i++) done = tickGenerators(g, [at, at2], [], 1 / 60);
+  assert.ok(done);
+  // chafariz
+  assert.ok(fountainDrain([{ cls: "tank", pos: { x: 1, y: 0, z: 1 } }, { cls: "gunner", pos: { x: 1, y: 0, z: 1 } }, { cls: "scout", pos: { x: 30, y: 0, z: 0 } }], 1) === 32);
+  // na partida: onda 4 cria a torre, derrubá-la cumpre o objetivo e cura
+  m.wave = 3; m.hs.phase = "break"; m.hs.timer = 0.01; m.phase = "live"; run(m, 0.2);
+  assert.equal(m.wave, 4);
+  assert.equal(m.obj?.kind, "tower");
+  const tower = m.world.combatants.find((c) => c.cls === "tower")!;
+  assert.ok(tower && tower.height >= 6);
+  m.player.hp = 10;
+  m.world.damage(tower, 99999, m.player);
+  run(m, 0.2);
+  assert.ok(m.obj === null || m.obj.done);
+  assert.ok(m.player.hp > 10 + m.player.maxHp * 0.3, "recompensa cura");
+  assert.ok(m.snapshot().objective === undefined || m.snapshot().objective!.kind === "tower");
+});
