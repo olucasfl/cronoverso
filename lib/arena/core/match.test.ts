@@ -488,3 +488,10 @@ test("avisos iguais não empilham: Sentido Aranha aparece uma vez por janela de 
   run(m, 2.1); alert("Sentido Aranha", "info");
   assert.equal(m.drainUi().alerts.length, 1);
 });
+
+test("bots aliados podem repetir herói, inclusive o do jogador", () => {
+  const m = new Match({ mode: "horda", hero: "tecelao", difficulty: "medio", allies: ["tecelao", "tecelao", "armadura"] });
+  const aliados = m.world.combatants.filter((c) => c.team === m.teams.player && c.id !== "player");
+  assert.deepEqual(aliados.map((c) => c.hero), ["tecelao", "tecelao", "armadura"]);
+  assert.equal(new Set(m.world.combatants.map((c) => c.id)).size, m.world.combatants.length, "ids únicos");
+});

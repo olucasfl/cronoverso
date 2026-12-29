@@ -292,9 +292,9 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
         <div className="ar-drawer-bg" onClick={() => setBotEdit(null)}>
           <div className="ar-slot-menu ar-bot-edit" role="dialog" aria-modal="true" aria-label={`Personalizar Bot ${botEdit + 1}`} onClick={(e) => e.stopPropagation()}>
             <h2>Bot {botEdit + 1}</h2>
-            <p>Escolha o herói que ele joga.</p>
+            <p>Escolha o herói que ele joga. Pode repetir heróis, o seu e os de outros bots.</p>
             <div className="ar-bot-heroes" role="radiogroup" aria-label="Herói do bot">
-              {aliados.map((id) => (
+              {HERO_ORDER.map((id) => (
                 <button key={id} type="button" role="radio" aria-checked={(botHeroes[botEdit] ?? aliados[botEdit % aliados.length]) === id} onClick={() => setBotHeroes((l) => l.map((x, k) => (k === botEdit ? id : x)))} style={{ ["--cor" as string]: HEROES[id].cor }}>
                   <span className="ar-chip-foto"><HeroPhoto hero={id} /></span><b>{HEROES[id].nome}</b>
                 </button>
