@@ -171,7 +171,7 @@ test("armadilha expira sozinha depois de um tempo", () => {
   assert.ok(w.events.some((e) => e.kind === "trapExpire"));
 });
 
-test("R exige 100 de carga e zera; salta e explode em 360° com 140 de dano + root 2 s", () => {
+test("R exige 100 de carga e zera; salta e explode em 360° com 240 de dano + root 2,8 s", () => {
   const { w, me, foe } = setup(v(0, 0, -3));
   const behind = w.add(makeCombatant("b2", "dummy", "b", 1000, v(0, 0, 4)));
   const far = w.add(makeCombatant("b3", "dummy", "b", 1000, v(0, 0, -20)));
@@ -183,14 +183,14 @@ test("R exige 100 de carga e zera; salta e explode em 360° com 140 de dano + ro
   assert.equal(me.ult, 0);
   assert.ok(me.vel.y > 5, "saltou");
   idle(w, me, 40);
-  assert.equal(foe.hp, 850);
-  assert.equal(behind.hp, 850);
+  assert.equal(foe.hp, 760);
+  assert.equal(behind.hp, 760);
   assert.equal(far.hp, 1000);
   assert.equal(w.hasStatus(foe, "root"), true);
   assert.equal(w.hasStatus(behind, "root"), true);
   assert.equal(w.hasStatus(foe, "stun"), false);
   assert.ok(w.events.some((e) => e.kind === "quakeBlast"));
-  idle(w, me, 125);
+  idle(w, me, 180);
   assert.equal(w.hasStatus(foe, "root"), false);
 });
 
@@ -200,7 +200,7 @@ test("R derruba voadores atingidos com flightLock", () => {
   me.ult = 100;
   run(w, me, press("R")); idle(w, me, 40);
   assert.equal(w.hasStatus(foe, "flightLock"), true);
-  assert.equal(foe.hp, 850);
+  assert.equal(foe.hp, 760);
 });
 
 test("stun bloqueia tudo: golpe, Q, E, Shift, V, R, salto aéreo", () => {

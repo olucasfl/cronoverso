@@ -81,7 +81,7 @@ const KILL_CDCUT = 2.5;
 const DODGE_T = 0.35, DODGE_SPEED = 13;
 const ZIP = { speed: 34, range: 40, maxT: 1.3, hit: 1.9, ground: 1.4, tolerance: 1.4, pull: 7, fov: 15 };
 const TRAP = { radius: 1.7, root: 1.5, arm: 0.35, life: 14, max: 2, ahead: 3, dmg: 30 };
-const R = { damage: 150, root: 2, radius: 6.5, delay: 0.45, leap: 10.5 };
+const R = { damage: 240, root: 2.8, radius: 7.5, delay: 0.45, leap: 10.5 };
 const AIR_JUMP = 7.8;
 const SENSE = { scanEvery: 0.1, aimCos: 0.94, range: 28, hold: 0.9 };
 

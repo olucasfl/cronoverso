@@ -145,11 +145,11 @@ test("V: o círculo avisa 0,6 s antes e só quem continua dentro leva 75", () =>
   assert.ok(leave.w.events.some((e) => e.kind === "thunder"), "o raio cai mesmo sem ninguém");
 });
 
-test("R: exige 100 de carga, avisa 0,6 s, causa 200 no centro e quem sai do círculo escapa", () => {
+test("R: exige 100 de carga, avisa 0,6 s, causa 320 no centro e quem sai do círculo escapa", () => {
   const no = setup([v(0, 0, -10)]);
   no.me.ult = 90;
   act(no.w, (i) => { i.pressed.R = true; i.aim = aimAt(no.me, v(0, 0, -10)); }, 60);
-  assert.ok(Math.abs(no.me.ult - 91.2) < 1e-6); assert.equal(no.w.events.length, 0);
+  assert.ok(Math.abs(no.me.ult - 90.6) < 1e-6); assert.equal(no.w.events.length, 0);
 
   const { w, me, ds } = setup([v(0, 0, -10), v(0, 0, -10.5), v(7, 0, -10)]);
   me.ult = 100;
@@ -164,7 +164,7 @@ test("R: exige 100 de carga, avisa 0,6 s, causa 200 no centro e quem sai do cír
   assert.equal(dmg(w, "d0", "R").length, 0);
   ds[1].pos = v(6, 0, -10); // sai do círculo a tempo
   idle(w, 25);
-  assert.equal(dmg(w, "d0", "R")[0].amount, 200);
+  assert.equal(dmg(w, "d0", "R")[0].amount, 320);
   assert.equal(dmg(w, "d1", "R").length, 0);
   assert.equal(dmg(w, "d2", "R").length, 0);
   assert.ok(Math.abs(me.pos.z + 10) < 1.1 && me.pos.y === 0, "caiu no ponto marcado (o corpo do alvo o afasta 0,84 m)");
@@ -298,7 +298,7 @@ test("RMB: Barreira de Tempestade bloqueia 65% de frente, queima quem encosta e 
   assert.equal(w.damage(me, 100, ds[1], { tag: "t", from: v(0, 0, 9) }), 100, "sem redução por trás");
   const u0 = me.ult;
   w.damage(me, 100, foe, { tag: "t", from: v(0, 0, -5) });
-  assert.ok(me.ult - u0 > 12.9, "barrou 65: +13");
+  assert.ok(me.ult - u0 > 6.4, "barrou 65: +6,5");
   act(w, () => {}, 5);
   assert.equal((me.kit as unknown as EstrondoState).barrier, false);
   assert.ok(me.cd.RMB > 7.8 && me.cd.RMB <= 8);

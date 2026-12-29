@@ -149,7 +149,7 @@ test("V: 55 de dano em cone e levanta (knockback y); quem está atrás não é a
   assert.equal(d1.grounded, false);
 });
 
-test("R: exige 100 de carga, causa 150 em cone, stun 1,8 s e hitstop", () => {
+test("R: exige 100 de carga, causa 240 em cone, stun 2,4 s e hitstop", () => {
   const { w, b, dummy, run } = setup();
   const d1 = dummy("d1", v(0, 0, -7), 2000), d2 = dummy("d2", v(-8, 0, -9), 2000), behind = dummy("bh", v(0, 0, 5), 2000);
   b.ult = 99;
@@ -160,9 +160,9 @@ test("R: exige 100 de carga, causa 150 em cone, stun 1,8 s e hitstop", () => {
   run(1, ["R"]);
   assert.ok(b.ult < 1);
   for (let i = 0; i < 120 && !w.damageLog.some((l) => l.tag === "R"); i++) run(1);
-  assert.equal(d1.hp, 1850); assert.equal(d2.hp, 1850); assert.equal(behind.hp, 2000);
+  assert.equal(d1.hp, 1760); assert.equal(d2.hp, 1760); assert.equal(behind.hp, 2000);
   const left = d1.status.stun.until - w.time;
-  assert.ok(left > 1.7 && left <= 1.8 + 1e-6, `stun ${left}`);
+  assert.ok(left > 2.3 && left <= 2.4 + 1e-6, `stun ${left}`);
   assert.equal(w.hasStatus(behind, "stun"), false);
   assert.ok(w.events.some((e) => e.kind === "hitstop" && e.data.ms === 40));
   assert.ok(w.events.some((e) => e.kind === "bastiao_ult"));
@@ -206,7 +206,7 @@ test("passiva: o dano barrado pela guarda carrega a Ultimate", () => {
   run(30, ["RMB"], {}, ["RMB"]);
   const u0 = b.ult;
   w.damage(b, 100, att, { tag: "t" }); // 100 -> 30 (bloqueou 70)
-  assert.ok(Math.abs(b.ult - u0 - 70 * 0.2) < 1e-6);
+  assert.ok(Math.abs(b.ult - u0 - 70 * 0.1) < 1e-6);
 });
 
 test("stun do Bastião bloqueia todas as ações", () => {

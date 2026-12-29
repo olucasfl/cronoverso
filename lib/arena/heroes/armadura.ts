@@ -64,7 +64,7 @@ export const ARMADURA_TUNING = {
   /** Voo: 3 s de combustível; zerar = superaquecimento (cai e fica sem voo). No chão recarrega devagar, depois de uma pausa. */
   shift: { cd: ab("SHIFT").recarga, fuel: 3, speed: 19, lock: 1.5, minHold: 0.25, regen: 0.6, regenDelay: 1, minFuel: 0.9, overheat: 5 },
   v: { cd: ab("V").recarga, count: 4, dmg: 20, gap: 0.1, splash: 1.8, speed: 30, turn: 4, life: 3 },
-  r: { charge: 0.7, duration: 1.8, tickEvery: 0.1, total: 180, length: 40, width: 0.45 },
+  r: { charge: 0.7, duration: 2.2, tickEvery: 0.1, total: 330, length: 40, width: 0.6 },
   dash: { speed: 20, seconds: 0.22, cooldown: 1.2 },
   /** No ar as habilidades recarregam 35% mais rápido. */
   airRecharge: 1.35,

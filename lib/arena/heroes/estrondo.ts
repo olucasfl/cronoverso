@@ -64,7 +64,7 @@ export const EST = {
   eDuration: 3, eRadius: 5.5, eDps: 25, eTick: 0.25, ePush: 6,
   flightSpeed: 32, flightTime: 0.42, flightDamage: 45, flightRadius: 1.0,
   telegraph: 0.6, vRadius: 3, vDamage: 75, vRange: 18,
-  rRadius: 3.5, rDamage: 200, rRange: 16, rBolts: 6, rBoltRadius: 2.2, rBoltDamage: 40, rBoltSpread: 9,
+  rRadius: 4.5, rDamage: 320, rRange: 16, rBolts: 9, rBoltRadius: 2.6, rBoltDamage: 60, rBoltSpread: 9,
 } as const;
 
 /** Estado do herói em `self.kit`. Os campos de tempo (`...T`) também servem de relógio de animação para a camada visual. */

@@ -70,19 +70,19 @@ test("estatísticas: dano, bloqueado, abates e mortes; pilar empurra o corpo", (
   assert.ok(Math.hypot(c.pos.x, c.pos.z - 5.5) >= 1 + c.radius - 1e-6);
 });
 
-test("carga da Ultimate: +1,2%/s, +0,35 por ponto de dano, +15 por abate", () => {
+test("carga da Ultimate: +0,6%/s, +0,175 por ponto de dano, +7,5 por abate", () => {
   const w = new SimWorld(1);
   const a = w.add(makeCombatant("a", "armadura", "a", 250, v(0, 0, 0), "player"));
   const foe = w.add(makeCombatant("f", "bastiao", "b", 375, v(0, 0, -5), "bot"));
   for (let i = 0; i < 60 * 10; i++) w.step();
-  assert.ok(Math.abs(a.ult - 12) < 1e-6, `passiva em 10 s: ${a.ult}`);
+  assert.ok(Math.abs(a.ult - 6) < 1e-6, `passiva em 10 s: ${a.ult}`);
   a.ult = 0;
   w.damage(foe, 100, a, { tag: "t" });
-  assert.ok(Math.abs(a.ult - 35) < 1e-6);
+  assert.ok(Math.abs(a.ult - 17.5) < 1e-6);
   a.ult = 0; foe.hp = 10;
   w.damage(foe, 10, a, { tag: "t" });
   assert.equal(foe.alive, false);
-  assert.ok(Math.abs(a.ult - (10 * 0.35 + 15)) < 1e-6);
+  assert.ok(Math.abs(a.ult - (10 * 0.175 + 7.5)) < 1e-6);
 });
 
 test("carga da Ultimate: bonecos e inimigos da Horda não carregam barra", () => {

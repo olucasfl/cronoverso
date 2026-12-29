@@ -77,7 +77,7 @@ export const BASTIAO_TUNING = {
   qDamage: 65, qSpeed: 30, qOut: 0.9, qBounceRange: 12, qMaxTargets: 3, qLock: 1.5, qAssist: 0.3,
   dashSpeed: 24, dashTime: 0.4, dashDamage: 50, dashKnock: 16,
   slamDamage: 55, slamRange: 7.5, slamHalf: 0.6, slamLift: 9, slamHop: 5.5,
-  ultDamage: 150, ultRange: 14, ultHalf: 1.15, ultStun: 1.8, ultLeap: 9,
+  ultDamage: 240, ultRange: 16, ultHalf: 1.3, ultStun: 2.4, ultLeap: 9,
 } as const;
 const T = BASTIAO_TUNING;
 const D = BASTIAO.habilidades;
