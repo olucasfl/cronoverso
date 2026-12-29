@@ -50,6 +50,10 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
   const roster = rosterFor(mode, hero);
   const { sala, membros, quem, eu, souHost } = online;
   const [social, setSocial] = useState(false);
+  const [lista, setLista] = useState(false);
+  const [detalhe, setDetalhe] = useState(false);
+  const [classe, setClasse] = useState("todas");
+  const classes = [...new Set(HERO_ORDER.map((id) => HEROES[id].funcao))];
   const meu = membros.find((x) => x.user_id === eu);
   const nomeM = (x: (typeof membros)[number]) => online.nomeDe(x);
   const jogadores = membros.filter((x) => x.team !== "spec").sort((a, b) => (a.slot ?? 9) - (b.slot ?? 9));
@@ -94,7 +98,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
         <ExitLink />
         <nav className="ar-tabs" aria-label="Menu da arena">
           <button type="button" aria-current={tab === "jogar" ? "page" : undefined} onClick={() => setTab("jogar")}>Jogar</button>
-          <button type="button" aria-current={tab === "herois" ? "page" : undefined} onClick={() => setTab("herois")}>Heróis</button>
+          <button type="button" aria-current={tab === "herois" ? "page" : undefined} onClick={() => { setTab("herois"); setDetalhe(false); }}>Heróis</button>
           <button type="button" onClick={() => setDrawer(true)}>Modos</button>
           <button type="button" className="ar-soc-open" onClick={() => setSocial(true)}>Social</button>
           <Link href="/arena/creditos">Créditos</Link>
@@ -103,16 +107,25 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
       </header>
 
       <section className="ar-left">
-        <div className="ar-picker" role="radiogroup" aria-label="Escolha seu herói">
-          {HERO_ORDER.map((id) => {
-            const x = HEROES[id];
-            return (
-              <button key={id} type="button" role="radio" aria-checked={hero === id} className="ar-chip" onClick={() => void escolherHeroi(id)} style={{ ["--cor" as string]: x.cor }}>
-                <span className="ar-chip-foto"><HeroPhoto hero={id} fallback={<Emblem id={id} />} /></span>
-                <span>{x.nome}</span>
-              </button>
-            );
-          })}
+        <div className="ar-pick" data-open={lista ? "1" : "0"} style={{ ["--cor" as string]: h.cor }}>
+          <button type="button" className="ar-pick-cur" aria-haspopup="listbox" aria-expanded={lista} onClick={() => setLista((v) => !v)}>
+            <span className="ar-chip-foto"><HeroPhoto hero={hero} fallback={<Emblem id={hero} />} /></span>
+            <span>{h.nome}</span>
+            <i className="ar-pick-arrow" aria-hidden="true" />
+          </button>
+          {lista && (
+            <div className="ar-picker" role="listbox" aria-label="Escolha seu herói">
+              {HERO_ORDER.map((id) => {
+                const x = HEROES[id];
+                return (
+                  <button key={id} type="button" role="option" aria-selected={hero === id} className="ar-chip" onClick={() => { void escolherHeroi(id); setLista(false); }} style={{ ["--cor" as string]: x.cor }}>
+                    <span className="ar-chip-foto"><HeroPhoto hero={id} fallback={<Emblem id={id} />} /></span>
+                    <span>{x.nome}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
         <div className="ar-squad" aria-label="Esquadrão e adversários">
           <h2>Esquadrão{sala && <small className="ar-room-code"> · sala {sala.code}</small>}</h2>
@@ -141,7 +154,36 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
         </div>
       </section>
 
+      {tab === "herois" && !detalhe && (
+        <section className="ar-hgrid" aria-label="Heróis">
+          <header>
+            <nav className="ar-hgrid-tabs" aria-label="Seção"><span aria-current="page">Heróis</span></nav>
+            <label className="ar-hgrid-filter"><span className="ar-sr">Filtrar por classe</span>
+              <select value={classe} onChange={(e) => setClasse(e.target.value)}>
+                <option value="todas">Todas as classes</option>
+                {classes.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
+          </header>
+          <div className="ar-hgrid-list">
+            {HERO_ORDER.filter((id) => classe === "todas" || HEROES[id].funcao === classe).map((id) => {
+              const x = HEROES[id];
+              return (
+                <button key={id} type="button" className="ar-hcard" style={{ ["--cor" as string]: x.cor }} onClick={() => { void escolherHeroi(id); setDetalhe(true); }}>
+                  <span className="ar-hcard-foto"><HeroPhoto hero={id} fallback={<Emblem id={id} />} /></span>
+                  <span className="ar-hcard-label"><b>{x.nome}</b><i aria-hidden="true"><Emblem id={id} /></i></span>
+                  <small className="ar-sr">{x.funcao}</small>
+                </button>
+              );
+            })}
+          </div>
+          <button type="button" className="ar-hgrid-back" onClick={() => setTab("jogar")}>Voltar</button>
+        </section>
+      )}
+
+      {tab === "herois" && detalhe && (
       <aside className="ar-sheet" aria-label={`Ficha de ${h.nome}`}>
+        <button type="button" className="ar-sheet-back" onClick={() => setDetalhe(false)}>← Todos os heróis</button>
         <div className="ar-sheet-head">
           <small>{h.codinome}</small>
           <h1>{h.nome}</h1>
@@ -172,6 +214,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
           <ul>{h.contraJogo.regras.map((r) => <li key={r}>{r}</li>)}</ul>
         </details>
       </aside>
+      )}
 
       <section className="ar-action">
         <div className="ar-mode-now">
