@@ -28,7 +28,7 @@ import { miniData, type MiniData } from "@/lib/arena/core/minimap";
 
 const ABS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R", "RMB"];
 
-interface View { sil?: THREE.Mesh; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
+interface View { sil?: THREE.Mesh; aura?: THREE.Group; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
 /** Trajes escuros (Tecelão): um brilho de base azulado para o preto não virar silhueta nos mapas noturnos. */
 function liftDark(inst: HeroInstance) {
   inst.model.traverse((o) => {
@@ -62,16 +62,41 @@ function makeSentinel(color: number, h: number) {
   return g;
 }
 
-/** Chefe da Horda: o mesmo modelo do herói, escurecido, com brilho vermelho. */
-function tintBoss(inst: HeroInstance) {
+/**
+ * Chefe Sombrio: o modelo real do herói com material corrompido (carbono preto fosco, brilho roxo-carmesim nas partes que já emitiam luz)
+ * e uma aura escura pulsante aos pés. Devolve a aura para animar.
+ */
+function corruptBoss(inst: HeroInstance, scale: number): THREE.Group {
+  const dark = new THREE.Color("#07060a"), glow = new THREE.Color("#c01cff"), crimson = new THREE.Color("#4a0620");
   inst.model.traverse((o) => {
     const m = o as THREE.Mesh; if (!m.isMesh) return;
     for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
       const s = mt as THREE.MeshStandardMaterial;
-      if (s.color) s.color.multiplyScalar(0.32);
-      if (s.emissive) { s.emissive.lerp(new THREE.Color("#8a0a30"), 0.65); s.emissiveIntensity = Math.max(0.6, s.emissiveIntensity ?? 0); }
+      const lit = !!s.emissiveMap || (s.emissive && s.emissive.getHex() !== 0 && (s.emissiveIntensity ?? 0) > 0);
+      if (s.color) s.color.multiplyScalar(0.1).lerp(dark, 0.55);
+      if ("metalness" in s) { s.metalness = 0.55; s.roughness = 0.42; }
+      if (s.emissive) { s.emissive.copy(lit ? glow : crimson); s.emissiveIntensity = lit ? 2.4 : 0.35; }
     }
   });
+  const aura = new THREE.Group();
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.9, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#0a0210", transparent: true, opacity: 0.55, depthWrite: false }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.45, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#c01cff", transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  const ring2 = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.8, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff2a55", transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  for (const mesh of [disc, ring, ring2]) { mesh.position.y = 0.04; mesh.renderOrder = 2; aura.add(mesh); }
+  aura.userData = { ring, ring2 };
+  aura.scale.setScalar(1 / Math.max(0.5, scale)); // o pivô já está ampliado; a aura mantém tamanho fixo
+  inst.pivot.add(aura);
+  return aura;
+}
+function pulseAura(aura: THREE.Group, t: number) {
+  const { ring, ring2 } = aura.userData as { ring: THREE.Mesh; ring2: THREE.Mesh };
+  if (aura.parent) aura.quaternion.copy(aura.parent.quaternion).invert(); // a aura fica deitada no chão mesmo com o chefe voando inclinado
+  const k = 0.5 + 0.5 * Math.sin(t * 3);
+  ring.scale.setScalar(1 + k * 0.18); (ring.material as THREE.MeshBasicMaterial).opacity = 0.45 + k * 0.45;
+  ring2.scale.setScalar(1.15 - k * 0.2); (ring2.material as THREE.MeshBasicMaterial).opacity = 0.35 + (1 - k) * 0.5;
+}
+function disposeAura(aura?: THREE.Group) {
+  aura?.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
 }
 /** Fúria do chefe: o traje escuro ganha brilho roxo emissivo que pulsa (guarda os materiais para animar). */
 function furyBoss(inst: HeroInstance): THREE.MeshStandardMaterial[] {
@@ -283,12 +308,13 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         const poser = new HeroPoser(inst);
         const visual = VISUALS[c.hero as HeroId]({ inst, fxRoot, camera, world, noise });
         if (c.hero === "tecelao" && !c.boss) liftDark(inst);
-        if (c.boss) { tintBoss(inst); inst.pivot.scale.setScalar(c.scale ?? 1); }
+        let aura: THREE.Group | undefined;
+        if (c.boss) { inst.pivot.scale.setScalar(c.scale ?? 1); aura = corruptBoss(inst, c.scale ?? 1); }
         const { tag, fill } = makeTag(c);
         // contorno de aliado atrás de paredes: cápsula azul leve, só aparece quando a linha de visão está bloqueada
         const sil = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, Math.max(0.2, c.height - 0.8), 4, 12), new THREE.MeshBasicMaterial({ color: "#2fc4ff", transparent: true, opacity: 0.34, depthTest: false, depthWrite: false }));
         sil.position.y = c.height / 2; sil.renderOrder = 998; sil.visible = false; inst.pivot.add(sil);
-        views.set(c.id, { id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill, sil });
+        views.set(c.id, { id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill, sil, aura });
       }).catch(() => loading.delete(c.id));
     };
 
@@ -486,7 +512,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       const hide = new Set(views.keys());
       for (const c of world.combatants) {
         let v = views.get(c.id);
-        if (v && c.hero !== "dummy" && v.hero !== c.hero) { v.tag.remove(); v.visual.dispose(); v.sil?.geometry.dispose(); (v.sil?.material as THREE.Material | undefined)?.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(c.id); v = undefined; }
+        if (v && c.hero !== "dummy" && v.hero !== c.hero) { v.tag.remove(); v.visual.dispose(); v.sil?.geometry.dispose(); disposeAura(v.aura); (v.sil?.material as THREE.Material | undefined)?.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(c.id); v = undefined; }
         if (c.cls) continue;
         if (c.hero === "dummy") {
           const m = dummyMeshes.get(c.id); if (!m) continue;
@@ -513,6 +539,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           v.poser.pose(spec as PoseSpec, dt, Math.sin(t * 1.7));
           if (!paused) v.visual.update(c, events, dt, t);
         }
+        if (v.aura) pulseAura(v.aura, t);
         if (v.sil) {
           let show = false;
           if (!ended && c.alive && c !== viewed && c.team !== "solo" && c.team === viewed.team) {
@@ -529,12 +556,12 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         v.hpFill.style.transform = `scaleX(${clamp(c.hp / c.maxHp, 0, 1)})`;
       }
       // remove visuais de combatantes que saíram da simulação (corpos antigos da horda)
-      for (const id2 of hide) { const v = views.get(id2); if (!v) continue; v.tag.remove(); v.visual.dispose(); v.sil?.geometry.dispose(); (v.sil?.material as THREE.Material | undefined)?.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(id2); }
+      for (const id2 of hide) { const v = views.get(id2); if (!v) continue; v.tag.remove(); v.visual.dispose(); v.sil?.geometry.dispose(); disposeAura(v.aura); (v.sil?.material as THREE.Material | undefined)?.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(id2); }
       for (const [id2, m] of dummyMeshes) if (!world.combatants.some((c) => c.id === id2)) { (m.userData as { tag: HTMLDivElement }).tag.remove(); scene.remove(m); dummyMeshes.delete(id2); }
 
       // orbes e ponto
       if (!ended) { arena.syncPedestals(match.orbs, world.time, dt); arena.setPortals(match.waveSpawn); }
-      if (!ended) minions.update(world.combatants, t); else minions.update([], t);
+      if (!ended) minions.update(world.combatants, t, world.time); else minions.update([], t, world.time);
       // inimigos comuns da Horda: etiquetas de vida só nos 10 mais próximos
       const near = ended ? [] : world.combatants.filter((c) => c.cls && c.alive).map((c) => ({ c, d: Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) })).sort((a, b) => a.d - b.d).slice(0, mtags.length);
       mtags.forEach((mt, i) => {
@@ -653,7 +680,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         if (ui.banners.length) { setBanners((b) => [...b, ...ui.banners].slice(-3)); sfx.banner(); prevBanner = now; }
         if (ui.alerts.length) setAlerts((a) => [...a, ...ui.alerts].slice(-4));
         if (ui.pops.length) {
-          const add: Pop[] = ui.pops.map((p) => { const s = toScreen(p.at.x, p.at.y + 1.7, p.at.z); return { id: p.id, amount: Math.round(p.amount), kill: p.kill, x: s.x + (Math.random() - 0.5) * 30, y: s.y - 10, on: s.on }; }).filter((p) => p.on);
+          const add: Pop[] = ui.pops.map((p) => { const s = toScreen(p.at.x, p.at.y + 1.7, p.at.z); return { id: p.id, amount: Math.round(p.amount), kill: p.kill, kind: p.kind, x: s.x + (Math.random() - 0.5) * 30, y: s.y - 10, on: s.on }; }).filter((p) => p.on);
           if (add.length) setPops((a) => [...a, ...add].slice(-14));
         }
         setKills((k) => (k.length === match.kills.length && k[k.length - 1]?.id === match.kills[match.kills.length - 1]?.id ? k : match.kills.slice(-5)));

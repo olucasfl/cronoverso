@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Match, RULES } from "./match.ts";
 import { emptyInput, type Combatant } from "./kit.ts";
-import { MINION, wavePlan, planTotal, BOSS_HP_MULT, BOSS_SCALE } from "./horde.ts";
+import { MINION, wavePlan, planTotal, BOSS_HP_MULT, BOSS_SCALE, bossHero, bossHpScale } from "./horde.ts";
 import { HEROES } from "../heroes/index.ts";
 import { loadRecord, nextRecord, saveRecord, HORDE_KEY } from "../records.ts";
 import { dist2D } from "./math.ts";
@@ -342,7 +342,10 @@ test("horda: composição das ondas e chefes a cada 5", () => {
   assert.ok(w1.scout >= 3 && w1.gunner === 0 && w1.tank === 0);
   assert.ok(w4.gunner >= 1 && w4.tank >= 1);
   assert.equal(w5.isBoss, true); assert.equal(w5.boss, 1);
-  assert.equal(w10.boss, 2);
+  assert.equal(w10.boss, 1);
+  assert.equal(wavePlan(20).boss, 1); assert.equal(wavePlan(25).boss, 2);
+  assert.deepEqual([5, 10, 15, 20].map((w) => bossHero(w, 0)), ["armadura", "bastiao", "estrondo", "tecelao"]);
+  assert.equal(bossHpScale(20), 1); assert.ok(Math.abs(bossHpScale(25) - 1.2) < 1e-9); assert.ok(Math.abs(bossHpScale(45) - 1.4) < 1e-9);
   assert.ok(wavePlan(12).hpScale > wavePlan(2).hpScale);
   assert.ok(planTotal(wavePlan(9)) > planTotal(wavePlan(1)));
 });
@@ -395,6 +398,43 @@ test("horda: onda 5 invoca o chefe sombrio (3x vida, escala 1,15) e a barra de c
   const s = m.snapshot();
   assert.ok(s.boss && s.boss.max === boss.maxHp && /Sombrio/.test(s.boss.nome));
   assert.ok(m.banners.some((b) => b.kind === "boss"));
+});
+
+test("horda: chefe derrotado levanta os aliados e dá Sobrecarga da Vitória (+20% de recarga por 12 s)", () => {
+  const m = mk("horda");
+  m.wave = 4; m.hs.phase = "break"; m.hs.timer = 0.01; m.phase = "live";
+  run(m, 0.2);
+  const boss = m.world.combatants.find((c) => c.boss)!;
+  const ally = m.world.combatants.find((c) => c.team === "a" && c !== m.player)!;
+  kill(m, ally, boss);
+  assert.equal(ally.alive, false);
+  kill(m, boss);
+  m.step(emptyInput());
+  assert.equal(ally.alive, true, "aliado caído volta quando o chefe cai");
+  assert.ok(ally.hp > ally.maxHp * 0.7);
+  assert.ok(m.world.hasStatus(m.player, "overcharge") && m.world.hasStatus(ally, "overcharge"));
+  assert.ok(m.banners.some((b) => /SOBRECARGA/.test(b.text)));
+  m.player.cd.Q = 5; run(m, 1);
+  assert.ok(m.player.cd.Q < 3.9, "recarga mais rápida: 5 s - 1 s - 0,2 s de bônus");
+  run(m, 12);
+  assert.equal(m.world.hasStatus(m.player, "overcharge"), false, "o bônus acaba em 12 s");
+});
+
+test("horda: acerto no escudo do Blindado vem marcado como reduzido e nas costas como crítico", () => {
+  const m = mk("horda");
+  m.wave = 5; m.hs.phase = "break"; m.hs.timer = 0.01; m.phase = "live";
+  const spawn = (m as unknown as { hordeSpawn(p: unknown): void }).hordeSpawn.bind(m);
+  spawn(wavePlan(6));
+  const tank = m.world.combatants.find((c) => c.cls === "tank")!;
+  tank.pos = { x: 0, y: 0, z: 0 }; tank.yaw = 0; // olha para -z
+  const src = m.player; src.pos = { x: 0, y: 0, z: -5 };
+  const front = m.world.damage(tank, 100, src, { from: { ...src.pos } });
+  assert.ok(Math.abs(front - 25) < 1e-6, "escudo frontal corta 75%");
+  src.pos = { x: 0, y: 0, z: 5 };
+  const back = m.world.damage(tank, 100, src, { from: { ...src.pos } });
+  assert.equal(back, 100);
+  const hits = (m.world.events as { kind: string; data: { shield?: boolean; back?: boolean } }[]).filter((e) => e.kind === "hit");
+  assert.ok(hits.some((e) => e.data.shield) && hits.some((e) => e.data.back));
 });
 
 test("horda: todos os aliados caídos encerram a partida com a onda alcançada", () => {

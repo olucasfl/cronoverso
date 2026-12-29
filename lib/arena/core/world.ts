@@ -73,10 +73,13 @@ export class SimWorld implements World {
   damage(target: Combatant, amount: number, source: Combatant, opts: DamageOpts = {}) {
     if (!target.alive || amount <= 0) return 0;
     if (this.hasStatus(target, "intangible") && !opts.pierce) { this.stat(target).blocked += amount; return 0; }
+    let shield = false, back = false;
     let final = amount * (source !== target ? this.statusValue(source, "dmgBoost", 1) : 1);
     if (!opts.pierce) {
       const kit = this.kits.get(target.id);
+      const before = final;
       if (kit?.mitigate) final = kit.mitigate(target, final, source, this, opts);
+      if (target.cls === "tank") { if (final < before) shield = true; else back = true; }
       final *= 1 - clamp(this.statusValue(target, "dmgReduce", 0), 0, 0.95);
     }
     final = Math.max(0, final);
@@ -98,7 +101,7 @@ export class SimWorld implements World {
     if (source !== target) this.stat(source).damage += final;
     this.damageLog.push({ source: source.id, target: target.id, amount: final, tag: opts.tag ?? "" });
     this.kits.get(source.id)?.onHit?.(source, target, final, this, opts);
-    this.fx("hit", source, { target: target.id, amount: final, tag: opts.tag ?? "", at: { ...target.pos } });
+    this.fx("hit", source, { target: target.id, amount: final, tag: opts.tag ?? "", at: { ...target.pos }, shield, back });
     if (target.hp <= 0) { if (source !== target && source.ctrl !== "dummy" && !source.cls) source.ult = clamp(source.ult + ULT_CHARGE.kill, 0, 100); target.alive = false; this.stat(target).deaths++; if (source !== target) this.stat(source).kills++; this.fx("death", target, { by: source.id, tag: opts.tag ?? "" }); }
     return final;
   }

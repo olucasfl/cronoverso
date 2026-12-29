@@ -678,3 +678,8 @@
   .ar-esc-tabs button { min-height: 44px; } .ar-esc-tabs button[aria-selected="true"] { background: var(--ax-yellow); color: #1b1300; }
   .ar-esc-cols { grid-template-columns: 1fr; } .ar-esc-col[data-on="0"] { display: none; }
 }
+
+/* dano em Blindado: cinza no escudo, dourado com CRÍTICO! nas costas */
+.ar-pop[data-kind="shield"] { color: #9aa3b5; font-size: 1.05rem; opacity: 0.9; }
+.ar-pop[data-kind="back"] { color: #ffc21a; font-size: 1.9rem; }
+.ar-pop small { display: block; font: 900 0.7rem "Saira Condensed", sans-serif; letter-spacing: 0.2em; text-align: center; color: #fff; text-shadow: 0 0 8px #ff8a00; }

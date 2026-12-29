@@ -2,7 +2,7 @@ import { HEROES } from "../heroes/index.ts";
 import { KITS } from "../kits.ts";
 import { BotController, TUNING } from "./ai.ts";
 import { ULT_CHARGE } from "./constants.ts";
-import { BOSS_HP_MULT, BOSS_SCALE, MAX_ENEMIES, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
+import { BOSS_HP_MULT, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, MAX_ENEMIES, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
 import { emptyInput, type Combatant, type FxEvent, type Input, type Team } from "./kit.ts";
 import { DEFAULT_MAP, layoutFor, type MapLayout, type PedestalKind } from "./maps.ts";
 import { add, dist2D, flat, norm, scale, sub, v, yawOf, type V } from "./math.ts";
@@ -19,7 +19,7 @@ export type Phase = "countdown" | "live" | "roundEnd" | "suddenDeath" | "over";
 export interface KillEntry { id: number; t: number; killer: string; killerName: string; killerHero: HeroId | "dummy"; killerTeam: Team; victim: string; victimName: string; victimHero: HeroId | "dummy"; victimTeam: Team; tag: string; mine: boolean; me: boolean }
 export interface Banner { id: number; kind: "start" | "round" | "sudden" | "victory" | "defeat" | "wave" | "point" | "boss"; text: string; sub?: string }
 export interface Alert { id: number; text: string; tone: "good" | "bad" | "info" }
-export interface DamagePop { id: number; amount: number; at: V; kill: boolean }
+export interface DamagePop { id: number; amount: number; at: V; kill: boolean; /** Acerto no escudo do Blindado (dano reduzido) ou nas costas dele (crítico). */ kind?: "shield" | "back" }
 
 export interface SummaryRow { id: string; nome: string; hero: HeroId | "dummy"; team: Team; kills: number; deaths: number; damage: number; blocked: number; heal: number; accuracy: number; you: boolean; mvp?: boolean; svp?: boolean }
 export interface Summary {
@@ -457,7 +457,7 @@ export class Match {
         }
         if (owner === this.player && target) {
           this.hitmarker = 1;
-          this.pops.push({ id: this.seq++, amount, at: { ...(e.data.at as V) }, kill: !target.alive });
+          this.pops.push({ id: this.seq++, amount, at: { ...(e.data.at as V) }, kill: !target.alive, kind: e.data.shield ? "shield" : e.data.back ? "back" : undefined });
           if (this.cfg.mode === "treino") { this.dpsLog.push({ t: w.time, a: amount }); this.dpsTotal += amount; }
         }
         if (target === this.player) this.hurt = 1;
@@ -493,6 +493,7 @@ export class Match {
     if (victim.boss && mode === "horda") {
       for (const dx of [-1.6, 1.6]) this.orbs.push({ pos: v(victim.pos.x + dx, 0, victim.pos.z), kind: "supreme", amount: 35, respawn: Infinity, readyAt: 0, active: true, lockFor: 0, total: 0, warned: false });
       this.alert("Chefe derrotado: 2 Orbes Supremos", "good");
+      if (!w.combatants.some((c) => c.boss && c.team === "b" && c.alive && c !== victim)) this.victoryReward();
     }
     if (victim.cls || (victim.boss && mode === "horda")) { this.deadAt.set(victim.id, w.time); return; }
     if (victim.ctrl === "dummy") { this.respawnAt.set(victim.id, w.time + RULES.treino.dummyRespawn); return; }
@@ -734,13 +735,23 @@ export class Match {
     };
     for (let i = 0; i < plan.boss; i++) {
       const h = bossHero(plan.wave, i), id = `boss${this.mid++}`;
-      const c = w.add(makeCombatant(id, h, "b", HEROES[h].hp * BOSS_HP_MULT, place(), "bot"), KITS[h]);
+      const c = w.add(makeCombatant(id, h, "b", Math.round(HEROES[h].hp * BOSS_HP_MULT * bossHpScale(plan.wave)), place(), "bot"), KITS[h]);
       c.boss = true; c.scale = BOSS_SCALE; c.radius *= BOSS_SCALE; c.height *= BOSS_SCALE;
       this.banner("boss", `${HEROES[h].nome} Sombrio`, "Chefe da onda " + plan.wave);
       this.names.set(id, `${HEROES[h].nome} Sombrio`);
       c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
     }
     (["scout", "gunner", "tank"] as MinionCls[]).forEach((cls) => { for (let i = 0; i < plan[cls]; i++) add1(cls); });
+  }
+  /** Último chefe da onda caiu: levanta os aliados caídos e dá Sobrecarga da Vitória (recargas +20% por 12 s). */
+  private victoryReward() {
+    const w = this.world, V = VICTORY_OVERCHARGE;
+    this.beacons = [];
+    for (const c of this.friendlies()) {
+      if (!c.alive) { const keep = c.ult, at = { ...c.pos }; this.resetCombatant(c); c.pos = at; c.hp = c.maxHp * V.revivePct; c.ult = keep; w.fx("revive", c, { at }); }
+      w.applyStatus(c, "overcharge", V.seconds, 1 + V.cdrate);
+    }
+    this.banner("point", "SOBRECARGA DA VITÓRIA", `Aliados de volta · recargas +${Math.round(V.cdrate * 100)}% por ${V.seconds} s`);
   }
   /** Rota por classe: batedores flanqueiam pelos corredores laterais, atiradores sobem nas lajes, blindados vão pelo centro. */
   private assignRoute(c: Combatant) {
@@ -773,6 +784,7 @@ export class Match {
     for (const [id, at] of [...this.deadAt]) if (w.time - at > 2.5) { this.deadAt.delete(id); w.remove(id); this.minInputs.delete(id); }
     if (this.friendlies().every((c) => !c.alive) && this.wave > 0 && H.phase === "wave") { this.finish("end", `Onda ${this.wave}`); return; }
     const foes = w.combatants.filter((c) => c.team === "b" && c.alive);
+    for (const f of this.friendlies()) if (f.alive && w.hasStatus(f, "overcharge")) for (const k of CD_KEYS) f.cd[k] = Math.max(0, f.cd[k] - dt * VICTORY_OVERCHARGE.cdrate);
     for (const b of foes) {
       if (!b.boss) continue;
       if (!this.furious.has(b.id) && b.hp <= b.maxHp * 0.5) {
@@ -883,7 +895,7 @@ export class Match {
     if (kind === "hit") {
       const amount = d.amount as number, target = d.target as Combatant | undefined;
       if (amount >= 45) this.hitstopMs = Math.max(this.hitstopMs, 40);
-      if (ownerId === p.id && target) { this.hitmarker = 1; this.pops.push({ id: this.seq++, amount, at: { ...(d.at as V) }, kill: !target.alive }); }
+      if (ownerId === p.id && target) { this.hitmarker = 1; this.pops.push({ id: this.seq++, amount, at: { ...(d.at as V) }, kill: !target.alive, kind: d.shield ? "shield" : d.back ? "back" : undefined }); }
       if (target === p) this.hurt = 1;
     } else if (kind === "death") { if (d.by === p.id && ownerId !== p.id) this.killmarker = 1; }
     else if (kind === "hitstop") this.hitstopMs = Math.max(this.hitstopMs, Math.min(80, (d.ms as number) ?? 40));

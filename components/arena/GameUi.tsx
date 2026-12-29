@@ -10,7 +10,7 @@ import { codeLabel, shortLabel, type Action, type Bindings } from "@/lib/arena/c
 import { ControlsPanel } from "./ControlsPanel";
 import { HeroPhoto } from "./HeroPhoto";
 
-export interface Pop { id: number; amount: number; kill: boolean; x: number; y: number; on: boolean }
+export interface Pop { id: number; amount: number; kill: boolean; kind?: "shield" | "back"; x: number; y: number; on: boolean }
 
 const ACTION_OF: Record<AbilityKey, Action> = { Q: "Q", E: "E", SHIFT: "SHIFT", V: "V", R: "R", RMB: "rmb" };
 const STATUS_LABEL: Record<string, string> = { slow: "Lento", root: "Preso", stun: "Atordoado", flightLock: "Voo bloqueado", dmgReduce: "Escudo", intangible: "Esquiva", lifted: "No ar" };
@@ -165,7 +165,7 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds }: { b
       {active.length > 0 && <ul className="ar-status">{active.map((s) => <li key={s}>{STATUS_LABEL[s] ?? s}</li>)}</ul>}
 
       {/* números de dano flutuantes */}
-      {pops.map((p) => <span key={p.id} className="ar-pop" data-kill={p.kill ? "1" : "0"} style={{ left: p.x, top: p.y }}>{p.amount}</span>)}
+      {pops.map((p) => <span key={p.id} className="ar-pop" data-kill={p.kill ? "1" : "0"} data-kind={p.kind ?? ""} style={{ left: p.x, top: p.y }}>{p.kind === "back" && <small>CRÍTICO!</small>}{p.amount}</span>)}
 
       {/* banners cinematográficos */}
       {banners.slice(-1).map((b) => (

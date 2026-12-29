@@ -14,16 +14,24 @@ export const MINION = {
 export const BOSS_HP_MULT = 3;
 export const BOSS_SCALE = 1.35;
 export const BOSS_EVERY = 5;
+/** A partir desta onda os chefes vêm em dupla; antes, um por marco. */
+export const BOSS_PAIR_FROM = 25;
+/** A vida dos chefes cresce 20% a cada ciclo de 20 ondas. */
+export const BOSS_CYCLE = 20;
+export const BOSS_CYCLE_HP = 0.2;
+export const bossHpScale = (wave: number) => 1 + BOSS_CYCLE_HP * Math.floor((wave - 1) / BOSS_CYCLE);
+/** Recompensa ao derrubar o último chefe da onda. */
+export const VICTORY_OVERCHARGE = { seconds: 12, cdrate: 0.2, revivePct: 0.75 };
 export const WAVE_BREAK = 8;
 export const MAX_ENEMIES = 26;
 
 export interface WavePlan { wave: number; scout: number; gunner: number; tank: number; boss: number; isBoss: boolean; hpScale: number }
 
-/** Composição de cada onda. Onda de chefe (5, 10, 15...) traz 1 chefe por múltiplo de 5 (até 4) e só um punhado de batedores. */
+/** Composição de cada onda. Onda de chefe (5, 10, 15...) traz 1 chefe (2 a partir da onda 25) e só um punhado de batedores. */
 export function wavePlan(wave: number): WavePlan {
   const isBoss = wave % BOSS_EVERY === 0;
   const hpScale = 1 + 0.06 * (wave - 1);
-  if (isBoss) return { wave, scout: 4, gunner: 0, tank: 0, boss: Math.min(4, wave / BOSS_EVERY), isBoss, hpScale };
+  if (isBoss) return { wave, scout: 4, gunner: 0, tank: 0, boss: wave >= BOSS_PAIR_FROM ? 2 : 1, isBoss, hpScale };
   return { wave, scout: Math.min(14, 3 + wave), gunner: wave >= 2 ? Math.min(6, 1 + Math.floor((wave - 2) / 2)) : 0, tank: Math.min(4, Math.floor(wave / 3)), boss: 0, isBoss, hpScale };
 }
 
