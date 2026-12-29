@@ -2,11 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Match, RULES } from "./match.ts";
 import { emptyInput, type Combatant } from "./kit.ts";
-import { MINION, partyScale, pickSpawnSet, wavePlan, planTotal, BOSS_HP_MULT, BOSS_SCALE, bossHero, bossHpScale } from "./horde.ts";
+import { MINION, minionKit, partyScale, pickSpawnSet, wavePlan, planTotal, BOSS_HP_MULT, BOSS_SCALE, bossHero, bossHpScale } from "./horde.ts";
 import { HEROES } from "../heroes/index.ts";
 import { loadRecord, nextRecord, saveRecord, HORDE_KEY } from "../records.ts";
-import { dist2D } from "./math.ts";
+import { dist2D, v } from "./math.ts";
 import type { GameModeId } from "./types";
+import { makeCombatant } from "./world.ts";
 
 type Diff = "facil" | "medio" | "dificil";
 const mk = (mode: GameModeId, difficulty: Diff = "medio") => new Match({ mode, hero: "bastiao", difficulty, seed: 5 });
@@ -525,4 +526,29 @@ test("portais de invasão variam: de 1 a todos, nunca o mesmo conjunto duas onda
   assert.deepEqual([...sizes].sort(), [1, 2, 3, 4]);
   assert.equal(seen.size, 4);
   assert.ok(repeated <= 6, `repetiu ${repeated} vezes`);
+});
+
+test("Saltador pousa em área em cima do alvo; Franco-atirador demora 1,1 s e erra quem saiu da linha", () => {
+  const m = mk("horda");
+  m.phase = "live"; m.hs.phase = "break"; m.hs.timer = 999;
+  const w = m.world, p = w.combatants.find((c) => c.id === "player")!;
+  for (const c of w.combatants) if (c.id !== "player") c.pos.x = 999;
+  p.pos.x = 0; p.pos.z = 0;
+  const add = (cls: "leaper" | "sniper", x: number, z: number) => {
+    const c = w.add(makeCombatant(`t${cls}`, "dummy", "b", MINION[cls].hp, v(x, 0, z), "bot"), minionKit(cls));
+    c.cls = cls; c.radius = MINION[cls].radius; c.height = MINION[cls].height; return c;
+  };
+  const leap = add("leaper", 0, 11);
+  const hp0 = p.hp; let airborne = false;
+  for (let i = 0; i < 60 * 3 && p.hp === hp0; i++) { m.step(emptyInput()); if (!leap.grounded && leap.pos.y > 0.5) airborne = true; }
+  assert.ok(airborne, "saltou");
+  assert.ok(p.hp < hp0, "o pouso machuca em área");
+  assert.ok(Math.hypot(leap.pos.x - p.pos.x, leap.pos.z - p.pos.z) < 3.2);
+  w.remove(leap.id);
+  const sn = add("sniper", 0, 40);
+  p.hp = p.maxHp;
+  let first = -1;
+  for (let i = 0; i < 60 * 4 && first < 0; i++) { m.step(emptyInput()); p.pos.x = 8; if (p.hp < p.maxHp) first = i / 60; } // quem sai da linha não leva o tiro
+  assert.equal(first, -1, "andar para o lado desvia da linha travada");
+  assert.ok(sn.alive);
 });

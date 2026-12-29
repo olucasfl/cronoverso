@@ -152,15 +152,25 @@ export class Minions {
       const hp = Math.max(0, Math.min(1, o.hp / o.maxHp)), tint = 0.62 + 0.38 * hp;
       tintC.setRGB(tint, tint, tint);
       this.q.setFromEuler(this.e.set(0, o.yaw + Math.PI, 0));
-      if (o.cls === "scout") {
-        const lean = 0.18 + Math.min(0.3, speed * 0.03), sw = Math.sin(ph * 1.6);
-        const swingT = k?.next !== undefined ? sim - (k.next - 0.8) : 9, slash = swingT >= 0 && swingT < 0.28 ? Math.sin((swingT / 0.28) * Math.PI) : 0;
-        this.p.set(o.pos.x, o.pos.y, o.pos.z); this.base.compose(this.p, this.q, this.s).multiply(this.rot.makeRotationX(lean));
-        this.m.copy(this.base); this.put("scout.body", tintC); this.put("scout.glow", white);
+      if (o.cls === "scout" || o.cls === "leaper" || o.cls === "sniper") {
+        const leaper = o.cls === "leaper", sniper = o.cls === "sniper", air = !!(k as { air?: boolean } | undefined)?.air, wind = k?.winding ? 1 : 0;
+        // saltador: roxo; franco-atirador: azul-aço mais alto e magro (as mesmas peças do batedor)
+        if (leaper) tintC.setRGB(tint * 0.78, tint * 0.5, tint * 1.05);
+        if (sniper) tintC.setRGB(tint * 0.55, tint * 0.8, tint * 1.1);
+        const lean = sniper ? -0.08 : leaper && wind && !air ? 0.75 : 0.18 + Math.min(0.3, speed * 0.03), sw = leaper && air ? 1.25 : sniper ? 0 : Math.sin(ph * 1.6);
+        const swingT = k?.next !== undefined ? sim - (k.next - 0.8) : 9, slash = !sniper && swingT >= 0 && swingT < 0.28 ? Math.sin((swingT / 0.28) * Math.PI) : 0;
+        const sc = sniper ? 1.12 : 1;
+        this.s.set(sniper ? 0.9 : 1, sc, sniper ? 0.9 : 1);
+        this.p.set(o.pos.x, o.pos.y - (leaper && wind && !air ? 0.22 : 0), o.pos.z); this.base.compose(this.p, this.q, this.s).multiply(this.rot.makeRotationX(lean));
+        this.s.set(1, 1, 1);
+        this.m.copy(this.base); this.put("scout.body", tintC);
+        fx.setRGB(sniper ? 0.4 + wind * 3 : 1, sniper ? 0.2 : leaper ? 0.5 : 1, sniper ? 0.2 : leaper ? 1.6 : 1);
+        this.put("scout.glow", fx);
         this.limb("scout.leg", 0.14, 0.82, 0, sw * 0.9, tintC); this.limb("scout.leg", -0.14, 0.82, 0, -sw * 0.9, tintC);
-        const aR = -sw * 0.8 - slash * 1.5, aL = sw * 0.8 - slash * 1.5;
+        const aR = sniper ? -1.45 : leaper && air ? -2.6 : -sw * 0.8 - slash * 1.5, aL = sniper ? -1.35 : leaper && air ? -2.6 : sw * 0.8 - slash * 1.5;
         this.limb("scout.arm", 0.36, 1.4, 0, aR, tintC); this.limb("scout.arm", -0.36, 1.4, 0, aL, tintC);
         fx.setRGB(1 + slash * 2.5, 1 + slash, 1 + slash);
+        if (sniper) fx.setRGB(0.5 + wind * 3, 0.4, 0.4);
         this.limb("scout.blade", 0.36, 1.4, 0, aR, fx); this.limb("scout.blade", -0.36, 1.4, 0, aL, fx);
       } else if (o.cls === "gunner") {
         const bob = Math.sin(t * 2 + o.pos.x) * 0.1, charge = k?.winding ? 1 : 0, pulse = 0.5 + 0.5 * Math.sin(t * 24);

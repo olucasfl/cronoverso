@@ -410,7 +410,12 @@ export class Match {
       else { dir = flat(v(wp.x - c.pos.x, 0, wp.z - c.pos.z)); want = { move: 1, attack: c.cls === "gunner" && bd < 24 }; }
     }
     const side = v(-dir.z, 0, dir.x);
-    const lateral = c.cls === "gunner" ? Math.sin(w.time * 0.8 + hash(c.id)) * 0.7 : ((hash(c.id) % 3) - 1) * 0.25;
+    // movimento menos robótico: batedores e saltadores ziguezagueiam e só disparam na reta final; o franco-atirador não se mexe de lado
+    const hs = hash(c.id);
+    const lateral = c.cls === "gunner" ? Math.sin(w.time * 0.8 + hs) * 0.7
+      : c.cls === "scout" || c.cls === "leaper" ? Math.sin(w.time * 1.7 + hs) * 0.6
+      : c.cls === "sniper" ? 0 : ((hs % 3) - 1) * 0.25;
+    if ((c.cls === "scout" || c.cls === "leaper") && bd > 14 && want.move > 0) want = { ...want, move: 0.7 + 0.3 * Math.sin(w.time * 0.9 + hs * 1.3) };
     const m = add(scale(dir, want.move), scale(side, bd > 3 ? lateral : 0));
     const ml = Math.hypot(m.x, m.z);
     if (ml > 0.01) inp.move = { x: m.x / Math.max(1, ml), z: m.z / Math.max(1, ml) };
@@ -757,7 +762,7 @@ export class Match {
       this.names.set(id, `${HEROES[h].nome} Sombrio`);
       c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
     }
-    (["scout", "gunner", "tank"] as MinionCls[]).forEach((cls) => { for (let i = 0; i < plan[cls]; i++) add1(cls); });
+    (["scout", "leaper", "sniper", "gunner", "tank"] as MinionCls[]).forEach((cls) => { for (let i = 0; i < plan[cls]; i++) add1(cls); });
   }
   /** Último chefe da onda caiu: levanta os aliados caídos e dá Sobrecarga da Vitória (recargas +20% por 12 s). */
   private victoryReward() {
@@ -772,7 +777,7 @@ export class Match {
   /** Rota por classe: batedores flanqueiam pelos corredores laterais, atiradores sobem nas lajes, blindados vão pelo centro. */
   private assignRoute(c: Combatant) {
     const w = this.world;
-    if (c.cls === "scout") {
+    if (c.cls === "scout" || c.cls === "leaper") {
       const n = Math.hypot(c.pos.x, c.pos.z) || 1, px = -c.pos.z / n, pz = c.pos.x / n, s = w.rng() < 0.5 ? -1 : 1;
       this.minWp.set(c.id, { x: c.pos.x * 0.55 + px * s * 20, z: c.pos.z * 0.55 + pz * s * 20, until: w.time + 7 });
     } else if (c.cls === "gunner") {
