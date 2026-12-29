@@ -6,7 +6,7 @@ import { Sfx } from "@/lib/arena/audio";
 import { emptyInput, type Combatant, type Input } from "@/lib/arena/core/kit";
 import { EscMenu, type Qualidade, type SalaInfo } from "./EscMenu";
 import { createGameNet, type NetBoot } from "@/lib/arena/online/net/gameNet";
-import { Match, type OnlineSlot, type Alert, type Banner, type HudSnap, type KillEntry, type MatchConfig, type Summary } from "@/lib/arena/core/match";
+import { Match, type Orb, type OnlineSlot, type Alert, type Banner, type HudSnap, type KillEntry, type MatchConfig, type Summary } from "@/lib/arena/core/match";
 import { clamp, flat, yawDir } from "@/lib/arena/core/math";
 import type { AbilityKey, HeroId } from "@/lib/arena/core/types";
 import { readPad } from "@/lib/arena/gamepad";
@@ -127,12 +127,24 @@ interface Props {
   onBody?(): void;
 }
 
+/** Nome e uma linha para cada item do mapa (aparece ao mirar nele). */
+const ORB_TIP: Record<string, { nome: string; desc: (n: number) => string } | undefined> = {
+  health: { nome: "Cura", desc: (n) => `Recupera ${n} de vida` },
+  supply: { nome: "Suprimento", desc: () => "Vida e carga de Ultimate" },
+  ult: { nome: "Ultimate", desc: (n) => `+${n}% de carga da Ultimate` },
+  cdr: { nome: "Recarga", desc: (n) => `Reduz ${n} s das recargas` },
+  haste: { nome: "Fúria", desc: (n) => `+${n}% de velocidade e dano por 6 s` },
+  supreme: { nome: "Orbe Supremo", desc: (n) => `+${n}% de Ultimate e escudo` },
+};
+const tipDir = new THREE.Vector3(), tipV = new THREE.Vector3();
+
 export default function Game({ cfg, onExit, onRematch, net, roster, room, onRound, onBody }: Props) {
   const onRoundRef = useRef(onRound); onRoundRef.current = onRound;
   const onBodyRef = useRef(onBody); onBodyRef.current = onBody;
   const host = useRef<HTMLDivElement>(null);
   const tags = useRef<HTMLDivElement>(null);
   const fpsEl = useRef<HTMLSpanElement>(null);
+  const tipEl = useRef<HTMLDivElement>(null);
   const ctl = useRef<{ resume(): void; pause(): void; setVolume(v: number): void; setMuted(m: boolean): void; setQualidade(q: Qualidade): void } | null>(null);
   const [snap, setSnap] = useState<HudSnap | null>(null);
   const [tab, setTab] = useState(false);
@@ -346,6 +358,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       finish: (r: "win" | "lose") => match.finish(r),
       skip: () => { if (match.phase === "countdown") match.phaseT = 0.02; },
       teleport: (x: number, z: number) => { player.pos.x = x; player.pos.z = z; },
+      orbs: () => match.orbs.map((o) => ({ kind: o.kind, active: o.active, x: o.pos.x, y: o.pos.y, z: o.pos.z, amount: o.amount })),
+      openOrbs: () => { for (const o of match.orbs) { o.active = true; o.readyAt = 0; } },
       wave: (n: number) => { match.wave = n - 1; match.hs.phase = "break"; match.hs.timer = 0.05; },
       hurtBoss: (pct: number) => { for (const c of world.combatants) if (c.boss && c.alive) c.hp = c.maxHp * pct; },
       state: () => ({ phase: match.phase, t: world.time, hp: player.hp, ult: player.ult, pos: { ...player.pos }, scores: { ...match.scores }, wave: match.wave, enemies: world.combatants.filter((c) => c.team !== player.team && c.alive).length }),
@@ -671,6 +685,28 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       arena.update(dt, t);
       const co = (window as unknown as { __arenaCam?: number[] }).__arenaCam; // gancho de inspeção: câmera livre para capturas
       if (co) { camera.position.set(co[0], co[1], co[2]); camera.lookAt(co[3], co[4], co[5]); }
+      // rótulo do item sob a mira: só nome e uma linha, direto no DOM (sem estado a cada quadro)
+      if (tipEl.current) {
+        let hit: Orb | null = null, best = 0.992;
+        if (!ended) {
+          camera.getWorldDirection(tipDir);
+          for (const o of match.orbs) {
+            if (!o.active || !ORB_TIP[o.kind]) continue;
+            tipV.set(o.pos.x - camera.position.x, o.pos.y + 0.9 - camera.position.y, o.pos.z - camera.position.z);
+            const d = tipV.length(); if (d > 38 || d < 0.5) continue;
+            const dot = tipV.dot(tipDir) / d;
+            if (dot > best) {
+              const re = world.rayEnd({ x: camera.position.x, y: camera.position.y, z: camera.position.z }, { x: o.pos.x, y: o.pos.y + 0.9, z: o.pos.z });
+              if (!re.blocked || Math.hypot(re.end.x - o.pos.x, re.end.z - o.pos.z) < 1.2) { best = dot; hit = o; } // parede no meio esconde o rótulo
+            }
+          }
+        }
+        const t = hit ? ORB_TIP[hit.kind] : null, key = t ? `${t.nome}|${hit!.amount}` : "";
+        if (tipEl.current.dataset.k !== key) {
+          tipEl.current.dataset.k = key; tipEl.current.hidden = !t;
+          if (t) tipEl.current.innerHTML = `<b>${t.nome}</b><span>${t.desc(hit!.amount)}</span>`;
+        }
+      }
       renderer.render(scene, camera);
 
       frames++; fpsT += dt; hudT += dt;
@@ -724,6 +760,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       <div className="ar-tags" ref={tags} aria-hidden="true" />
       {snap && !summary && snap.phase !== "over" && <Minimap source={miniSrc} />}
       {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} tab={tab} />}
+      <div className="ar-orbtip" ref={tipEl} hidden aria-hidden="true" />
       <span className="ar-fps" ref={fpsEl} aria-hidden="true" hidden={!showFps} />
       {netWait && <div className="ar-netwait" role="status">Conectando à partida…</div>}
       {spec && !summary && (
