@@ -254,7 +254,7 @@
 .ar-strip li[data-dead="1"] { opacity: 0.35; }
 .ar-strip li[data-you="1"] { outline: 1px solid var(--ax-yellow); }
 .ar-strip i { display: block; height: 3px; background: rgba(0, 0, 0, 0.6); overflow: hidden; }
-.ar-strip b { display: block; height: 100%; transform-origin: left; background: #fff; }
+.ar-strip i b { display: block; height: 100%; transform-origin: left; background: #fff; }
 .ar-por { display: grid; place-items: center; width: 3.3rem; height: 3.3rem; background: linear-gradient(160deg, color-mix(in srgb, var(--cor) 85%, #fff 0%), color-mix(in srgb, var(--cor) 35%, #000)); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px)); }
 .ar-por { position: relative; overflow: hidden; }
 .ar-por img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
@@ -402,3 +402,5 @@
 @keyframes ar-pulse { from { opacity: 0.65; } to { opacity: 1; } }
 @media (max-width: 760px) { .ar-rules-card { font-size: 0.7rem; padding: 0.4rem 0.6rem; } .ar-board { flex-wrap: wrap; justify-content: center; } }
 @media (prefers-reduced-motion: reduce) { .ar-score-mid[data-ot="1"], .ar-zone { animation: none; } }
+.ar-por .ar-por-ic { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; }
+.ar-por-ic svg { width: 66%; height: 66%; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }

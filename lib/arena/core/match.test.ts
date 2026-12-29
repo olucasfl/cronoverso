@@ -20,10 +20,10 @@ const kill = (m: Match, c: Combatant, by: Combatant = m.player) => { m.world.dam
 const phase = (m: Match) => m.phase as string;
 
 // ---------------------------------------------------------------- TREINO
-test("treino: sem tempo, 3 alvos a 10, 20 e 30 m e o jogador nasce em z=14", () => {
+test("treino: sem tempo, 3 alvos a 12, 18 e 24 m (x = -8, 0, +8) e o jogador nasce em z=14", () => {
   const m = mk("treino"); live(m);
   const d = (id: string) => m.world.combatants.find((c) => c.id === id)!;
-  assert.deepEqual([d("dummy0"), d("dummy1"), d("dummy2")].map((c) => Math.round(dist2D(c.pos, { x: 0, y: 0, z: 14 }))), [10, 20, 30]);
+  assert.deepEqual([d("dummy0"), d("dummy1"), d("dummy2")].map((c) => Math.round(dist2D(c.pos, { x: 0, y: 0, z: 14 }))), [12, 18, 24]);
   assert.equal(m.snapshot().timer, null);
   run(m, 120);
   assert.notEqual(phase(m), "over");
@@ -34,7 +34,7 @@ test("treino: o alvo do meio anda em zigue-zague e o último atira em projéteis
   const z = m.world.combatants.find((c) => c.id === "dummy1")!;
   const xs: number[] = [];
   run(m, 4, () => xs.push(z.pos.x));
-  assert.ok(Math.max(...xs) - Math.min(...xs) > 5, "varre a lateral");
+  assert.ok(Math.max(...xs) - Math.min(...xs) > 4, "varre a lateral");
   const shooter = m.world.combatants.find((c) => c.id === "dummy2")!;
   let shots = 0;
   run(m, 7, () => { if (m.world.projectiles.some((p) => p.owner === shooter)) shots++; });

@@ -2,7 +2,7 @@ import type { DifficultyInfo, GameModeInfo } from "./types";
 
 /** Regras resumidas de cada modo: aparecem no cartão do lobby e no menu de pausa. */
 export const MODE_RULES: Record<string, string[]> = {
-  treino: ["Sem tempo: vida e recargas voltam depois de 2 s fora de combate.", "H troca de herói na hora; U enche a Ultimate.", "3 alvos a 10, 20 e 30 m: um parado, um em zigue-zague e um que atira.", "Dano total e DPS aparecem em cima de cada alvo."],
+  treino: ["Sem tempo: vida e recargas voltam depois de 2 s fora de combate.", "H troca de herói na hora; U enche a Ultimate.", "3 alvos a 12, 18 e 24 m: um parado, um em zigue-zague e um que atira.", "Dano total e DPS aparecem em cima de cada alvo."],
   duelo: ["Melhor de 3: 2 rodadas vencem.", "90 s por rodada, com contagem 3, 2, 1, LUTEM!", "Sem vencedor no tempo: Morte Súbita, um anel de energia fecha a arena.", "Orbe de cura no centro (+100 HP) e 2 orbes de Ultimate (+25%)."],
   arena2v2: ["Melhor de 3: 2 rodadas vencem.", "120 s por rodada e Morte Súbita se o tempo acabar.", "Aliado caído deixa um sinalizador por 6 s: fique perto 2,5 s sem tomar dano para reviver com 50% de vida.", "2 orbes de cura (+100 HP) e 1 de Ultimate (+30%) no centro."],
   dominacao: ["4 minutos ou 100% de controle.", "Segure sozinho a zona central de 8 m: +1,5% por segundo.", "Os dois times dentro: zona em disputa, ninguém pontua.", "Renasce na base em 5 s com 2 s de proteção.", "Prorrogação se o rival estiver na zona quando você chegar a 99%."],

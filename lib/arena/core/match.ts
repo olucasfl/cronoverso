@@ -146,7 +146,7 @@ export class Match {
     const { mode, hero } = this.cfg;
     if (mode === "treino") {
       // 10, 20 e 30 m do ponto onde o jogador nasce (z = 14): um parado, um em zigue-zague, um que atira
-      const specs: [string, V][] = [["dummy0", v(-3, 0, 4.46)], ["dummy1", v(0, 0, -6)], ["dummy2", v(5, 0, -15.58)]];
+      const specs: [string, V][] = [["dummy0", v(-8, 0, 5.06)], ["dummy1", v(0, 0, -4)], ["dummy2", v(8, 0, -8.63)]];
       specs.forEach(([id, p], i) => {
         this.world.add(makeCombatant(id, "dummy", "b", 800, p));
         this.names.set(id, ["Alvo parado", "Alvo em zigue-zague", "Alvo atirador"][i]);
@@ -286,7 +286,7 @@ export class Match {
   private dummyBrains() {
     const w = this.world, t = w.time;
     const zig = w.combatants.find((c) => c.id === "dummy1");
-    if (zig?.alive) { zig.pos.x = Math.sin(t * 0.9) * 7; zig.yaw = 0; }
+    if (zig?.alive) { zig.pos.x = Math.sin(t * 0.9) * 3.5; zig.yaw = 0; }
     const sh = w.combatants.find((c) => c.id === "dummy2");
     if (sh?.alive && this.phase === "live" && t - this.shotAt >= 3 && this.player.alive) {
       this.shotAt = t;

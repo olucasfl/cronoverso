@@ -21,10 +21,25 @@ interface Theme {
 const THEMES: Record<ArenaMapId, Theme> = {
   bifrost: { top: "#0d0a33", mid: "#4a2f86", low: "#c58a78", fog: "#3a2870", fogDensity: 0.011, floor: "#101424", line: "#46f2ff", accent: "#d6ac4a", exposure: 0.95, sun: "#ffd9b0", sunI: 1.5, hemiSky: "#8a78d8", hemiGround: "#15122c", hemiI: 0.5, rim: "#6dd8ff" },
   heliporto: { top: "#3d4658", mid: "#7b879b", low: "#c7ced9", fog: "#7d8797", fogDensity: 0.012, floor: "#1d222b", line: "#ffc21a", accent: "#2f6bff", exposure: 0.9, sun: "#fff2dc", sunI: 1.7, hemiSky: "#a9b6cc", hemiGround: "#222833", hemiI: 0.5, rim: "#8fc4ff" },
-  neon: { top: "#06031a", mid: "#1d0f45", low: "#5b2a7a", fog: "#1a0d38", fogDensity: 0.014, floor: "#0a0d18", line: "#33e6ff", accent: "#ff4fa3", exposure: 0.9, sun: "#9db4ff", sunI: 1.0, hemiSky: "#5d4aa8", hemiGround: "#0b0a18", hemiI: 0.55, rim: "#33e6ff" },
+  neon: { top: "#06031a", mid: "#1d0f45", low: "#5b2a7a", fog: "#1a0d38", fogDensity: 0.012, floor: "#0a0d18", line: "#33e6ff", accent: "#ff4fa3", exposure: 1.0, sun: "#b8c8ff", sunI: 1.5, hemiSky: "#8f7be0", hemiGround: "#2a2250", hemiI: 1.0, rim: "#33e6ff" },
   santuario: { top: "#2d78d6", mid: "#79b5ee", low: "#dcefff", fog: "#a8cbea", fogDensity: 0.008, floor: "#566074", line: "#3f7bff", accent: "#ffffff", exposure: 0.88, sun: "#fff6e6", sunI: 1.9, hemiSky: "#a8d0ff", hemiGround: "#3a4458", hemiI: 0.55, rim: "#9cc9ff" },
-  simulacao: { top: "#0f1626", mid: "#1b2742", low: "#2f3f63", fog: "#18233b", fogDensity: 0.01, floor: "#18233a", line: "#7fa6ff", accent: "#ffc21a", exposure: 0.95, sun: "#e8f0ff", sunI: 1.3, hemiSky: "#7e96c8", hemiGround: "#101626", hemiI: 0.6, rim: "#6fa0ff" },
+  simulacao: { top: "#1a2742", mid: "#2d3f66", low: "#4a6090", fog: "#2a3a5e", fogDensity: 0.008, floor: "#22304e", line: "#7fa6ff", accent: "#ffc21a", exposure: 1.05, sun: "#e8f0ff", sunI: 1.9, hemiSky: "#a9bff0", hemiGround: "#3a4870", hemiI: 1.25, rim: "#6fa0ff" },
 };
+
+/** Mármore claro procedural: base marfim, veios finos e manchas suaves. */
+function marbleTexture() {
+  return canvasTex(256, (g, S) => {
+    g.fillStyle = "#e6e9ee"; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${150 + (i * 7) % 50},${160 + (i * 5) % 40},${175 + (i * 3) % 40},0.07)`; g.beginPath(); g.arc((i * 97) % S, (i * 53) % S, 20 + (i % 5) * 14, 0, 7); g.fill(); }
+    for (let i = 0; i < 14; i++) {
+      g.strokeStyle = `rgba(90,110,140,${0.25 + (i % 3) * 0.1})`; g.lineWidth = 0.6 + (i % 3) * 0.5; g.beginPath();
+      let x = (i * 61) % S, y = 0; g.moveTo(x, y);
+      while (y < S) { x += Math.sin(y * 0.05 + i) * 6 + ((i % 2) * 2 - 1) * 2; y += 8; g.lineTo(x, y); }
+      g.stroke();
+    }
+    g.strokeStyle = "rgba(60,80,110,0.25)"; g.lineWidth = 2; for (let y = 0; y < S; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke(); }
+  }, true);
+}
 
 const dsp: { dispose(): void }[] = [];
 const keep = <T extends { dispose(): void }>(x: T): T => { dsp.push(x); return x; };
@@ -69,7 +84,7 @@ function floorTexture(id: ArenaMapId, th: Theme, R: number) {
       g.globalAlpha = 1; g.strokeStyle = th.accent; g.lineWidth = 4;
       g.fillStyle = "#ffffff"; g.font = `800 ${1.5 * k}px "Saira Condensed", sans-serif`; g.textAlign = "left"; g.textBaseline = "middle";
       // 10, 20 e 30 m contados a partir do ponto onde o jogador nasce (z = 14)
-      for (const d of [10, 20, 30]) { const yy = m + (14 - d) * k; g.globalAlpha = 0.9; g.beginPath(); g.moveTo(m - 8 * k, yy); g.lineTo(m + 8 * k, yy); g.stroke(); g.globalAlpha = 0.95; g.fillText(`${d}M`, m + 8.4 * k, yy); }
+      for (const d of [12, 18, 24]) { const yy = m + (14 - d) * k; g.globalAlpha = 0.9; g.beginPath(); g.moveTo(m - 8 * k, yy); g.lineTo(m + 8 * k, yy); g.stroke(); g.globalAlpha = 0.95; g.fillText(`${d}M`, m + 8.4 * k, yy); }
       g.globalAlpha = 1; g.strokeStyle = th.line; circ(5, 4);
     }
     g.globalAlpha = 1;
@@ -139,8 +154,8 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, orbDef
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
   scene.add(sun);
   // contorno de luz (rim) vindo do lado oposto à câmera típica: separa o herói do fundo
-  const rim = new THREE.DirectionalLight(th.rim, 1.15); rim.position.set(16, 12, -26); scene.add(rim);
-  const fillL = new THREE.DirectionalLight(th.rim, 0.28); fillL.position.set(-20, 6, 22); scene.add(fillL);
+  const rim = new THREE.DirectionalLight(th.rim, 2.0); rim.position.set(16, 12, -26); scene.add(rim);
+  const fillL = new THREE.DirectionalLight("#fff2e0", 1.0); fillL.position.set(-20, 6, 22); scene.add(fillL);
 
   // piso
   const ftex = keep(floorTexture(id, th, R));
@@ -157,7 +172,7 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, orbDef
   edge.position.y = 0.06; scene.add(edge);
 
   // obstáculos com colisão: colunas ou muretas, por tema
-  const colMat = keep(new THREE.MeshStandardMaterial({ color: id === "bifrost" ? th.accent : id === "santuario" ? "#e8edf5" : id === "heliporto" ? "#6a7384" : id === "neon" ? "#251a40" : "#2a3858", metalness: id === "bifrost" ? 0.85 : 0.25, roughness: id === "bifrost" ? 0.35 : 0.6 }));
+  const colMat = keep(new THREE.MeshStandardMaterial({ map: id === "santuario" ? keep(marbleTexture()) : null, color: id === "bifrost" ? th.accent : id === "santuario" ? "#e8edf5" : id === "heliporto" ? "#6a7384" : id === "neon" ? "#251a40" : "#2a3858", metalness: id === "bifrost" ? 0.85 : 0.25, roughness: id === "bifrost" ? 0.35 : 0.6 }));
   const glowMat = keep(new THREE.MeshBasicMaterial({ color: th.line }));
   for (const o of map.obstacles) {
     const h = id === "heliporto" ? 1.4 : 4.4;
@@ -199,13 +214,22 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, orbDef
   } else if (id === "neon") {
     const pinkMat = keep(new THREE.MeshStandardMaterial({ color: th.accent, emissive: th.accent, emissiveIntensity: 0.35, roughness: 0.9 }));
     const trunk = keep(new THREE.MeshStandardMaterial({ color: "#2d1a1f" }));
-    const n = 16, crown = new THREE.InstancedMesh(keep(new THREE.IcosahedronGeometry(1, 1)), pinkMat, n * 3), trk = new THREE.InstancedMesh(keep(new THREE.CylinderGeometry(0.2, 0.32, 3.4, 6)), trunk, n);
+    const n = 16, per = 7;
+    const crown = new THREE.InstancedMesh(keep(new THREE.IcosahedronGeometry(1, 0)), keep(new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: th.accent, emissiveIntensity: 0.32, roughness: 0.85, flatShading: true })), n * per), trk = new THREE.InstancedMesh(keep(new THREE.CylinderGeometry(0.2, 0.32, 3.4, 6)), trunk, n);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+    const tones = ["#ff7fbf", "#ff4fa3", "#ffb3d9", "#e83e8c", "#ffd1e8"];
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + 0.1, r = R + 2.2 + rnd() * 2.5, x = Math.cos(a) * r, z = Math.sin(a) * r;
       p.set(x, 1.7, z); s.set(1, 1, 1); m.compose(p, q, s); trk.setMatrixAt(i, m);
-      for (let j = 0; j < 3; j++) { p.set(x + (rnd() - 0.5) * 1.8, 4 + rnd() * 1.2, z + (rnd() - 0.5) * 1.8); s.setScalar(1.5 + rnd() * 0.9); m.compose(p, q, s); crown.setMatrixAt(i * 3 + j, m); }
+      // copa em camadas: cluster de pétalas facetadas, mais largas embaixo e menores no topo
+      for (let j = 0; j < per; j++) {
+        const layer = j % 3, spread = 1.7 - layer * 0.45;
+        p.set(x + (rnd() - 0.5) * spread * 1.6, 3.6 + layer * 0.85 + rnd() * 0.4, z + (rnd() - 0.5) * spread * 1.6);
+        q.setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, rnd() * 3)); s.set(0.8 + rnd() * 0.5, 0.55 + rnd() * 0.3, 0.8 + rnd() * 0.5).multiplyScalar(1.5 - layer * 0.3);
+        m.compose(p, q, s); crown.setMatrixAt(i * per + j, m); crown.setColorAt(i * per + j, new THREE.Color(tones[(i + j) % tones.length]));
+      }
     }
+    q.identity();
     trk.castShadow = true; around.add(trk, crown);
     // torii vermelho
     const red = keep(new THREE.MeshStandardMaterial({ color: "#d1182f", roughness: 0.5, emissive: "#6b0614", emissiveIntensity: 0.4 }));
@@ -216,13 +240,22 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, orbDef
     const tex = keep(windowsTexture());
     const bm = keep(new THREE.MeshStandardMaterial({ color: "#161a2e", map: tex, emissiveMap: tex, emissive: "#ffffff", emissiveIntensity: 0.9 }));
     const bld = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(1, 1, 1)), bm, 40);
-    for (let i = 0; i < 40; i++) { const a = rnd() * Math.PI * 2, r = R + 16 + rnd() * 40, w = 6 + rnd() * 9, h = 22 + rnd() * 50; p.set(Math.cos(a) * r, h / 2 - 2, Math.sin(a) * r); s.set(w, h, w); m.compose(p, q, s); bld.setMatrixAt(i, m); }
-    around.add(bld);
+    const edges = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(1, 1, 1)), keep(new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false })), 40 * 5);
+    let ei = 0;
+    for (let i = 0; i < 40; i++) {
+      const a = rnd() * Math.PI * 2, r = R + 16 + rnd() * 40, w = 6 + rnd() * 9, h = 22 + rnd() * 50, cx = Math.cos(a) * r, cz = Math.sin(a) * r;
+      p.set(cx, h / 2 - 2, cz); s.set(w, h, w); m.compose(p, q, s); bld.setMatrixAt(i, m);
+      const col = new THREE.Color(i % 2 ? th.line : th.accent), qq = new THREE.Quaternion();
+      for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { p.set(cx + dx * w / 2, h / 2 - 2, cz + dz * w / 2); s.set(0.25, h, 0.25); m.compose(p, qq, s); edges.setMatrixAt(ei, m); edges.setColorAt(ei, col); ei++; }
+      p.set(cx, h - 2, cz); s.set(w + 0.3, 0.35, w + 0.3); m.compose(p, qq, s); edges.setMatrixAt(ei, m); edges.setColorAt(ei, col); ei++;
+    }
+    around.add(bld, edges);
     const sg = [th.line, th.accent, "#ffe14a"]; const signs = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(1, 1, 0.2)), keep(new THREE.MeshBasicMaterial({ color: "#ffffff" })), 18);
     for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2, r = R + 6 + rnd() * 6; p.set(Math.cos(a) * r, 8 + rnd() * 9, Math.sin(a) * r); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a + Math.PI / 2); s.set(1.4 + rnd() * 2, 4 + rnd() * 4, 1); m.compose(p, q, s); signs.setMatrixAt(i, m); signs.setColorAt(i, new THREE.Color(sg[i % 3])); }
     around.add(signs);
   } else if (id === "santuario") {
-    const white = colMat; const n = 12;
+    const mt = keep(marbleTexture());
+    const white = keep(new THREE.MeshStandardMaterial({ color: "#ffffff", map: mt, roughness: 0.45, metalness: 0.05 })); const n = 12;
     const arch = new THREE.InstancedMesh(keep(new THREE.TorusGeometry(3.4, 0.45, 8, 24, Math.PI)), white, n), pil = new THREE.InstancedMesh(keep(new THREE.CylinderGeometry(0.5, 0.6, 7, 8)), white, n * 2);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
     for (let i = 0; i < n; i++) {
@@ -232,6 +265,17 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, orbDef
       for (const sgn of [-1, 1]) { p.set(Math.cos(a) * r + tx * 3.4 * sgn, 3.5, Math.sin(a) * r + tz * 3.4 * sgn); m.compose(p, new THREE.Quaternion(), s); pil.setMatrixAt(i * 2 + (sgn > 0 ? 1 : 0), m); }
     }
     arch.castShadow = pil.castShadow = true; around.add(arch, pil);
+    // bases esculpidas e capitéis nas colunas dos arcos
+    const baseG = new THREE.InstancedMesh(keep(new THREE.CylinderGeometry(0.95, 1.1, 0.7, 10)), white, n * 2), capG = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(1.5, 0.45, 1.5)), white, n * 2);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, r = R + 3.5, tx = -Math.sin(a), tz = Math.cos(a);
+      for (const sgn of [-1, 1]) {
+        const k = i * 2 + (sgn > 0 ? 1 : 0), x = Math.cos(a) * r + tx * 3.4 * sgn, z = Math.sin(a) * r + tz * 3.4 * sgn;
+        p.set(x, 0.35, z); m.compose(p, new THREE.Quaternion(), s); baseG.setMatrixAt(k, m);
+        p.set(x, 7.05, z); m.compose(p, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a + Math.PI / 2), s); capG.setMatrixAt(k, m);
+      }
+    }
+    baseG.castShadow = capG.castShadow = true; around.add(baseG, capG);
     const sea = new THREE.Mesh(keep(new THREE.CircleGeometry(160, 48).rotateX(-Math.PI / 2)), keep(new THREE.MeshStandardMaterial({ color: "#2a8fd0", roughness: 0.15, metalness: 0.2 })));
     sea.position.y = -9; around.add(sea);
     const isl = new THREE.InstancedMesh(keep(new THREE.ConeGeometry(1, 1, 7)), keep(new THREE.MeshStandardMaterial({ color: "#d6e2ec" })), 6);
@@ -256,16 +300,22 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, orbDef
 
   // orbes
   const orbs: ArenaScene["orbs"] = [];
-  const orbGeo = keep(new THREE.IcosahedronGeometry(0.28, 1)), ringGeo = keep(new THREE.TorusGeometry(0.55, 0.035, 8, 28)), beamGeo = keep(new THREE.CylinderGeometry(0.22, 0.22, 3.2, 12, 1, true));
-  const hm = keep(new THREE.MeshBasicMaterial({ color: "#3dff8a" })), um = keep(new THREE.MeshBasicMaterial({ color: "#ffc21a" }));
+  const crystalGeo = keep(new THREE.OctahedronGeometry(0.34, 0)), glowGeo = keep(new THREE.OctahedronGeometry(0.52, 0)), ringGeo = keep(new THREE.TorusGeometry(0.62, 0.018, 6, 40)), beamGeo = keep(new THREE.CylinderGeometry(0.16, 0.16, 3, 10, 1, true));
+  const crossGeo = keep(new THREE.BoxGeometry(0.5, 0.14, 0.14));
+  const add = (c: string, o: number) => keep(new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  const orbAnim: { core: THREE.Object3D; glow: THREE.Object3D; ring?: THREE.Object3D }[] = [];
   for (const o of orbDefs) {
+    const heal = o.kind === "health";
     const g = new THREE.Group(); g.position.set(o.pos.x, 1, o.pos.z);
-    g.add(new THREE.Mesh(orbGeo, o.kind === "health" ? hm : um));
-    const r = new THREE.Mesh(ringGeo, o.kind === "health" ? hm : um); r.rotation.x = Math.PI / 2; g.add(r);
-    const bm = keep(new THREE.MeshBasicMaterial({ color: o.kind === "health" ? "#3dff8a" : "#ffc21a", transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-    const beam = new THREE.Mesh(beamGeo, bm); beam.position.y = 0.6; g.add(beam);
-    const base = new THREE.Mesh(keep(new THREE.CircleGeometry(0.85, 24).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: o.kind === "health" ? "#3dff8a" : "#ffc21a", transparent: true, opacity: 0.35, depthWrite: false }))); base.position.y = -0.98; g.add(base);
-    scene.add(g); orbs.push({ mesh: g, kind: o.kind });
+    const core = new THREE.Mesh(crystalGeo, keep(new THREE.MeshStandardMaterial({ color: heal ? "#1fdc7a" : "#ffd23f", emissive: heal ? "#0aa85a" : "#ff9d00", emissiveIntensity: 1.4, roughness: 0.2, metalness: 0.2, flatShading: true })));
+    core.scale.y = 1.5; g.add(core);
+    const glow = new THREE.Mesh(glowGeo, add(heal ? "#5dffb0" : "#fff0a0", 0.28)); glow.scale.y = 1.5; g.add(glow);
+    let ring: THREE.Mesh | undefined;
+    if (heal) { const c1 = new THREE.Mesh(crossGeo, add("#c9ffe3", 0.85)), c2 = new THREE.Mesh(crossGeo, add("#c9ffe3", 0.85)); c2.rotation.z = Math.PI / 2; c1.position.z = c2.position.z = 0.42; g.add(c1, c2); }
+    else { ring = new THREE.Mesh(ringGeo, add("#59d8ff", 0.7)); ring.rotation.x = Math.PI / 2.4; g.add(ring); }
+    const beam = new THREE.Mesh(beamGeo, add(heal ? "#3dff8a" : "#ffc21a", 0.1)); beam.position.y = 0.5; g.add(beam);
+    const base = new THREE.Mesh(keep(new THREE.RingGeometry(0.55, 0.85, 32).rotateX(-Math.PI / 2)), add(heal ? "#3dff8a" : "#ffc21a", 0.35)); base.position.y = -0.97; g.add(base);
+    scene.add(g); orbs.push({ mesh: g, kind: o.kind }); orbAnim.push({ core, glow, ring });
   }
 
   // ponto de Dominação
@@ -280,7 +330,11 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, orbDef
     scene, sun, orbs, point: { ring, fill, mat: pm, fillMat: fm },
     update(_dt, t) {
       sky.mat.uniforms.t.value = t;
-      for (const o of orbs) { o.mesh.position.y = 1 + Math.sin(t * 2 + o.mesh.position.x) * 0.12; o.mesh.rotation.y = t * 1.4; }
+      orbs.forEach((o, i) => {
+        o.mesh.position.y = 1 + Math.sin(t * 2 + o.mesh.position.x) * 0.12; o.mesh.rotation.y = t * 1.4;
+        const pu = 1 + Math.sin(t * 4 + i) * 0.12; orbAnim[i].glow.scale.set(pu, 1.5 * pu, pu);
+        if (orbAnim[i].ring) orbAnim[i].ring!.rotation.z = t * 2.2;
+      });
     },
     dispose() { for (const d of dsp.splice(0)) d.dispose(); },
   };

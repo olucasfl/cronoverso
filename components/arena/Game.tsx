@@ -24,6 +24,39 @@ const KEYS: Record<string, AbilityKey> = { KeyQ: "Q", KeyE: "E", ShiftLeft: "SHI
 const ABS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R"];
 
 interface View { id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement }
+/** Trajes escuros (Tecelão): um brilho de base azulado para o preto não virar silhueta nos mapas noturnos. */
+function liftDark(inst: HeroInstance) {
+  inst.model.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh) return;
+    for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
+      const s = mt as THREE.MeshStandardMaterial;
+      if (s.emissive) { s.emissiveMap = null; s.emissive.set("#2b3045"); s.emissiveIntensity = 0.7; s.needsUpdate = true; }
+      if (s.color && s.color.getHex() < 0x181818) s.color.set("#1c2238");
+      if (typeof s.roughness === "number") s.roughness = Math.min(s.roughness, 0.55);
+    }
+  });
+}
+
+/** Sentinela de treino: silhueta robótica (cabeça, ombros, tronco, núcleo brilhante) com cor de destaque por alvo. */
+function makeSentinel(color: number, h: number) {
+  const g = new THREE.Group();
+  const body = new THREE.MeshStandardMaterial({ color: 0x2a3550, metalness: 0.7, roughness: 0.35 });
+  const trim = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.1, roughness: 0.3 });
+  const part = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, (y - 0.5) * h, z); m.castShadow = true; g.add(m); return m; };
+  part(new THREE.CylinderGeometry(0.42, 0.5, 0.08 * h, 12), body, 0, 0.04);                    // base
+  part(new THREE.BoxGeometry(0.16, 0.34 * h, 0.16), body, 0, 0.22);                               // coluna
+  part(new THREE.BoxGeometry(0.62, 0.38 * h, 0.34), body, 0, 0.55);                               // tronco
+  part(new THREE.SphereGeometry(0.2, 12, 8), trim, 0, 0.58, 0.17);                                // núcleo
+  part(new THREE.SphereGeometry(0.2, 12, 8), body, -0.43, 0.7);                                   // ombros
+  part(new THREE.SphereGeometry(0.2, 12, 8), body, 0.43, 0.7);
+  part(new THREE.BoxGeometry(0.12, 0.3 * h, 0.12), body, -0.48, 0.5);                             // braços
+  part(new THREE.BoxGeometry(0.12, 0.3 * h, 0.12), body, 0.48, 0.5);
+  part(new THREE.SphereGeometry(0.22, 14, 10), body, 0, 0.86);                                    // cabeça
+  part(new THREE.BoxGeometry(0.3, 0.06, 0.1), trim, 0, 0.87, 0.18);                               // visor
+  part(new THREE.TorusGeometry(0.46, 0.02, 6, 28).rotateX(Math.PI / 2), trim, 0, 0.8);            // anel de ombros
+  return g;
+}
+
 /** Chefe da Horda: o mesmo modelo do herói, escurecido, com brilho vermelho. */
 function tintBoss(inst: HeroInstance) {
   inst.model.traverse((o) => {
@@ -137,7 +170,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
     const views = new Map<string, View>();
     const loading = new Set<string>();
     let alive = true;
-    const dummyMeshes = new Map<string, THREE.Mesh>();
+    const dummyMeshes = new Map<string, THREE.Object3D>();
     const makeTag = (c: Combatant) => {
       const tag = document.createElement("div"); tag.className = "ar-tag";
       const nm = document.createElement("span"); nm.textContent = match.nameOf(c.id);
@@ -153,8 +186,8 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       if (c.hero === "dummy") {
         if (dummyMeshes.has(c.id) || c.cls) return;
         const color = ({ dummy0: 0xd24a3a, dummy1: 0xe08a2f, dummy2: 0x9b4cff } as Record<string, number>)[c.id] ?? 0xd24a3a;
-        const m = new THREE.Mesh(new THREE.CapsuleGeometry(c.radius, c.height - c.radius * 2, 6, 12), new THREE.MeshStandardMaterial({ color, roughness: 0.55, emissive: color, emissiveIntensity: 0.18 }));
-        m.castShadow = true; scene.add(m); dummyMeshes.set(c.id, m);
+        const m = makeSentinel(color, c.height);
+        scene.add(m); dummyMeshes.set(c.id, m);
         const { tag, fill, st } = makeTag(c); (m.userData as { tag: HTMLDivElement; fill: HTMLElement; st: HTMLElement; last: string }) = { tag, fill, st, last: "" };
         return;
       }
@@ -166,6 +199,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
         scene.add(inst.pivot); inst.pivot.rotation.order = "YXZ";
         const poser = new HeroPoser(inst);
         const visual = VISUALS[c.hero as HeroId]({ inst, fxRoot, camera, world, noise });
+        if (c.hero === "tecelao" && !c.boss) liftDark(inst);
         if (c.boss) { tintBoss(inst); inst.pivot.scale.setScalar(c.scale ?? 1); }
         const { tag, fill } = makeTag(c);
         views.set(c.id, { id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill });
@@ -468,7 +502,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       document.removeEventListener("pointerlockchange", plc); document.removeEventListener("visibilitychange", vis);
       if (document.pointerLockElement === canvas) document.exitPointerLock?.();
       for (const v of views.values()) { v.visual.dispose(); v.inst.dispose(); }
-      for (const m of dummyMeshes.values()) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
+      for (const m of dummyMeshes.values()) m.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) { x.geometry.dispose(); (x.material as THREE.Material).dispose(); } });
       minions.dispose(); arena.dispose(); noise.dispose(); renderer.dispose(); canvas.remove();
       delete (window as unknown as { __arenaGame?: unknown }).__arenaGame;
     };

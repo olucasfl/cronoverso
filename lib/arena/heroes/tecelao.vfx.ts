@@ -206,7 +206,7 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
   const web12 = mkGeo(discGeometry(12, [0.3, 0.55, 0.8, 1]));
   const lineMat = (opacity = 0.9, color = 0xffffff) => mkMat(new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false }));
   const webs: Web[] = Array.from({ length: 6 }, () => {
-    const net = new THREE.LineSegments(netGeo, lineMat()); net.visible = false; net.frustumCulled = false; root.add(net);
+    const net = new THREE.LineSegments(netGeo, lineMat(0.3, 0xbfe3ff)); net.visible = false; net.frustumCulled = false; root.add(net);
     const disc = new THREE.LineSegments(web12, lineMat(0.95, 0xe0203f)); disc.visible = false; disc.frustumCulled = false; root.add(disc);
     return { net, disc, on: false, id: "", root: false, t0: 0, fade: 0 };
   });
@@ -432,9 +432,9 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
       const rootNow = world.hasStatus(c, "root");
       w.net.visible = true; w.net.position.set(c.pos.x, c.pos.y + c.height / 2, c.pos.z);
       w.net.scale.set(pop * pulse * (rootNow ? 1.3 : 1), pop * 1.5 * pulse * (rootNow ? 1.12 : 1), pop * pulse * (rootNow ? 1.3 : 1));
-      (w.net.material as THREE.LineBasicMaterial).opacity = Math.min(1, w.fade) * 0.9;
+      (w.net.material as THREE.LineBasicMaterial).opacity = Math.min(1, w.fade) * 0.32;
       w.disc.visible = rootNow;
-      if (rootNow) { w.disc.position.set(c.pos.x, 0.05, c.pos.z); w.disc.scale.setScalar(1.7 * pop); (w.disc.material as THREE.LineBasicMaterial).opacity = Math.min(1, w.fade); }
+      if (rootNow) { w.disc.position.set(c.pos.x, 0.05, c.pos.z); w.disc.scale.setScalar(1.7 * pop); (w.disc.material as THREE.LineBasicMaterial).opacity = Math.min(1, w.fade) * 0.45; }
     }
 
     // armadilhas no chão
