@@ -624,14 +624,13 @@ test("horda: chefe sombrio faz o golpe de assinatura com aviso antes e dano depo
   }
 });
 
-test("caos na ilha: bots brigam sozinhos e sobem aos terraços", () => {
+test("caos na vila: bots brigam sozinhos e sobem de nível", () => {
   const m = mk("caos"); live(m);
-  let hi = 0;
-  run(m, 90, () => { for (const c of bots(m)) hi = Math.max(hi, c.pos.y); });
-  assert.ok(bots(m).some((c) => c.hp < c.maxHp), "ninguém tomou dano");
+  let hi = 0, hurt = false;
+  run(m, 90, () => { for (const c of bots(m)) { hi = Math.max(hi, c.pos.y); if (c.hp < c.maxHp - 1) hurt = true; } });
+  assert.ok(hurt, "ninguém tomou dano");
   assert.ok(hi > 3, `altura máxima dos bots: ${hi.toFixed(1)}`);
 });
-
 test("dominação na cidade: bots dos dois times cruzam a cidade e brigam", () => {
   const m = mk("dominacao"); live(m);
   let near = 0, hi = 0;

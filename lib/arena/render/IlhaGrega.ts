@@ -50,6 +50,9 @@ export function buildIlha(scene: THREE.Scene, map: MapLayout, keep: Keep) {
     if (st === 4) { stalls.push(boxGeo(w, h, d, b.x, b.y0 + h / 2, b.z)); stalls.push(boxGeo(w + 0.8, 0.2, d + 0.8, b.x, b.top + 0.1, b.z)); continue; }
     by[Math.min(st, 3)].push(boxGeo(w, h, d, b.x, b.y0 + h / 2, b.z));
     trim.push(boxGeo(w + 0.4, 0.3, d + 0.4, b.x, b.top + 0.05, b.z));
+    if (b.y0 === 0 && b.top > 7.9 && b.top < 13 && b.hx >= 4 && b.hz >= 4) { // massa de casas: cúpula azul (e chaminé) no telhado
+      const dm = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2); dm.scale(Math.min(b.hx, 5) * 0.62, 1.6, Math.min(b.hz, 5) * 0.62); dm.translate(b.x, b.top + 0.2, b.z); domes.push(dm);
+    }
     if (b.top === 15) { // torre-moinho: telhado em cone e quatro pás douradas
       const c = new THREE.TorusGeometry(b.hx * 1.3, 0.2, 6, 4).rotateX(Math.PI / 2).rotateY(Math.PI / 4); c.translate(b.x, b.top + 0.9, b.z); caps.push(c);
       const ang = Math.atan2(b.x, b.z);

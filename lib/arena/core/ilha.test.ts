@@ -7,7 +7,7 @@ import { GRAVITY } from "./constants.ts";
 const map = layoutFor("caos", "bifrost");
 
 test("ilha: raio 50 e pedestais assentados em superfície real", () => {
-  assert.equal(map.radius, 50);
+  assert.equal(map.radius, 66);
   for (const p of map.pedestals) assert.ok(Math.abs(groundAt(map.terrain, p.x, p.z, p.y) - p.y) < 0.01, `${p.kind} em ${p.x},${p.z}`);
 });
 

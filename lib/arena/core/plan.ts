@@ -10,6 +10,11 @@ export interface Plan { cell: number; cols: number; rows: number; x0: number; z0
 /** Gira a planta 180 graus (a metade de baixo do mapa é a de cima girada: justo para os dois times). */
 export const rot180 = (r: Rect, cols: number, rows: number): Rect => rect(cols - 1 - r.c1, rows - 1 - r.r1, cols - 1 - r.c0, rows - 1 - r.r0);
 
+/** Gira 90 graus no sentido horário, (x,z) -> (-z,x), numa planta quadrada de n x n. */
+export const rot90 = (r: Rect, n: number): Rect => rect(n - 1 - r.r1, r.c0, n - 1 - r.r0, r.c1);
+/** O mesmo giro para pontos (x,z). */
+export const rotXZ = (x: number, z: number, k: number): [number, number] => { let a = x, b = z; for (let i = 0; i < k; i++) [a, b] = [-b, a]; return [a, b]; };
+
 /** Abre os retângulos `open` e fecha os `plugs` (pilares, balcões e quinas que quebram a linha de visão). */
 export function makePlan(cols: number, rows: number, cell: number, open: Rect[], plugs: Rect[] = []): Plan {
   const g = Array.from({ length: rows }, () => Array<boolean>(cols).fill(false));
