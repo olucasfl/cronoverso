@@ -1,0 +1,323 @@
+import * as THREE from "three";
+import { HITSTOP_MS } from "../core/constants.ts";
+import type { Combatant, FxEvent } from "../core/kit";
+import type { HeroVisual, VisualCtx, VisualPose } from "../render/visual";
+import type { BastiaoState } from "./bastiao.ts";
+
+/**
+ * Camada visual do Bastião: poses de combate, escudo no antebraço (escondido quando arremessado ou no ar em
+ * investida/impacto), escudo voador com rastro tricolor, anéis de choque e faíscas. Tudo em pools: nada é
+ * alocado por quadro.
+ *
+ * Hitstop: a simulação não para; ao receber `fx("hitstop")` este visual congela por `ms` o próprio relógio
+ * (pose, anéis e faíscas) e reaproveita a última pose.
+ */
+
+type V3 = [number, number, number];
+/** Quadro-chave de braços e corpo (direções no espaço do personagem: +x esquerda, +y cima, +z frente). */
+interface KF { uAL: V3; fAL: V3; uAR: V3; fAR: V3; face: V3; off: number; pitch: number; spin: number }
+
+const READY: KF = { uAL: [0.3, -0.92, 0.12], fAL: [0.1, -0.4, 0.91], uAR: [-0.22, -0.95, 0.06], fAR: [-0.1, -0.6, 0.79], face: [0.45, 0.1, 0.89], off: 0.13, pitch: 0, spin: 0 };
+const GUARD: KF = { uAL: [0.05, -0.4, 0.92], fAL: [-0.75, 0.25, 0.6], uAR: [-0.3, -0.7, 0.65], fAR: [-0.1, 0.65, 0.75], face: [0, 0.05, 1], off: 0.36, pitch: 0.05, spin: 0 };
+const SW0_W: KF = { uAL: [0.25, -0.5, 0.82], fAL: [-0.2, 0.15, 0.97], uAR: [-0.4, -0.85, -0.35], fAR: [-0.1, 0.2, 0.97], face: [0.2, 0.05, 1], off: 0.2, pitch: 0, spin: 0.3 };
+const SW0_S: KF = { uAL: [0.25, -0.5, 0.82], fAL: [-0.2, 0.15, 0.97], uAR: [-0.2, -0.2, 0.96], fAR: [-0.06, 0, 1], face: [0.2, 0.05, 1], off: 0.2, pitch: 0.1, spin: -0.3 };
+const SW1_W: KF = { uAL: [0.85, -0.45, -0.3], fAL: [0.3, 0.1, 0.95], uAR: [-0.3, -0.7, 0.4], fAR: [-0.1, 0.6, 0.8], face: [0.5, 0, 0.87], off: 0.15, pitch: 0, spin: -0.25 };
+const SW1_S: KF = { uAL: [0.1, -0.15, 0.98], fAL: [-0.05, 0.15, 1], uAR: [-0.3, -0.7, 0.4], fAR: [-0.1, 0.6, 0.8], face: [0, 0.05, 1], off: 0.28, pitch: 0.12, spin: 0.25 };
+const SW2_W: KF = { uAL: [0.55, -0.65, -0.3], fAL: [0.3, 0.3, 0.9], uAR: [-0.45, -0.7, -0.3], fAR: [-0.2, 0.3, 0.9], face: [0.3, 0.2, 0.9], off: 0.18, pitch: -0.1, spin: 0 };
+const SW2_S: KF = { uAL: [0.1, -0.1, 0.99], fAL: [-0.05, 0.1, 1], uAR: [-0.15, -0.2, 0.96], fAR: [-0.05, 0, 1], face: [0, 0.02, 1], off: 0.32, pitch: 0.32, spin: 0 };
+const DASH: KF = { uAL: [0.1, -0.15, 0.99], fAL: [-0.05, 0.1, 1], uAR: [-0.55, -0.7, -0.35], fAR: [-0.3, -0.45, 0.25], face: [0, 0, 1], off: 0.36, pitch: 0.5, spin: 0 };
+const SLAM_UP: KF = { uAL: [0.25, 0.9, 0.35], fAL: [0.1, 0.85, 0.5], uAR: [-0.3, 0.8, 0.3], fAR: [-0.1, 0.85, 0.5], face: [0.1, 0.9, 0.4], off: 0.18, pitch: -0.12, spin: 0 };
+const SLAM_HIT: KF = { uAL: [0.15, -0.6, 0.8], fAL: [0, -0.9, 0.45], uAR: [-0.25, -0.55, 0.6], fAR: [-0.1, -0.8, 0.5], face: [0, -0.75, 0.66], off: 0.3, pitch: 0.4, spin: 0 };
+const ULT_UP: KF = { uAL: [0.3, 0.95, 0.15], fAL: [0.1, 0.95, 0.3], uAR: [-0.3, 0.95, 0.15], fAR: [-0.1, 0.95, 0.3], face: [0.1, 0.9, 0.4], off: 0.18, pitch: -0.2, spin: 0 };
+const ULT_HIT: KF = { uAL: [0.2, -0.65, 0.75], fAL: [0.05, -0.95, 0.3], uAR: [-0.2, -0.65, 0.75], fAR: [-0.05, -0.95, 0.3], face: [0, -0.85, 0.5], off: 0.3, pitch: 0.55, spin: 0 };
+const THROW_W: KF = { uAL: [0.9, -0.2, -0.4], fAL: [0.5, 0.3, 0.8], uAR: [-0.3, -0.8, 0.2], fAR: [-0.1, 0.4, 0.9], face: [0.5, 0.1, 0.85], off: 0.15, pitch: 0, spin: 0.35 };
+const THROW_S: KF = { uAL: [0.15, 0.05, 0.99], fAL: [0, 0.05, 1], uAR: [-0.3, -0.8, 0.2], fAR: [-0.1, 0.4, 0.9], face: [0, 0.05, 1], off: 0.3, pitch: 0.12, spin: -0.3 };
+
+const set3 = (o: V3, x: number, y: number, z: number) => { o[0] = x; o[1] = y; o[2] = z; };
+const CROUCH: V3[] = [[0.3, -0.7, 0.65], [0.1, -0.85, -0.5], [-0.3, -0.7, 0.55], [-0.1, -0.85, -0.45]];
+const ease = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
+const mix3 = (o: V3, a: V3, b: V3, u: number) => { o[0] = a[0] + (b[0] - a[0]) * u; o[1] = a[1] + (b[1] - a[1]) * u; o[2] = a[2] + (b[2] - a[2]) * u; };
+const pull3 = (o: V3, t: V3, w: number) => { o[0] += (t[0] - o[0]) * w; o[1] += (t[1] - o[1]) * w; o[2] += (t[2] - o[2]) * w; };
+const copyKF = (o: KF, a: KF) => { for (const k of ["uAL", "fAL", "uAR", "fAR", "face"] as const) { o[k][0] = a[k][0]; o[k][1] = a[k][1]; o[k][2] = a[k][2]; } o.off = a.off; o.pitch = a.pitch; o.spin = a.spin; };
+const mixKF = (o: KF, a: KF, b: KF, u: number) => { for (const k of ["uAL", "fAL", "uAR", "fAR", "face"] as const) mix3(o[k], a[k], b[k], u); o.off = a.off + (b.off - a.off) * u; o.pitch = a.pitch + (b.pitch - a.pitch) * u; o.spin = a.spin + (b.spin - a.spin) * u; };
+const newKF = (): KF => ({ uAL: [0, 0, 0], fAL: [0, 0, 0], uAR: [0, 0, 0], fAR: [0, 0, 0], face: [0, 0, 1], off: 0, pitch: 0, spin: 0 });
+
+const SWINGS: [KF, KF][] = [[SW0_W, SW0_S], [SW1_W, SW1_S], [SW2_W, SW2_S]];
+const SWING_DUR = [0.38, 0.38, 0.5];
+
+// pools
+const SPARKS = 36, RINGS = 8, TRAIL = 14;
+const GEO = { full: 0, ult: 1, slam: 2 } as const;
+const ULT_HALF = 1.15, SLAM_HALF = 0.6;
+
+function glowTexture(): THREE.CanvasTexture {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d")!;
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.35, "rgba(255,255,255,0.55)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// cores saturadas: o palco é claro, então brilho aditivo some; usamos mistura normal
+const WHITE = new THREE.Color(0xf4faff), BLUE = new THREE.Color(0x1f5bff), RED = new THREE.Color(0xff3350), ICE = new THREE.Color(0x6cc4ff);
+
+// temporários de módulo (reaproveitados)
+const _pq = new THREE.Quaternion(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _n = new THREE.Vector3();
+const _e = new THREE.Vector3(), _h = new THREE.Vector3(), _p = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0), ZERO = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
+const FLAT_Q = new THREE.Quaternion().setFromUnitVectors(Z, UP);
+
+export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
+  const { inst, fxRoot, world } = ctx;
+  const shield = inst.shield;
+  const tex = glowTexture();
+
+  // ---- escudo voador (clone leve: compartilha geometria e material com o do braço) ----
+  const fly = shield ? shield.clone(true) : null;
+  if (fly) { fly.visible = false; fxRoot.add(fly); }
+  const spinQ = new THREE.Quaternion();
+  let spinA = 0;
+
+  // ---- rastro do escudo: sprites aditivos em tricolor (branco, azul, vermelho) ----
+  const trail: THREE.Sprite[] = [];
+  const hist = new Float32Array(TRAIL * 3);
+  let histN = 0;
+  for (let i = 0; i < TRAIL; i++) {
+    const mat = new THREE.SpriteMaterial({ map: tex, color: i < 5 ? ICE : i < 10 ? BLUE : RED, depthWrite: false, transparent: true, toneMapped: false });
+    const sp = new THREE.Sprite(mat); sp.visible = false; sp.frustumCulled = false; fxRoot.add(sp); trail.push(sp);
+  }
+
+  // ---- faíscas e clarões ----
+  const sparks: THREE.Sprite[] = [];
+  const sv = new Float32Array(SPARKS * 3), slife = new Float32Array(SPARKS), smax = new Float32Array(SPARKS), ssize = new Float32Array(SPARKS), sgrow = new Float32Array(SPARKS);
+  for (let i = 0; i < SPARKS; i++) {
+    const mat = new THREE.SpriteMaterial({ map: tex, color: WHITE, depthWrite: false, transparent: true, toneMapped: false });
+    const sp = new THREE.Sprite(mat); sp.visible = false; sp.frustumCulled = false; fxRoot.add(sp); sparks.push(sp);
+  }
+  let sparkCursor = 0;
+  function spark(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number, color: THREE.Color, grow = 0) {
+    const i = sparkCursor; sparkCursor = (sparkCursor + 1) % SPARKS;
+    const sp = sparks[i]; sp.position.set(x, y, z); sp.visible = true; (sp.material as THREE.SpriteMaterial).color.copy(color);
+    sv[i * 3] = vx; sv[i * 3 + 1] = vy; sv[i * 3 + 2] = vz; slife[i] = life; smax[i] = life; ssize[i] = size; sgrow[i] = grow;
+    sp.scale.setScalar(size);
+  }
+  function burst(x: number, y: number, z: number, n: number, speed: number, big = false) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + i * 0.7, up = 0.3 + ((i * 37) % 10) / 10;
+      spark(x, y, z, Math.cos(a) * speed * (0.5 + ((i * 13) % 10) / 14), up * speed * 0.7, Math.sin(a) * speed * (0.5 + ((i * 7) % 10) / 14), 0.35 + ((i * 11) % 5) * 0.05, 0.28, i % 2 ? ICE : BLUE);
+    }
+    spark(x, y, z, 0, 0, 0, big ? 0.3 : 0.18, big ? 1.4 : 0.6, ICE, big ? 2.5 : 1.2);
+  }
+
+  // ---- anéis de choque no chão ----
+  const geos = [
+    new THREE.RingGeometry(0.72, 1, 72, 1, 0, Math.PI * 2),
+    new THREE.RingGeometry(0.78, 1, 56, 1, -ULT_HALF, ULT_HALF * 2),
+    new THREE.RingGeometry(0.7, 1, 40, 1, -SLAM_HALF, SLAM_HALF * 2),
+  ];
+  const rings: THREE.Mesh[] = [];
+  const rage = new Float32Array(RINGS), rdur = new Float32Array(RINGS), rr0 = new Float32Array(RINGS), rr1 = new Float32Array(RINGS), rop = new Float32Array(RINGS);
+  for (let i = 0; i < RINGS; i++) {
+    const mat = new THREE.MeshBasicMaterial({ color: BLUE, depthWrite: false, transparent: true, side: THREE.DoubleSide, toneMapped: false });
+    const m = new THREE.Mesh(geos[0], mat); m.rotation.order = "YXZ"; m.rotation.x = -Math.PI / 2; m.visible = false; m.frustumCulled = false; fxRoot.add(m); rings.push(m);
+  }
+  let ringCursor = 0;
+  function ring(kind: number, color: THREE.Color, x: number, y: number, z: number, yaw: number, r0: number, r1: number, dur: number, op: number) {
+    const i = ringCursor; ringCursor = (ringCursor + 1) % RINGS;
+    const m = rings[i]; m.geometry = geos[kind]; (m.material as THREE.MeshBasicMaterial).color.copy(color);
+    m.position.set(x, y + 0.06, z); m.rotation.y = yaw + Math.PI / 2; m.visible = true;
+    rage[i] = 0; rdur[i] = dur; rr0[i] = r0; rr1[i] = r1; rop[i] = op; m.scale.set(r0, r0, 1);
+  }
+
+  // ---- relógios e estado do visual ----
+  let vt = 0, freeze = 0;
+  let throwVt = -9, slamVt = -9, ultVt = -9, guardW = 0, dashW = 0, upW = 0;
+  const out: VisualPose & { upperArmL: V3; foreArmL: V3; upperArmR: V3; foreArmR: V3; thighL: V3; calfL: V3; thighR: V3; calfR: V3 } = {
+    upperArmL: [0, 0, 0], foreArmL: [0, 0, 0], upperArmR: [0, 0, 0], foreArmR: [0, 0, 0],
+    thighL: [0, -1, 0], calfL: [0, -1, 0], thighR: [0, -1, 0], calfR: [0, -1, 0], pitch: 0, spin: 0,
+  };
+  const acc = newKF(), tmp = newKF();
+  const faceAcc: V3 = [0, 0, 1]; let offAcc = 0.13;
+
+  function overlay(t: KF, w: number) {
+    if (w <= 0) return;
+    pull3(acc.uAL, t.uAL, w); pull3(acc.fAL, t.fAL, w); pull3(acc.uAR, t.uAR, w); pull3(acc.fAR, t.fAR, w);
+    pull3(acc.face, t.face, w);
+    acc.off += (t.off - acc.off) * w; acc.pitch += (t.pitch - acc.pitch) * w; acc.spin += (t.spin - acc.spin) * w;
+  }
+  /** Três fases: prepara (0..a), golpeia (a..b), volta (b..1). */
+  function seq(wnd: KF, str: KF, p: number, a: number, b: number) {
+    if (p >= 1) return;
+    if (p < a) { overlay(wnd, ease(p / a)); return; }
+    if (p < b) { mixKF(tmp, wnd, str, ease((p - a) / (b - a) * 1.6)); overlay(tmp, 1); return; }
+    overlay(str, 1 - ease((p - b) / (1 - b)));
+  }
+
+  let last: VisualPose = out;
+  function pose(self: Combatant, t: number, dt: number): VisualPose | null {
+    if (freeze > 0) return last;
+    const s = self.kit as unknown as BastiaoState;
+    const now = world.time;
+    const sp = Math.hypot(self.vel.x, self.vel.z), k = Math.min(1, sp / 7);
+    copyKF(acc, READY);
+    // pernas: ciclo de corrida com base firme de lutador
+    const o = out;
+    if (!self.grounded) {
+      set3(o.thighL, 0.14, -1, 0.3); set3(o.calfL, 0.05, -0.8, -0.5); set3(o.thighR, -0.14, -1, 0.1); set3(o.calfR, -0.05, -0.9, -0.4);
+    } else {
+      const sn = Math.sin(t * (4 + sp * 0.9)) * k, a = sn * 0.7, b = -sn * 0.7;
+      const bend = (x: number) => Math.max(0, -x) * 0.9;
+      set3(o.thighL, 0.16, -Math.cos(a), Math.sin(a) - 0.05 * (1 - k)); set3(o.calfL, 0.08, -Math.cos(a - bend(a)), Math.sin(a - bend(a)) - 0.2 * (1 - k));
+      set3(o.thighR, -0.14, -Math.cos(b), Math.sin(b) - 0.1 * (1 - k)); set3(o.calfR, -0.06, -Math.cos(b - bend(b)), Math.sin(b - bend(b)) - 0.15 * (1 - k));
+    }
+    acc.pitch = 0.06 * k;
+    const kk = 1 - Math.exp(-16 * dt);
+    guardW += ((s.guard ? 1 : 0) - guardW) * kk;
+    dashW += ((s.dash ? 1 : 0) - dashW) * kk;
+    upW += (((s.slam || s.ult) ? 1 : 0) - upW) * kk;
+    overlay(GUARD, guardW);
+    if (s.swing) { const [w0, s0] = SWINGS[s.swing.step]; seq(w0, s0, (now - s.swing.t0) / SWING_DUR[s.swing.step], 0.3, 0.5); }
+    const ts = vt - throwVt; if (ts < 0.45) seq(THROW_W, THROW_S, ts / 0.45, 0.25, 0.5);
+    if (dashW > 0.01) {
+      overlay(DASH, dashW);
+      set3(o.thighL, 0.1, -0.5, 0.85); set3(o.calfL, 0.1, -0.9, -0.45); set3(o.thighR, -0.1, -0.75, -0.65); set3(o.calfR, -0.1, -0.5, -0.85);
+    }
+    if (s.slam) overlay(SLAM_UP, upW);
+    if (s.ult) overlay(ULT_UP, upW);
+    const ss = vt - slamVt; if (ss < 0.5) overlay(SLAM_HIT, 1 - ease(ss / 0.5));
+    const us = vt - ultVt;
+    if (us < 0.9) {
+      const wgt = 1 - ease(us / 0.9);
+      overlay(ULT_HIT, wgt);
+      pull3(o.thighL, CROUCH[0], wgt); pull3(o.calfL, CROUCH[1], wgt); pull3(o.thighR, CROUCH[2], wgt); pull3(o.calfR, CROUCH[3], wgt);
+    }
+    for (const key of ["uAL", "fAL", "uAR", "fAR"] as const) {
+      const dst = key === "uAL" ? o.upperArmL : key === "fAL" ? o.foreArmL : key === "uAR" ? o.upperArmR : o.foreArmR;
+      dst[0] = acc[key][0]; dst[1] = acc[key][1]; dst[2] = acc[key][2];
+    }
+    faceAcc[0] = acc.face[0]; faceAcc[1] = acc.face[1]; faceAcc[2] = acc.face[2]; offAcc = acc.off;
+    o.pitch = acc.pitch; o.spin = acc.spin;
+    last = o;
+    return o;
+  }
+
+  function placeShield(self: Combatant) {
+    if (!shield || !inst.rig.foreArmL || !inst.rig.handL) return;
+    const s = self.kit as unknown as BastiaoState;
+    const airborne = !self.grounded && (!!s.dash || !!s.slam || !!s.ult);
+    shield.visible = !s.thrown && !airborne;
+    if (!shield.visible) return;
+    inst.pivot.getWorldQuaternion(_pq);
+    inst.rig.foreArmL.getWorldPosition(_e); inst.rig.handL.getWorldPosition(_h);
+    _p.copy(_e).add(_h).multiplyScalar(0.5);
+    _n.set(faceAcc[0], faceAcc[1], faceAcc[2]).normalize().applyQuaternion(_pq);
+    _p.addScaledVector(_n, offAcc);
+    _m.lookAt(_n, ZERO, UP); _q.setFromRotationMatrix(_m);
+    inst.pivot.worldToLocal(_p);
+    shield.position.copy(_p);
+    shield.quaternion.copy(_pq).invert().multiply(_q);
+  }
+
+  function handle(self: Combatant, e: FxEvent) {
+    const d = e.data;
+    const at = d.at as { x: number; y: number; z: number } | undefined;
+    switch (e.kind) {
+      case "hitstop": freeze = Math.max(freeze, ((d.ms as number) ?? HITSTOP_MS) / 1000); break;
+      case "bastiao_throw": throwVt = vt; histN = 0; break;
+      case "bastiao_bounce": if (at) burst(at.x, at.y, at.z, 8, 5); break;
+      case "bastiao_catch": if (at) burst(at.x, at.y, at.z, 6, 3); break;
+      case "bastiao_dash": burst(self.pos.x, self.pos.y + 0.9, self.pos.z, 8, 4); break;
+      case "bastiao_dashhit": if (at) { burst(at.x, at.y, at.z, 12, 7, true); ring(GEO.full, ICE, at.x, 0, at.z, 0, 0.5, 3.2, 0.35, 0.8); } break;
+      case "bastiao_block": if (at) burst(at.x, at.y, at.z, 4, 3); break;
+      case "bastiao_parry":
+        if (at) { burst(at.x, at.y, at.z, 16, 7, true); ring(GEO.full, ICE, at.x, 0, at.z, 0, 0.6, 6, 0.45, 1); ring(GEO.full, BLUE, at.x, 0, at.z, 0, 0.4, 8, 0.6, 0.9); }
+        break;
+      case "bastiao_slam":
+        if (at) {
+          slamVt = vt; const y = d.yaw as number, r = d.range as number;
+          ring(GEO.slam, ICE, at.x, at.y, at.z, y, 0.6, r, 0.45, 1); ring(GEO.slam, BLUE, at.x, at.y, at.z, y, 0.4, r * 1.1, 0.6, 0.9);
+          burst(at.x, at.y + 0.2, at.z, 16, 6, true);
+        }
+        break;
+      case "bastiao_ult":
+        if (at) {
+          ultVt = vt; const y = d.yaw as number, r = d.range as number;
+          ring(GEO.ult, ICE, at.x, at.y, at.z, y, 0.8, r, 0.7, 1);
+          ring(GEO.ult, BLUE, at.x, at.y, at.z, y, 0.5, r * 1.12, 0.95, 0.95);
+          ring(GEO.full, ICE, at.x, at.y, at.z, 0, 0.5, 5, 0.6, 0.9);
+          burst(at.x, at.y + 0.3, at.z, 24, 9, true);
+        }
+        break;
+      case "hit": if (at) burst(at.x, at.y + 1, at.z, 5, 4); break;
+      default: break;
+    }
+  }
+
+  function update(self: Combatant, events: FxEvent[], dt: number, t: number) {
+    void t;
+    for (const e of events) if (e.owner === self.id) handle(self, e);
+    if (freeze > 0) { freeze = Math.max(0, freeze - dt); dt = 0; }
+    vt += dt;
+    placeShield(self);
+    const s = self.kit as unknown as BastiaoState;
+
+    // escudo voador + rastro
+    const pr = s.thrown ? s.proj : null;
+    if (fly && pr && !pr.dead) {
+      fly.visible = true; fly.position.set(pr.pos.x, pr.pos.y, pr.pos.z);
+      spinA += dt * 30;
+      spinQ.setFromAxisAngle(UP, spinA); fly.quaternion.copy(spinQ).multiply(FLAT_Q);
+      if (dt > 0 || histN === 0) {
+        hist.copyWithin(3, 0, (TRAIL - 1) * 3); hist[0] = pr.pos.x; hist[1] = pr.pos.y; hist[2] = pr.pos.z;
+        histN = Math.min(TRAIL, histN + 1);
+      }
+      for (let i = 0; i < TRAIL; i++) {
+        const sp = trail[i];
+        if (i >= histN) { sp.visible = false; continue; }
+        const f = 1 - i / TRAIL;
+        sp.visible = true; sp.position.set(hist[i * 3], hist[i * 3 + 1], hist[i * 3 + 2]); sp.scale.setScalar(0.3 + f * 0.8);
+        (sp.material as THREE.SpriteMaterial).opacity = f * 0.85;
+      }
+    } else {
+      if (fly) fly.visible = false;
+      histN = 0;
+      for (let i = 0; i < TRAIL; i++) trail[i].visible = false;
+    }
+
+    // faíscas
+    for (let i = 0; i < SPARKS; i++) {
+      const sp = sparks[i]; if (!sp.visible) continue;
+      slife[i] -= dt;
+      if (slife[i] <= 0) { sp.visible = false; continue; }
+      const f = slife[i] / smax[i];
+      sv[i * 3 + 1] -= 9 * dt * (sgrow[i] > 0 ? 0 : 1);
+      sp.position.x += sv[i * 3] * dt; sp.position.y += sv[i * 3 + 1] * dt; sp.position.z += sv[i * 3 + 2] * dt;
+      sp.scale.setScalar(ssize[i] * (f * 0.8 + 0.2) + sgrow[i] * (1 - f));
+      (sp.material as THREE.SpriteMaterial).opacity = Math.min(0.9, f * 1.6);
+    }
+    // anéis
+    for (let i = 0; i < RINGS; i++) {
+      const m = rings[i]; if (!m.visible) continue;
+      rage[i] += dt;
+      const k = rage[i] / rdur[i];
+      if (k >= 1) { m.visible = false; continue; }
+      const r = rr0[i] + (rr1[i] - rr0[i]) * (1 - (1 - k) * (1 - k));
+      m.scale.set(r, r, 1);
+      (m.material as THREE.MeshBasicMaterial).opacity = rop[i] * Math.pow(1 - k, 1.2);
+    }
+  }
+
+  return {
+    pose,
+    update,
+    dispose() {
+      if (shield) shield.visible = true;
+      if (fly) fxRoot.remove(fly);
+      for (const sp of [...trail, ...sparks]) { fxRoot.remove(sp); (sp.material as THREE.Material).dispose(); }
+      for (const m of rings) { fxRoot.remove(m); (m.material as THREE.Material).dispose(); }
+      for (const g of geos) g.dispose();
+      tex.dispose();
+    },
+  };
+}

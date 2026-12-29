@@ -1,0 +1,555 @@
+import * as THREE from "three";
+import type { Combatant, FxEvent } from "../core/kit";
+import type { HeroVisual, VisualCtx, VisualPose } from "../render/visual";
+
+/**
+ * Camada visual do Tecelão: pose ágil, fios de teia (um InstancedMesh só), malhas de teia nos alvos,
+ * discos das armadilhas, arcos do Sentido Aranha e as ondas da Rajada Sísmica.
+ * Tudo em pools criados uma vez; nada de PointLight, nada de alocar por quadro.
+ * Os eventos que ele entende estão listados no cabeçalho do kit (tecelao.ts).
+ */
+
+type V3 = [number, number, number];
+const SEGS = ["upperArmL", "foreArmL", "upperArmR", "foreArmR", "thighL", "calfL", "footL", "thighR", "calfR", "footR"] as const;
+type Seg = (typeof SEGS)[number];
+type Table = Record<Seg, V3>;
+
+const RED = new THREE.Color("#ff3355");
+const WHITE = new THREE.Color("#ffffff");
+const DARK = new THREE.Color("#3a1424");
+const DEEP = new THREE.Color("#e0203f");
+const TAU = Math.PI * 2;
+const ease = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+
+// ---- poses base (espaço do personagem: +x esquerda, +y cima, +z frente) ----
+const IDLE: Table = {
+  upperArmL: [0.45, -0.72, 0.3], foreArmL: [0.1, 0.35, 0.93], upperArmR: [-0.45, -0.72, 0.3], foreArmR: [-0.1, 0.35, 0.93],
+  thighL: [0.34, -0.82, 0.42], calfL: [0.12, -0.93, -0.35], footL: [0, -0.15, 1],
+  thighR: [-0.3, -0.85, -0.3], calfR: [-0.1, -0.9, -0.4], footR: [0, -0.15, 1],
+};
+const AIR: Table = {
+  upperArmL: [0.92, -0.25, 0.2], foreArmL: [0.9, 0.3, 0.3], upperArmR: [-0.92, -0.25, 0.2], foreArmR: [-0.9, 0.3, 0.3],
+  thighL: [0.22, -0.55, 0.8], calfL: [0.1, -0.95, -0.3], footL: [0, -0.4, 1],
+  thighR: [-0.2, -0.7, 0.68], calfR: [-0.1, -0.9, -0.42], footR: [0, -0.4, 1],
+};
+const TUCK: Table = {
+  upperArmL: [0.3, -0.55, 0.78], foreArmL: [0.05, -0.5, 0.86], upperArmR: [-0.3, -0.55, 0.78], foreArmR: [-0.05, -0.5, 0.86],
+  thighL: [0.15, -0.15, 0.98], calfL: [0.1, -0.55, -0.83], footL: [0, -0.3, 1],
+  thighR: [-0.15, -0.15, 0.98], calfR: [-0.1, -0.55, -0.83], footR: [0, -0.3, 1],
+};
+const SPREAD: Table = {
+  upperArmL: [0.97, 0.12, 0.2], foreArmL: [0.98, 0.15, 0.1], upperArmR: [-0.97, 0.12, 0.2], foreArmR: [-0.98, 0.15, 0.1],
+  thighL: [0.25, -0.5, 0.82], calfL: [0.1, -0.9, -0.4], footL: [0, -0.4, 1],
+  thighR: [-0.25, -0.5, 0.82], calfR: [-0.1, -0.9, -0.4], footR: [0, -0.4, 1],
+};
+const SLAM: Table = {
+  upperArmL: [0.4, -0.85, 0.35], foreArmL: [0.25, -1, 0.35], upperArmR: [-0.4, -0.85, 0.35], foreArmR: [-0.25, -1, 0.35],
+  thighL: [0.35, -0.45, 0.82], calfL: [0.12, -1, -0.2], footL: [0, -0.1, 1],
+  thighR: [-0.35, -0.45, 0.82], calfR: [-0.12, -1, -0.2], footR: [0, -0.1, 1],
+};
+const ZIP_TRAIL: Table = {
+  ...IDLE,
+  thighL: [0.12, -0.85, -0.45], calfL: [0.05, -0.55, -0.83], footL: [0, -0.5, 0.9],
+  thighR: [-0.12, -0.8, -0.55], calfR: [-0.05, -0.5, -0.86], footR: [0, -0.5, 0.9],
+};
+
+// ---- helpers sem alocação ----
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _e = new THREE.Euler();
+const Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+
+/** Direção do mundo para o espaço do personagem (+x esquerda, +y cima, +z frente), normalizada. */
+function toLocal(yaw: number, wx: number, wy: number, wz: number, out: V3) {
+  const sy = Math.sin(yaw), cy = Math.cos(yaw);
+  let x = -wx * cy + wz * sy, z = -wx * sy - wz * cy;
+  const l = Math.hypot(x, wy, z) || 1;
+  x /= l; z /= l; out[0] = x; out[1] = wy / l; out[2] = z;
+}
+
+const hash = (x: number, y: number, z: number) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
+
+/** Rede de teia ao redor do corpo: esfera em arame com os vértices bagunçados (igual nas emendas). */
+function netGeometry() {
+  const s = new THREE.SphereGeometry(0.62, 9, 7);
+  const p = s.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = Math.round(p.getX(i) * 1000) / 1000, y = Math.round(p.getY(i) * 1000) / 1000, z = Math.round(p.getZ(i) * 1000) / 1000;
+    const k = 1 + (hash(x, y, z) - 0.5) * 0.22;
+    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k);
+  }
+  const wf = new THREE.WireframeGeometry(s);
+  s.dispose();
+  return wf;
+}
+
+/** Disco de teia no plano XZ com raio 1: raios + anéis que afundam entre um raio e outro. */
+function discGeometry(spokes: number, rings: number[]) {
+  const pts: number[] = [];
+  const at = (a: number, r: number): [number, number] => [Math.cos(a) * r, Math.sin(a) * r];
+  for (let i = 0; i < spokes; i++) { const [x, z] = at((i / spokes) * TAU, 1); pts.push(0, 0, 0, x, 0, z); }
+  for (const r of rings) {
+    for (let i = 0; i < spokes; i++) {
+      const a0 = (i / spokes) * TAU, a1 = ((i + 1) / spokes) * TAU;
+      const [x0, z0] = at(a0, r), [x1, z1] = at(a1, r), [xm, zm] = at((a0 + a1) / 2, r * 0.86);
+      pts.push(x0, 0, z0, xm, 0, zm, xm, 0, zm, x1, 0, z1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+  return g;
+}
+
+const SPOKES: V3[] = Array.from({ length: 12 }, (_, i) => {
+  const y = 1 - (i / 11) * 2, r = Math.sqrt(1 - y * y), a = i * 2.399963;
+  return [Math.cos(a) * r, y, Math.sin(a) * r] as V3;
+});
+
+/** Todos os fios finos da cena num InstancedMesh (uma chamada de desenho). */
+class StrandPool {
+  readonly mesh: THREE.InstancedMesh;
+  private n = 0;
+  private readonly cap: number;
+  constructor(cap: number) {
+    this.cap = cap;
+    const geo = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    this.mesh = new THREE.InstancedMesh(geo, mat, cap);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.setColorAt(0, WHITE);
+    this.mesh.frustumCulled = false;
+    this.mesh.count = 0;
+  }
+  begin() { this.n = 0; }
+  seg(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number, col: THREE.Color) {
+    if (this.n >= this.cap || r <= 0) return;
+    const dx = bx - ax, dy = by - ay, dz = bz - az, l = Math.hypot(dx, dy, dz);
+    if (l < 1e-5) return;
+    _v.set(dx / l, dy / l, dz / l);
+    _q.setFromUnitVectors(Y, _v);
+    _v2.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+    _s.set(r, l, r);
+    this.mesh.setMatrixAt(this.n, _m.compose(_v2, _q, _s));
+    this.mesh.setColorAt(this.n, col);
+    this.n++;
+  }
+  /** Fio elástico entre dois pontos: balança de lado com `amp` e cai um pouco com `sag`. */
+  /** Fio com contorno escuro: o piso e o céu do palco são claros e a teia branca some. */
+  rope(ax: number, ay: number, az: number, bx: number, by: number, bz: number, segs: number, amp: number, sag: number, phase: number, r: number, col: THREE.Color) {
+    this.ropeRaw(ax, ay, az, bx, by, bz, segs, amp, sag, phase, r * 1.5, DARK);
+    this.ropeRaw(ax, ay, az, bx, by, bz, segs, amp, sag, phase, r, col);
+  }
+  private ropeRaw(ax: number, ay: number, az: number, bx: number, by: number, bz: number, segs: number, amp: number, sag: number, phase: number, r: number, col: THREE.Color) {
+    const dx = bx - ax, dy = by - ay, dz = bz - az;
+    // lado = dir x cima (se o fio for vertical, usa X)
+    let sx = dz, sz = -dx; const sl = Math.hypot(sx, sz);
+    if (sl < 1e-4) { sx = 1; sz = 0; } else { sx /= sl; sz /= sl; }
+    let px = ax, py = ay, pz = az;
+    for (let i = 1; i <= segs; i++) {
+      const k = i / segs, bell = Math.sin(Math.PI * k);
+      const off = amp * bell * Math.sin(phase + k * 7);
+      const x = ax + dx * k + sx * off, y = ay + dy * k - sag * bell + amp * 0.4 * bell * Math.cos(phase * 1.3 + k * 9), z = az + dz * k + sz * off;
+      this.seg(px, py, pz, x, y, z, r, col);
+      px = x; py = y; pz = z;
+    }
+  }
+  end() {
+    this.mesh.count = this.n;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+  dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose(); }
+}
+
+interface Ring { mesh: THREE.Mesh; on: boolean; t0: number; dur: number; x: number; y: number; z: number; r0: number; r1: number }
+interface Arc { mesh: THREE.Mesh; on: boolean; t0: number; a: number; r: number }
+interface Splat { on: boolean; t0: number; dur: number; x: number; y: number; z: number; size: number; red: boolean }
+interface Bolt { on: boolean; id: number; hand: number; mesh: THREE.Mesh; t0: number }
+interface Web { net: THREE.LineSegments; disc: THREE.LineSegments; on: boolean; id: string; root: boolean; t0: number; fade: number }
+interface Trap { group: THREE.Group; disc: THREE.LineSegments; fill: THREE.Mesh; core: THREE.Mesh; on: boolean; id: number; t0: number; r: number; dying: number }
+
+interface TecKit { zip: { active: boolean; t: number; target: { x: number; y: number; z: number }; hand: number } | null; aim: { x: number; y: number; z: number }; traps: { id: number }[] }
+
+export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
+  const { inst, fxRoot, world } = ctx;
+  const root = new THREE.Group();
+  root.name = "tecelao-vfx";
+  fxRoot.add(root);
+  const geos: THREE.BufferGeometry[] = [];
+  const mats: THREE.Material[] = [];
+  const mkMat = <T extends THREE.Material>(m: T) => { mats.push(m); return m; };
+  const mkGeo = <T extends THREE.BufferGeometry>(g: T) => { geos.push(g); return g; };
+
+  const strands = new StrandPool(320);
+  root.add(strands.mesh);
+
+  // ---- pools ----
+  const glow = (color: string, opacity = 1) => mkMat(new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+  const ringGeo = mkGeo(new THREE.RingGeometry(0.9, 1, 56).rotateX(-Math.PI / 2));
+  const rings: Ring[] = Array.from({ length: 6 }, () => {
+    const mesh = new THREE.Mesh(ringGeo, glow("#ffffff", 0)); mesh.visible = false; mesh.frustumCulled = false; root.add(mesh);
+    return { mesh, on: false, t0: 0, dur: 1, x: 0, y: 0, z: 0, r0: 0, r1: 1 };
+  });
+  const arcGeo = mkGeo(new THREE.TorusGeometry(1, 0.03, 5, 18, 1.1));
+  const arcColors = ["#ffffff", "#ff3355", "#ffffff"];
+  const arcs: Arc[] = Array.from({ length: 6 }, (_, i) => {
+    const m = glow(arcColors[i % 3], 0); m.depthTest = false;
+    const mesh = new THREE.Mesh(arcGeo, m); mesh.visible = false; mesh.renderOrder = 20; mesh.frustumCulled = false; root.add(mesh);
+    return { mesh, on: false, t0: 0, a: 0, r: 0.55 + (i % 3) * 0.2 };
+  });
+  const splats: Splat[] = Array.from({ length: 8 }, () => ({ on: false, t0: 0, dur: 0.4, x: 0, y: 0, z: 0, size: 1, red: false }));
+  const bolts: Bolt[] = Array.from({ length: 3 }, () => {
+    const mesh = new THREE.Mesh(mkGeo(new THREE.SphereGeometry(0.11, 8, 6)), mkMat(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })));
+    mesh.visible = false; mesh.frustumCulled = false; root.add(mesh);
+    return { on: false, id: 0, hand: 0, mesh, t0: 0 };
+  });
+  const netGeo = mkGeo(netGeometry());
+  const web12 = mkGeo(discGeometry(12, [0.3, 0.55, 0.8, 1]));
+  const lineMat = (opacity = 0.9, color = 0xffffff) => mkMat(new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false }));
+  const webs: Web[] = Array.from({ length: 6 }, () => {
+    const net = new THREE.LineSegments(netGeo, lineMat()); net.visible = false; net.frustumCulled = false; root.add(net);
+    const disc = new THREE.LineSegments(web12, lineMat(0.95, 0xe0203f)); disc.visible = false; disc.frustumCulled = false; root.add(disc);
+    return { net, disc, on: false, id: "", root: false, t0: 0, fade: 0 };
+  });
+  const fillGeo = mkGeo(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2));
+  const coreGeo = mkGeo(new THREE.SphereGeometry(0.14, 10, 8));
+  const traps: Trap[] = Array.from({ length: 2 }, () => {
+    const group = new THREE.Group(); group.visible = false; root.add(group);
+    const disc = new THREE.LineSegments(web12, lineMat(0.95, 0xe0203f)); disc.position.y = 0.04; disc.frustumCulled = false;
+    const fill = new THREE.Mesh(fillGeo, mkMat(new THREE.MeshBasicMaterial({ color: "#ff5a78", transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false }))); fill.position.y = 0.03;
+    const core = new THREE.Mesh(coreGeo, mkMat(new THREE.MeshBasicMaterial({ color: RED, toneMapped: false }))); core.position.y = 0.14;
+    group.add(disc, fill, core);
+    return { group, disc, fill, core, on: false, id: 0, t0: 0, r: 1.7, dying: -1 };
+  });
+  const bigDisc = new THREE.LineSegments(mkGeo(discGeometry(24, [0.2, 0.4, 0.6, 0.8, 1])), lineMat(1, 0xe0203f));
+  bigDisc.visible = false; bigDisc.frustumCulled = false; bigDisc.position.y = 0.05; root.add(bigDisc);
+
+  // ---- estado ----
+  const tmp: V3 = [0, 0, 1], tmp2: V3 = [0, 0, 1];
+  const wrist = new THREE.Vector3(), head = new THREE.Vector3();
+  const act = {
+    flipT: -9, flipDur: 0.55, flipDir: 1,
+    dodgeT: -9, dodgeDur: 0.35, dodgeFwd: 0, dodgeSide: 0,
+    strikeT: -9, strikeStep: 0,
+    shotT: -9, shotHand: 0,
+    quakeT: -9, quakeDur: 0.45, slamT: -9,
+    trailUntil: -9,
+    zipEndT: -9, zipHand: 0, zipAnchor: new THREE.Vector3(),
+    rWebT: -9, rx: 0, ry: 0, rz: 0, rRadius: 6.5,
+  };
+  const trail = new Float32Array(18 * 4);
+  let trailN = 0, trailHead = 0;
+
+  const cur: Table = { upperArmL: [0, 0, 0], foreArmL: [0, 0, 0], upperArmR: [0, 0, 0], foreArmR: [0, 0, 0], thighL: [0, 0, 0], calfL: [0, 0, 0], footL: [0, 0, 0], thighR: [0, 0, 0], calfR: [0, 0, 0], footR: [0, 0, 0] };
+  const out: VisualPose = { ...cur };
+  const copy = (tb: Table) => { for (const k of SEGS) { cur[k][0] = tb[k][0]; cur[k][1] = tb[k][1]; cur[k][2] = tb[k][2]; } };
+  const blend = (tb: Table, w: number) => { for (const k of SEGS) { const c = cur[k], b = tb[k]; c[0] += (b[0] - c[0]) * w; c[1] += (b[1] - c[1]) * w; c[2] += (b[2] - c[2]) * w; } };
+  const aimSeg = (k: Seg, d: V3, w: number) => { const c = cur[k]; c[0] += (d[0] - c[0]) * w; c[1] += (d[1] - c[1]) * w; c[2] += (d[2] - c[2]) * w; };
+  const aimArm = (hand: number, d: V3, w: number) => { aimSeg(hand === 0 ? "upperArmL" : "upperArmR", d, w); aimSeg(hand === 0 ? "foreArmL" : "foreArmR", d, w); };
+
+  const findC = (id: string): Combatant | undefined => { const a = world.combatants; for (let i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return undefined; };
+  const wristOf = (hand: number, self: Combatant, outV: THREE.Vector3) => {
+    const b = hand === 0 ? inst.rig.handL : inst.rig.handR;
+    if (b) b.getWorldPosition(outV); else outV.set(self.pos.x, self.pos.y + 1.3, self.pos.z);
+    return outV;
+  };
+
+  const spawnRing = (t: number, x: number, y: number, z: number, r0: number, r1: number, dur: number, color: string, delay = 0) => {
+    const r = rings.find((q) => !q.on) ?? rings[0];
+    r.on = true; r.t0 = t + delay; r.dur = dur; r.x = x; r.y = y + 0.06; r.z = z; r.r0 = r0; r.r1 = r1;
+    (r.mesh.material as THREE.MeshBasicMaterial).color.set(color);
+  };
+  const spawnSplat = (t: number, x: number, y: number, z: number, size: number, red: boolean, dur = 0.4) => {
+    const s = splats.find((q) => !q.on) ?? splats[0];
+    s.on = true; s.t0 = t; s.dur = dur; s.x = x; s.y = y; s.z = z; s.size = size; s.red = red;
+  };
+  const spawnArcs = (t: number, dx: number, dz: number, count: number) => {
+    const a = Math.atan2(-dz, dx);
+    let n = 0;
+    for (const ar of arcs) { if (ar.on || n >= count) continue; ar.on = true; ar.t0 = t + n * 0.06; ar.a = a; n++; }
+    if (n < count) for (let i = 0; i < count - n; i++) { const ar = arcs[i]; ar.on = true; ar.t0 = t; ar.a = a; }
+  };
+  const addWeb = (id: string, isRoot: boolean, t: number) => {
+    let w = webs.find((q) => q.on && q.id === id);
+    if (!w) w = webs.find((q) => !q.on) ?? webs[0];
+    w.on = true; w.id = id; w.root = isRoot || (w.root && w.id === id); w.t0 = t; w.fade = 1;
+  };
+
+  function handle(self: Combatant, ev: FxEvent, t: number) {
+    const d = ev.data as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    switch (ev.kind) {
+      case "webshot": {
+        const b = bolts.find((q) => !q.on) ?? bolts[0];
+        b.on = true; b.id = d.id; b.hand = d.hand; b.t0 = t; act.shotT = t; act.shotHand = d.hand;
+        break;
+      }
+      case "webhit": { const at = d.at; spawnSplat(t, at.x, at.y + 1.1, at.z, 0.9, false, 0.45); addWeb(d.target, false, t); break; }
+      case "strike": { act.strikeT = t; act.strikeStep = d.step; break; }
+      case "dodge": {
+        act.dodgeT = t; act.dodgeDur = d.dur; act.trailUntil = t + d.dur + 0.15;
+        toLocal(self.yaw, d.dir.x, 0, d.dir.z, tmp);
+        act.dodgeFwd = tmp[2]; act.dodgeSide = tmp[0];
+        spawnRing(t, self.pos.x, self.pos.y, self.pos.z, 0.3, 1.5, 0.35, "#ff3355");
+        break;
+      }
+      case "flip": { act.flipT = t; act.flipDur = d.dur; act.flipDir = d.dir; spawnRing(t, self.pos.x, self.pos.y, self.pos.z, 0.2, 1.1, 0.3, "#ffffff"); break; }
+      case "zip": { act.zipHand = d.hand; act.zipAnchor.set(d.target.x, d.target.y, d.target.z); act.zipEndT = -9; act.trailUntil = t + 1.6; spawnSplat(t, d.target.x, d.target.y, d.target.z, 0.7, false, 0.5); break; }
+      case "zipEnd": { act.zipEndT = t; act.trailUntil = t + 0.3; break; }
+      case "trapSet": {
+        const tr = traps.find((q) => !q.on) ?? traps[0];
+        tr.on = true; tr.id = d.id; tr.t0 = t; tr.r = d.radius; tr.dying = -1; tr.group.visible = true; tr.group.position.set(d.at.x, 0, d.at.z);
+        break;
+      }
+      case "trapExpire": { const tr = traps.find((q) => q.on && q.id === d.id); if (tr) tr.dying = t; break; }
+      case "trapTrigger": {
+        const tr = traps.find((q) => q.on && q.id === d.id);
+        if (tr) tr.dying = t;
+        spawnRing(t, d.at.x, 0, d.at.z, 0.4, d.radius * 1.5, 0.4, "#ffffff");
+        spawnSplat(t, d.at.x, 0.3, d.at.z, d.radius, false, 0.5);
+        for (const id of d.targets as string[]) addWeb(id, true, t);
+        break;
+      }
+      case "quake": { act.quakeT = t; act.quakeDur = d.dur; act.slamT = -9; spawnRing(t, self.pos.x, self.pos.y, self.pos.z, 3.2, 0.4, d.dur, "#ff3355"); break; }
+      case "quakeBlast": {
+        act.slamT = t; act.rWebT = t; act.rx = d.at.x; act.ry = 0; act.rz = d.at.z; act.rRadius = d.radius;
+        spawnRing(t, d.at.x, 0, d.at.z, 0.5, d.radius, 0.5, "#ffffff");
+        spawnRing(t, d.at.x, 0, d.at.z, 0.3, d.radius * 0.8, 0.5, "#ff3355", 0.08);
+        for (const id of d.targets as string[]) addWeb(id, true, t);
+        break;
+      }
+      case "spidersense": spawnArcs(t, d.dir.x, d.dir.z, 3); break;
+      default: break;
+    }
+  }
+
+  function updateEffects(self: Combatant, k: TecKit, t: number, dt: number) {
+    strands.begin();
+
+    // fio do disparo (Q): do pulso até a bolota, com a cauda limitada a 6 m
+    for (const b of bolts) {
+      if (!b.on) continue;
+      const p = world.projectiles.find((q) => q.id === b.id && !q.dead);
+      if (!p) { b.on = false; b.mesh.visible = false; continue; }
+      b.mesh.visible = true; b.mesh.position.set(p.pos.x, p.pos.y, p.pos.z);
+      wristOf(b.hand, self, wrist);
+      let sx = wrist.x, sy = wrist.y, sz = wrist.z;
+      const l = Math.hypot(p.pos.x - sx, p.pos.y - sy, p.pos.z - sz);
+      if (l > 6) { const f = 6 / l; sx = p.pos.x + (sx - p.pos.x) * f; sy = p.pos.y + (sy - p.pos.y) * f; sz = p.pos.z + (sz - p.pos.z) * f; }
+      strands.seg(sx, sy, sz, p.pos.x, p.pos.y, p.pos.z, 0.045, DARK);
+      strands.seg(sx, sy, sz, p.pos.x, p.pos.y, p.pos.z, 0.022, WHITE);
+    }
+
+    // fio do web-zip: elástico, balança no começo e estica quando o corpo acelera
+    const z = k.zip;
+    if (z?.active) {
+      wristOf(act.zipHand, self, wrist);
+      const amp = 0.28 * Math.max(0, 1 - z.t / 0.6) + 0.03;
+      strands.rope(wrist.x, wrist.y, wrist.z, z.target.x, z.target.y, z.target.z, 14, amp, 0.25 * Math.max(0, 1 - z.t * 2), t * 38, 0.034, WHITE);
+    } else if (act.zipEndT > 0 && t - act.zipEndT < 0.22) {
+      // solta: a ponta presa na âncora volta ao pulso
+      const p = (t - act.zipEndT) / 0.22;
+      wristOf(act.zipHand, self, wrist);
+      const ex = act.zipAnchor.x + (wrist.x - act.zipAnchor.x) * p, ey = act.zipAnchor.y + (wrist.y - act.zipAnchor.y) * p, ez = act.zipAnchor.z + (wrist.z - act.zipAnchor.z) * p;
+      strands.rope(wrist.x, wrist.y, wrist.z, ex, ey, ez, 10, 0.35 * (1 - p), 0, t * 45, 0.03 * (1 - p), WHITE);
+    }
+
+    // estouros de teia (acerto, âncora, armadilha)
+    for (const s of splats) {
+      if (!s.on) continue;
+      const p = (t - s.t0) / s.dur;
+      if (p >= 1) { s.on = false; continue; }
+      if (p < 0) continue;
+      const g = ease(p * 1.6), th = 0.03 * (1 - p);
+      for (let i = 0; i < SPOKES.length; i++) {
+        const sp = SPOKES[i];
+        strands.seg(s.x + sp[0] * s.size * g * 0.3, s.y + sp[1] * s.size * g * 0.3, s.z + sp[2] * s.size * g * 0.3, s.x + sp[0] * s.size * g, s.y + sp[1] * s.size * g, s.z + sp[2] * s.size * g, th, s.red ? RED : WHITE);
+      }
+    }
+
+    // rastro vermelho da esquiva, do mortal e do zip
+    if (t < act.trailUntil) {
+      trailHead = (trailHead + 1) % 18;
+      trail[trailHead * 4] = self.pos.x; trail[trailHead * 4 + 1] = self.pos.y + 1; trail[trailHead * 4 + 2] = self.pos.z; trail[trailHead * 4 + 3] = t;
+      trailN = Math.min(18, trailN + 1);
+    }
+    for (let i = 1; i < trailN; i++) {
+      const a = ((trailHead - i + 1 + 36) % 18) * 4, b = ((trailHead - i + 36) % 18) * 4;
+      const age = t - trail[a + 3];
+      if (age > 0.28) break;
+      strands.seg(trail[a], trail[a + 1], trail[a + 2], trail[b], trail[b + 1], trail[b + 2], 0.02 * (1 - age / 0.28), RED);
+    }
+
+    // raios da Rajada Sísmica no chão
+    const rp = (t - act.rWebT) / 1.7;
+    if (rp >= 0 && rp < 1) {
+      const g = ease(Math.min(1, rp * 6)), fade = rp < 0.6 ? 1 : 1 - (rp - 0.6) / 0.4;
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * TAU, c = Math.cos(a), s = Math.sin(a);
+        strands.seg(act.rx + c * 0.6, 0.05, act.rz + s * 0.6, act.rx + c * act.rRadius * g, 0.05, act.rz + s * act.rRadius * g, 0.045 * fade, i % 2 ? WHITE : DEEP);
+      }
+      bigDisc.visible = true; bigDisc.position.set(act.rx, 0.05, act.rz); bigDisc.scale.setScalar(Math.max(0.01, act.rRadius * g));
+      (bigDisc.material as THREE.LineBasicMaterial).opacity = fade;
+    } else bigDisc.visible = false;
+
+    strands.end();
+
+    // anéis de choque
+    for (const r of rings) {
+      if (!r.on) { r.mesh.visible = false; continue; }
+      const p = (t - r.t0) / r.dur;
+      if (p >= 1) { r.on = false; r.mesh.visible = false; continue; }
+      if (p < 0) { r.mesh.visible = false; continue; }
+      r.mesh.visible = true; r.mesh.position.set(r.x, r.y, r.z);
+      r.mesh.scale.setScalar(Math.max(0.01, r.r0 + (r.r1 - r.r0) * ease(p)));
+      (r.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, (1 - p) * 1.4);
+    }
+
+    // arcos do Sentido Aranha ao redor da cabeça (HUD 3D; o dado também fica em kit.sense para o HUD de tela)
+    if (inst.rig.head) inst.rig.head.getWorldPosition(head); else head.set(self.pos.x, self.pos.y + 1.7, self.pos.z);
+    for (const a of arcs) {
+      if (!a.on) { a.mesh.visible = false; continue; }
+      const p = (t - a.t0) / 0.85;
+      if (p >= 1) { a.on = false; a.mesh.visible = false; continue; }
+      if (p < 0) { a.mesh.visible = false; continue; }
+      a.mesh.visible = true; a.mesh.position.copy(head);
+      // de frente para a câmera: de lado o anel horizontal vira uma barra. Ameaça à frente da câmera = arco em cima, atrás = embaixo.
+      _v.set(Math.cos(a.a), 0, -Math.sin(a.a));
+      _v2.set(1, 0, 0).applyQuaternion(ctx.camera.quaternion); _v3.set(0, 0, -1).applyQuaternion(ctx.camera.quaternion);
+      const ang = Math.atan2(_v.dot(_v3) * 0.8, _v.dot(_v2));
+      _q.setFromAxisAngle(Z, ang - 0.55);
+      a.mesh.quaternion.copy(ctx.camera.quaternion).multiply(_q);
+      a.mesh.scale.setScalar(a.r * (1 + 0.45 * ease(p)));
+      (a.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - p) * (0.65 + 0.35 * Math.sin(t * 70));
+    }
+
+    // redes de teia nos alvos presos
+    for (const w of webs) {
+      if (!w.on) { w.net.visible = false; w.disc.visible = false; continue; }
+      const c = findC(w.id);
+      const live = !!c && c.alive && (world.hasStatus(c, "root") || (!w.root && world.hasStatus(c, "slow")));
+      if (!live && t - w.t0 > 0.25) { w.fade -= dt * 5; }
+      if (w.fade <= 0 || !c) { w.on = false; w.net.visible = false; w.disc.visible = false; continue; }
+      const pop = ease((t - w.t0) / 0.2), pulse = 1 + Math.sin(t * 9) * 0.02;
+      const rootNow = world.hasStatus(c, "root");
+      w.net.visible = true; w.net.position.set(c.pos.x, c.pos.y + c.height / 2, c.pos.z);
+      w.net.scale.set(pop * pulse * (rootNow ? 1.3 : 1), pop * 1.5 * pulse * (rootNow ? 1.12 : 1), pop * pulse * (rootNow ? 1.3 : 1));
+      (w.net.material as THREE.LineBasicMaterial).opacity = Math.min(1, w.fade) * 0.9;
+      w.disc.visible = rootNow;
+      if (rootNow) { w.disc.position.set(c.pos.x, 0.05, c.pos.z); w.disc.scale.setScalar(1.7 * pop); (w.disc.material as THREE.LineBasicMaterial).opacity = Math.min(1, w.fade); }
+    }
+
+    // armadilhas no chão
+    for (const tr of traps) {
+      if (!tr.on) { tr.group.visible = false; continue; }
+      const age = t - tr.t0;
+      let a = 1;
+      if (tr.dying >= 0) { a = 1 - (t - tr.dying) / 0.25; if (a <= 0) { tr.on = false; tr.group.visible = false; continue; } }
+      const pop = ease(age / 0.25) * tr.r, armed = age > 0.35;
+      tr.disc.scale.setScalar(pop); tr.fill.scale.setScalar(pop);
+      (tr.disc.material as THREE.LineBasicMaterial).opacity = a * (armed ? 0.95 : 0.6);
+      (tr.fill.material as THREE.MeshBasicMaterial).opacity = a * 0.3;
+      tr.core.scale.setScalar((armed ? 1 + 0.18 * Math.sin(t * 8) : 0.6) * a);
+    }
+  }
+
+  return {
+    pose(self, t, dt) {
+      const k = self.kit as unknown as TecKit;
+      const sp = Math.hypot(self.vel.x, self.vel.z);
+      let pitch = 0, roll = 0, spin = 0, flip = 0, lift = 0;
+
+      // base: guarda agachada parado, corrida baixa em movimento, encolhido no ar
+      if (!self.grounded) copy(AIR);
+      else if (sp > 1) {
+        const kk = Math.min(1, sp / 7), s = Math.sin(t * (5 + sp * 0.85)) * kk;
+        const a = s * 0.85, b = -s * 0.85, bend = (x: number) => 0.45 + Math.max(0, -x) * 1.0;
+        cur.thighL[0] = 0.1; cur.thighL[1] = -Math.cos(a); cur.thighL[2] = Math.sin(a);
+        cur.calfL[0] = 0.05; cur.calfL[1] = -Math.cos(a - bend(a)); cur.calfL[2] = Math.sin(a - bend(a));
+        cur.thighR[0] = -0.1; cur.thighR[1] = -Math.cos(b); cur.thighR[2] = Math.sin(b);
+        cur.calfR[0] = -0.05; cur.calfR[1] = -Math.cos(b - bend(b)); cur.calfR[2] = Math.sin(b - bend(b));
+        cur.footL[0] = 0; cur.footL[1] = -0.2; cur.footL[2] = 1; cur.footR[0] = 0; cur.footR[1] = -0.2; cur.footR[2] = 1;
+        cur.upperArmL[0] = 0.4; cur.upperArmL[1] = -0.8; cur.upperArmL[2] = -b * 0.6; cur.foreArmL[0] = 0.12; cur.foreArmL[1] = -0.25; cur.foreArmL[2] = 0.9 - b * 0.2;
+        cur.upperArmR[0] = -0.4; cur.upperArmR[1] = -0.8; cur.upperArmR[2] = -a * 0.6; cur.foreArmR[0] = -0.12; cur.foreArmR[1] = -0.25; cur.foreArmR[2] = 0.9 - a * 0.2;
+        pitch = 0.2 * kk;
+      } else {
+        copy(IDLE);
+        const sw = Math.sin(t * 2.2) * 0.06;
+        cur.upperArmL[2] += sw; cur.upperArmR[2] -= sw; cur.foreArmL[1] += sw; cur.foreArmR[1] -= sw;
+      }
+
+      // mortal do salto duplo
+      const fp = (t - act.flipT) / act.flipDur;
+      if (fp >= 0 && fp < 1) { blend(TUCK, ease(Math.min(1, fp * 4)) * (1 - ease((fp - 0.8) * 5))); flip = act.flipDir * TAU * ease(fp); }
+
+      // esquiva: rolamento para frente/trás ou parafuso lateral
+      const dp = (t - act.dodgeT) / act.dodgeDur;
+      if (dp >= 0 && dp < 1) {
+        blend(TUCK, 0.9);
+        if (Math.abs(act.dodgeFwd) >= Math.abs(act.dodgeSide)) flip = Math.sign(act.dodgeFwd || 1) * TAU * ease(dp);
+        else roll = -Math.sign(act.dodgeSide) * TAU * ease(dp);
+      }
+
+      // web-zip: um braço aponta para a âncora, o corpo se estica atrás
+      const z = k.zip;
+      if (z?.active) {
+        blend(ZIP_TRAIL, 0.9);
+        _v.set(z.target.x - self.pos.x, z.target.y - (self.pos.y + 1.4), z.target.z - self.pos.z);
+        toLocal(self.yaw, _v.x, _v.y, _v.z, tmp);
+        aimArm(act.zipHand, tmp, 1);
+        const other = act.zipHand === 0 ? "R" : "L";
+        aimSeg(("upperArm" + other) as Seg, [other === "L" ? 0.6 : -0.6, -0.4, -0.7], 0.9); aimSeg(("foreArm" + other) as Seg, [other === "L" ? 0.4 : -0.4, -0.5, -0.75], 0.9);
+        pitch = -0.35 * Math.max(-1, Math.min(1, self.vel.y / 14)) + 0.15;
+        roll = (act.zipHand === 0 ? -1 : 1) * 0.18;
+      }
+
+      // R: rodopio no ar com os braços abertos, depois pouso agachado batendo no chão
+      const qp = (t - act.quakeT) / act.quakeDur;
+      if (qp >= 0 && qp < 1) { blend(SPREAD, 0.95); spin = 2 * TAU * ease(qp); }
+      const sl = (t - act.slamT) / 0.5;
+      if (sl >= 0 && sl < 1) { blend(SLAM, 1 - ease((sl - 0.5) * 2)); lift = 0; }
+
+      // golpes: soco direito, soco esquerdo cruzado, chute giratório
+      const sp2 = (t - act.strikeT) / 0.32;
+      if (sp2 >= 0 && sp2 < 1) {
+        const w = Math.sin(Math.PI * sp2);
+        if (act.strikeStep === 0) { tmp2[0] = -0.12; tmp2[1] = 0.1; tmp2[2] = 1; aimArm(1, tmp2, w); spin = 0.35 * w; }
+        else if (act.strikeStep === 1) { tmp2[0] = 0.12; tmp2[1] = 0.1; tmp2[2] = 1; aimArm(0, tmp2, w); spin = -0.35 * w; }
+        else {
+          tmp2[0] = -0.05; tmp2[1] = 0.05; tmp2[2] = 1; aimSeg("thighR", tmp2, w); tmp2[1] = -0.1; aimSeg("calfR", tmp2, w);
+          pitch = -0.2 * w; spin = TAU * 0.5 * ease(sp2);
+        }
+      }
+
+      // disparo de teia: o braço da vez aponta exatamente para a mira, de onde sai o fio
+      const hp = (t - act.shotT) / 0.5;
+      if (hp >= 0 && hp < 1) {
+        toLocal(self.yaw, k.aim.x, k.aim.y, k.aim.z, tmp);
+        aimArm(act.shotHand, tmp, hp < 0.7 ? 1 : 1 - (hp - 0.7) / 0.3);
+      }
+
+      // o centro do corpo fica parado enquanto gira (a base do pivô é nos pés)
+      if (Math.abs(pitch + flip) + Math.abs(roll) > 1e-3) {
+        _e.set(pitch + flip, self.yaw + Math.PI + spin, roll, "YXZ");
+        _q.setFromEuler(_e);
+        _v3.set(0, 0.9, 0).applyQuaternion(_q);
+        inst.pivot.position.x -= _v3.x; inst.pivot.position.y += 0.9 - _v3.y; inst.pivot.position.z -= _v3.z;
+      }
+
+      for (const s of SEGS) out[s] = cur[s];
+      out.lift = lift; out.pitch = pitch; out.roll = roll; out.spin = spin; out.flip = flip;
+      void dt;
+      return out;
+    },
+
+    update(self, events, dt, t) {
+      for (let i = 0; i < events.length; i++) if (events[i].owner === self.id) handle(self, events[i], t);
+      updateEffects(self, self.kit as unknown as TecKit, t, dt);
+    },
+
+    dispose() {
+      root.removeFromParent();
+      strands.dispose();
+      for (const g of geos) g.dispose();
+      for (const m of mats) m.dispose();
+    },
+  };
+}
