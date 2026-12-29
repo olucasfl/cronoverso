@@ -47,7 +47,7 @@ const SWING_DUR = [0.38, 0.38, 0.5];
 
 // pools
 const SPARKS = 36, RINGS = 8, TRAIL = 14;
-const GEO = { full: 0, ult: 1, slam: 2 } as const;
+const GEO = { full: 0, ult: 1, slam: 2, wave: 3 } as const;
 const ULT_HALF = 1.15, SLAM_HALF = 0.6;
 
 function glowTexture(): THREE.CanvasTexture {
@@ -113,8 +113,9 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
   // ---- anéis de choque no chão ----
   const geos = [
     new THREE.RingGeometry(0.72, 1, 72, 1, 0, Math.PI * 2),
-    new THREE.RingGeometry(0.78, 1, 56, 1, -ULT_HALF, ULT_HALF * 2),
+    new THREE.RingGeometry(0.5, 1, 56, 1, -ULT_HALF, ULT_HALF * 2),
     new THREE.RingGeometry(0.7, 1, 40, 1, -SLAM_HALF, SLAM_HALF * 2),
+    new THREE.RingGeometry(0.42, 1, 72, 1, 0, Math.PI * 2),
   ];
   const rings: THREE.Mesh[] = [];
   const rage = new Float32Array(RINGS), rdur = new Float32Array(RINGS), rr0 = new Float32Array(RINGS), rr1 = new Float32Array(RINGS), rop = new Float32Array(RINGS);
@@ -245,7 +246,8 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
           ultVt = vt; const y = d.yaw as number, r = d.range as number;
           ring(GEO.ult, ICE, at.x, at.y, at.z, y, 0.8, r, 0.7, 1);
           ring(GEO.ult, BLUE, at.x, at.y, at.z, y, 0.5, r * 1.12, 0.95, 0.95);
-          ring(GEO.full, ICE, at.x, at.y, at.z, 0, 0.5, 5, 0.6, 0.9);
+          ring(GEO.wave, ICE, at.x, at.y, at.z, 0, 0.5, r * 0.9, 0.85, 1);
+          ring(GEO.wave, BLUE, at.x, at.y, at.z, 0, 0.3, r * 0.65, 0.65, 1);
           burst(at.x, at.y + 0.3, at.z, 24, 9, true);
         }
         break;

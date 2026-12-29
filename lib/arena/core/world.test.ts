@@ -52,3 +52,19 @@ test("schedule dispara depois do atraso e gravidade leva ao chão", () => {
   assert.equal(a.pos.y, 0);
   assert.equal(a.grounded, true);
 });
+
+test("estatísticas: dano, bloqueado, abates e mortes; pilar empurra o corpo", () => {
+  const w = new SimWorld();
+  const a = w.add(makeCombatant("a", "armadura", "a", 100));
+  const b = w.add(makeCombatant("b", "dummy", "b", 40, v(0, 0, -3)));
+  w.applyStatus(b, "dmgReduce", 5, 0.5);
+  w.damage(b, 30, a);
+  assert.equal(w.stat(b).blocked, 15);
+  w.damage(b, 100, a);
+  assert.equal(w.stat(a).kills, 1);
+  assert.equal(w.stat(b).deaths, 1);
+  const c = w.add(makeCombatant("c", "armadura", "a", 100, v(0, 0, 5)));
+  w.obstacles.push({ x: 0, z: 5.5, r: 1 });
+  w.step();
+  assert.ok(Math.hypot(c.pos.x, c.pos.z - 5.5) >= 1 + c.radius - 1e-6);
+});

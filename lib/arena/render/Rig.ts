@@ -17,6 +17,7 @@ const _wq = new THREE.Quaternion();
 const _pq = new THREE.Quaternion();
 const _pivotQ = new THREE.Quaternion();
 const _t = new THREE.Vector3();
+const _inv = new THREE.Matrix4();
 
 /** Espelha o lado esquerdo no direito (x invertido) para poses simétricas. */
 export function mirror(p: PoseSpec): PoseSpec {
@@ -64,11 +65,16 @@ export class HeroPoser {
     this.floorBind = this.lowest();
   }
 
-  /** Ponto mais baixo (pés) em espaço do mundo, para travar os pés no chão. */
+  /**
+   * Ponto mais baixo dos pés em espaço do PIVOT (não do mundo): assim o resultado não muda quando o herói
+   * está no ar, inclinado ou girando, e só reflete o quanto as pernas dobraram.
+   */
   private lowest(): number {
     const r = this.inst.rig;
+    this.inst.pivot.updateMatrixWorld(true);
+    _inv.copy(this.inst.pivot.matrixWorld).invert();
     let m = Infinity;
-    for (const b of [r.footL, r.footR, r.toeL, r.toeR]) if (b) { b.getWorldPosition(_t); m = Math.min(m, _t.y); }
+    for (const b of [r.footL, r.footR, r.toeL, r.toeR]) if (b) { b.getWorldPosition(_t).applyMatrix4(_inv); m = Math.min(m, _t.y); }
     return m;
   }
 

@@ -7,6 +7,9 @@ import type { HeroId } from "./types";
 
 export const ARENA_RADIUS = 32;
 
+export interface Stat { kills: number; deaths: number; damage: number; blocked: number; heal: number }
+export interface Obstacle { x: number; z: number; r: number }
+
 export function makeCombatant(id: string, hero: HeroId | "dummy", team: Team, hp: number, pos: V = v(), ctrl: Combatant["ctrl"] = "dummy"): Combatant {
   const cd = {} as Combatant["cd"];
   for (const k of ABILITY_KEYS) cd[k] = 0;
@@ -31,6 +34,10 @@ export class SimWorld implements World {
   private timers: Timer[] = [];
   private nextProj = 1;
   rng: () => number;
+  /** Pilares e muretas redondas: empurram quem encosta. */
+  obstacles: Obstacle[] = [];
+  arenaRadius = ARENA_RADIUS;
+  stats = new Map<string, Stat>();
   /** Quanto cada ponto de dano causado carrega de Ultimate. */
   ultPerDamage = 0.12;
 
@@ -40,6 +47,7 @@ export class SimWorld implements World {
     this.combatants.push(c);
     if (kit) { this.kits.set(c.id, kit); kit.init(c); }
     this.inputs.set(c.id, emptyInput());
+    this.stats.set(c.id, { kills: 0, deaths: 0, damage: 0, blocked: 0, heal: 0 });
     return c;
   }
   setInput(id: string, input: Input) { this.inputs.set(id, input); }
@@ -59,7 +67,7 @@ export class SimWorld implements World {
 
   damage(target: Combatant, amount: number, source: Combatant, opts: DamageOpts = {}) {
     if (!target.alive || amount <= 0) return 0;
-    if (this.hasStatus(target, "intangible") && !opts.pierce) return 0;
+    if (this.hasStatus(target, "intangible") && !opts.pierce) { this.stat(target).blocked += amount; return 0; }
     let final = amount;
     if (!opts.pierce) {
       const kit = this.kits.get(target.id);
@@ -67,17 +75,20 @@ export class SimWorld implements World {
       final *= 1 - clamp(this.statusValue(target, "dmgReduce", 0), 0, 0.95);
     }
     final = Math.max(0, final);
+    if (final < amount) this.stat(target).blocked += amount - final;
     if (final <= 0) return 0;
     target.hp = Math.max(0, target.hp - final);
     if (opts.knockback) { target.vel = add(target.vel, opts.knockback); target.grounded = false; }
     source.ult = clamp(source.ult + final * this.ultPerDamage, 0, 100);
+    if (source !== target) this.stat(source).damage += final;
     this.damageLog.push({ source: source.id, target: target.id, amount: final, tag: opts.tag ?? "" });
     this.kits.get(source.id)?.onHit?.(source, target, final, this, opts);
     this.fx("hit", source, { target: target.id, amount: final, tag: opts.tag ?? "", at: { ...target.pos } });
-    if (target.hp <= 0) { target.alive = false; this.fx("death", target, { by: source.id }); }
+    if (target.hp <= 0) { target.alive = false; this.stat(target).deaths++; if (source !== target) this.stat(source).kills++; this.fx("death", target, { by: source.id, tag: opts.tag ?? "" }); }
     return final;
   }
-  heal(t: Combatant, amount: number) { t.hp = Math.min(t.maxHp, t.hp + amount); }
+  stat(c: Combatant): Stat { let s = this.stats.get(c.id); if (!s) { s = { kills: 0, deaths: 0, damage: 0, blocked: 0, heal: 0 }; this.stats.set(c.id, s); } return s; }
+  heal(t: Combatant, amount: number) { const b = t.hp; t.hp = Math.min(t.maxHp, t.hp + amount); this.stat(t).heal += t.hp - b; }
 
   private valid(owner: Combatant, o: Combatant) { return o.alive && this.enemiesOf(owner).includes(o); }
   inCircle(owner: Combatant, center: V, radius: number) {
@@ -140,9 +151,13 @@ export class SimWorld implements World {
     c.pos = add(c.pos, scale(c.vel, this.dt));
     if (c.pos.y <= 0) { c.pos.y = 0; if (c.vel.y < 0) c.vel.y = 0; c.grounded = true; } else c.grounded = false;
     const r = Math.hypot(c.pos.x, c.pos.z);
-    if (r > ARENA_RADIUS) { c.pos.x *= ARENA_RADIUS / r; c.pos.z *= ARENA_RADIUS / r; }
+    if (r > this.arenaRadius) { c.pos.x *= this.arenaRadius / r; c.pos.z *= this.arenaRadius / r; }
+    for (const o of this.obstacles) {
+      const dx = c.pos.x - o.x, dz = c.pos.z - o.z, d = Math.hypot(dx, dz), min = o.r + c.radius;
+      if (d < min && c.pos.y < 3) { const k = d > 1e-6 ? min / d : 1; c.pos.x = o.x + (d > 1e-6 ? dx * k : min); c.pos.z = o.z + (d > 1e-6 ? dz * k : 0); }
+    }
     const mv = Math.hypot(input.aim.x, input.aim.z);
-    if (mv > 0.01 && c.ctrl === "player") c.yaw = yawOf(input.aim);
+    if (mv > 0.01 && c.ctrl !== "dummy") c.yaw = yawOf(input.aim);
   }
   private speedMult(c: Combatant) { return (this.kits.has(c.id) ? (c.kit.speedMult as number | undefined) ?? 1 : 1); }
 
