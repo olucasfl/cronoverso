@@ -18,7 +18,7 @@ import type { Atividade } from "@/lib/arena/online/tipos";
 interface Props {
   hero: HeroId; mode: GameModeId; difficulty: Difficulty;
   onHero(id: HeroId): void; onMode(id: GameModeId): void; onDifficulty(d: Difficulty): void;
-  onPlay(): void; onReady(): void;
+  onPlay(allies?: HeroId[]): void; onReady(): void;
   online: ReturnType<typeof useSala>; presenca: Record<string, Atividade>; logado: boolean; onAviso(t: string): void;
 }
 
@@ -67,7 +67,9 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
   }, [eu]);
   const meuNome = meuPerfil?.nome ?? "Você";
   // sempre começa vazio: você no centro e 3 vagas. Sem sala, "+" adiciona um bot ou chama um amigo; ao iniciar sem ninguém, a partida completa com bots.
-  const [bots, setBots] = useState(0);
+  const [botHeroes, setBotHeroes] = useState<HeroId[]>([]);
+  const bots = botHeroes.length;
+  const [botEdit, setBotEdit] = useState<number | null>(null);
   const [menuVaga, setMenuVaga] = useState(false);
   const [perfilAberto, setPerfilAberto] = useState<SlotView | null>(null);
   const aliados = HERO_ORDER.filter((x) => x !== hero);
@@ -78,7 +80,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
         { ...euSlot, hero: meu?.hero ?? hero },
         ...jogadores.filter((x) => x.user_id !== eu).map((x): SlotView => ({ key: x.id, hero: x.hero, team: x.team === "a" || x.team === "b" ? x.team : sala.mode === "caos" ? "ffa" : "coop", nome: nomeM(x), host: x.user_id === sala.host, ready: x.ready, you: false, bot: !!x.bot_name, username: x.user_id ? quem[x.user_id]?.username ?? undefined : undefined })),
       ] as SlotView[]).concat(Array.from({ length: 4 }, (_, i) => vazio(i))).slice(0, 4)
-    : [euSlot, ...Array.from({ length: Math.min(3, bots) }, (_, i): SlotView => ({ key: `bot${i}`, hero: aliados[i % aliados.length], team: "coop", nome: `Bot ${i + 1}`, host: false, ready: true, you: false, bot: true, offline: true })), ...Array.from({ length: 3 - Math.min(3, bots) }, (_, i) => vazio(i + 1 + bots))];
+    : [euSlot, ...Array.from({ length: Math.min(3, bots) }, (_, i): SlotView => ({ key: `bot${i}`, hero: botHeroes[i] ?? aliados[i % aliados.length], team: "coop", nome: `Bot ${i + 1}`, host: false, ready: true, you: false, bot: true, offline: true })), ...Array.from({ length: 3 - Math.min(3, bots) }, (_, i) => vazio(i + 1 + bots))];
   function aoClicarVaga(i: number) {
     if (sala || squad[i]?.hero) { setSocial(true); return; }
     setMenuVaga(true);
@@ -91,6 +93,9 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
     await online.recarregar(); return true;
   }
   async function escolherHeroi(id: HeroId) { onHero(id); if (sala) { const r = await meuEstado(id, null, null); if (!r.ok) onAviso(r.aviso); } }
+  // a dificuldade só importa quando há bot na partida: sempre fora da sala (o que faltar é completado com bots, menos no treino) e, na sala, só se alguém adicionou um
+  const temBots = sala ? membros.some((x) => !!x.bot_name) : mode !== "treino";
+  async function mudarDificuldade(x: Difficulty) { onDifficulty(x); if (sala && souHost) { const r = await configurarSala(null, null, x); if (!r.ok) onAviso(r.aviso); } }
   async function escolherModo(id: GameModeId) { onMode(id); if (sala && souHost) { const r = await configurarSala(id, null, null); if (!r.ok) onAviso(r.aviso); } }
   async function alternarPronto() { const r = await meuEstado(null, null, !meu?.ready); if (!r.ok) onAviso(r.aviso); }
   async function iniciar() { const r = await iniciarSala(); onAviso(r.ok ? "Partida online sincronizada chega na próxima etapa." : r.aviso); }
@@ -111,7 +116,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
 
   return (
     <div className="ar-lobby" data-tab={tab} data-detalhe={tab === "herois" && detalhe ? "1" : "0"} style={{ ["--cor" as string]: h.cor }}>
-      <Lobby3D perfil={tab === "herois" && detalhe} heroId={hero} modo={mode} titulo={m.nome} squad={tab === "jogar" ? squad : null} onSlot={aoClicarVaga} onRemove={() => setBots((n) => Math.max(0, n - 1))} onPerfil={(x) => setPerfilAberto(x)} onReady={onReady} onFps={setFps} />
+      <Lobby3D perfil={tab === "herois" && detalhe} heroId={hero} modo={mode} titulo={m.nome} squad={tab === "jogar" ? squad : null} onSlot={aoClicarVaga} onRemove={(i) => setBotHeroes((l) => l.filter((_, k) => k !== i - 1))} onPerfil={(x) => { if (x.bot) setBotEdit(Number(x.key.replace("bot", ""))); else setPerfilAberto(x); }} onReady={onReady} onFps={setFps} />
       <div className="ar-vignette" aria-hidden="true" />
 
       <header className="ar-top">
@@ -254,13 +259,21 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
             {(MODE_RULES[m.id] ?? []).map((r) => <li key={r}>{r}</li>)}
           </ul>
         </div>
+        {temBots && (
+          <div className="ar-diff-row" role="radiogroup" aria-label="Dificuldade dos bots" data-lock={!!sala && !souHost ? "1" : undefined}>
+            <small>Bots</small>
+            {DIFFICULTIES.map((x) => (
+              <button key={x.id} type="button" role="radio" aria-checked={difficulty === x.id} data-d={x.id} title={x.resumo} disabled={!!sala && !souHost} onClick={() => void mudarDificuldade(x.id)}>{x.nome}</button>
+            ))}
+          </div>
+        )}
         {sala ? (
           <>
             <button type="button" className="ar-play" data-ready={meu?.ready ? "1" : "0"} onClick={alternarPronto} disabled={!meu || meu.team === "spec"}><span>{meu?.ready ? "Pronto ✓" : "Pronto"}</span></button>
             {souHost && <button type="button" className="ar-start" onClick={iniciar} disabled={faltam > 0}>{faltam > 0 ? `Aguardando ${faltam} ${faltam === 1 ? "jogador" : "jogadores"}` : "Iniciar partida"}</button>}
           </>
         ) : (
-          <button type="button" className="ar-play" onClick={onPlay}><span>Jogar</span></button>
+          <button type="button" className="ar-play" onClick={() => onPlay(botHeroes)}><span>Jogar</span></button>
         )}
         <p className="ar-touch-note">A partida precisa de teclado e mouse. No celular você escolhe o herói e vê as habilidades.</p>
       </section>
@@ -269,9 +282,26 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
         <div className="ar-drawer-bg" onClick={() => setMenuVaga(false)}>
           <div className="ar-slot-menu" role="dialog" aria-modal="true" aria-label="Preencher vaga" onClick={(e) => e.stopPropagation()}>
             <h2>Preencher vaga</h2>
-            <button type="button" onClick={() => { setBots((n) => Math.min(3, n + 1)); setMenuVaga(false); }}><b>Adicionar bot</b><small>Joga com um aliado controlado pelo computador</small></button>
+            <button type="button" onClick={() => { setBotHeroes((l) => (l.length >= 3 ? l : [...l, aliados.find((x) => !l.includes(x)) ?? aliados[l.length % aliados.length]])); setMenuVaga(false); }}><b>Adicionar bot</b><small>Joga com um aliado controlado pelo computador</small></button>
             <button type="button" onClick={() => { setMenuVaga(false); setSocial(true); }}><b>Chamar amigo</b><small>Abre o Social para convidar</small></button>
             <p>Se você iniciar sem ninguém, a partida completa as vagas com bots.</p>
+          </div>
+        </div>
+      )}
+      {botEdit !== null && (
+        <div className="ar-drawer-bg" onClick={() => setBotEdit(null)}>
+          <div className="ar-slot-menu ar-bot-edit" role="dialog" aria-modal="true" aria-label={`Personalizar Bot ${botEdit + 1}`} onClick={(e) => e.stopPropagation()}>
+            <h2>Bot {botEdit + 1}</h2>
+            <p>Escolha o herói que ele joga.</p>
+            <div className="ar-bot-heroes" role="radiogroup" aria-label="Herói do bot">
+              {aliados.map((id) => (
+                <button key={id} type="button" role="radio" aria-checked={(botHeroes[botEdit] ?? aliados[botEdit % aliados.length]) === id} onClick={() => setBotHeroes((l) => l.map((x, k) => (k === botEdit ? id : x)))} style={{ ["--cor" as string]: HEROES[id].cor }}>
+                  <span className="ar-chip-foto"><HeroPhoto hero={id} /></span><b>{HEROES[id].nome}</b>
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={() => { setBotHeroes((l) => l.filter((_, k) => k !== botEdit)); setBotEdit(null); }}><b>Remover bot</b></button>
+            <button type="button" onClick={() => setBotEdit(null)}><b>Pronto</b></button>
           </div>
         </div>
       )}
@@ -296,12 +326,6 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
                   </button>
                 );
               })}
-            </div>
-            <h3>Dificuldade dos bots</h3>
-            <div className="ar-diff" role="radiogroup" aria-label="Dificuldade dos bots">
-              {DIFFICULTIES.map((x) => (
-                <button key={x.id} type="button" role="radio" aria-checked={difficulty === x.id} data-d={x.id} onClick={() => onDifficulty(x.id)} title={x.resumo}><b>{x.nome}</b></button>
-              ))}
             </div>
             <button type="button" className="ar-drawer-ok" onClick={() => setDrawer(false)}>Confirmar</button>
           </div>

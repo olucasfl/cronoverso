@@ -14,7 +14,7 @@ import { SimWorld, makeCombatant } from "./world.ts";
 
 /** Vaga de uma partida online (além do anfitrião): humano remoto ou bot, com herói e time da sala. */
 export interface OnlineSlot { id: string; name: string; hero: HeroId; team: Team; human: boolean }
-export interface MatchConfig { /** Réplica de cliente: nunca simula, só recebe o estado do servidor. */ replica?: boolean; /** Quem está jogando neste navegador (id da conta); padrão: o anfitrião. */ local?: string; /** Nomes de exibição por id (partida online). */ names?: Record<string, string>; mode: GameModeId; hero: HeroId; difficulty: Difficulty; map?: ArenaMapId; seed?: number; /** Id do anfitrião online (padrão "player"). */ hostId?: string; /** Partida online: substitui os bots padrão por estas vagas. */ online?: OnlineSlot[] }
+export interface MatchConfig { /** Réplica de cliente: nunca simula, só recebe o estado do servidor. */ replica?: boolean; /** Quem está jogando neste navegador (id da conta); padrão: o anfitrião. */ local?: string; /** Nomes de exibição por id (partida online). */ names?: Record<string, string>; mode: GameModeId; hero: HeroId; difficulty: Difficulty; map?: ArenaMapId; seed?: number; /** Id do anfitrião online (padrão "player"). */ hostId?: string; /** Partida online: substitui os bots padrão por estas vagas. */ online?: OnlineSlot[]; /** Heróis escolhidos no lobby para os bots aliados, na ordem das vagas (o que faltar usa o padrão). */ allies?: HeroId[] }
 export type Phase = "countdown" | "live" | "roundEnd" | "suddenDeath" | "over";
 
 export interface KillEntry { id: number; t: number; killer: string; killerName: string; killerHero: HeroId | "dummy"; killerTeam: Team; victim: string; victimName: string; victimHero: HeroId | "dummy"; victimTeam: Team; tag: string; mine: boolean; me: boolean }
@@ -204,7 +204,8 @@ export class Match {
       }
       return;
     }
-    for (const r of rosterFor(mode, hero).slice(1)) if (r.hero) this.addBot(r.hero, r.team === "ally" ? this.teams.player : r.team === "foe" ? this.teams.foe : "solo");
+    let ai = 0;
+    for (const r of rosterFor(mode, hero).slice(1)) if (r.hero) this.addBot(r.team === "ally" ? (this.cfg.allies?.[ai++] ?? r.hero) : r.hero, r.team === "ally" ? this.teams.player : r.team === "foe" ? this.teams.foe : "solo");
   }
   private clearOf(p: V): V {
     let q = { ...p };

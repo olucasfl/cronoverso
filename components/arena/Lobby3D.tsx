@@ -276,8 +276,8 @@ export function Lobby3D({ perfil = false, heroId, squad, onSlot, onRemove, onPer
           {s.hero ? (
             <>
               <span className="ar-tag-row">
-                {s.username
-                  ? <button type="button" className={`ar-tag-name${s.you ? " ar-tag-you" : ""}`} data-click="1" aria-label={`Ver perfil de ${s.nome}`} onClick={() => perfilRef.current?.(s)}>{s.host && <i className="ar-crown" aria-label="Host">♛</i>}<span className="ar-tag-ico"><HeroPhoto hero={s.hero} /></span><b>{s.nome}</b></button>
+                {(s.username || (s.bot && s.offline))
+                  ? <button type="button" className={`ar-tag-name${s.you ? " ar-tag-you" : ""}`} data-click="1" aria-label={s.bot ? `Personalizar ${s.nome}` : `Ver perfil de ${s.nome}`} onClick={() => perfilRef.current?.(s)}>{s.host && <i className="ar-crown" aria-label="Host">♛</i>}<span className="ar-tag-ico"><HeroPhoto hero={s.hero} /></span><b>{s.nome}</b></button>
                   : <span className={`ar-tag-name${s.you ? " ar-tag-you" : ""}`}>{s.host && <i className="ar-crown" aria-label="Host">♛</i>}<span className="ar-tag-ico"><HeroPhoto hero={s.hero} /></span><b>{s.nome}</b></span>}
                 {s.bot && s.offline && <button type="button" className="ar-plus-sm" aria-label="Remover bot" onClick={() => removeRef.current?.(i)}>×</button>}
               </span>

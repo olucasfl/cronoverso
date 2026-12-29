@@ -784,3 +784,16 @@
 .ar-drawer .ar-diff button[data-d="dificil"][aria-checked="true"] { border-bottom-color: #ff4057; background: #ff405722; }
 @media (max-width: 760px) { .ar-drawer .ar-modes { grid-template-columns: 1fr; } .ar-drawer .ar-modes button { min-height: 6.4rem; } .ar-mode-tip { display: none; } }
 @media (prefers-reduced-motion: reduce) { .ar-mode-card, .ar-mode-tip, .ar-drawer .ar-modes button { transition: none; } }
+/* dificuldade dos bots: só no painel de jogar, e só com bots */
+.ar-diff-row { display: flex; align-items: stretch; gap: 0.3rem; }
+.ar-diff-row small { align-self: center; margin-right: 0.3rem; font: 800 0.7rem "Saira Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.2em; color: #d3dcec; }
+.ar-diff-row button { flex: 1; min-height: 44px; font: 800 0.85rem "Saira Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.1em; color: #fff; background: #0b1220d9; border: 0; border-bottom: 3px solid #ffffff30; cursor: pointer; }
+.ar-diff-row button:disabled { cursor: default; opacity: 0.6; }
+.ar-diff-row button[data-d="facil"][aria-checked="true"] { border-bottom-color: #35e07a; background: #35e07a30; }
+.ar-diff-row button[data-d="medio"][aria-checked="true"] { border-bottom-color: #ffc21a; background: #ffc21a30; }
+.ar-diff-row button[data-d="dificil"][aria-checked="true"] { border-bottom-color: #ff4057; background: #ff405730; }
+.ar-bot-edit { width: min(26rem, 94vw); }
+.ar-bot-heroes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.4rem; }
+.ar-bot-heroes button { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.6rem; border-left: 3px solid var(--cor); }
+.ar-bot-heroes button[aria-checked="true"] { background: #ffffff26; border-color: #fff; }
+.ar-bot-heroes .ar-chip-foto { width: 2rem; height: 2rem; flex: none; position: relative; display: block; border-radius: 50%; overflow: hidden; }
