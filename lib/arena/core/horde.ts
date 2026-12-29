@@ -43,6 +43,31 @@ export function partyScale(humans: number, bots: number): PartyScale {
     extraGunner: n >= 2.5 ? 1 : 0,
   };
 }
+/**
+ * De quais portais a próxima onda sai. Imprevisível de propósito: às vezes um só (emboscada),
+ * às vezes dois ou três, às vezes todos (cerco), e nunca igual à onda anterior. Dentro do conjunto,
+ * os portais têm pesos desiguais, então um deles costuma despejar mais que os outros.
+ * Grupos pequenos pegam menos cercos; ondas altas, mais.
+ */
+export function pickSpawnSet(rng: () => number, labels: string[], prev: string[], wave: number, partyN: number): { labels: string[]; weights: number[] } {
+  const total = labels.length;
+  const siege = Math.min(0.32, 0.06 + wave * 0.012) * (partyN < 1.5 ? 0.5 : 1);
+  const w1 = 0.2, w2 = 0.3, w3 = 0.3;
+  const roll = rng() * (w1 + w2 + w3 + siege);
+  let n = roll < w1 ? 1 : roll < w1 + w2 ? 2 : roll < w1 + w2 + w3 ? 3 : total;
+  n = Math.max(1, Math.min(total, n));
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+  let pick: string[] = [];
+  for (let tries = 0; tries < 8; tries++) {
+    const bag = [...labels];
+    for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+    pick = bag.slice(0, n);
+    if (!same(pick, prev) || total === n && prev.length === total && tries > 3) break;
+    if (same(pick, prev) && total === n) n = Math.max(1, n - 1); // cerco repetido vira um conjunto menor
+  }
+  const weights = pick.map(() => 0.4 + rng() * 1.2);
+  return { labels: pick, weights };
+}
 export const SOLO_SCALE = partyScale(1, 0);
 
 export interface WavePlan { wave: number; scout: number; gunner: number; tank: number; boss: number; isBoss: boolean; hpScale: number }

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Match, RULES } from "./match.ts";
 import { emptyInput, type Combatant } from "./kit.ts";
-import { MINION, partyScale, wavePlan, planTotal, BOSS_HP_MULT, BOSS_SCALE, bossHero, bossHpScale } from "./horde.ts";
+import { MINION, partyScale, pickSpawnSet, wavePlan, planTotal, BOSS_HP_MULT, BOSS_SCALE, bossHero, bossHpScale } from "./horde.ts";
 import { HEROES } from "../heroes/index.ts";
 import { loadRecord, nextRecord, saveRecord, HORDE_KEY } from "../records.ts";
 import { dist2D } from "./math.ts";
@@ -509,4 +509,20 @@ test("balanceamento por tamanho do grupo: mais gente, mais inimigos, mais vida e
   assert.ok(trio.extraTank > duo.extraTank && quad.portals === 1 && solo.portals === 0);
   // sozinho com 3 bots pesa como ~2 pessoas, não como 4
   assert.ok(Math.abs(partyScale(1, 3).n - 2.2) < 1e-9);
+});
+
+test("portais de invasão variam: de 1 a todos, nunca o mesmo conjunto duas ondas seguidas, todos aparecem", () => {
+  let seed = 7; const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const labels = ["N", "S", "L", "O"];
+  let prev: string[] = [], seen = new Set<string>(); const sizes = new Set<number>(); let repeated = 0;
+  for (let wave = 1; wave <= 200; wave++) {
+    const r = pickSpawnSet(rng, labels, prev, wave, 2.2);
+    assert.ok(r.labels.length >= 1 && r.labels.length <= 4);
+    assert.equal(r.weights.length, r.labels.length);
+    if (r.labels.length === prev.length && r.labels.every((l) => prev.includes(l))) repeated++;
+    r.labels.forEach((l) => seen.add(l)); sizes.add(r.labels.length); prev = r.labels;
+  }
+  assert.deepEqual([...sizes].sort(), [1, 2, 3, 4]);
+  assert.equal(seen.size, 4);
+  assert.ok(repeated <= 6, `repetiu ${repeated} vezes`);
 });

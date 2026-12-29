@@ -2,7 +2,7 @@ import { HEROES } from "../heroes/index.ts";
 import { KITS } from "../kits.ts";
 import { BotController, TUNING } from "./ai.ts";
 import { ULT_CHARGE } from "./constants.ts";
-import { BOSS_HP_MULT, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, partyScale, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
+import { BOSS_HP_MULT, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, partyScale, pickSpawnSet, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
 import { emptyInput, type Combatant, type FxEvent, type Input, type Team } from "./kit.ts";
 import { DEFAULT_MAP, layoutFor, type MapLayout, type PedestalKind } from "./maps.ts";
 import { add, dist2D, flat, norm, scale, sub, v, yawOf, type V } from "./math.ts";
@@ -127,6 +127,8 @@ export class Match {
   waveSpawn: string[] = [];
   private minWp = new Map<string, { x: number; z: number; until: number }>();
   /** Navegação dos inimigos terrestres da Horda (nasce na primeira vez que precisa; o mapa não muda). */
+  /** Peso de cada portal ativo da onda (um despeja mais que os outros). */
+  private spawnWeights: number[] = [];
   private nav: NavGrid | null = null; private navAt = -1;
   private furious = new Set<string>();
   private deadAt = new Map<string, number>();
@@ -728,15 +730,15 @@ export class Match {
   /** Sorteia de quais portais a próxima onda sai (mais portais nas ondas altas). */
   private pickPortals() {
     if (this.cfg.mode !== "horda") return;
-    const n = Math.min(4, (this.wave + 1 < 3 ? 2 : this.wave + 1 < 8 ? 3 : 4) + this.party().portals - (this.party().n < 1.5 ? 1 : 0));
-    const labels = this.map.portals.map((p) => p.label);
-    for (let i = labels.length - 1; i > 0; i--) { const j = Math.floor(this.world.rng() * (i + 1)); [labels[i], labels[j]] = [labels[j], labels[i]]; }
-    this.waveSpawn = labels.slice(0, n);
+    const r = pickSpawnSet(() => this.world.rng(), this.map.portals.map((p) => p.label), this.waveSpawn, this.wave + 1, this.party().n);
+    this.waveSpawn = r.labels; this.spawnWeights = r.weights;
   }
   private hordeSpawn(plan: ReturnType<typeof wavePlan>) {
     const w = this.world, R = this.map.radius;
     const portals = this.map.portals.filter((p) => this.waveSpawn.includes(p.label));
-    const pick = () => portals[Math.floor(w.rng() * portals.length)] ?? this.map.portals[0];
+    const order = this.waveSpawn.map((l) => portals.find((p) => p.label === l)!).filter(Boolean);
+    const sumW = this.spawnWeights.reduce((a, b) => a + b, 0) || 1;
+    const pick = () => { let r = w.rng() * sumW; for (let i = 0; i < order.length; i++) { r -= this.spawnWeights[i] ?? 1; if (r <= 0) return order[i]; } return order[0] ?? this.map.portals[0]; };
     const place = (pt = pick()): V => v(pt.x * 0.97 + (w.rng() - 0.5) * 4, 0, pt.z * 0.97 + (w.rng() - 0.5) * 4);
     const room = () => this.party().maxEnemies - w.combatants.filter((c) => c.team === "b" && c.alive).length;
     const add1 = (cls: MinionCls) => {
