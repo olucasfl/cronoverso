@@ -97,6 +97,13 @@ export function wavePlan(wave: number, party: PartyScale = partyScale(2.2, 0)): 
   return { wave, scout, gunner, tank, leaper, sniper, drone, boss: 0, isBoss, hpScale };
 }
 
+/** Elites sombrios (heróis corrompidos) nas ondas normais: a partir da 7; mais cedo e em maior número com grupo grande. */
+export function eliteCount(wave: number, party: PartyScale): number {
+  if (wave < 7 || wave % BOSS_EVERY === 0) return 0;
+  return 1 + (wave >= 14 ? 1 : 0) + (wave >= 22 ? 1 : 0) + (party.n >= 3 ? 1 : 0);
+}
+export const ELITE = { hpMult: 2.2, scale: 1.2 };
+
 export const planTotal = (p: WavePlan) => p.scout + p.gunner + p.tank + p.leaper + p.sniper + p.drone + p.boss;
 export const BOSS_ORDER: HeroId[] = ["armadura", "bastiao", "estrondo", "tecelao"];
 export const bossHero = (wave: number, i: number): HeroId => BOSS_ORDER[(Math.floor(wave / BOSS_EVERY) - 1 + i) % 4];

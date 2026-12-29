@@ -3,7 +3,7 @@ import { KITS } from "../kits.ts";
 import { BotController, TUNING } from "./ai.ts";
 import { ULT_CHARGE } from "./constants.ts";
 import { makeObjective, objectiveSnap, type ObjSnap, tickGenerators, fountainDrain, FOUNTAIN, type Objective } from "./objective.ts";
-import { BOSS_HP_MULT, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, partyScale, pickSpawnSet, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
+import { BOSS_HP_MULT, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, partyScale, pickSpawnSet, eliteCount, ELITE, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
 import { emptyInput, type Combatant, type FxEvent, type Input, type Team } from "./kit.ts";
 import { DEFAULT_MAP, PORTAL_INFO, layoutFor, type MapLayout, type PedestalKind } from "./maps.ts";
 import { add, dist2D, flat, norm, scale, sub, v, yawOf, type V } from "./math.ts";
@@ -776,6 +776,12 @@ export class Match {
       this.banner("boss", `${HEROES[h].nome} Sombrio`, "Chefe da onda " + plan.wave);
       this.names.set(id, `${HEROES[h].nome} Sombrio`);
       c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
+    }
+    for (let i = 0; i < eliteCount(plan.wave, this.party()); i++) {
+      const h = bossHero(plan.wave + 2, i), id = `elite${this.mid++}`;
+      const c = w.add(makeCombatant(id, h, "b", Math.round(HEROES[h].hp * ELITE.hpMult * plan.hpScale), place(pickFor("elite")), "bot"), KITS[h]);
+      c.elite = true; c.scale = ELITE.scale; c.radius *= ELITE.scale; c.height *= ELITE.scale;
+      this.names.set(id, `${HEROES[h].nome} Sombrio`); c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
     }
     (["scout", "leaper", "sniper", "drone", "gunner", "tank"] as const).forEach((cls) => { for (let i = 0; i < plan[cls]; i++) add1(cls); });
   }

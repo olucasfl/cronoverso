@@ -79,6 +79,15 @@ function corruptBoss(inst: HeroInstance, scale: number): THREE.Group {
       if (s.emissive) { s.emissive.copy(lit ? glow : crimson); s.emissiveIntensity = lit ? 2.4 : 0.35; }
     }
   });
+  // chifres e espinhos de ombro: o "herói sombrio" lê como vilão pela silhueta (preto e vermelho, como os modelos de referência)
+  const box = new THREE.Box3().setFromObject(inst.model); const top = (box.max.y - box.min.y) / Math.max(0.5, scale);
+  const hornMat = new THREE.MeshStandardMaterial({ color: "#1a0508", emissive: "#ff2a3c", emissiveIntensity: 1.1, metalness: 0.6, roughness: 0.35 });
+  const horn = (x: number, y: number, z: number, rz: number, rx: number, len: number, r: number) => {
+    const m = new THREE.Mesh(new THREE.ConeGeometry(r, len, 8), hornMat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); inst.pivot.add(m); m.castShadow = true;
+  };
+  horn(0.13, top - 0.02, 0.0, -0.45, -0.25, 0.5, 0.06); horn(-0.13, top - 0.02, 0.0, 0.45, -0.25, 0.5, 0.06);
+  horn(0.42, top * 0.82, -0.02, -1.1, 0, 0.42, 0.07); horn(-0.42, top * 0.82, -0.02, 1.1, 0, 0.42, 0.07);
+  horn(0.0, top * 0.72, -0.28, 0, -1.2, 0.5, 0.06);
   const aura = new THREE.Group();
   const disc = new THREE.Mesh(new THREE.CircleGeometry(1.9, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#0a0210", transparent: true, opacity: 0.55, depthWrite: false }));
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.45, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#c01cff", transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
@@ -325,7 +334,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         const visual = VISUALS[c.hero as HeroId]({ inst, fxRoot, camera, world, noise });
         if (c.hero === "tecelao" && !c.boss) liftDark(inst);
         let aura: THREE.Group | undefined;
-        if (c.boss) { inst.pivot.scale.setScalar(c.scale ?? 1); aura = corruptBoss(inst, c.scale ?? 1); }
+        if (c.boss || c.elite) { inst.pivot.scale.setScalar(c.scale ?? 1); aura = corruptBoss(inst, c.scale ?? 1); }
         const { tag, fill } = makeTag(c);
         // contorno de aliado atrás de paredes: cápsula azul leve, só aparece quando a linha de visão está bloqueada
         const sil = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, Math.max(0.2, c.height - 0.8), 4, 12), new THREE.MeshBasicMaterial({ color: "#2fc4ff", transparent: true, opacity: 0.34, depthTest: false, depthWrite: false }));
