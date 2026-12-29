@@ -21,7 +21,8 @@ interface Props {
   hero: HeroId;
   souHost: boolean;
   presenca: Record<string, Atividade>;
-  criar(): Promise<void>;
+  /** Cria a sala online (só quando você convida alguém). Devolve se deu certo. */
+  criar(): Promise<boolean>;
   onClose(): void;
   onAviso(t: string): void;
   abaInicial?: Aba;
@@ -65,8 +66,7 @@ export function SocialDrawer({ logado, eu, sala, membros, hero, souHost, presenc
   const euMembro = membros.find((m) => m.user_id === eu);
 
   async function convidar(id: string) {
-    let ativa = sala;
-    if (!ativa) { await criar(); ativa = {} as Sala; }
+    if (!sala && !(await criar())) return; // convidar já cria a sala online; se falhar, o aviso já foi mostrado
     const r = await convidarAmigo(id);
     if (r.ok) setConvidados((s) => new Set(s).add(id)); else onAviso(r.aviso);
   }
@@ -180,8 +180,8 @@ export function SocialDrawer({ logado, eu, sala, membros, hero, souHost, presenc
               </>
             ) : (
               <>
-                <p className="ar-soc-none">Você ainda não está numa sala.</p>
-                <button type="button" className="ar-soc-cta" onClick={() => void criar()}>Criar sala</button>
+                <p className="ar-soc-none">Você está offline. Convide um amigo na aba Amigos e a sala online é criada na hora; se sair dela, você volta a ficar offline.</p>
+                <button type="button" className="ar-soc-cta" onClick={() => setAba("amigos")}>Ver amigos</button>
               </>
             )}
             <h3>Entrar por código</h3>

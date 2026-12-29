@@ -68,7 +68,8 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
 
   async function criar() {
     const r = await criarSala(mode, null, difficulty, hero);
-    if (!r.ok) onAviso(r.aviso); else await online.recarregar();
+    if (!r.ok) { onAviso(r.aviso); return false; }
+    await online.recarregar(); return true;
   }
   async function escolherHeroi(id: HeroId) { onHero(id); if (sala) { const r = await meuEstado(id, null, null); if (!r.ok) onAviso(r.aviso); } }
   async function escolherModo(id: GameModeId) { onMode(id); if (sala && souHost) { const r = await configurarSala(id, null, null); if (!r.ok) onAviso(r.aviso); } }
@@ -150,7 +151,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
             ))}
           </ul>
           )}
-          {!sala && <button type="button" className="ar-invite-btn" onClick={async () => { if (logado) await criar(); setSocial(true); }}><span aria-hidden="true">+</span> Jogar com amigos</button>}
+          {!sala && <button type="button" className="ar-invite-btn" onClick={() => setSocial(true)}><span aria-hidden="true">+</span> Jogar com amigos</button>}
         </div>
       </section>
 

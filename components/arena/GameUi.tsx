@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import type { Alert, Banner, HudSnap, KillEntry, MatchConfig, Summary } from "@/lib/arena/core/match";
+import type { Alert, Banner, HudSnap, KillEntry, MatchConfig, Summary, TableRow } from "@/lib/arena/core/match";
 import { MAPS } from "@/lib/arena/core/maps";
 import { DEFAULT_MAP } from "@/lib/arena/core/maps";
 import { MODES, MODE_RULES } from "@/lib/arena/core/modes";
@@ -110,7 +110,65 @@ function ScoreBoard({ snap }: { snap: HudSnap }) {
 }
 
 
-export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds }: { binds: Bindings; snap: HudSnap; cfg: MatchConfig; kills: KillEntry[]; banners: Banner[]; alerts: Alert[]; pops: Pop[]; pad: boolean }) {
+const pct = (n: number) => `${Math.round(n * 100)}%`;
+const sum = (rows: TableRow[], k: "kills" | "deaths" | "damage" | "heal" | "blocked") => rows.reduce((s, r) => s + r[k], 0);
+
+function TabRows({ rows, solo }: { rows: TableRow[]; solo?: boolean }) {
+  return (
+    <table className="ar-tab-table">
+      <thead><tr><th>{solo ? "#" : ""}</th><th>Jogador</th><th>Abates</th><th>Mortes</th><th>Dano</th><th>Bloqueio</th><th>Cura</th><th>Precisão</th></tr></thead>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr key={r.id} data-you={r.you ? "1" : "0"} data-dead={r.alive ? "0" : "1"}>
+            <td className="ar-tab-hero">{solo ? <b>{i + 1}</b> : null}<span><HeroPhoto hero={r.hero as HeroId} /></span></td>
+            <td className="ar-tab-name"><b>{r.nome}{r.you ? " (você)" : ""}</b><small>{HEROES[r.hero as HeroId]?.nome ?? ""}{r.bot ? " · bot" : ""}{r.alive ? "" : r.respawnIn > 0 ? ` · volta em ${Math.ceil(r.respawnIn)} s` : " · caído"}</small><i style={{ width: `${Math.round(r.hpPct * 100)}%` }} /></td>
+            <td><b>{r.kills}</b></td><td>{r.deaths}</td><td>{r.damage}</td><td>{r.blocked}</td><td>{r.heal}</td><td>{r.accuracy > 0 ? pct(r.accuracy) : "—"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** Tabela do Tab: tudo do modo atual, seu time e o adversário. */
+export function TabBoard({ snap }: { snap: HudSnap }) {
+  const mode = MODES.find((m) => m.id === snap.mode)?.nome ?? "";
+  const map = MAPS[snap.mapId as keyof typeof MAPS]?.nome ?? "";
+  const rows = snap.table;
+  const mine = rows.filter((r) => r.team === snap.mineTeam), foe = rows.filter((r) => r.team !== snap.mineTeam);
+  const teamMode = snap.mode === "duelo" || snap.mode === "arena2v2" || snap.mode === "dominacao";
+  const head = (() => {
+    switch (snap.mode) {
+      case "duelo": case "arena2v2": return [{ l: "Rounds", v: `${snap.scoreA} x ${snap.scoreB}` }, { l: "Round", v: String(snap.round) }, { l: "Vence com", v: `${snap.target} rounds` }];
+      case "dominacao": return [{ l: "Seu time", v: `${Math.floor(snap.control?.pctA ?? snap.scoreA)}%` }, { l: "Adversário", v: `${Math.floor(snap.control?.pctB ?? snap.scoreB)}%` }, { l: "Meta", v: `${snap.target}%` }];
+      case "caos": return [{ l: "Meta", v: `${snap.target} abates` }, { l: "Líder", v: snap.board[0]?.nome ?? "—" }, { l: "Tempo", v: snap.modeTimer !== null ? mmss(snap.modeTimer) : "—" }];
+      case "horda": return [{ l: "Onda", v: String(snap.wave ?? 1) }, { l: "Inimigos", v: String(snap.enemiesLeft ?? 0) }, { l: "Abates", v: String(snap.kills ?? 0) }, ...(snap.boss ? [{ l: "Chefe", v: `${Math.ceil((snap.boss.hp / snap.boss.max) * 100)}%` }] : [])];
+      default: return [{ l: "Dano total", v: String(Math.round(snap.dps?.total ?? 0)) }, { l: "DPS agora", v: String(Math.round(snap.dps?.now ?? 0)) }, { l: "Pico", v: String(Math.round(snap.dps?.peak ?? 0)) }];
+    }
+  })();
+  const side = (titulo: string, list: TableRow[], tone: "me" | "foe") => (
+    <section className="ar-tab-side" data-tone={tone}>
+      <h3><span>{titulo}</span><em>{sum(list, "kills")} abates · {sum(list, "damage")} de dano{sum(list, "heal") ? ` · ${sum(list, "heal")} de cura` : ""}</em></h3>
+      <TabRows rows={list} />
+    </section>
+  );
+  return (
+    <div className="ar-tab" role="dialog" aria-label="Tabela da partida">
+      <div className="ar-tab-card">
+        <header>
+          <div><small>{mode}</small><h2>{map}</h2></div>
+          <ul>{head.map((h) => <li key={h.l}><small>{h.l}</small><b>{h.v}</b></li>)}<li><small>Tempo de partida</small><b>{mmss(snap.elapsed)}</b></li><li><small>Jogadores</small><b>{snap.humans}</b></li></ul>
+        </header>
+        {teamMode ? <>{side("Seu time", mine, "me")}{side("Time adversário", foe, "foe")}</>
+          : snap.mode === "caos" ? <section className="ar-tab-side" data-tone="me"><h3><span>Todos contra todos</span><em>primeiro a {snap.target} abates</em></h3><TabRows rows={rows} solo /></section>
+          : <section className="ar-tab-side" data-tone="me"><h3><span>{snap.mode === "horda" ? "Esquadrão" : "Treino"}</span><em>{sum(rows, "kills")} abates · {sum(rows, "damage")} de dano</em></h3><TabRows rows={rows} /></section>}
+        <footer>Solte Tab para fechar</footer>
+      </div>
+    </div>
+  );
+}
+
+export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab }: { tab?: boolean; binds: Bindings; snap: HudSnap; cfg: MatchConfig; kills: KillEntry[]; banners: Banner[]; alerts: Alert[]; pops: Pop[]; pad: boolean }) {
   const h = HEROES[cfg.hero];
   const ready = snap.ult >= 100;
   const segs = Math.ceil(snap.maxHp / 25);
@@ -122,6 +180,7 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds }: { b
       <div className="ar-hurt" style={{ opacity: Math.min(0.7, snap.damageTaken * 0.7) }} />
 
       <ScoreBoard snap={snap} />
+      {tab && <TabBoard snap={snap} />}
       {snap.supremeIn !== undefined && <p className="ar-supreme" key={snap.supremeIn}>Orbe Supremo abre em <b>{snap.supremeIn}</b></p>}
       {snap.portals && snap.portals.length > 0 && snap.mode === "horda" && (
         <p className="ar-portals" aria-label="Portais da onda">Invasão: {snap.portals.map((p) => <b key={p}>{p}</b>)}</p>

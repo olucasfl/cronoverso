@@ -134,6 +134,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const fpsEl = useRef<HTMLSpanElement>(null);
   const ctl = useRef<{ resume(): void; pause(): void; setVolume(v: number): void; setMuted(m: boolean): void; setQualidade(q: Qualidade): void } | null>(null);
   const [snap, setSnap] = useState<HudSnap | null>(null);
+  const [tab, setTab] = useState(false);
   const miniSrc = useRef<(() => MiniData) | null>(null);
   const [kills, setKills] = useState<KillEntry[]>([]);
   const [banners, setBanners] = useState<Banner[]>([]);
@@ -237,8 +238,10 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       }
       if (d && (e.code === "KeyP" || e.code === "Escape") && !ended) { if (paused) ctl.current?.resume(); else ctl.current?.pause(); }
     };
-    const kd = (e: KeyboardEvent) => onKey(e, true), ku = (e: KeyboardEvent) => onKey(e, false);
-    window.addEventListener("keydown", kd); window.addEventListener("keyup", ku);
+    const kd = (e: KeyboardEvent) => { if (e.code === "Tab") { e.preventDefault(); if (!paused) setTab(true); return; } onKey(e, true); };
+    const ku = (e: KeyboardEvent) => { if (e.code === "Tab") { e.preventDefault(); setTab(false); return; } onKey(e, false); };
+    const tabOff = () => setTab(false);
+    window.addEventListener("keydown", kd); window.addEventListener("keyup", ku); window.addEventListener("blur", tabOff);
     const canvas = renderer.domElement;
     // gancho de automação: sem pointer lock a partida roda igual (a mira vem de __arenaGame.look)
     const noLock = (window as unknown as { __arenaNoLock?: boolean }).__arenaNoLock === true;
@@ -697,7 +700,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
     return () => {
       alive = false; ended = true; cancelAnimationFrame(raf); ro.disconnect(); clearInterval(gc); clearInterval(gc2);
-      window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku);
+      window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); window.removeEventListener("blur", tabOff);
       canvas.removeEventListener("contextmenu", noMenu); canvas.removeEventListener("mousedown", md); window.removeEventListener("mouseup", mu); window.removeEventListener("mousemove", mm);
       document.removeEventListener("pointerlockchange", plc); document.removeEventListener("visibilitychange", vis);
       if (document.pointerLockElement === canvas) document.exitPointerLock?.();
@@ -716,7 +719,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       <div className="ar-stage" ref={host} />
       <div className="ar-tags" ref={tags} aria-hidden="true" />
       {snap && !summary && snap.phase !== "over" && <Minimap source={miniSrc} />}
-      {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} />}
+      {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} tab={tab} />}
       <span className="ar-fps" ref={fpsEl} aria-hidden="true" hidden={!showFps} />
       {netWait && <div className="ar-netwait" role="status">Conectando à partida…</div>}
       {spec && !summary && (

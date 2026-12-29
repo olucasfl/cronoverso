@@ -48,7 +48,10 @@ export interface HudSnap {
   control?: { team: Team | null; progress: number; contested: boolean; overtime: boolean; pctA: number; pctB: number };
   beacons: { id: number; mine: boolean; progress: number; left: number }[];
   hitmarker: number; killmarker: number; damageTaken: number;
+  /** Tabela do Tab: todos os jogadores com as estatísticas ao vivo. */
+  table: TableRow[]; mineTeam: Team; elapsed: number; mapId: string; modeTimer: number | null; humans: number;
 }
+export interface TableRow extends SummaryRow { alive: boolean; bot: boolean; hpPct: number; respawnIn: number }
 
 /** Números fechados de cada modo (tempos, metas, recompensas). */
 export const RULES = {
@@ -815,6 +818,15 @@ export class Match {
   }
 
   // ---------- leitura ----------
+  /** Linhas ao vivo para a tabela do Tab (mesmos números do resumo final). */
+  private tableRows(): TableRow[] {
+    const w = this.world;
+    return this.fighters().map((c) => {
+      const s = w.stat(c);
+      return { id: c.id, nome: this.names.get(c.id) ?? c.id, hero: c.hero, team: c.team, kills: s.kills, deaths: s.deaths, damage: Math.round(s.damage), blocked: Math.round(s.blocked), heal: Math.round(s.heal), accuracy: this.accuracy(c.id), you: c === this.player,
+        alive: c.alive, bot: c.ctrl === "bot", hpPct: c.alive ? c.hp / c.maxHp : 0, respawnIn: Math.max(0, (this.respawnAt.get(c.id) ?? 0) - w.time) };
+    }).sort((a, b) => b.kills - a.kills || b.damage - a.damage);
+  }
   private accuracy(id: string) { const t = this.tracks.get(id); return t && t.attempts > 0 ? Math.min(1, t.hits / t.attempts) : 0; }
   private score(r: SummaryRow) { return r.kills * 100 + r.damage + r.heal * 0.5 + r.blocked * 0.2 - r.deaths * 50; }
 
@@ -929,6 +941,7 @@ export class Match {
       overtime: this.overtime, zone: this.zoneRadius,
       strip: fighters.slice(0, 12).map((c) => ({ id: c.id, hero: c.hero, hpPct: c.alive ? c.hp / c.maxHp : 0, alive: c.alive, team: c.team, you: c === p })),
       board,
+      table: this.tableRows(), mineTeam: this.teams.player, elapsed: Math.max(0, Math.round(w.time - this.t0)), mapId: this.map.id, modeTimer: timer, humans: fighters.filter((c) => c.ctrl !== "bot").length,
       dps: M === "treino" ? { now: this.dpsLog.reduce((s, x) => s + x.a, 0) / 3, peak: this.dpsPeak, total: this.dpsTotal } : undefined,
       wave: M === "horda" ? this.wave : undefined, breakIn: M === "horda" && this.hs.phase === "break" ? Math.max(0, Math.ceil(this.hs.timer)) : undefined,
       enemiesLeft: foesLeft, kills: M === "horda" ? w.stat(p).kills : undefined,
