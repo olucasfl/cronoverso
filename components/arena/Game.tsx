@@ -20,6 +20,7 @@ import type { HeroVisual } from "@/lib/arena/render/visual";
 import "./arena.css";
 import { Hud, PauseMenu, SummaryView, type Pop } from "./GameUi";
 import { Minimap } from "./Minimap";
+import { registrarPartida } from "@/lib/social/friends";
 import { actionsFor, isHeld, loadBindings, saveBindings, type Bindings } from "@/lib/arena/core/keybinds";
 import { miniData, type MiniData } from "@/lib/arena/core/minimap";
 
@@ -506,6 +507,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
         overT += dt;
         if (overT > 2.6 && !summaryShown) {
           summaryShown = true; const s = match.summary();
+          if (cfg.mode !== "treino") { const me = s.rows.find((r) => r.id === player.id); if (me) void registrarPartida({ venceu: s.result === "win", abates: me.kills, mortes: me.deaths, onda: s.wave ?? 0 }); } // perfil público; só com conta
           if (cfg.mode === "horda") { const r = nextRecord(loadRecord(), s.wave ?? 0, s.kills ?? 0); saveRecord(r.record); s.record = { ...r.record, newWave: r.newWave, newKills: r.newKills }; }
           buildPodium(s); setSummary(s);
         }

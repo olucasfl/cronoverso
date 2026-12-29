@@ -19,3 +19,4 @@ O Supabase só entrega à API os schemas que estão expostos. Vá em **Settings 
 
 ## Migrations
 - `001_social_profiles.sql`: `social.profiles`, gatilho de criação, RLS, `social.set_username` (troca de @ 1x a cada 30 dias) e `social.username_available`.
+- `002_social_friends_rooms.sql`: amizades (pedido, aceitar, bloquear, denunciar), busca por @, `social.public_profile` (ficha pública respeitando a privacidade), `arena.stats` + `arena.record_match`, e as salas online (`arena.rooms`, `room_members`, `room_invites`) com código de 6 caracteres, times, pronto, bots e convites. Depois de rodar, exponha também o schema `arena` (Settings > API > Exposed schemas).

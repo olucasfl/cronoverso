@@ -15,6 +15,7 @@ import { Capa, corDaFase } from "./Capa";
 import { Dialogo } from "./Dialogo";
 import { resumo } from "./resumo";
 import { Retrato } from "./Retrato";
+import { Privacidade } from "./Privacidade";
 
 const TITULOS = titulos as Titulo[];
 const PORID = new Map(TITULOS.map((t) => [t.id, t]));
@@ -83,6 +84,7 @@ export function Perfil({ email, dados }: { email: string; dados: DadosDaConta })
             <Chave nome="Histórias opcionais na trilha" texto="Séries paralelas marcadas como “Opcional”. Elas não contam no progresso." ligada={prefs.opcionais} aoMudar={(v) => mudar({ opcionais: v })} />
             <Chave nome="Proteção contra spoiler" texto="Esconde o que você ainda não marcou." ligada={prefs.protecao} aoMudar={(v) => (v ? mudar({ protecao: true }) : setJanela("protecao"))} />
             <Chave nome="Reduzir animações" texto="Desliga transições e efeitos." ligada={prefs.semAnimacao} aoMudar={(v) => mudar({ semAnimacao: v })} />
+            <Privacidade />
             <div className="ajuste favorito">
               <div>
                 <b>Personagem favorito</b>

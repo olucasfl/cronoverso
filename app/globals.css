@@ -805,3 +805,22 @@ fieldset.ajuste .modos { margin: 0; width: auto; display: inline-flex; }
 .entrada-arena em { font-style: normal; font-size: 0.85rem; color: var(--fraco); }
 .entrada-arena i { font-style: normal; padding: 0.45rem 1.1rem; background: var(--vermelho); font-family: var(--font-titulo); font-weight: 900; text-transform: uppercase; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
 .entrada-arena:hover i, .entrada-arena:focus-visible i { background: #ff3b45; }
+
+/* ---- perfil público (/perfil/[username]) ---- */
+.perfil-publico { display: grid; gap: 0.8rem; max-width: 46rem; margin-inline: auto; }
+.perfil-publico h1 { font-size: 2rem; line-height: 1.05; }
+.perfil-publico .foto .retrato-img { width: 6rem; height: 8rem; object-fit: cover; border-radius: 0.75rem; }
+.acoes-perfil { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.acoes-perfil .secundario, .acoes-perfil .mais { min-height: 44px; padding: 0 1rem; }
+.mais-opcoes { position: relative; }
+.mais-opcoes summary { min-height: 44px; display: inline-flex; align-items: center; padding: 0 1rem; cursor: pointer; border: 1px solid var(--linha); border-radius: 0.5rem; list-style: none; }
+.mais-opcoes[open] { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.mais-opcoes button { min-height: 44px; padding: 0 1rem; border: 1px solid var(--linha); border-radius: 0.5rem; background: var(--placa); }
+.cartoes-perfil { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.8rem; }
+.cartao-perfil { display: grid; gap: 0.5rem; align-content: start; padding: 1rem; background: var(--placa); border: 1px solid var(--linha); border-radius: 0.75rem; }
+.cartao-perfil h2 { font-size: 1rem; letter-spacing: 0.08em; color: var(--ouro); }
+.cartao-perfil .grande { font: 800 2.4rem var(--font-titulo); line-height: 1; } .cartao-perfil .grande small { font-size: 0.9rem; font-weight: 600; color: var(--texto-suave, #9aa3b2); }
+.barra-perfil { height: 0.5rem; background: #2a2e37; border-radius: 99px; overflow: hidden; } .barra-perfil i { display: block; height: 100%; background: var(--vermelho); }
+.stats-arena { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem; margin: 0; }
+.stats-arena div { display: grid; } .stats-arena dt { font-size: 0.78rem; color: var(--texto-suave, #9aa3b2); } .stats-arena dd { margin: 0; font: 800 1.5rem var(--font-titulo); }
+.privacidade-perfil select { min-height: 44px; }
