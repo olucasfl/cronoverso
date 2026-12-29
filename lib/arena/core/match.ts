@@ -139,6 +139,7 @@ export class Match {
     this.buildRoster();
     this.buildOrbs();
     this.pickPortals();
+    this.buildCovers();
     this.placeAll();
     const intro = cfg.mode === "duelo" || cfg.mode === "arena2v2" ? `ROUND ${this.round}` : "PREPARAR";
     this.banner("start", intro, cfg.mode === "horda" ? "Defendam a arena" : undefined);
@@ -283,7 +284,7 @@ export class Match {
       else if (c.cls) w.setInput(c.id, acting && c.alive ? this.minionInput(c) : emptyInput());
       else if (c.ctrl === "bot") {
         const bc = myTeamBeacon(c.team);
-        w.setInput(c.id, acting && c.alive ? this.ai.think(c, w, { point: this.cfg.mode === "dominacao" ? this.map.point : undefined, chasePlayerId: undefined, revive: bc ? { x: bc.pos.x, z: bc.pos.z } : undefined }) : emptyInput());
+        w.setInput(c.id, acting && c.alive ? this.ai.think(c, w, { point: this.cfg.mode === "dominacao" ? this.map.point : undefined, chasePlayerId: undefined, terrain: this.map.terrain, pillars: this.map.obstacles, heals: this.healSpots(), covers: this.coverPoints, revive: bc ? { x: bc.pos.x, z: bc.pos.z } : undefined }) : emptyInput());
       }
     }
     if (this.cfg.mode === "treino") this.dummyBrains();
@@ -613,6 +614,19 @@ export class Match {
 
   // ---------- horda ----------
   private friendlies() { return this.world.combatants.filter((c) => c.team === "a" && c.hero !== "dummy"); }
+  /** Pedestais de cura abertos ou que abrem em até 4 s: para onde o bot recua com pouca vida. */
+  private healSpots(): V[] {
+    const t = this.world.time;
+    return this.orbs.filter((o) => (o.kind === "health" || o.kind === "supply") && o.active && o.readyAt - t < 4).map((o) => o.pos);
+  }
+  private coverPoints = (() => [] as { x: number; z: number; r: number }[])();
+  /** Pilares e muretas: pontos para os bots se esconderem. */
+  private buildCovers() {
+    this.coverPoints = [
+      ...this.map.obstacles.map((o) => ({ x: o.x, z: o.z, r: o.r })),
+      ...this.map.terrain.boxes.filter((b) => b.y0 === 0 && b.top >= 1.2).map((b) => ({ x: b.x, z: b.z, r: Math.max(b.hx, b.hz) * 0.9 })),
+    ];
+  }
   /** Sorteia de quais portais a próxima onda sai (mais portais nas ondas altas). */
   private pickPortals() {
     if (this.cfg.mode !== "horda") return;

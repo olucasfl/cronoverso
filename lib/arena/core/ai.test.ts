@@ -46,3 +46,63 @@ test("bot morto ou sem alvo não ataca e vai ao ponto de captura", () => {
   bot.alive = false;
   assert.equal(ai.think(bot, w).lmb, false);
 });
+
+test("mira humana: mesmo parado o bot gira a mira com velocidade limitada, nunca instantâneo", () => {
+  const { w, bot, me, ai } = setup("medio");
+  ai.think(bot, w); // primeira leitura já aponta para o alvo
+  me.pos = v(10, 0, 0); // alvo salta para o lado: mira antiga
+  w.step();
+  const first = ai.think(bot, w).aim;
+  assert.ok(first.z < -0.5, "ainda olhando para onde o alvo estava");
+  let hits = 0, total = 0;
+  for (let i = 0; i < 60 * 3; i++) { w.step(); const a = ai.think(bot, w).aim; total++; if (a.x > 0.9) hits++; }
+  assert.ok(hits > 0 && hits < total, "chega no alvo depois de um tempo");
+});
+
+test("dispersão: nenhum nível acerta o mesmo ponto sempre (erro de mira sorteado por rajada)", () => {
+  for (const d of ["facil", "medio", "dificil"] as const) {
+    const { w, bot, ai } = setup(d);
+    const xs = new Set<string>();
+    for (let i = 0; i < 60 * 8; i++) { w.step(); xs.add(ai.think(bot, w).aim.x.toFixed(3)); }
+    assert.ok(xs.size > 5, `${d}: mira varia`);
+  }
+});
+
+test("rajadas: ataca em janelas com pausa, não segura o botão para sempre", () => {
+  const { w, bot, me, ai } = setup("medio");
+  bot.hero = "estrondo"; me.pos = v(0, 0, -14);
+  let on = 0, off = 0;
+  for (let i = 0; i < 60 * 8; i++) { w.step(); if (ai.think(bot, w).lmb) on++; else off++; }
+  assert.ok(on > 60 && off > 60, `on ${on} off ${off}`);
+});
+
+test("pouca vida (<35%): usa a defesa e corre para o pedestal de cura em vez de avançar", () => {
+  const { w, bot, me, ai } = setup("dificil");
+  me.pos = v(0, 0, -8);
+  bot.hp = bot.maxHp * 0.2;
+  const heal = v(15, 0, 6);
+  let guarded = false, got = false;
+  for (let i = 0; i < 60 * 3; i++) {
+    w.step(); bot.hp -= 0.05; // leva dano e segue com pouca vida
+    const inp = ai.think(bot, w, { heals: [heal] });
+    if (inp.pressed.RMB) guarded = true;
+    if (i > 30 && inp.move.x > 0.3) got = true;
+  }
+  assert.equal(guarded, true, "ativa a defesa");
+  assert.equal(got, true, "vai em direção ao pedestal (x positivo)");
+});
+
+test("estilos: Armadura mantém distância, Bastião só usa a investida perto, Estrondo pune quem recua", () => {
+  const w = new SimWorld(5);
+  const arm = w.add(makeCombatant("a", "armadura", "b", 250, v(0, 0, 0), "bot"));
+  const me = w.add(makeCombatant("me", "estrondo", "a", 325, v(0, 0, -5), "player"));
+  const ai = new BotController("dificil");
+  let back = 0;
+  for (let i = 0; i < 60; i++) { w.step(); if (ai.think(arm, w).move.z > 0.2) back++; }
+  assert.ok(back > 20, "Armadura recua quando o alvo está perto demais");
+  const bas = w.add(makeCombatant("b", "bastiao", "b", 375, v(20, 0, 0), "bot"));
+  me.pos = v(20, 0, -20);
+  let farShift = false;
+  for (let i = 0; i < 60 * 3; i++) { w.step(); if (ai.think(bas, w).pressed.SHIFT) farShift = true; }
+  assert.equal(farShift, false, "não investe de longe");
+});
