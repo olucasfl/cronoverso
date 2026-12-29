@@ -18,6 +18,7 @@ import { buildArena, type ArenaScene } from "@/lib/arena/render/ArenaScene";
 import { instantiateHero, type HeroInstance } from "@/lib/arena/render/AssetPipeline";
 import { locoPose } from "@/lib/arena/render/locoPose";
 import { HeroPoser, type PoseSpec } from "@/lib/arena/render/Rig";
+import { applyLoco, isSpecial, newLoco, stepLoco, type LocoState, type Spec } from "@/lib/arena/render/locomotion";
 import type { HeroVisual } from "@/lib/arena/render/visual";
 import "./arena.css";
 import { Hud, PauseMenu, SummaryView, type Pop } from "./GameUi";
@@ -28,7 +29,7 @@ import { miniData, type MiniData } from "@/lib/arena/core/minimap";
 
 const ABS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R", "RMB"];
 
-interface View { sil?: THREE.Mesh; aura?: THREE.Group; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
+interface View { loco: LocoState; sil?: THREE.Mesh; aura?: THREE.Group; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
 /** Trajes escuros (Tecelão): um brilho de base azulado para o preto não virar silhueta nos mapas noturnos. */
 function liftDark(inst: HeroInstance) {
   inst.model.traverse((o) => {
@@ -317,7 +318,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         // contorno de aliado atrás de paredes: cápsula azul leve, só aparece quando a linha de visão está bloqueada
         const sil = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, Math.max(0.2, c.height - 0.8), 4, 12), new THREE.MeshBasicMaterial({ color: "#2fc4ff", transparent: true, opacity: 0.34, depthTest: false, depthWrite: false }));
         sil.position.y = c.height / 2; sil.renderOrder = 998; sil.visible = false; inst.pivot.add(sil);
-        views.set(c.id, { id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill, sil, aura });
+        views.set(c.id, { loco: newLoco(), id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill, sil, aura });
       }).catch(() => loading.delete(c.id));
     };
 
@@ -538,7 +539,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           const p = v.visual.pose?.(c, t, dt) ?? null;
           const base = p ?? locoPose(c, t);
           const { pitch: pp = 0, roll = 0, spin = 0, flip = 0, ...spec } = base;
-          v.inst.pivot.rotation.set(pp + flip, c.yaw + Math.PI + spin, roll);
+          const lo = stepLoco(v.loco, c, dt); // diagonal, pulo e pouso (só visual)
+          applyLoco(spec as Spec, v.loco, c);
+          v.inst.pivot.rotation.set(pp + flip, c.yaw + Math.PI + spin + (c.grounded && !isSpecial(c) ? lo.yawOffset : 0), roll);
           v.poser.pose(spec as PoseSpec, dt, Math.sin(t * 1.7));
           if (!paused) v.visual.update(c, events, dt, t);
         }
