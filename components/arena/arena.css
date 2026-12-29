@@ -809,3 +809,8 @@
 .ar-obj-fountain { border-top-color: #2fc4ff; } .ar-obj-fountain i::after { background: #2fc4ff; }
 .ar-obj-tower { border-top-color: #ff4057; } .ar-obj-tower i::after { background: #ff4057; }
 .ar-obj.is-failed { border-top-color: #ff4057; opacity: 0.8; }
+.ar-res .is-hot i b { background: #ff4057 !important; animation: ar-hotpulse 0.5s steps(2) infinite; }
+.ar-res .is-hot small { color: #ff4057; }
+.ar-res .is-low i b { background: #ffc21a !important; }
+@keyframes ar-hotpulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .ar-res .is-hot i b { animation: none; } }
