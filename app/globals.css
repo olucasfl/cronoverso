@@ -772,3 +772,10 @@ fieldset.ajuste .modos { margin: 0; width: auto; display: inline-flex; }
 .biografia .artigo p { line-height: 1.7; }
 .grade .nivel { grid-column: 1 / -1; margin-top: 0.8rem; border-bottom: 2px solid var(--vermelho); }
 .grade .nivel h2 { font-family: var(--font-titulo); font-size: 1.2rem; font-weight: 900; text-transform: uppercase; }
+
+/* Celular estreito: 7 destinos só com o ícone (o nome fica para leitores de tela). */
+@media (max-width: 25rem) {
+  nav.menu a { min-height: 3rem; }
+  nav.menu a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  nav.menu a svg { width: 1.55rem; }
+}

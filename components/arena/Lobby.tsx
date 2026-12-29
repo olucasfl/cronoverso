@@ -1,0 +1,165 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import type { Difficulty, GameModeId, HeroId } from "@/lib/arena/core/types";
+import { DIFFICULTIES, MODES, rosterFor } from "@/lib/arena/core/modes";
+import { HEROES, HERO_ORDER } from "@/lib/arena/heroes";
+import { Emblem } from "./Emblem";
+import { ExitLink } from "./ExitLink";
+import { Lobby3D } from "./Lobby3D";
+
+interface Props {
+  hero: HeroId; mode: GameModeId; difficulty: Difficulty;
+  onHero(id: HeroId): void; onMode(id: GameModeId): void; onDifficulty(d: Difficulty): void;
+  onPlay(): void; onReady(): void;
+}
+
+type Tab = "jogar" | "herois";
+type AbId = "P" | "LMB" | "Q" | "E" | "SHIFT" | "V" | "R";
+const AB_ORDER: AbId[] = ["P", "LMB", "Q", "E", "SHIFT", "V", "R"];
+const AB_LABEL: Record<AbId, string> = { P: "Passiva", LMB: "LMB", Q: "Q", E: "E", SHIFT: "Shift", V: "V", R: "R" };
+
+function Bar({ rotulo, valor, max, texto }: { rotulo: string; valor: number; max: number; texto: string }) {
+  return (
+    <div className="ar-stat">
+      <span>{rotulo}</span>
+      <i className="ar-bar"><b style={{ transform: `scaleX(${Math.min(1, valor / max)})` }} /></i>
+      <em>{texto}</em>
+    </div>
+  );
+}
+
+export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, onPlay, onReady }: Props) {
+  const h = HEROES[hero];
+  const m = MODES.find((x) => x.id === mode) ?? MODES[0];
+  const d = DIFFICULTIES.find((x) => x.id === difficulty) ?? DIFFICULTIES[1];
+  const [tab, setTab] = useState<Tab>("jogar");
+  const [sel, setSel] = useState<{ hero: HeroId; ab: AbId }>({ hero, ab: "P" });
+  const ab: AbId = sel.hero === hero ? sel.ab : "P";
+  const setAb = (a: AbId) => setSel({ hero, ab: a });
+  const [drawer, setDrawer] = useState(false);
+  const [fps, setFps] = useState(0);
+  const roster = rosterFor(mode, hero);
+
+  useEffect(() => {
+    if (!drawer) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawer(false); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [drawer]);
+
+  const info = (() => {
+    if (ab === "P") return { nome: h.passiva.nome, tag: "Passiva", texto: h.passiva.texto, nums: "" };
+    if (ab === "LMB") return { nome: h.basico.nome, tag: "Ataque básico", texto: h.basico.texto, nums: `${h.basico.dano} de dano` };
+    const a = h.habilidades.find((x) => x.key === ab)!;
+    return { nome: a.nome, tag: a.recarga ? `${AB_LABEL[ab]} · recarga ${a.recarga} s` : `${AB_LABEL[ab]} · Ultimate`, texto: a.texto, nums: a.numeros };
+  })();
+
+  return (
+    <div className="ar-lobby" data-tab={tab} style={{ ["--cor" as string]: h.cor }}>
+      <Lobby3D heroId={hero} onReady={onReady} onFps={setFps} />
+      <div className="ar-vignette" aria-hidden="true" />
+
+      <header className="ar-top">
+        <ExitLink />
+        <nav className="ar-tabs" aria-label="Menu da arena">
+          <button type="button" aria-current={tab === "jogar" ? "page" : undefined} onClick={() => setTab("jogar")}>Jogar</button>
+          <button type="button" aria-current={tab === "herois" ? "page" : undefined} onClick={() => setTab("herois")}>Heróis</button>
+          <button type="button" onClick={() => setDrawer(true)}>Modos</button>
+          <Link href="/arena/creditos">Créditos</Link>
+        </nav>
+        <span className="ar-fps" aria-label="Quadros por segundo">{fps ? `${fps} FPS` : ""}</span>
+      </header>
+
+      <section className="ar-left">
+        <div className="ar-picker" role="radiogroup" aria-label="Escolha seu herói">
+          {HERO_ORDER.map((id) => {
+            const x = HEROES[id];
+            return (
+              <button key={id} type="button" role="radio" aria-checked={hero === id} className="ar-chip" onClick={() => onHero(id)} style={{ ["--cor" as string]: x.cor }}>
+                <Emblem id={id} />
+                <span>{x.nome}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="ar-squad" aria-label="Esquadrão e adversários">
+          <h2>Esquadrão</h2>
+          <ul>
+            {roster.map((r, i) => (
+              <li key={`${r.nome}${i}`} data-team={r.team} data-you={i === 0 ? "1" : undefined} style={r.hero ? { ["--cor" as string]: HEROES[r.hero].cor } : undefined}>
+                <span className="ar-slot-ico">{r.hero ? <Emblem id={r.hero} /> : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="12" cy="12" r="1.6" fill="currentColor" /></svg>}</span>
+                <b>{r.nome}</b>
+                <small>{r.hero ? HEROES[r.hero].nome : r.rotulo}{i > 0 && r.hero ? ` · ${r.rotulo}` : ""}</small>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <aside className="ar-sheet" aria-label={`Ficha de ${h.nome}`}>
+        <div className="ar-sheet-head">
+          <small>{h.codinome}</small>
+          <h1>{h.nome}</h1>
+          <span className="ar-role">{h.funcao}</span>
+        </div>
+        <div className="ar-stats">
+          <Bar rotulo="Vida" valor={h.hp} max={400} texto={`${h.hp} HP`} />
+          <Bar rotulo="Velocidade" valor={h.velocidade} max={9} texto={`${h.velocidade.toLocaleString("pt-BR")} m/s`} />
+          <Bar rotulo="Dano" valor={h.danoIndice} max={5} texto={`${h.danoIndice}/5`} />
+        </div>
+        <div className="ar-abils" role="tablist" aria-label="Habilidades">
+          {AB_ORDER.map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={ab === k} data-ult={k === "R" ? "1" : undefined} onClick={() => setAb(k)}>
+              <span>{AB_LABEL[k]}</span>
+            </button>
+          ))}
+        </div>
+        <div className="ar-abil-card" role="tabpanel">
+          <small>{info.tag}</small>
+          <b>{info.nome}</b>
+          <p>{info.texto}</p>
+          {info.nums && <em>{info.nums}</em>}
+        </div>
+        <details className="ar-counter">
+          <summary>Pontos fortes e travas</summary>
+          <p><b>Vantagem:</b> {h.contraJogo.vantagem}</p>
+          <p><b>Desvantagem:</b> {h.contraJogo.desvantagem}</p>
+          <ul>{h.contraJogo.regras.map((r) => <li key={r}>{r}</li>)}</ul>
+        </details>
+      </aside>
+
+      <section className="ar-action">
+        <div className="ar-mode-now">
+          <div><small>Modo</small><b>{m.nome} · {d.nome}</b></div>
+          <button type="button" onClick={() => setDrawer(true)}>Alterar modo</button>
+        </div>
+        <button type="button" className="ar-play" onClick={onPlay}><span>Jogar</span></button>
+        <p className="ar-touch-note">A partida precisa de teclado e mouse. No celular você escolhe o herói e vê as habilidades.</p>
+      </section>
+
+      {drawer && (
+        <div className="ar-drawer-bg" onClick={() => setDrawer(false)}>
+          <div className="ar-drawer" role="dialog" aria-modal="true" aria-label="Escolher modo e dificuldade" onClick={(e) => e.stopPropagation()}>
+            <header><h2>Modo de jogo</h2><button type="button" onClick={() => setDrawer(false)} aria-label="Fechar">Fechar</button></header>
+            <div className="ar-modes" role="radiogroup" aria-label="Modo de jogo">
+              {MODES.map((x) => (
+                <button key={x.id} type="button" role="radio" aria-checked={mode === x.id} onClick={() => onMode(x.id)}>
+                  <b>{x.nome}</b><small>{x.jogadores}</small><p>{x.resumo}</p>
+                </button>
+              ))}
+            </div>
+            <h3>Dificuldade dos bots</h3>
+            <div className="ar-diff" role="radiogroup" aria-label="Dificuldade dos bots">
+              {DIFFICULTIES.map((x) => (
+                <button key={x.id} type="button" role="radio" aria-checked={difficulty === x.id} onClick={() => onDifficulty(x.id)}><b>{x.nome}</b><small>{x.resumo}</small></button>
+              ))}
+            </div>
+            <button type="button" className="ar-drawer-ok" onClick={() => setDrawer(false)}>Confirmar</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
