@@ -226,11 +226,11 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
     switch (e.kind) {
       case "hitstop": freeze = Math.max(freeze, ((d.ms as number) ?? HITSTOP_MS) / 1000); break;
       case "bastiao_throw": throwVt = vt; histN = 0; break;
-      case "bastiao_bounce": if (at) burst(at.x, at.y, at.z, 8, 5); break;
+      case "bastiao_bounce": if (at) { burst(at.x, at.y, at.z, 18, 9, true); ring(GEO.full, ICE, at.x, at.y, at.z, 0, 0.3, 2.4, 0.3, 0.9); } break; // cada ricochete: explosão e anel, para ler a trajetória
       case "bastiao_catch": if (at) burst(at.x, at.y, at.z, 6, 3); break;
       case "bastiao_dash": burst(self.pos.x, self.pos.y + 0.9, self.pos.z, 8, 4); break;
       case "bastiao_dashhit": if (at) { burst(at.x, at.y, at.z, 12, 7, true); ring(GEO.full, ICE, at.x, 0, at.z, 0, 0.5, 3.2, 0.35, 0.8); } break;
-      case "bastiao_block": if (at) burst(at.x, at.y, at.z, 4, 3); break;
+      case "bastiao_block": if (at) { burst(at.x, at.y, at.z, 10, 5, true); ring(GEO.full, ICE, at.x, at.y, at.z, 0, 0.2, 1.6, 0.22, 0.8); } break;
       case "bastiao_parry":
         if (at) { burst(at.x, at.y, at.z, 16, 7, true); ring(GEO.full, ICE, at.x, 0, at.z, 0, 0.6, 6, 0.45, 1); ring(GEO.full, BLUE, at.x, 0, at.z, 0, 0.4, 8, 0.6, 0.9); }
         break;

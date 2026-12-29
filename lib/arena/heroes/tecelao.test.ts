@@ -371,3 +371,15 @@ test("Balanço de Teia: vira pêndulo (corda não estica), segurando Shift ganha
   assert.ok(Math.hypot(me.vel.x, me.vel.z) > 6, "mantém embalo ao soltar");
   assert.ok(me.cd.SHIFT <= 0.9 + 1e-6);
 });
+
+test("Aderência: no ar contra a parede desliza devagar, pular solta para longe", () => {
+  const { w, me } = setup(v(0, 0, -40), "dummy");
+  w.obstacles.push({ x: 0, z: -1.6, r: 1, h: 30 } as never);
+  me.pos.y = 12; me.grounded = false; me.vel.y = 0;
+  const push = inp({ move: { x: 0, z: -1 } });
+  run(w, me, push, 30);
+  assert.equal(me.kit.cling, true);
+  assert.ok(me.vel.y >= -2.3, `desliza devagar (${me.vel.y})`);
+  run(w, me, inp({ move: { x: 0, z: -1 }, jumpPressed: true }));
+  assert.ok(me.vel.z > 4 && me.vel.y > 6, "pulo da parede lança para longe e para cima");
+});

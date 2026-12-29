@@ -515,7 +515,7 @@ test("balanceamento por tamanho do grupo: mais gente, mais inimigos, mais vida e
 test("portais de invasão variam: de 1 a todos, nunca o mesmo conjunto duas ondas seguidas, todos aparecem", () => {
   let seed = 7; const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const labels = ["N", "S", "L", "O"];
-  let prev: string[] = [], seen = new Set<string>(); const sizes = new Set<number>(); let repeated = 0;
+  let prev: string[] = []; const seen = new Set<string>(); const sizes = new Set<number>(); let repeated = 0;
   for (let wave = 1; wave <= 200; wave++) {
     const r = pickSpawnSet(rng, labels, prev, wave, 2.2);
     assert.ok(r.labels.length >= 1 && r.labels.length <= 4);

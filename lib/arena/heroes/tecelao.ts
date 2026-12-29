@@ -95,6 +95,8 @@ interface State {
   combo: number; lastAtk: number; nextAtk: number; hand: 0 | 1;
   dodgeActive: boolean; dodgeUntil: number; dodgeDir: V;
   zip: Zip | null; zipK: number;
+  /** Aderência na parede: grudado agora, há quanto tempo e para que lado fica a parede. */
+  cling: boolean; clingT: number; clingDir: V;
   traps: Trap[]; trapSeq: number;
   senseAt: Record<string, number>; scanAt: number;
   /** Último alerta do Sentido Aranha: o HUD de arcos lê `until`, `dir` (mundo, plano XZ) e `strength`. */
@@ -112,7 +114,7 @@ function freshState(): State {
     airJumps: 1, speedMult: TECELAO.velocidade / BODY.walk, webTarget: null, webStacks: 0, webAt: -9, nextWeb: 0,
     combo: 0, lastAtk: -9, nextAtk: 0, hand: 0,
     dodgeActive: false, dodgeUntil: 0, dodgeDir: v(0, 0, -1),
-    zip: null, zipK: 0, traps: [], trapSeq: 1, senseAt: {}, scanAt: 0,
+    zip: null, zipK: 0, cling: false, clingT: 0, clingDir: v(0, 0, -1), traps: [], trapSeq: 1, senseAt: {}, scanAt: 0,
     sense: { until: 0, dir: { x: 0, z: -1 }, kind: "", strength: 0 }, aim: v(0, 0, -1), senseLeft: 0,
   };
 }
@@ -441,6 +443,22 @@ export const TECELAO_KIT: HeroKit = {
       if (now >= s.dodgeUntil) s.dodgeActive = false;
       else { self.vel.x = s.dodgeDir.x * DODGE_SPEED; self.vel.z = s.dodgeDir.z * DODGE_SPEED; self.vel.y -= GRAVITY * w.dt; } // moveLock: a gravidade é nossa
     }
+    // aderência na parede: no ar, empurrando contra uma parede, gruda e desliza devagar (até 2,2 s); pular solta com impulso para longe
+    const mvL = Math.hypot(input.move.x, input.move.z);
+    s.cling = false;
+    if (!self.grounded && !s.zip?.active && !s.dodgeActive && mvL > 0.1 && self.vel.y < 3 && s.clingT < 2.2) {
+      const a = v(self.pos.x, self.pos.y + 1.1, self.pos.z), d = norm(v(input.move.x, 0, input.move.z));
+      if (w.rayEnd(a, v(a.x + d.x * 0.9, a.y, a.z + d.z * 0.9)).blocked) { s.cling = true; s.clingDir = d; }
+    }
+    if (s.cling) {
+      s.clingT += w.dt;
+      self.vel.x *= 0.2; self.vel.z *= 0.2; self.vel.y = Math.max(self.vel.y, -1.7); s.airJumps = 1; // a gravidade do passo ainda soma ~0,4
+      if (input.jumpPressed) {
+        s.cling = false; s.clingT = 0.9;
+        self.vel.x = -s.clingDir.x * 8; self.vel.z = -s.clingDir.z * 8; self.vel.y = 9.5;
+        w.fx("wallJump", self, { dir: s.clingDir });
+      }
+    } else if (self.grounded) s.clingT = 0;
     if (s.zip?.active) { if (s.zip.swing) tickSwing(self, s, w, input); else tickZip(self, s, w); }
     lockRefresh(self, s);
 

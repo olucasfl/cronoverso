@@ -540,6 +540,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         }
         for (const e of events) {
           if (e.kind === "hit" && e.owner === player.id) { const amt = e.data.amount as number; sfx.hit(amt >= 45); if (amt >= 45) { shake = Math.max(shake, Math.min(0.3, amt / 220)); fovKick = Math.max(fovKick, Math.min(3, amt / 40)); } }
+          else if (e.kind === "bastiao_bounce" && e.owner === player.id) { sfx.hit(true); sfx.parry(); shake = Math.max(shake, 0.12); }
           else if (e.kind === "orb" && e.owner === player.id) sfx.orb();
           else if (e.kind === "death") { const by = e.data.by === player.id; if (by) sfx.kill(); }
           else if (e.kind === "hitstop") { shake = Math.max(shake, 0.4); sfx.boom(); }

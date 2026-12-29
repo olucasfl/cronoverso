@@ -167,7 +167,7 @@ interface Bolt { on: boolean; id: number; hand: number; mesh: THREE.Mesh; t0: nu
 interface Web { net: THREE.LineSegments; disc: THREE.LineSegments; on: boolean; id: string; root: boolean; t0: number; fade: number }
 interface Trap { group: THREE.Group; disc: THREE.LineSegments; fill: THREE.Mesh; core: THREE.Mesh; on: boolean; id: number; t0: number; r: number; dying: number }
 
-interface TecKit { zip: { active: boolean; t: number; target: { x: number; y: number; z: number }; hand: number } | null; aim: { x: number; y: number; z: number }; traps: { id: number }[] }
+interface TecKit { cling: boolean; clingDir: { x: number; z: number }; zip: { active: boolean; t: number; target: { x: number; y: number; z: number }; hand: number } | null; aim: { x: number; y: number; z: number }; traps: { id: number }[] }
 
 export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
   const { inst, fxRoot, world } = ctx;
@@ -500,6 +500,13 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
         aimSeg(("upperArm" + other) as Seg, [other === "L" ? 0.6 : -0.6, -0.4, -0.7], 0.9); aimSeg(("foreArm" + other) as Seg, [other === "L" ? 0.4 : -0.4, -0.5, -0.75], 0.9);
         pitch = -0.35 * Math.max(-1, Math.min(1, self.vel.y / 14)) + 0.15;
         roll = (act.zipHand === 0 ? -1 : 1) * 0.18;
+      }
+
+      // aderência na parede: mãos e pés na parede, corpo encolhido contra ela
+      if (k.cling) {
+        toLocal(self.yaw, k.clingDir.x, 0.35, k.clingDir.z, tmp);
+        aimArm(0, tmp, 1); aimArm(1, tmp, 1);
+        blend(TUCK, 0.55);
       }
 
       // R: rodopio no ar com os braços abertos, depois pouso agachado batendo no chão
