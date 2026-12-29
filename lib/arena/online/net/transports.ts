@@ -94,3 +94,31 @@ export class HybridTransport implements Transport {
     void supabase?.removeChannel(this.ch);
   }
 }
+
+/**
+ * Transporte local (só para testar duas abas no mesmo navegador, sem Supabase): BroadcastChannel entre as janelas.
+ * Ligado por `?netlocal=1` na URL da arena.
+ */
+export class LocalTransport implements Transport {
+  readonly kind = "local";
+  private ch: BroadcastChannel;
+  private cb?: (from: string, msg: NetMsg) => void;
+  readonly selfId: string;
+  constructor(selfId: string, roomId: string) {
+    this.selfId = selfId;
+    this.ch = new BroadcastChannel(`arena-net-local-${roomId}`);
+    this.ch.onmessage = (e) => { const w = e.data as Wire; if (w.to === this.selfId || w.to === "*") this.cb?.(w.from, w.msg); };
+  }
+  onMessage(cb: (from: string, msg: NetMsg) => void) { this.cb = cb; }
+  send(to: string, msg: NetMsg) { this.ch.postMessage({ from: this.selfId, to, msg } satisfies Wire); }
+  close() { this.ch.close(); }
+}
+
+/** Escolhe o transporte da partida: híbrido (WebRTC + Realtime) ou o local de testes. */
+export function criarTransporte(selfId: string, roomId: string, isHost: boolean): Transport & { routeOf?(id: string): "rtc" | "realtime" | "local" } {
+  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("netlocal") === "1") {
+    const t = new LocalTransport(isHost ? "host" : selfId, roomId);
+    return Object.assign(t, { routeOf: () => "local" as const });
+  }
+  return new HybridTransport(isHost ? "host" : selfId, roomId, isHost);
+}

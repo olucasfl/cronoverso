@@ -4,7 +4,7 @@ export type TimeSala = "a" | "b" | "ffa" | "coop" | "spec";
 
 export type Sala = {
   id: string; code: string; host: string; mode: GameModeId; map: string | null; difficulty: Difficulty;
-  status: "lobby" | "playing" | "closed";
+  status: "lobby" | "playing" | "closed"; round_live?: boolean;
 };
 
 /** Uma vaga da sala: pessoa (user_id) ou bot (bot_name). */

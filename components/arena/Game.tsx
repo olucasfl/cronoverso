@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { Sfx } from "@/lib/arena/audio";
 import { emptyInput, type Combatant, type Input } from "@/lib/arena/core/kit";
-import { Match, type Alert, type Banner, type HudSnap, type KillEntry, type MatchConfig, type Summary } from "@/lib/arena/core/match";
+import { createGameNet, type NetBoot } from "@/lib/arena/online/net/gameNet";
+import { Match, type OnlineSlot, type Alert, type Banner, type HudSnap, type KillEntry, type MatchConfig, type Summary } from "@/lib/arena/core/match";
 import { clamp, flat, yawDir } from "@/lib/arena/core/math";
 import type { AbilityKey, HeroId } from "@/lib/arena/core/types";
 import { readPad } from "@/lib/arena/gamepad";
@@ -26,7 +27,7 @@ import { miniData, type MiniData } from "@/lib/arena/core/minimap";
 
 const ABS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R", "RMB"];
 
-interface View { id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
+interface View { sil?: THREE.Mesh; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
 /** Trajes escuros (Tecelão): um brilho de base azulado para o preto não virar silhueta nos mapas noturnos. */
 function liftDark(inst: HeroInstance) {
   inst.model.traverse((o) => {
@@ -85,9 +86,23 @@ function furyBoss(inst: HeroInstance): THREE.MeshStandardMaterial[] {
   });
   return mats;
 }
-interface Props { cfg: MatchConfig; onExit(): void; onRematch(): void }
+interface Props {
+  cfg: MatchConfig; onExit(): void; onRematch(): void;
+  /** Partida online: papel (anfitrião, convidado ou espectador), sala e quem está conectado. */
+  net?: NetBoot;
+  /** Vagas atuais da sala (muda durante a partida: troca de herói, time, espectador). */
+  roster?: OnlineSlot[];
+  /** Conteúdo extra do menu Esc online (trocar herói/time/espectador). */
+  menu?: React.ReactNode;
+  /** Anfitrião: um round começou/terminou (a sala bloqueia a troca de time só durante ele). */
+  onRound?(live: boolean): void;
+  /** Espectador: o anfitrião já criou o meu corpo (entrei como jogador). */
+  onBody?(): void;
+}
 
-export default function Game({ cfg, onExit, onRematch }: Props) {
+export default function Game({ cfg, onExit, onRematch, net, roster, menu, onRound, onBody }: Props) {
+  const onRoundRef = useRef(onRound); onRoundRef.current = onRound;
+  const onBodyRef = useRef(onBody); onBodyRef.current = onBody;
   const host = useRef<HTMLDivElement>(null);
   const tags = useRef<HTMLDivElement>(null);
   const fpsEl = useRef<HTMLSpanElement>(null);
@@ -111,6 +126,16 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
   state.current.binds = binds;
 
   const resume = useCallback(() => ctl.current?.resume(), []);
+  const netProp = useRef(net); netProp.current = net;
+  const netRef = useRef<ReturnType<typeof createGameNet> | null>(null);
+  const [netWait, setNetWait] = useState(!!net && net.role !== "host");
+  const [spec, setSpec] = useState<{ nome: string; modo: "jogador" | "livre"; papel: string } | null>(null);
+  // sala mudou no meio da partida: o anfitrião aplica as trocas no próximo renascimento/round
+  useEffect(() => {
+    if (!roster || !netRef.current) return;
+    netRef.current.syncRoster(roster);
+  }, [roster]);
+  useEffect(() => { netRef.current?.setClients(net?.clients ?? []); }, [net?.clients]);
 
   useEffect(() => {
     const el = host.current!;
@@ -122,6 +147,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
 
     const urlMap = new URLSearchParams(window.location.search).get("mapa");
     const match = new Match({ ...cfg, map: (["bifrost", "heliporto", "neon", "santuario", "simulacao"].includes(urlMap ?? "") ? urlMap : cfg.map) as MatchConfig["map"] });
+    const netBoot = netProp.current;
     const world = match.world, player = match.player;
     const arena: ArenaScene = buildArena(renderer, match.map.id, match.map);
     miniSrc.current = () => miniData(match);
@@ -136,11 +162,23 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
     const noise = new THREE.CanvasTexture(nc); noise.wrapS = noise.wrapT = THREE.RepeatWrapping;
 
     const sfx = new Sfx(); sfx.resume();
+    const gnet = netBoot ? createGameNet(match, netBoot) : null;
+    netRef.current = gnet;
+    const online = !!gnet;
+    (window as unknown as { __arenaNet?: unknown }).__arenaNet = gnet ? { role: gnet.role, get ping() { return gnet.pingMs; }, get route() { return gnet.route; } } : undefined;
 
     // ---------- entrada ----------
     let yaw = Math.PI, pitch = -0.12; // começa olhando para o centro
     yaw = Math.atan2(player.pos.x, player.pos.z) + 0; // aponta para o centro da arena
     const down = new Set<string>();
+    // espectador: quem segue, câmera livre e a lista de quem dá para seguir
+    let followId: string | null = null, freeCam = false, specActive = false, specList: Combatant[] = [];
+    const fc = { x: 0, y: 14, z: 22 };
+    const cycleFollow = (dir: number) => {
+      if (!specList.length) return;
+      const i = specList.findIndex((c) => c.id === followId);
+      followId = specList[(i + dir + specList.length * 2) % specList.length].id;
+    };
     const pressedQ: Partial<Record<AbilityKey, boolean>> = {};
     let lmbDown = false, rmbDown = false, lmbPressed = false, jumpPressed = false, doubleJump = false, lastJump = -9, padPrev = { jump: false, fire: false, pause: false, Q: false, E: false, SHIFT: false, V: false, R: false, RMB: false };
     const input: Input = emptyInput();
@@ -163,6 +201,11 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       if (d) down.add(e.code); else down.delete(e.code);
       if (route(e.code, d) && !paused) e.preventDefault();
       if (d && !paused && cfg.mode === "treino") { if (e.code === "KeyH") match.cycleHero(); else if (e.code === "KeyU") match.fillUlt(); }
+      if (d && specActive && !paused) {
+        if (!freeCam && (e.code === "KeyA" || e.code === "ArrowLeft")) cycleFollow(-1);
+        else if (!freeCam && (e.code === "KeyD" || e.code === "ArrowRight")) cycleFollow(1);
+        else if (e.code === "KeyC" && netBoot?.role === "spectator") freeCam = !freeCam;
+      }
       if (d && (e.code === "KeyP" || e.code === "Escape") && !ended) { if (paused) ctl.current?.resume(); else ctl.current?.pause(); }
     };
     const kd = (e: KeyboardEvent) => onKey(e, true), ku = (e: KeyboardEvent) => onKey(e, false);
@@ -178,6 +221,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       if (paused || ended) return;
       if (document.pointerLockElement !== canvas) lock();
       const code = `Mouse${e.button}`;
+      if (specActive && !freeCam && e.button === 0) cycleFollow(1);
       down.add(code); if (route(code, true) && e.button > 2) e.preventDefault();
     };
     const mu = (e: MouseEvent) => { const code = `Mouse${e.button}`; down.delete(code); route(code, false); };
@@ -237,7 +281,10 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
         if (c.hero === "tecelao" && !c.boss) liftDark(inst);
         if (c.boss) { tintBoss(inst); inst.pivot.scale.setScalar(c.scale ?? 1); }
         const { tag, fill } = makeTag(c);
-        views.set(c.id, { id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill });
+        // contorno de aliado atrás de paredes: cápsula azul leve, só aparece quando a linha de visão está bloqueada
+        const sil = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, Math.max(0.2, c.height - 0.8), 4, 12), new THREE.MeshBasicMaterial({ color: "#2fc4ff", transparent: true, opacity: 0.34, depthTest: false, depthWrite: false }));
+        sil.position.y = c.height / 2; sil.renderOrder = 998; sil.visible = false; inst.pivot.add(sil);
+        views.set(c.id, { id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill, sil });
       }).catch(() => loading.delete(c.id));
     };
 
@@ -273,6 +320,8 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
     (window as unknown as { __arenaGame: typeof api }).__arenaGame = api;
 
     // ---------- laço ----------
+    let lastSpecKey = "";
+    let netWaitOn = !!netBoot && netBoot.role !== "host";
     let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, hudT = 0, fov = 65, shake = 0, camReach = 4.4, podiumT = 0, overT = 0, lastShot = 0;
     let wasCd: Record<string, number> = {}, prevPhase = match.phase, prevCount = 99, prevHp = player.hp, prevAlive = true, prevBanner = 0;
     const podiumGroup = new THREE.Group(); scene.add(podiumGroup);
@@ -334,7 +383,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       if (pd.pause && !padPrev.pause && !ended) { if (paused) api.resume(); else api.pause(); }
       for (const c of world.combatants) if (!views.has(c.id) && !loading.has(c.id) && (!ended || podiumBuilt === false)) ensureView(c);
 
-      if (!paused && !ended) {
+      if ((!paused || online) && !ended) {
         if (pd.connected) {
           const s = 2.6 * state.current.sens * dt;
           yaw -= pd.lookX * s; pitch = clamp(pitch - pd.lookY * s * 0.8, -1.1, 1.1);
@@ -347,7 +396,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
         while (acc >= world.dt) {
           acc -= world.dt;
           if (performance.now() < freezeUntil) continue; // hitstop global: congela a simulação por alguns milissegundos
-          for (const c of world.combatants) { let q = prevPos.get(c.id); if (!q) { q = { x: 0, y: 0, z: 0 }; prevPos.set(c.id, q); } q.x = c.pos.x; q.y = c.pos.y; q.z = c.pos.z; }
+          if (!online || gnet!.role === "host") for (const c of world.combatants) { let q = prevPos.get(c.id); if (!q) { q = { x: 0, y: 0, z: 0 }; prevPos.set(c.id, q); } q.x = c.pos.x; q.y = c.pos.y; q.z = c.pos.z; }
           const fwd = flat(yawDir(yaw)); const right = { x: -fwd.z, y: 0, z: fwd.x };
           const B = state.current.binds;
           const f = (isHeld(B, "forward", down) ? 1 : 0) - (isHeld(B, "back", down) ? 1 : 0) - (pd.connected ? pd.moveY : 0);
@@ -361,13 +410,24 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
           input.pressed = { ...pressedQ };
           input.held = { Q: isHeld(B, "Q", down) || pd.Q, E: isHeld(B, "E", down) || pd.E, SHIFT: isHeld(B, "SHIFT", down) || pd.SHIFT, V: isHeld(B, "V", down) || pd.V, R: isHeld(B, "R", down) || pd.R, RMB: rmbDown || pd.RMB };
           jumpPressed = false; doubleJump = false; lmbPressed = false; for (const k of Object.keys(pressedQ)) delete pressedQ[k as AbilityKey];
-          match.step({ ...input, move: { ...input.move }, aim: { ...input.aim }, pressed: { ...input.pressed }, held: { ...input.held } });
-          const hs = match.consumeHitstop();
-          if (hs > 0) freezeUntil = performance.now() + hs;
+          const frameInput: Input = { ...input, move: { ...input.move }, aim: { ...input.aim }, pressed: { ...input.pressed }, held: { ...input.held } };
+          // menu Esc aberto: online a partida não para; o corpo só fica parado
+          if (paused) { frameInput.move = { x: 0, z: 0 }; frameInput.jump = frameInput.jumpPressed = frameInput.doubleJump = frameInput.lmb = frameInput.lmbPressed = false; frameInput.pressed = {}; frameInput.held = {}; }
+          if (gnet) gnet.tick(frameInput);
+          else {
+            match.step(frameInput);
+            const hs = match.consumeHitstop();
+            if (hs > 0) freezeUntil = performance.now() + hs;
+          }
         }
         alpha = clamp(acc / world.dt, 0, 1);
       }
 
+      if (gnet) {
+        gnet.frame(now / 1000, dt);
+        if (netBoot?.role === "spectator" && onBodyRef.current && world.combatants.some((c) => c.id === netBoot.myId)) onBodyRef.current();
+        if (gnet.ready && netWaitOn) { netWaitOn = false; setNetWait(false); }
+      }
       const events = match.drainFx();
       const ui = match.drainUi();
 
@@ -382,6 +442,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
         const snapPhase = match.phase;
         if (snapPhase === "countdown") { const c = Math.ceil(match.phaseT); if (c !== prevCount) { prevCount = c; if (c > 0) sfx.countdown(false); } }
         if (prevPhase === "countdown" && snapPhase === "live") sfx.countdown(true);
+        if (netBoot?.role === "host" && (snapPhase === "live" || snapPhase === "suddenDeath") !== (prevPhase === "live" || prevPhase === "suddenDeath")) onRoundRef.current?.(snapPhase === "live" || snapPhase === "suddenDeath");
         prevPhase = snapPhase;
         if (input.lmb && player.alive && match.phase !== "countdown" && performance.now() - lastShot > 260) { lastShot = performance.now(); sfx.shot(match.hero); }
         for (const e of events) {
@@ -394,11 +455,33 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
         }
       }
 
+      // quem a câmera acompanha: eu, ou (espectador) outro jogador / câmera livre
+      const meC = match.me;
+      const isSpecRole = netBoot?.role === "spectator";
+      const dead = !!gnet && !isSpecRole && !meC.alive && !match.respawning(meC.id) && match.phase !== "over";
+      specActive = (isSpecRole || dead) && !ended;
+      let viewed: Combatant = player;
+      if (specActive) {
+        const meId = isSpecRole ? "" : meC.id;
+        const all = world.combatants.filter((c) => c.alive && c.hero !== "dummy" && !c.cls && c.id !== meId);
+        const allies = all.filter((c) => c.team === meC.team && meC.team !== "solo");
+        specList = isSpecRole || !allies.length ? all : allies;
+        if (!followId || !specList.some((c) => c.id === followId)) followId = specList[0]?.id ?? null;
+        const f = specList.find((c) => c.id === followId);
+        if (f && !(isSpecRole && freeCam)) viewed = f;
+        if (match.replica && f && match.player !== f) match.setLocal(f.id);
+      } else {
+        specList = []; followId = null;
+        if (match.replica && !isSpecRole && match.player !== meC) match.setLocal(meC.id);
+      }
+      const specKey = specActive ? (isSpecRole && freeCam ? "livre" : `jogador:${match.nameOf(viewed.id)}`) : "";
+      if (specKey !== lastSpecKey) { lastSpecKey = specKey; setSpec(specActive ? { nome: isSpecRole && freeCam ? "" : match.nameOf(viewed.id), modo: isSpecRole && freeCam ? "livre" : "jogador", papel: isSpecRole ? "espectador" : "morto" } : null); }
+
       // visuais dos combatantes
       const hide = new Set(views.keys());
       for (const c of world.combatants) {
         let v = views.get(c.id);
-        if (v && c.hero !== "dummy" && v.hero !== c.hero) { v.tag.remove(); v.visual.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(c.id); v = undefined; }
+        if (v && c.hero !== "dummy" && v.hero !== c.hero) { v.tag.remove(); v.visual.dispose(); v.sil?.geometry.dispose(); (v.sil?.material as THREE.Material | undefined)?.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(c.id); v = undefined; }
         if (c.cls) continue;
         if (c.hero === "dummy") {
           const m = dummyMeshes.get(c.id); if (!m) continue;
@@ -425,15 +508,23 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
           v.poser.pose(spec as PoseSpec, dt, Math.sin(t * 1.7));
           if (!paused) v.visual.update(c, events, dt, t);
         }
-        if (c === player) { v.tag.style.display = "none"; continue; }
+        if (v.sil) {
+          let show = false;
+          if (!ended && c.alive && c !== viewed && c.team !== "solo" && c.team === viewed.team) {
+            const r = world.rayEnd({ x: camera.position.x, y: camera.position.y, z: camera.position.z }, { x: c.pos.x, y: c.pos.y + c.height * 0.55, z: c.pos.z });
+            show = r.blocked;
+          }
+          v.sil.visible = show;
+        }
+        if (c === viewed) { v.tag.style.display = "none"; continue; }
         const sp = toScreen(c.pos.x, c.pos.y + c.height + 0.45, c.pos.z);
-        const near = Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) < 70;
+        const near = Math.hypot(c.pos.x - viewed.pos.x, c.pos.z - viewed.pos.z) < 70;
         v.tag.style.display = sp.on && near && !ended ? "" : "none";
         v.tag.style.transform = `translate(${sp.x}px,${sp.y}px) translate(-50%,-100%)`;
         v.hpFill.style.transform = `scaleX(${clamp(c.hp / c.maxHp, 0, 1)})`;
       }
       // remove visuais de combatantes que saíram da simulação (corpos antigos da horda)
-      for (const id2 of hide) { const v = views.get(id2); if (!v) continue; v.tag.remove(); v.visual.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(id2); }
+      for (const id2 of hide) { const v = views.get(id2); if (!v) continue; v.tag.remove(); v.visual.dispose(); v.sil?.geometry.dispose(); (v.sil?.material as THREE.Material | undefined)?.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(id2); }
       for (const [id2, m] of dummyMeshes) if (!world.combatants.some((c) => c.id === id2)) { (m.userData as { tag: HTMLDivElement }).tag.remove(); scene.remove(m); dummyMeshes.delete(id2); }
 
       // orbes e ponto
@@ -475,15 +566,16 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       for (const v of views.values()) if (v.fury) { const k = 1.1 + 0.55 * Math.sin(t * 7); for (const m of v.fury) m.emissiveIntensity = k; }
 
       // câmera
-      const kfov = player.alive ? (KITS[match.hero].fov?.(player) ?? 65) : 65;
+      const kfov = viewed.alive && viewed.hero !== "dummy" ? (KITS[viewed.hero as HeroId]?.fov?.(viewed) ?? 65) : 65;
       fov += (kfov - fov) * (1 - Math.exp(-8 * dt));
       shake = Math.max(0, shake - dt * 1.6);
       if (!ended) {
         if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+        if (specActive && viewed !== player) { yaw = viewed.yaw; pitch = -0.12; }
         const cp = Math.cos(pitch);
         const fwdA = { x: -Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp };
         const fl = flat(yawDir(yaw)); const rt = { x: -fl.z, z: fl.x };
-        const rpl = rp(player); const head = { x: rpl.x, y: rpl.y + 1.6, z: rpl.z };
+        const rpl = rp(viewed); const head = { x: rpl.x, y: rpl.y + 1.6, z: rpl.z };
         const sh = shake * shake * 0.35;
         // colisão: o ombro e a câmera nunca passam de parede, laje ou pilar; encurta na hora e volta devagar
         const hv = { x: head.x, y: head.y, z: head.z };
@@ -499,6 +591,13 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
         const kk = camReach / full;
         camera.position.set(pv.x + (want.x - pv.x) * kk + (Math.random() - 0.5) * sh, pv.y + (want.y - pv.y) * kk + (Math.random() - 0.5) * sh, pv.z + (want.z - pv.z) * kk + (Math.random() - 0.5) * sh);
         camera.lookAt(head.x + fwdA.x * 14 + rt.x * 0.8, head.y + fwdA.y * 14, head.z + fwdA.z * 14 + rt.z * 0.8);
+        if (specActive && isSpecRole && freeCam) {
+          // câmera livre aérea: WASD + mouse, Shift acelera
+          const B = state.current.binds, sp = (down.has("ShiftLeft") ? 34 : 15) * dt;
+          const f = (isHeld(B, "forward", down) ? 1 : 0) - (isHeld(B, "back", down) ? 1 : 0), r = (isHeld(B, "right", down) ? 1 : 0) - (isHeld(B, "left", down) ? 1 : 0);
+          fc.x += (fwdA.x * f + rt.x * r) * sp; fc.y = Math.max(1.5, fc.y + fwdA.y * f * sp); fc.z += (fwdA.z * f + rt.z * r) * sp;
+          camera.position.set(fc.x, fc.y, fc.z); camera.lookAt(fc.x + fwdA.x * 10, fc.y + fwdA.y * 10, fc.z + fwdA.z * 10);
+        }
       }
 
       // fim de partida: depois de 2,6 s mostra o pódio
@@ -507,7 +606,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
         overT += dt;
         if (overT > 2.6 && !summaryShown) {
           summaryShown = true; const s = match.summary();
-          if (cfg.mode !== "treino") { const me = s.rows.find((r) => r.id === player.id); if (me) void registrarPartida({ venceu: s.result === "win", abates: me.kills, mortes: me.deaths, onda: s.wave ?? 0 }); } // perfil público; só com conta
+          if (cfg.mode !== "treino") { const me = s.rows.find((r) => r.id === match.me.id); if (me) void registrarPartida({ venceu: s.result === "win", abates: me.kills, mortes: me.deaths, onda: s.wave ?? 0 }); } // perfil público; só com conta
           if (cfg.mode === "horda") { const r = nextRecord(loadRecord(), s.wave ?? 0, s.kills ?? 0); saveRecord(r.record); s.record = { ...r.record, newWave: r.newWave, newKills: r.newKills }; }
           buildPodium(s); setSummary(s);
         }
@@ -539,7 +638,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       if (fpsT >= 0.5) {
         const fps = Math.round(frames / fpsT); frames = 0; fpsT = 0;
         api.perf.fps = fps; api.perf.samples.push(fps); if (api.perf.samples.length > 600) api.perf.samples.shift(); api.perf.min = Math.min(api.perf.min, fps);
-        if (fpsEl.current) fpsEl.current.textContent = `${fps} FPS`;
+        if (fpsEl.current) fpsEl.current.textContent = gnet ? `${fps} FPS · ${gnet.label()}` : `${fps} FPS`;
       }
       // interface a ~15 Hz ou quando há eventos
       const dirty = ui.banners.length || ui.alerts.length || ui.pops.length;
@@ -574,6 +673,8 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       for (const m of dummyMeshes.values()) m.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) { x.geometry.dispose(); (x.material as THREE.Material).dispose(); } });
       minions.dispose(); arena.dispose(); noise.dispose(); renderer.dispose(); canvas.remove();
       delete (window as unknown as { __arenaGame?: unknown }).__arenaGame;
+      delete (window as unknown as { __arenaNet?: unknown }).__arenaNet;
+      gnet?.close(); netRef.current = null;
     };
   }, [cfg]);
 
@@ -585,10 +686,17 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       {snap && !summary && snap.phase !== "over" && <Minimap source={miniSrc} />}
       {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} />}
       <span className="ar-fps" ref={fpsEl} aria-hidden="true" />
+      {netWait && <div className="ar-netwait" role="status">Conectando à partida…</div>}
+      {spec && !summary && (
+        <div className="ar-spec" role="status">
+          <b>{spec.modo === "livre" ? "CÂMERA LIVRE" : `ESPECTANDO: ${spec.nome}`}</b>
+          <small>{spec.modo === "livre" ? "WASD + mouse · Shift acelera · C volta para os jogadores" : `A / D ou clique para trocar${spec.papel === "espectador" ? " · C câmera livre" : ""}`}</small>
+        </div>
+      )}
       {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}
       {paused && !summary && (
         <PauseMenu
-          cfg={cfg} sound={sound} sens={sens} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
+          extra={menu} cfg={cfg} sound={sound} sens={sens} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
           onResume={resume} onExit={onExit} onRematch={onRematch}
           onMuted={(m) => { setSound((s) => ({ ...s, muted: m })); ctl.current?.setMuted(m); }}
           onVolume={(v) => { setSound((s) => ({ ...s, volume: v })); ctl.current?.setVolume(v); }}

@@ -39,6 +39,10 @@ export const configurarSala = (mode: GameModeId | null, map: string | null, diff
 export const adicionarBot = (hero: HeroId, team: TimeSala | null) => chamar<Membro>("add_bot", { p_hero: hero, p_team: team });
 export const removerMembro = (id: string) => chamar<null>("remove_member", { p_member: id });
 export const iniciarSala = () => chamar<Sala>("start_room");
+/** Host: avisa se um round está valendo (a troca de time fica bloqueada só nele). Exige a migration 003; sem ela, ignora o erro. */
+export const rodadaValendo = (live: boolean) => chamar<null>("set_round_live", { p_live: live });
+/** Host: devolve a sala para o lobby quando a partida acaba. Exige a migration 003. */
+export const encerrarPartida = () => chamar<Sala>("finish_room");
 export const convidarAmigo = (userId: string) => chamar<string>("invite_friend", { p_user: userId });
 export const responderConvite = (id: string, aceitar: boolean, hero: HeroId) => chamar<Sala | null>("respond_invite", { p_invite: id, p_accept: aceitar, p_hero: hero });
 

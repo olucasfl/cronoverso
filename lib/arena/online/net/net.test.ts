@@ -159,3 +159,58 @@ test("Match online: humano remoto anda pelos comandos da rede, os bots jogam e o
   const snap = cl.buffer.latest;
   assert.equal(snap.bodies.length, 4);
 });
+
+test("réplica: o convidado vê a mesma partida (corpos, fase, placar, eventos) com 140 ms de ping e perda", async () => {
+  const { Match } = await import("../../core/match.ts");
+  const { matchAuthority } = await import("./matchAuthority.ts");
+  const { ReplicaDriver } = await import("./replica.ts");
+  const online = [
+    { id: "u2", name: "Luana", hero: "tecelao" as const, team: "a" as const, human: true },
+    { id: "bot-x", name: "Bot 1", hero: "bastiao" as const, team: "b" as const, human: false },
+    { id: "bot-y", name: "Bot 2", hero: "estrondo" as const, team: "b" as const, human: false },
+  ];
+  const names = { "host-user": "Lucas", u2: "Luana" };
+  const host = new Match({ mode: "arena2v2", hero: "armadura", difficulty: "medio", seed: 3, hostId: "host-user", online, names });
+  const rep = new Match({ mode: "arena2v2", hero: "armadura", difficulty: "medio", seed: 3, hostId: "host-user", online, names, replica: true, local: "u2" });
+  assert.equal(rep.player.id, "u2");
+  assert.equal(rep.me.id, "u2");
+  const net = new SimNet({ oneWay: 0.07, jitter: 0.02, loss: 0.05, seed: 4 });
+  let maxPkt = 0, sumPkt = 0, nPkt = 0;
+  const dl = net.deliver.bind(net);
+  net.deliver = (f, to, msg) => { if (msg.t === "snap") { const n = JSON.stringify(msg).length; maxPkt = Math.max(maxPkt, n); sumPkt += n; nPkt++; } dl(f, to, msg); };
+  const hs = new HostSession(matchAuthority(host, () => ({ ...emptyInput(), move: { x: 0, z: -0.3 }, lmb: true })), net.endpoint("host"));
+  hs.addClient("u2");
+  const spec = { obstacles: host.world.obstacles, terrain: host.world.terrain, arenaRadius: host.world.arenaRadius };
+  const cs = new ClientSession("u2", "tecelao", "a", KITS.tecelao, spec, net.endpoint("u2"));
+  cs.setClock(() => net.now);
+  cs.me.pos = { ...host.world.combatants.find((c) => c.id === "u2")!.pos };
+  const drv = new ReplicaDriver(rep, cs, "u2");
+  let evSeen = 0, maxErr = 0, frames = 0;
+  const hist = new Map<string, { t: number; x: number; z: number }[]>();
+  for (let i = 0; i < 60 * 20; i++) {
+    net.advance(TICK);
+    cs.step({ ...emptyInput(), move: { x: Math.sin(i / 90), z: -0.5 }, lmb: i % 40 < 20, lmbPressed: i % 40 === 0 });
+    hs.tick();
+    drv.frame(net.now, TICK);
+    evSeen += rep.drainFx().length; rep.drainUi();
+    for (const c of host.world.combatants) { const h = hist.get(c.id) ?? []; h.push({ t: host.world.time, x: c.pos.x, z: c.pos.z }); hist.set(c.id, h); }
+    if (i > 400) for (const c of host.world.combatants) {
+      if (c.id === "u2" || c.hero === "dummy") continue;
+      const r = rep.world.combatants.find((o) => o.id === c.id);
+      // compara com onde o servidor estava no instante que a réplica está desenhando (agora - 100 ms de interpolação)
+      const tt = cs.buffer.serverNow(net.now) - 0.1, ref = hist.get(c.id)?.find((e) => e.t >= tt);
+      if (r && ref && c.alive && r.alive) { maxErr = Math.max(maxErr, Math.hypot(r.pos.x - ref.x, r.pos.z - ref.z)); frames++; }
+    }
+  }
+  assert.equal(rep.world.combatants.filter((c) => c.hero !== "dummy").length, 4, "mesmos 4 corpos");
+  assert.ok(Math.abs(rep.world.time - host.world.time) < 0.25, "relógio da réplica acompanha o servidor");
+  assert.equal(rep.phase, host.phase);
+  assert.deepEqual([rep.scores.a, rep.scores.b], [host.scores.a, host.scores.b]);
+  assert.ok(evSeen > 20, `eventos de combate chegaram na réplica (${evSeen})`);
+  assert.ok(frames > 100 && maxErr < 1.5, `posição dos outros vs servidor no instante exibido: erro máximo ${maxErr.toFixed(2)} m`);
+  console.log(`snapshot completo (corpos+kits+estado+eventos): média ${Math.round(sumPkt / nPkt)} B, máximo ${maxPkt} B`);
+  assert.ok(maxPkt < 16000, `maior snapshot ${maxPkt} B`);
+  const hud = rep.snapshot();
+  assert.equal(hud.hero, "tecelao");
+  assert.equal(hud.scoreA + hud.scoreB, host.scores.a + host.scores.b);
+});

@@ -10,6 +10,8 @@ export function matchAuthority(match: Match, hostInput: () => Input = emptyInput
       match.step(hostInput());
     },
     time: () => match.world.time,
+    netState: () => match.netState(),
+    netEvents: () => match.netEvents,
     acting: () => match.phase === "live" || match.phase === "suddenDeath",
     bodies: () => match.world.combatants,
     kitState: (id) => {

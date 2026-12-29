@@ -624,3 +624,16 @@
 .ar-prof-tabs, .ar-prof-panel, .ar-prof-back { z-index: 6; }
 .ar-prof-photo { opacity: 0.18; }
 .ar-lobby[data-detalhe="1"] .ar-left, .ar-lobby[data-detalhe="1"] .ar-action { display: none; }
+
+/* partida online */
+.ar-netwait { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; background: #070b14; color: var(--ax-text); font: 900 italic 2rem "Saira Condensed", sans-serif; letter-spacing: 0.1em; text-transform: uppercase; }
+.ar-spec { position: absolute; left: 50%; bottom: 2.2rem; z-index: 12; transform: translateX(-50%); display: grid; gap: 0.2rem; padding: 0.7rem 1.6rem; text-align: center; background: rgba(7, 11, 20, 0.82); border-bottom: 3px solid var(--ax-yellow); pointer-events: none; }
+.ar-spec b { font: 900 italic 1.5rem "Saira Condensed", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; }
+.ar-spec small { color: var(--ax-dim); font: 600 0.85rem "Rajdhani", sans-serif; }
+.ar-onl { display: grid; gap: 0.7rem; margin: 0.3rem 0; padding: 0.7rem 0; border-block: 1px solid var(--ax-line); }
+.ar-onl fieldset { margin: 0; padding: 0; border: 0; } .ar-onl legend { padding: 0; font: 800 0.8rem "Saira Condensed", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ax-dim); } .ar-onl legend small { font-weight: 600; letter-spacing: 0.04em; text-transform: none; }
+.ar-onl-row { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
+.ar-onl-row button, .ar-onl-spec { min-height: 44px; padding: 0 0.9rem; background: rgba(255, 255, 255, 0.1); color: var(--ax-text); border: 0; cursor: pointer; font: 800 0.85rem "Saira Condensed", sans-serif; letter-spacing: 0.1em; text-transform: uppercase; }
+.ar-onl-row button[aria-pressed="true"] { background: var(--ax-yellow); color: #1b1300; } .ar-onl-row button[data-team="a"][aria-pressed="false"] { box-shadow: inset 0 -3px #2f7bff; } .ar-onl-row button[data-team="b"][aria-pressed="false"] { box-shadow: inset 0 -3px #ff4057; }
+.ar-onl button:disabled { opacity: 0.5; cursor: default; }
+.ar-onl-msg { margin: 0; font: 600 0.9rem "Rajdhani", sans-serif; color: var(--ax-yellow); }

@@ -7,12 +7,13 @@ import { emptyInput, type Combatant, type FxEvent, type Input, type Team } from 
 import { DEFAULT_MAP, layoutFor, type MapLayout, type PedestalKind } from "./maps.ts";
 import { add, dist2D, flat, norm, scale, sub, v, yawOf, type V } from "./math.ts";
 import { rosterFor } from "./modes.ts";
+import { jsonSafe, revive, type NetEv, type NetMatch } from "./netstate.ts";
 import type { AbilityKey, ArenaMapId, Difficulty, GameModeId, HeroId } from "./types";
 import { SimWorld, makeCombatant } from "./world.ts";
 
 /** Vaga de uma partida online (além do anfitrião): humano remoto ou bot, com herói e time da sala. */
 export interface OnlineSlot { id: string; name: string; hero: HeroId; team: Team; human: boolean }
-export interface MatchConfig { mode: GameModeId; hero: HeroId; difficulty: Difficulty; map?: ArenaMapId; seed?: number; /** Id do anfitrião online (padrão "player"). */ hostId?: string; /** Partida online: substitui os bots padrão por estas vagas. */ online?: OnlineSlot[] }
+export interface MatchConfig { /** Réplica de cliente: nunca simula, só recebe o estado do servidor. */ replica?: boolean; /** Quem está jogando neste navegador (id da conta); padrão: o anfitrião. */ local?: string; /** Nomes de exibição por id (partida online). */ names?: Record<string, string>; mode: GameModeId; hero: HeroId; difficulty: Difficulty; map?: ArenaMapId; seed?: number; /** Id do anfitrião online (padrão "player"). */ hostId?: string; /** Partida online: substitui os bots padrão por estas vagas. */ online?: OnlineSlot[] }
 export type Phase = "countdown" | "live" | "roundEnd" | "suddenDeath" | "over";
 
 export interface KillEntry { id: number; t: number; killer: string; killerName: string; killerHero: HeroId | "dummy"; killerTeam: Team; victim: string; victimName: string; victimHero: HeroId | "dummy"; victimTeam: Team; tag: string; mine: boolean; me: boolean }
@@ -74,7 +75,11 @@ export class Match {
   readonly cfg: MatchConfig;
   readonly map: MapLayout;
   readonly world: SimWorld;
-  readonly player: Combatant;
+  /** Corpo que a câmera e a HUD acompanham (o meu, ou o de quem estou espectando). */
+  player: Combatant;
+  /** O meu corpo (nunca muda). */
+  me: Combatant;
+  readonly replica: boolean;
   readonly ai: BotController;
   hero: HeroId;
   phase: Phase = "countdown";
@@ -122,6 +127,10 @@ export class Match {
   private mid = 1;
   private shotAt = 0;
   private teams: { player: Team; foe: Team };
+  private hostId = "player";
+  private pendingHero = new Map<string, HeroId>();
+  private pendingTeam = new Map<string, Team>();
+  private pendingJoin: OnlineSlot[] = [];
   /** Entrada mais recente de cada humano remoto (partida online). */
   readonly remoteInputs = new Map<string, Input>();
 
@@ -140,8 +149,13 @@ export class Match {
     const pid = cfg.hostId ?? "player";
     this.player = this.world.add(makeCombatant(pid, cfg.hero, this.teams.player, HEROES[cfg.hero].hp, v(), "player"), KITS[cfg.hero]);
     this.slot.set(pid, 0);
-    this.names.set(pid, "Você");
+    this.names.set(pid, cfg.names?.[pid] ?? "Você");
+    this.replica = !!cfg.replica;
+    this.me = this.player;
     this.buildRoster();
+    if (cfg.names) for (const [id, n] of Object.entries(cfg.names)) if (!this.names.has(id) || id === pid) this.names.set(id, n);
+    this.hostId = pid;
+    if (cfg.local && cfg.local !== pid && this.setLocal(cfg.local)) this.me = this.player;
     this.buildOrbs();
     this.pickPortals();
     this.buildCovers();
@@ -243,6 +257,11 @@ export class Match {
     return { ...list[(this.slot.get(c.id) ?? 0) % list.length] };
   }
   private resetCombatant(c: Combatant) {
+    // trocas pedidas durante a partida valem no próximo renascimento / início de round
+    const ph = this.pendingHero.get(c.id);
+    if (ph) { this.pendingHero.delete(c.id); if (c.hero !== ph) { c.hero = ph; c.maxHp = HEROES[ph].hp; this.world.setKit(c, KITS[ph]); if (c === this.player && !this.replica) this.hero = ph; this.world.fx("swap", c, { hero: ph }); } }
+    const pt = this.pendingTeam.get(c.id);
+    if (pt) { this.pendingTeam.delete(c.id); c.team = pt; this.slot.set(c.id, this.world.combatants.filter((o) => o.team === pt && o !== c).length); }
     c.hp = c.maxHp; c.alive = true; c.vel = v(); c.status = {}; c.gravityScale = 1; c.moveLock = false; c.grounded = true;
     for (const k of Object.keys(c.cd) as AbilityKey[]) c.cd[k] = 0;
     c.kit = {};
@@ -279,7 +298,49 @@ export class Match {
   }
 
   // ---------- interface ----------
-  private banner(kind: Banner["kind"], text: string, sub?: string) { this.banners.push({ id: this.seq++, kind, text, sub }); }
+  private banner(kind: Banner["kind"], text: string, sub?: string) { this.banners.push({ id: this.seq++, kind, text, sub }); this.netEv("$banner", this.hostId, { kind, text, sub }); }
+  // ---------- rede ----------
+  /** Eventos recentes para os clientes (cada um com número de sequência; o cliente confirma o que já viu). */
+  netEvents: NetEv[] = [];
+  private netSeq = 0; private netSeen = 0;
+  private netEv(k: string, o: string, d: Record<string, unknown>) {
+    if (this.replica) return;
+    this.netEvents.push({ seq: ++this.netSeq, k, o, t: this.world.time, d: jsonSafe(d) as Record<string, unknown> });
+    if (this.netEvents.length > 120) this.netEvents.splice(0, this.netEvents.length - 120);
+  }
+  private captureNet() {
+    const ev = this.world.events;
+    for (; this.netSeen < ev.length; this.netSeen++) { const e = ev[this.netSeen]; this.netEv(e.kind, e.owner, e.data); }
+  }
+  /** Está esperando para renascer (modos com respawn)? Quem não está e morreu vira espectador. */
+  respawning(id: string) { return this.respawnAt.has(id); }
+  /** Sala mudou durante a partida (herói, time, quem entrou/saiu): aplica no próximo renascimento ou round. */
+  syncRoster(slots: OnlineSlot[]) {
+    if (this.replica) return;
+    const humans = slots.filter((x) => x.human);
+    for (const x of humans) {
+      const c = this.world.combatants.find((o) => o.id === x.id);
+      if (!c) { if (!this.pendingJoin.some((j) => j.id === x.id)) this.pendingJoin.push(x); continue; }
+      if (c.hero !== x.hero) this.pendingHero.set(c.id, x.hero); else this.pendingHero.delete(c.id);
+      if (c.team !== x.team) this.pendingTeam.set(c.id, x.team); else this.pendingTeam.delete(c.id);
+    }
+    this.pendingJoin = this.pendingJoin.filter((j) => humans.some((x) => x.id === j.id));
+    for (const c of [...this.world.combatants]) if (c.ctrl === "remote" && !humans.some((x) => x.id === c.id)) { this.world.remove(c.id); this.respawnAt.delete(c.id); this.pendingHero.delete(c.id); this.pendingTeam.delete(c.id); }
+  }
+  private flushJoins() {
+    if (!this.pendingJoin.length) return;
+    if (!(this.phase === "countdown" || ["caos", "dominacao", "horda"].includes(this.cfg.mode))) return;
+    for (const x of this.pendingJoin.splice(0)) { const c = this.addRemote(x.id, x.hero, x.team, x.name); this.resetCombatant(c); }
+  }
+  /** Passa a acompanhar outro corpo (espectador, ou eu morto seguindo um aliado). */
+  setLocal(id: string) {
+    const c = this.world.combatants.find((o) => o.id === id && o.hero !== "dummy");
+    if (!c) return false;
+    this.player = c; this.hero = c.hero as HeroId;
+    const ffa = this.cfg.mode === "caos";
+    this.teams = { player: ffa ? "solo" : c.team, foe: ffa ? "solo" : c.team === "a" ? "b" : "a" };
+    return true;
+  }
   private alertAt = new Map<string, number>();
   /** Mesmo aviso não empilha: vários inimigos mirando juntos geram uma só faixa a cada 2 s. */
   private alert(text: string, tone: Alert["tone"]) {
@@ -289,7 +350,7 @@ export class Match {
     this.alerts.push({ id: this.seq++, text, tone }); if (this.alerts.length > 6) this.alerts.shift();
   }
   drainUi() { const out = { banners: this.banners, alerts: this.alerts, pops: this.pops }; this.banners = []; this.alerts = []; this.pops = []; return out; }
-  drainFx(): FxEvent[] { this.seen = 0; return this.world.drainEvents(); }
+  drainFx(): FxEvent[] { this.seen = 0; this.netSeen = 0; return this.world.drainEvents(); }
   consumeHitstop() { const m = this.hitstopMs; this.hitstopMs = 0; return m; }
   nameOf(id: string) { return this.names.get(id) ?? id; }
 
@@ -312,6 +373,7 @@ export class Match {
     for (const c of w.combatants) if (c.hero !== "dummy") before.set(c.id, { ...c.cd });
     w.step();
     this.processFx();
+    this.captureNet();
     this.afterStep(before, playerInput);
     this.phaseLogic(w.dt);
   }
@@ -457,6 +519,7 @@ export class Match {
 
   private phaseLogic(dt: number) {
     const w = this.world, mode = this.cfg.mode;
+    this.flushJoins();
     for (const [id, at] of [...this.respawnAt]) if (w.time >= at && this.phase !== "over") {
       this.respawnAt.delete(id);
       const c = w.combatants.find((o) => o.id === id);
@@ -758,6 +821,81 @@ export class Match {
     if (svp) svp.svp = true;
     const label = this.result === "win" ? "VITÓRIA" : this.result === "lose" ? "DERROTA" : this.cfg.mode === "horda" ? `Onda ${this.wave}` : "FIM";
     return { mode: this.cfg.mode, map: this.map.id, result: this.result, label, rows, seconds: Math.round(w.time - this.t0), wave: this.cfg.mode === "horda" ? this.wave : undefined, kills: w.stat(this.player).kills };
+  }
+
+
+  /** Estado da partida para os clientes (tudo que a HUD e o cenário leem além dos corpos). */
+  netState(): NetMatch {
+    const w = this.world, t = w.time;
+    const st: NetMatch["st"] = {};
+    for (const c of w.combatants) { if (c.hero === "dummy" && !c.cls) continue; const s = w.stat(c), tr = this.tracks.get(c.id); st[c.id] = [s.kills, s.deaths, Math.round(s.damage), Math.round(s.blocked), Math.round(s.heal), tr?.attempts ?? 0, tr?.hits ?? 0]; }
+    const rsp: Record<string, number> = {};
+    for (const [id, at] of this.respawnAt) rsp[id] = at;
+    return {
+      ph: this.phase, pt: this.phaseT, sc: [this.scores.a, this.scores.b], rd: this.round, wv: this.wave, rt: this.roundTimer, ot: this.overtime, zr: this.zoneRadius, ld: this.leaderId,
+      hs: { ...this.hs }, res: this.result, t0: this.t0,
+      ob: this.orbs.map((o) => ({ x: o.pos.x, y: o.pos.y, z: o.pos.z, kind: o.kind, amount: o.amount, respawn: isFinite(o.respawn) ? o.respawn : -1, readyAt: isFinite(o.readyAt) ? o.readyAt : null, active: o.active, lockFor: o.lockFor, every: o.every, total: isFinite(o.total) ? o.total : 0, warned: o.warned })),
+      bc: this.beacons.map((b) => ({ id: b.id, victim: b.victim, team: b.team, x: b.pos.x, z: b.pos.z, expires: b.expires, progress: b.progress })),
+      kl: this.kills.slice(-6), ctl: { ...this.control }, dom: this.domOvertime, tie: this.tieOT, rsp, st, ws: [...this.waveSpawn],
+    };
+    void t;
+  }
+
+  private lastNetEv = 0;
+  /** Réplica: aplica o estado e os eventos novos vindos do servidor. `time` é o relógio do servidor no snapshot. */
+  applyNet(m: NetMatch, evs: NetEv[], time: number) {
+    if (!this.replica) return;
+    const w = this.world, p = this.player;
+    w.time = time;
+    this.phase = m.ph; this.phaseT = m.pt; this.scores = { a: m.sc[0], b: m.sc[1] }; this.round = m.rd; this.wave = m.wv; this.roundTimer = m.rt; this.overtime = m.ot; this.zoneRadius = m.zr; this.leaderId = m.ld;
+    this.hs = { ...m.hs }; this.t0 = m.t0; this.domOvertime = m.dom; this.tieOT = m.tie; this.waveSpawn = [...m.ws];
+    this.control = { ...this.control, team: m.ctl.team as Team | null, capTeam: m.ctl.capTeam as Team | null, cap: m.ctl.cap, contested: m.ctl.contested, pctA: m.ctl.pctA, pctB: m.ctl.pctB };
+    this.orbs = m.ob.map((o) => ({ pos: v(o.x, o.y, o.z), kind: o.kind as PedestalKind, amount: o.amount, respawn: o.respawn < 0 ? Infinity : o.respawn, readyAt: o.readyAt ?? Infinity, active: o.active, lockFor: o.lockFor, every: o.every, total: o.total, warned: o.warned }));
+    this.beacons = m.bc.map((b) => ({ id: b.id, victim: b.victim, team: b.team as Team, pos: v(b.x, 0, b.z), expires: b.expires, progress: b.progress }));
+    this.respawnAt = new Map(Object.entries(m.rsp));
+    for (const [id, a] of Object.entries(m.st)) {
+      const c = w.combatants.find((o) => o.id === id); if (!c) continue;
+      const s = w.stat(c); s.kills = a[0]; s.deaths = a[1]; s.damage = a[2]; s.blocked = a[3]; s.heal = a[4];
+      this.tracks.set(id, { attempts: a[5], hits: a[6], lastLmb: -9, lastHit: -9 });
+    }
+    // vitória/derrota é do ponto de vista do anfitrião: quem joga do outro lado vê o contrário
+    const hostC = w.combatants.find((c) => c.id === this.hostId);
+    const sameSide = !hostC || this.cfg.mode === "caos" || this.cfg.mode === "horda" || p.team === hostC.team;
+    this.result = (m.res === "win" || m.res === "lose") && !sameSide ? (m.res === "win" ? "lose" : "win") : (m.res as Summary["result"]);
+    this.kills = m.kl.map((k) => ({ ...k, killerName: k.killer === p.id ? "Você" : this.names.get(k.killer) ?? k.killerName, victimName: k.victim === p.id ? "Você" : this.names.get(k.victim) ?? k.victimName, mine: k.killer === p.id, me: k.victim === p.id }));
+    for (const e of evs) {
+      if (e.seq <= this.lastNetEv) continue;
+      this.lastNetEv = e.seq;
+      const d = revive(e.d, (id) => w.combatants.find((c) => c.id === id)) as Record<string, unknown>;
+      if (e.k === "$banner") {
+        let kind = d.kind as Banner["kind"], text = String(d.text);
+        if (!sameSide && kind === "victory") { kind = "defeat"; text = "DERROTA"; } else if (!sameSide && kind === "defeat") { kind = "victory"; text = "VITÓRIA"; }
+        this.banners.push({ id: this.seq++, kind, text, sub: d.sub as string | undefined });
+        continue;
+      }
+      w.events.push({ kind: e.k, t: e.t, owner: e.o, data: d });
+      this.presentFx(e.k, e.o, d);
+    }
+  }
+  /** Parte "só de apresentação" do processFx: marcador de acerto, números de dano, tremor e alertas do jogador local. */
+  private presentFx(kind: string, ownerId: string, d: Record<string, unknown>) {
+    const w = this.world, p = this.player;
+    if (kind === "hit") {
+      const amount = d.amount as number, target = d.target as Combatant | undefined;
+      if (amount >= 45) this.hitstopMs = Math.max(this.hitstopMs, 40);
+      if (ownerId === p.id && target) { this.hitmarker = 1; this.pops.push({ id: this.seq++, amount, at: { ...(d.at as V) }, kill: !target.alive }); }
+      if (target === p) this.hurt = 1;
+    } else if (kind === "death") { if (d.by === p.id && ownerId !== p.id) this.killmarker = 1; }
+    else if (kind === "hitstop") this.hitstopMs = Math.max(this.hitstopMs, Math.min(80, (d.ms as number) ?? 40));
+    else if (ownerId === p.id) {
+      if (kind === "bastiao_parry") this.alert("Parry Perfeito!", "good");
+      else if (kind === "spidersense") this.alert("Sentido Aranha", "info");
+    }
+    void w;
+  }
+  /** Réplica: decaimento dos marcadores da HUD (o servidor só manda o gatilho). */
+  tickPresentation(dt: number) {
+    this.hitmarker = Math.max(0, this.hitmarker - dt * 6); this.killmarker = Math.max(0, this.killmarker - dt * 2); this.hurt = Math.max(0, this.hurt - dt * 3);
   }
 
   snapshot(): HudSnap {

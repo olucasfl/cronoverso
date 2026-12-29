@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Difficulty, GameModeId, HeroId, ScreenState } from "@/lib/arena/core/types";
 import { HEROES } from "@/lib/arena/heroes";
 import { preloadAll } from "@/lib/arena/render/AssetPipeline";
@@ -11,7 +11,9 @@ import type { MatchConfig } from "@/lib/arena/core/match";
 import { Lobby } from "./Lobby";
 import { useSessao } from "@/lib/conta";
 import { useSala, usePresenca } from "@/lib/arena/online/useSala";
-import { entrarPorCodigo } from "@/lib/arena/online/salas";
+import { encerrarPartida, entrarPorCodigo, rodadaValendo } from "@/lib/arena/online/salas";
+import { partidaDaSala } from "@/lib/arena/online/partida";
+import { OnlineMenu } from "./OnlineMenu";
 import { LoadingScreen } from "./LoadingScreen";
 
 const Game = dynamic(() => import("./Game"), { ssr: false });
@@ -27,8 +29,36 @@ export default function ArenaShell() {
   const [round, setRound] = useState(0);
   const sessao = useSessao();
   const online = useSala();
-  const presenca = usePresenca(match ? "partida" : online.sala ? "sala" : "lobby", online.eu);
+  const presenca = usePresenca(match || (online.sala?.status === "playing") ? "partida" : online.sala ? "sala" : "lobby", online.eu);
   const entrou = useRef(false);
+  // partida online: monta sozinha quando a sala entra em "playing" (Host e Convidados); sair não remonta até a sala voltar ao lobby
+  const [saiuDaSala, setSaiuDaSala] = useState<string | null>(null);
+  const [comCorpo, setComCorpo] = useState(false);
+  const [onlineKey, setOnlineKey] = useState(0);
+  const sala = online.sala;
+  const partida = sala && online.eu && sala.status === "playing" && saiuDaSala !== sala.id ? partidaDaSala(sala, online.membros, online.quem, online.eu) : null;
+  // quem entrou na partida como jogador já nasce com corpo; quem era espectador só vira jogador quando o Host cria o corpo dele
+  const [entrouComo, setEntrouComo] = useState<"host" | "guest" | "spectator" | null>(null);
+  if (partida && !entrouComo) setEntrouComo(partida.role);
+  if (!partida && entrouComo) setEntrouComo(null);
+  const papel = partida ? (partida.role === "host" ? "host" : partida.role === "spectator" ? "spectator" : entrouComo === "guest" || comCorpo ? "guest" : "spectator") : null;
+  // estados que voltam ao padrão quando a sala muda de fase (ajuste durante o render, sem efeito)
+  if (sala?.status === "lobby" && saiuDaSala) setSaiuDaSala(null);
+  if (comCorpo && !partida) setComCorpo(false);
+  const cfgOnline = useMemo<MatchConfig | null>(() => (partida && sala && papel ? {
+    mode: sala.mode, hero: partida.hero, difficulty: sala.difficulty, map: (sala.map ?? undefined) as MatchConfig["map"],
+    hostId: partida.hostId, online: partida.slots, names: partida.names, replica: papel !== "host", local: papel === "guest" ? partida.myId : undefined,
+    seed: [...sala.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) || 11,
+  } : null), [partida?.roomId, partida?.hero, papel, sala?.mode, sala?.map, sala?.difficulty]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rosterSlots = partida?.slots;
+  const clientsKey = partida?.clients.join(",") ?? "";
+  const bootClients = useMemo(() => (clientsKey ? clientsKey.split(",") : []), [clientsKey]);
+  const saindo = useCallback(() => {
+    if (!sala) return;
+    if (partida?.role === "host") void encerrarPartida();
+    setSaiuDaSala(sala.id); setScreen("LOBBY");
+  }, [sala, partida?.role]);
+
 
   // link de convite: /arena?sala=ABC123 entra direto na sala
   useEffect(() => {
@@ -67,8 +97,15 @@ export default function ArenaShell() {
 
   return (
     <main className="ar-root">
-      {assets && screen === "IN_MATCH" && match && <Game key={round} cfg={match} onExit={leave} onRematch={() => { setMatch({ ...match }); setRound((r) => r + 1); }} />}
-      {assets && screen !== "IN_MATCH" && (
+      {assets && cfgOnline && partida && papel && screen !== "LOADING" && (
+        <Game key={`${sala!.id}-${papel}-${onlineKey}`} cfg={cfgOnline} onExit={saindo} onRematch={saindo} roster={rosterSlots}
+          net={{ role: papel, myId: partida.myId, roomId: partida.roomId, clients: bootClients }}
+          onRound={partida.role === "host" ? (live) => void rodadaValendo(live) : undefined}
+          onBody={partida.role === "spectator" ? () => { setComCorpo(true); setOnlineKey((k) => k + 1); } : undefined}
+          menu={<OnlineMenu eu={online.eu} mode={sala!.mode} membros={online.membros} />} />
+      )}
+      {assets && !partida && screen === "IN_MATCH" && match && <Game key={round} cfg={match} onExit={leave} onRematch={() => { setMatch({ ...match }); setRound((r) => r + 1); }} />}
+      {assets && !partida && screen !== "IN_MATCH" && (
         <Lobby
           hero={prefs.hero} mode={prefs.mode} difficulty={prefs.difficulty}
           onHero={(id: HeroId) => update({ hero: id })}
