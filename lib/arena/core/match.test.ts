@@ -623,3 +623,11 @@ test("horda: chefe sombrio faz o golpe de assinatura com aviso antes e dano depo
     assert.ok(seen.has("boss_strike"), `golpe (${boss.hero})`);
   }
 });
+
+test("caos na ilha: bots brigam sozinhos e sobem aos terraços", () => {
+  const m = mk("caos"); live(m);
+  let hi = 0;
+  run(m, 90, () => { for (const c of bots(m)) hi = Math.max(hi, c.pos.y); });
+  assert.ok(bots(m).some((c) => c.hp < c.maxHp), "ninguém tomou dano");
+  assert.ok(hi > 3, `altura máxima dos bots: ${hi.toFixed(1)}`);
+});

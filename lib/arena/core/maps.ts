@@ -38,7 +38,7 @@ export interface MapLayout {
   /** Pontos altos para a IA (atiradores, flancos). */
   highSpots: V[];
   /** Cenário próprio (substitui o visual do tema): a Praça Velha da Horda. */
-  scenery?: "praca";
+  scenery?: "praca" | "ilha";
   /** Enfeites sem colisão (árvores, postes). */
   decor?: { kind: "tree" | "lamp"; x: number; z: number }[];
 }
@@ -178,26 +178,49 @@ function dominationStructure(): Partial<MapLayout> {
 
 /** Caos: 85 m, 4 jump-pads nos cantos levam a decks de 6 m ligados por passarelas cruzadas. */
 function chaosStructure(): Partial<MapLayout> {
-  const R = 42.5, TOP = 6, Y0 = 5.6;
-  const decks = [[15, 15], [-15, 15], [-15, -15], [15, -15]];
-  const boxes = [
-    ...decks.map(([x, z]) => box(x, z, 5, 5, TOP, Y0)),
-    box(0, 15, 10, 1.8, TOP, Y0), box(0, -15, 10, 1.8, TOP, Y0), box(15, 0, 1.8, 10, TOP, Y0), box(-15, 0, 1.8, 10, TOP, Y0),
-    ...[[6, 0], [-6, 0], [0, 6], [0, -6]].map(([x, z]) => box(x, z, 1.8, 1.8, WALL)),
-    ...[[28, 4], [-28, -4], [4, -28], [-4, 28]].map(([x, z]) => box(x, z, 0.6, 4, WALL)),
-  ];
-  const pads = [[26, 26], [-26, 26], [-26, -26], [26, -26]].map(([x, z]) => ({ x, z, r: 1.8, ...padTo(x, z, x * 0.58, z * 0.58, TOP) }));
+  // Ilha grega em 4 níveis: praça (0), terraços (4,4), casas (9) e torres-moinho (15), ligados por rampas e jump-pads.
+  // Simetria de rotação de 90 graus: (x,z) -> (-z,x), então ninguém nasce com vantagem de altura.
+  const R = 50, T = 4.4, H = 9, W = 15;
+  const rot = (x: number, z: number, k: number): [number, number] => { let a = x, b = z; for (let i = 0; i < k; i++) [a, b] = [-b, a]; return [a, b]; };
+  const sbox = (x: number, z: number, hx: number, hz: number, top: number, style: number, y0 = 0) => ({ ...box(x, z, hx, hz, top, y0), style });
+  const boxes: ReturnType<typeof sbox>[] = [];
+  const ramps: Terrain["ramps"] = [];
+  const pads: Terrain["pads"] = [];
+  const pedestals: PedestalDef[] = [];
+  const obstacles: MapLayout["obstacles"] = [{ x: 0, z: 0, r: 2.4, h: 1.1 }];
+  const highSpots: V[] = [];
+  for (let k = 0; k < 4; k++) {
+    const [tx, tz] = rot(18, 0, k), horiz = k % 2 === 0;
+    boxes.push(sbox(tx, tz, horiz ? 5 : 7, horiz ? 7 : 5, T, 2));                       // terraço
+    const [rx, rz] = rot(18, 11, k);
+    ramps.push({ x: rx, z: rz, hx: horiz ? 2.5 : 4, hz: horiz ? 4 : 2.5, axis: horiz ? "z" : "x", dir: ([-1, 1, 1, -1] as const)[k], top: T });
+    const [hx, hz] = rot(28, -14, k);
+    boxes.push(sbox(hx, hz, 4, 4, H, k % 2));                                            // casa
+    const [px, pz] = rot(21, -4, k);
+    pads.push({ x: px, z: pz, r: 1.8, ...padTo(px, pz, hx, hz, H - T) });                    // terraço -> casa
+    const [wx, wz] = rot(37, -3, k), [qx, qz] = rot(30.2, -11.8, k), [dx, dz] = rot(25.6, -16.4, k);
+    obstacles.push({ x: dx, z: dz, r: 1.3, h: H + 2.3 });                                // cúpula da casa (sólida)
+    boxes.push(sbox(wx, wz, 3.2, 3.2, W, 0));                                            // torre-moinho
+    pads.push({ x: qx, z: qz, r: 1.8, ...padTo(qx, qz, wx, wz, W - H) });                    // casa -> torre
+    highSpots.push({ x: tx, y: T, z: tz }, { x: hx, y: H, z: hz }, { x: wx, y: W, z: wz });
+    const [fx, fz] = rot(20, 20, k);
+    boxes.push(sbox(fx, fz, 1.6, 1.6, 2.4, 4));                                           // barraca de cobertura
+    const [cx, cz] = rot(30, 30, k);
+    boxes.push(sbox(cx, cz, 2.2, 0.6, WALL, 2));
+  }
+  boxes.push(sbox(9, 9, 2.2, 0.6, WALL, 2), sbox(-9, -9, 2.2, 0.6, WALL, 2), sbox(9, -9, 0.6, 2.2, WALL, 2), sbox(-9, 9, 0.6, 2.2, WALL, 2));
+  pedestals.push(
+    { kind: "health", x: 18, y: T, z: 0, amount: 80, respawn: 16 }, { kind: "health", x: -18, y: T, z: 0, amount: 80, respawn: 16 },
+    { kind: "haste", x: 28, y: H, z: -14, amount: 20, respawn: 24 }, { kind: "haste", x: -28, y: H, z: 14, amount: 20, respawn: 24 },
+    { kind: "ult", x: 37, y: W, z: -3, amount: 30, respawn: 30 }, { kind: "ult", x: -37, y: W, z: 3, amount: 30, respawn: 30 },
+    { kind: "health", x: 0, y: 0, z: 30, amount: 80, respawn: 16 }, { kind: "health", x: 0, y: 0, z: -30, amount: 80, respawn: 16 },
+  );
+  const decor: NonNullable<MapLayout["decor"]> = [[-6, -6], [6, 6], [6, -6], [-6, 6], [0, 13], [0, -13], [13, 0], [-13, 0]].map(([x, z]) => ({ kind: "tree" as const, x, z }));
   return {
-    radius: R, spawnsA: ring(4, 32, 0.4), spawnsB: ring(4, 32, 0.4), ffa: ring(5, 32, 0.3),
-    obstacles: [[-9, 9], [9, 9], [-9, -9], [9, -9]].map(([x, z]) => ({ x, z, r: 1.3, h: 5 })),
-    terrain: { boxes, ramps: [], pads },
-    pedestals: [
-      { kind: "health", x: -33, y: 0, z: 0, amount: 80, respawn: 16 }, { kind: "health", x: 33, y: 0, z: 0, amount: 80, respawn: 16 },
-      { kind: "health", x: -15, y: TOP, z: 15, amount: 80, respawn: 16 },
-      { kind: "haste", x: 15, y: TOP, z: -15, amount: 20, respawn: 24 }, { kind: "haste", x: -15, y: TOP, z: -15, amount: 20, respawn: 24 },
-      { kind: "ult", x: 15, y: TOP, z: 15, amount: 30, respawn: 30 },
-    ],
-    highSpots: decks.map(([x, z]) => ({ x, y: TOP, z })),
+    radius: R, scenery: "ilha", decor, spawnsA: ring(4, 44, 0.4), spawnsB: ring(4, 44, 0.4), ffa: ring(5, 44, 0.3),
+    obstacles,
+    terrain: { boxes, ramps, pads },
+    pedestals, highSpots,
   };
 }
 

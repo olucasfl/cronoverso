@@ -13,12 +13,12 @@ export const PRACA_THEME = {
   sun: "#ffd29a", sunI: 2.3, hemiSky: "#ffe0bf", hemiGround: "#9a7a62", hemiI: 1.05, rim: "#ffa8a0",
 };
 
-type Keep = <T extends { dispose(): void }>(x: T) => T;
-function rng(seed: number) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
-function canvas(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void) {
+export type Keep = <T extends { dispose(): void }>(x: T) => T;
+export function rng(seed: number) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+export function canvas(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void) {
   const c = document.createElement("canvas"); c.width = c.height = size; draw(c.getContext("2d")!, size); return c;
 }
-const tex = (c: HTMLCanvasElement, srgb = true) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+export const tex = (c: HTMLCanvasElement, srgb = true) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
 
 /** Calçamento de pedra: lajotas irregulares, juntas escuras e uma faixa mais clara na praça. */
 export function pavingTexture(R: number) {
@@ -43,7 +43,7 @@ export function pavingTexture(R: number) {
 }
 
 /** Fachada: reboco com manchas, cornija, fileira de janelas em arco com persiana e porta no térreo. */
-function facade(base: string, trim: string, shutter: string, seed: number) {
+export function facade(base: string, trim: string, shutter: string, seed: number) {
   const S = 512, r = rng(seed);
   const col = canvas(S, (g) => {
     g.fillStyle = base; g.fillRect(0, 0, S, S);
@@ -82,7 +82,7 @@ function awning() {
 
 const TILE = 4.2;
 /** Caixa com UV proporcional ao tamanho: a janela não estica em prédio largo. */
-function boxGeo(w: number, h: number, d: number, x: number, y: number, z: number) {
+export function boxGeo(w: number, h: number, d: number, x: number, y: number, z: number) {
   const g = new THREE.BoxGeometry(w, h, d); const uv = g.attributes.uv as THREE.BufferAttribute;
   const dims: [number, number][] = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
   for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * (dims[f][0] / TILE), uv.getY(i) * (dims[f][1] / TILE)); }
