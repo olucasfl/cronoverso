@@ -1,0 +1,380 @@
+import { BODY, FOV, GRAVITY } from "../core/constants.ts";
+import type { Combatant, HeroKit, Input, World } from "../core/kit.ts";
+import { clamp, dist, dist2D, dot, flat, len, norm, scale, sub, v, yawDir, type V } from "../core/math.ts";
+import type { AbilityKey, HeroDefinition } from "../core/types";
+import type { VisualFactory } from "../render/visual.ts";
+import { createTecelaoVisualImpl } from "./tecelao.vfx.ts";
+
+/** Tecelão (inspirado em Homem-Aranha). Os números de recarga vêm de `habilidades` abaixo; o resto (dano, alcance) está nas constantes do kit. */
+export const TECELAO: HeroDefinition = {
+  id: "tecelao",
+  nome: "Tecelão",
+  codinome: "Vizinho Amigo",
+  funcao: "Assassino e mobilidade",
+  cor: "#ff3355",
+  glb: "/models/arena/tecelao.glb",
+  hp: 225,
+  velocidade: 8.6,
+  velocidadePct: 115,
+  basico: { nome: "Golpes Ágeis", dano: 32, texto: "Golpes rápidos de corpo a corpo." },
+  danoIndice: 3,
+  passiva: {
+    nome: "Sentido Aranha",
+    texto: "Arcos de alerta na tela sempre que um inimigo mira ou ataca pelas costas. Salto duplo acrobático e corrida fluida por paredes e plataformas.",
+  },
+  habilidades: [
+    { key: "Q", nome: "Disparo de Teia", texto: "Projétil rápido que causa dano e prende o alvo: 60% de lentidão por 2 s, sem tirar a mira nem o escudo. Em alvo no ar, derruba por 1,5 s.", recarga: 6, numeros: "30 de dano + 60% de lentidão por 2 s" },
+    { key: "E", nome: "Esquiva Acrobática", texto: "Salto evasivo para trás ou para o lado, com 0,35 s de intangibilidade e rastro visual.", recarga: 6, numeros: "0,35 s intangível" },
+    { key: "SHIFT", nome: "Balanço de Teia", texto: "Lança uma linha elástica até o ponto mirado, a parede ou um inimigo, e puxa você em arco em alta velocidade.", recarga: 5, numeros: "Puxa até inimigo ou parede" },
+    { key: "V", nome: "Armadilha de Teia", texto: "Núcleo no chão que explode em teia radial ao contato e prende quem pisar.", recarga: 8, numeros: "Prende por 1,5 s" },
+    { key: "R", nome: "Rajada Sísmica de Teia", texto: "Salta girando e solta dezenas de fios em 360°, prendendo inimigos próximos ao chão.", recarga: 0, numeros: "140 de dano em 360° + imobiliza por 2 s" },
+  ],
+  dica: "Ataque de cima e de lado. Quem está preso na teia não escapa do seu próximo golpe.",
+  contraJogo: {
+    vantagem: "Mobilidade e teias",
+    desvantagem: "Menor vida do elenco (225 HP) e a teia não impede de atirar",
+    regras: [
+      "Quem está preso na teia fica lento ou imóvel no chão, mas ainda gira a câmera, atira e ativa escudos (E).",
+      "O Disparo de Teia (Q) em alvo no ar interrompe o voo por 1,5 s.",
+    ],
+  },
+  rig: {
+    hips: "rootx", spine: ["spine01x", "spine02x", "spine03x"], head: "headx",
+    upperArmL: "armstretchl", foreArmL: "forearmstretchl", handL: "handl",
+    upperArmR: "armstretchr", foreArmR: "forearmstretchr", handR: "handr",
+    thighL: "thighstretchl", calfL: "legstretchl", footL: "footl", toeL: "toes01l",
+    thighR: "thighstretchr", calfR: "legstretchr", footR: "footr", toeR: "toes01r",
+  },
+  materiais: {
+    S_U_I_T: { metalness: 0.05, roughness: 0.55, emissive: "#3a0610", emissiveIntensity: 1, boost: 1.9 },
+    M_A_S_K: { metalness: 0.05, roughness: 0.55, emissive: "#3a0610", emissiveIntensity: 1, boost: 1.9 },
+    E_Y_E_S: { emissive: "#ffffff", emissiveIntensity: 1.4 },
+  },
+};
+
+// ---------------------------------------------------------------------------------------------
+// Kit de combate (Marco 2). Determinístico: só `w.rng()` e `w.time`, nada de Date/Math.random.
+//
+// Eventos para a camada visual (`w.fx`), todos com owner = o Tecelão:
+//   webshot {id, hand 0|1, dir}      disparo da Q (id = id do projétil)
+//   webhit  {target, kind, at}       Q acertou (kind "slow")
+//   strike  {step 0..2, hit, dir}    golpe do combo
+//   dodge   {dir, dur}               esquiva
+//   flip    {dir +1|-1, dur}         mortal do salto duplo
+//   zip     {target, enemy, hand}    web-zip começou; zipEnd {at} terminou
+//   trapSet {id, at} / trapTrigger {id, at, targets} / trapExpire {id}
+//   quake   {dur, leap}              início da R; quakeBlast {at, radius, targets}
+//   spidersense {dir {x,z}, kind "aim"|"back"|"proj", strength 0..1, src}   passiva (HUD de arcos)
+// ---------------------------------------------------------------------------------------------
+
+const cdOf = (k: AbilityKey) => TECELAO.habilidades.find((h) => h.key === k)?.recarga ?? 0;
+const CD = { Q: cdOf("Q"), E: cdOf("E"), SHIFT: cdOf("SHIFT"), V: cdOf("V") };
+
+const MELEE = { range: 2.4, half: 0.8, gaps: [0.36, 0.36, 0.52] as const, comboReset: 1.1, kick: 3 };
+const Q_DAMAGE = 30, Q_SLOW = 0.6, Q_SLOW_T = 2, Q_LOCK = 1.5, Q_SPEED = 55, Q_LIFE = 0.9;
+const DODGE_T = 0.35, DODGE_SPEED = 13;
+const ZIP = { speed: 34, range: 40, maxT: 1.3, hit: 1.9, ground: 1.4, tolerance: 1.4, pull: 7, fov: 15 };
+const TRAP = { radius: 1.7, root: 1.5, arm: 0.35, life: 14, max: 2, ahead: 3 };
+const R = { damage: 140, root: 2, radius: 6.5, delay: 0.45, leap: 10.5 };
+const AIR_JUMP = 7.8;
+const SENSE = { scanEvery: 0.1, aimCos: 0.94, range: 28, hold: 0.9 };
+
+interface Zip { active: boolean; t: number; target: V; dist0: number; enemy: string | null; hand: 0 | 1 }
+interface Trap { id: number; pos: V; armAt: number; until: number }
+interface State {
+  airJumps: number; speedMult: number;
+  combo: number; lastAtk: number; nextAtk: number; hand: 0 | 1;
+  dodgeActive: boolean; dodgeUntil: number; dodgeDir: V;
+  zip: Zip | null; zipK: number;
+  traps: Trap[]; trapSeq: number;
+  senseAt: Record<string, number>; scanAt: number;
+  /** Último alerta do Sentido Aranha: o HUD de arcos lê `until`, `dir` (mundo, plano XZ) e `strength`. */
+  sense: { until: number; dir: { x: number; z: number }; kind: string; strength: number };
+  /** Cópia da mira para a camada visual posar o braço. */
+  aim: V;
+  /** Segundos que faltam do último alerta (para a barra do HUD). */
+  senseLeft: number;
+}
+
+const st = (c: Combatant) => c.kit as unknown as State;
+
+function freshState(): State {
+  return {
+    airJumps: 1, speedMult: TECELAO.velocidade / BODY.walk,
+    combo: 0, lastAtk: -9, nextAtk: 0, hand: 0,
+    dodgeActive: false, dodgeUntil: 0, dodgeDir: v(0, 0, -1),
+    zip: null, zipK: 0, traps: [], trapSeq: 1, senseAt: {}, scanAt: 0,
+    sense: { until: 0, dir: { x: 0, z: -1 }, kind: "", strength: 0 }, aim: v(0, 0, -1), senseLeft: 0,
+  };
+}
+
+const side = (c: Combatant, hand: 0 | 1): V => { const y = c.yaw; return v(-Math.cos(y) * (hand === 0 ? 1 : -1), 0, Math.sin(y) * (hand === 0 ? 1 : -1)); };
+const lockRefresh = (c: Combatant, s: State) => { c.moveLock = s.dodgeActive || !!s.zip?.active; };
+
+/** Passiva: avisa (evento + dado para o HUD) com throttle por fonte. */
+function alert(self: Combatant, s: State, w: World, key: string, from: V, kind: string, strength: number, throttle: number) {
+  if (w.time < (s.senseAt[key] ?? 0)) return;
+  s.senseAt[key] = w.time + throttle;
+  const d = flat(sub(from, self.pos));
+  s.sense = { until: w.time + SENSE.hold, dir: { x: d.x, z: d.z }, kind, strength };
+  w.fx("spidersense", self, { dir: { x: d.x, z: d.z }, kind, strength, src: key });
+}
+
+/**
+ * Regra do Sentido Aranha (sem ler o Input do inimigo, que a simulação não expõe):
+ *  - "aim": inimigo vivo (não boneco) a até 28 m cujo `yaw` aponta para você (cos > 0,94, ~20 graus);
+ *  - "back": mesma coisa, mas você está de costas para ele; ou qualquer dano que chegue de trás (em `mitigate`);
+ *  - "proj": projétil inimigo vindo na sua direção a menos de 24 m.
+ */
+function scan(self: Combatant, s: State, w: World) {
+  if (w.time < s.scanAt) return;
+  s.scanAt = w.time + SENSE.scanEvery;
+  const enemies = w.enemiesOf(self);
+  for (const e of enemies) {
+    if (e.ctrl === "dummy" || dist2D(e.pos, self.pos) > SENSE.range) continue;
+    if (dot(yawDir(e.yaw), flat(sub(self.pos, e.pos))) <= SENSE.aimCos) continue;
+    const behind = dot(yawDir(self.yaw), flat(sub(e.pos, self.pos))) < -0.3;
+    alert(self, s, w, `${e.id}:${behind ? "b" : "a"}`, e.pos, behind ? "back" : "aim", behind ? 1 : 0.6, 1);
+  }
+  for (const p of w.projectiles) {
+    if (p.dead || !enemies.includes(p.owner)) continue;
+    const to = sub(v(self.pos.x, self.pos.y + 1, self.pos.z), p.pos);
+    const d = len(to);
+    if (d < 1 || d > 24 || dot(norm(p.vel), norm(to)) < 0.93) continue;
+    alert(self, s, w, `p${p.id}`, p.pos, "proj", 0.8, 99);
+  }
+}
+
+function tickTraps(self: Combatant, s: State, w: World) {
+  s.traps = s.traps.filter((tr) => {
+    if (w.time >= tr.until) { w.fx("trapExpire", self, { id: tr.id }); return false; }
+    if (w.time < tr.armAt) return true;
+    // "Pisar" = estar perto do chão; quem voa por cima não dispara.
+    const hit = w.inCircle(self, tr.pos, TRAP.radius).filter((o) => o.pos.y < 0.9);
+    if (!hit.length) return true;
+    for (const o of hit) w.applyStatus(o, "root", TRAP.root);
+    w.fx("trapTrigger", self, { id: tr.id, at: { ...tr.pos }, targets: hit.map((o) => o.id), radius: TRAP.radius });
+    return false;
+  });
+}
+
+function endZip(self: Combatant, s: State, w: World, arrived: boolean) {
+  const z = s.zip;
+  if (!z?.active) return;
+  z.active = false;
+  // Conserva parte do embalo, sem virar míssil.
+  self.vel.x *= 0.7; self.vel.z *= 0.7; self.vel.y *= 0.6;
+  const h = Math.hypot(self.vel.x, self.vel.z);
+  if (h > 16) { self.vel.x *= 16 / h; self.vel.z *= 16 / h; }
+  if (arrived && z.enemy) s.nextAtk = Math.min(s.nextAtk, w.time); // chegou no inimigo: o golpe sai na hora
+  w.fx("zipEnd", self, { at: { ...z.target } });
+  lockRefresh(self, s);
+}
+
+function startZip(self: Combatant, s: State, input: Input, w: World) {
+  const origin = v(self.pos.x, self.pos.y + 1.4, self.pos.z);
+  const aim = norm(input.aim);
+  // 1) inimigo perto da linha de mira
+  let enemy: Combatant | null = null, bestT = Infinity;
+  for (const e of w.enemiesOf(self)) {
+    const c = v(e.pos.x, e.pos.y + e.height / 2, e.pos.z);
+    const to = sub(c, origin);
+    const t = dot(to, aim);
+    if (t < 2 || t > ZIP.range || t >= bestT) continue;
+    if (len(sub(to, scale(aim, t))) <= ZIP.tolerance + e.radius) { enemy = e; bestT = t; }
+  }
+  let target: V;
+  if (enemy) target = v(enemy.pos.x, enemy.pos.y + enemy.height / 2, enemy.pos.z);
+  else if (aim.y < -0.08 && -origin.y / aim.y < ZIP.range) {
+    const tg = -origin.y / aim.y; target = v(origin.x + aim.x * tg, 0.2, origin.z + aim.z * tg); // chão mirado
+  } else {
+    // sem alvo: âncora no ar (prédios do cenário), pelo menos 5 m de altura
+    target = v(origin.x + aim.x * 26, Math.max(5, origin.y + aim.y * 26), origin.z + aim.z * 26);
+  }
+  const r = Math.hypot(target.x, target.z);
+  if (r > 31) { target.x *= 31 / r; target.z *= 31 / r; }
+  const hand = s.hand; s.hand = (1 - s.hand) as 0 | 1;
+  const d0 = dist(v(self.pos.x, self.pos.y + 0.9, self.pos.z), target);
+  s.zip = { active: true, t: 0, target, dist0: Math.max(d0, 1), enemy: enemy?.id ?? null, hand };
+  if (enemy && d0 > 3) { // "puxa o alvo": um empurrão em sua direção, só para fechar a distância
+    const back = flat(sub(self.pos, enemy.pos));
+    enemy.vel.x += back.x * ZIP.pull; enemy.vel.z += back.z * ZIP.pull;
+  }
+  w.fx("zip", self, { target: { ...target }, enemy: enemy?.id ?? null, hand });
+  lockRefresh(self, s);
+}
+
+function tickZip(self: Combatant, s: State, w: World) {
+  const z = s.zip!;
+  z.t += w.dt;
+  if (z.enemy) { const e = w.combatants.find((o) => o.id === z.enemy); if (e?.alive) { z.target = v(e.pos.x, e.pos.y + e.height / 2, e.pos.z); } }
+  const p0 = v(self.pos.x, self.pos.y + 0.9, self.pos.z);
+  const to = sub(z.target, p0);
+  const d = len(to);
+  const arrived = d < (z.enemy ? ZIP.hit : ZIP.ground);
+  if (arrived || z.t > ZIP.maxT || (z.t > 0.2 && dot(self.vel, to) < 0)) { endZip(self, s, w, arrived); return; }
+  const prog = clamp(1 - d / z.dist0, 0, 1);
+  const dir = norm(v(to.x / d, to.y / d + 0.5 * Math.sin(Math.PI * prog) * (z.dist0 > 6 ? 1 : 0.4), to.z / d));
+  // Elástico: acelera rápido no começo e freia nos últimos metros.
+  const sp = Math.min(ZIP.speed, 12 + 150 * z.t) * clamp(d / 5, 0.4, 1);
+  self.vel.x = dir.x * sp; self.vel.y = dir.y * sp; self.vel.z = dir.z * sp;
+}
+
+function startDodge(self: Combatant, s: State, input: Input, w: World) {
+  const m = Math.hypot(input.move.x, input.move.z);
+  const dir = m > 0.1 ? norm(v(input.move.x, 0, input.move.z)) : scale(flat(input.aim), -1);
+  s.dodgeDir = dir; s.dodgeActive = true; s.dodgeUntil = w.time + DODGE_T;
+  w.applyStatus(self, "intangible", DODGE_T);
+  self.vel.y = self.grounded ? 4.2 : self.vel.y * 0.4;
+  w.fx("dodge", self, { dir, dur: DODGE_T });
+  lockRefresh(self, s);
+}
+
+function fireWeb(self: Combatant, s: State, input: Input, w: World) {
+  const hand = s.hand; s.hand = (1 - s.hand) as 0 | 1;
+  const aim = norm(input.aim);
+  const sd = side(self, hand);
+  // Sai da altura do ombro, 0,6 m à frente: onde o pulso fica com o braço esticado.
+  const pos = v(self.pos.x + sd.x * 0.2 + aim.x * 0.6, self.pos.y + 1.42 + aim.y * 0.6, self.pos.z + sd.z * 0.2 + aim.z * 0.6);
+  const p = w.spawnProjectile({
+    owner: self, tag: "Q", pos, vel: scale(aim, Q_SPEED), radius: 0.28, life: Q_LIFE,
+    onHit(t, _p, ww) {
+      const airborne = !t.grounded;
+      const dealt = ww.damage(t, Q_DAMAGE, self, { tag: "Q", from: _p.pos });
+      if (dealt > 0) {
+        ww.applyStatus(t, "slow", Q_SLOW_T, Q_SLOW);
+        if (airborne) { ww.applyStatus(t, "flightLock", Q_LOCK); t.vel.y = Math.min(t.vel.y, -7); } // derrubada aérea
+        ww.fx("webhit", self, { target: t.id, kind: "slow", air: airborne, at: { ...t.pos } });
+      }
+      return true;
+    },
+  });
+  w.fx("webshot", self, { id: p.id, hand, dir: aim });
+}
+
+function strike(self: Combatant, s: State, input: Input, w: World) {
+  if (w.time - s.lastAtk > MELEE.comboReset) s.combo = 0;
+  const step = s.combo;
+  const dir = flat(input.aim);
+  const mid = self.pos.y + self.height / 2;
+  let best: Combatant | null = null, bd = Infinity;
+  for (const o of w.inCone(self, self.pos, dir, MELEE.range, MELEE.half)) {
+    if (Math.abs(o.pos.y + o.height / 2 - mid) > 1.7) continue;
+    const d = dist2D(o.pos, self.pos);
+    if (d < bd) { best = o; bd = d; }
+  }
+  s.lastAtk = w.time; s.nextAtk = w.time + MELEE.gaps[step]; s.combo = (step + 1) % 3;
+  w.fx("strike", self, { step, hit: !!best, dir });
+  if (best) w.damage(best, TECELAO.basico.dano, self, { tag: "basic", knockback: step === 2 ? scale(dir, MELEE.kick) : undefined });
+}
+
+function placeTrap(self: Combatant, s: State, input: Input, w: World) {
+  const f = flat(input.aim);
+  const pos = v(self.pos.x + f.x * TRAP.ahead, 0, self.pos.z + f.z * TRAP.ahead);
+  const r = Math.hypot(pos.x, pos.z);
+  if (r > 30) { pos.x *= 30 / r; pos.z *= 30 / r; }
+  const tr: Trap = { id: s.trapSeq++, pos, armAt: w.time + TRAP.arm, until: w.time + TRAP.life };
+  s.traps.push(tr);
+  while (s.traps.length > TRAP.max) { const old = s.traps.shift()!; w.fx("trapExpire", self, { id: old.id }); }
+  w.fx("trapSet", self, { id: tr.id, at: { ...pos }, radius: TRAP.radius });
+}
+
+function ultimate(self: Combatant, s: State, w: World, rooted: boolean) {
+  self.ult = 0;
+  endZip(self, s, w, false);
+  if (!rooted) { self.vel.y = R.leap; self.grounded = false; } // preso no chão, a explosão sai no lugar
+  w.fx("quake", self, { dur: R.delay, leap: !rooted });
+  w.schedule(R.delay, (ww) => {
+    if (!self.alive) return;
+    const center = v(self.pos.x, self.pos.y, self.pos.z);
+    const hit = ww.inCircle(self, center, R.radius);
+    const ids: string[] = [];
+    for (const o of hit) {
+      const airborne = !o.grounded;
+      if (ww.damage(o, R.damage, self, { tag: "R", from: center }) <= 0) continue;
+      ww.applyStatus(o, "root", R.root);
+      if (airborne) { ww.applyStatus(o, "flightLock", R.root); o.vel.y = Math.min(o.vel.y, -6); } // "prende ao chão"
+      ids.push(o.id);
+    }
+    ww.fx("quakeBlast", self, { at: center, radius: R.radius, targets: ids });
+  });
+}
+
+export const TECELAO_KIT: HeroKit = {
+  id: "tecelao",
+  init(self) { Object.assign(self.kit, freshState()); },
+
+  update(self, input, w) {
+    const s = st(self);
+    const now = w.time;
+    s.aim.x = input.aim.x; s.aim.y = input.aim.y; s.aim.z = input.aim.z;
+    if (self.grounded) s.airJumps = 1;
+    scan(self, s, w);
+    s.senseLeft = Math.max(0, s.sense.until - now);
+    tickTraps(self, s, w);
+    s.zipK += ((s.zip?.active ? 1 : 0) - s.zipK) * Math.min(1, w.dt * 9);
+
+    // Atordoado: nada funciona (nem o embalo de esquiva e teia).
+    if (w.hasStatus(self, "stun")) {
+      endZip(self, s, w, false); s.dodgeActive = false; lockRefresh(self, s);
+      return;
+    }
+    const rooted = w.hasStatus(self, "root");
+
+    if (s.dodgeActive) {
+      if (now >= s.dodgeUntil) s.dodgeActive = false;
+      else { self.vel.x = s.dodgeDir.x * DODGE_SPEED; self.vel.z = s.dodgeDir.z * DODGE_SPEED; self.vel.y -= GRAVITY * w.dt; } // moveLock: a gravidade é nossa
+    }
+    if (s.zip?.active) tickZip(self, s, w);
+    lockRefresh(self, s);
+
+    // Salto duplo: um impulso extra no ar; dois toques no mesmo quadro no chão dão um salto alto com mortal.
+    if (!rooted && !s.dodgeActive) {
+      if (input.jumpPressed && !self.grounded && s.airJumps > 0) {
+        endZip(self, s, w, false);
+        s.airJumps--;
+        self.vel.y = AIR_JUMP;
+        self.vel.x += input.move.x * 3; self.vel.z += input.move.z * 3;
+        const fwd = yawDir(self.yaw);
+        const back = input.move.x * fwd.x + input.move.z * fwd.z < -0.3;
+        w.fx("flip", self, { dir: back ? -1 : 1, dur: 0.55 });
+      } else if (input.doubleJump && self.grounded) {
+        s.airJumps = 0; self.vel.y = BODY.jump + AIR_JUMP * 0.4; self.grounded = false;
+        w.fx("flip", self, { dir: 1, dur: 0.6 });
+      }
+    }
+
+    if (input.lmb && now >= s.nextAtk && !s.dodgeActive) strike(self, s, input, w);
+    if (input.pressed.Q && self.cd.Q <= 0) { self.cd.Q = CD.Q; fireWeb(self, s, input, w); }
+    // E e Shift são deslocamentos: preso (root) não escapa por eles. O resto (Q, V, R) segue livre.
+    if (input.pressed.E && self.cd.E <= 0 && !rooted) { endZip(self, s, w, false); self.cd.E = CD.E; startDodge(self, s, input, w); }
+    if (input.pressed.SHIFT && self.cd.SHIFT <= 0 && !rooted && !s.dodgeActive) { self.cd.SHIFT = CD.SHIFT; endZip(self, s, w, false); startZip(self, s, input, w); }
+    if (input.pressed.V && self.cd.V <= 0) { self.cd.V = CD.V; placeTrap(self, s, input, w); }
+    if (input.pressed.R && self.ult >= 100) ultimate(self, s, w, rooted);
+  },
+
+  // Não mexe no dano: só avisa o Sentido Aranha (golpe vindo de trás ou de frente).
+  mitigate(self, amount, source, w) {
+    if (source !== self) {
+      const behind = dot(yawDir(self.yaw), flat(sub(source.pos, self.pos))) < -0.25;
+      alert(self, st(self), w, `hit:${source.id}`, source.pos, behind ? "back" : "aim", behind ? 1 : 0.7, 0.25);
+    }
+    return amount;
+  },
+
+  fov(self) { return FOV.base + ZIP.fov * st(self).zipK; },
+
+  hud(self) {
+    const s = st(self);
+    return {
+      resources: [
+        { label: "Saltos", value: self.grounded ? 2 : s.airJumps, max: 2 },
+        { label: "Fio de teia", value: Math.round((1 - self.cd.SHIFT / CD.SHIFT) * 100), max: 100 },
+        { label: "Armadilhas", value: s.traps.length, max: TRAP.max },
+        { label: "Sentido", value: s.senseLeft / SENSE.hold * s.sense.strength, max: 1 },
+      ],
+    };
+  },
+};
+
+export const createTecelaoVisual: VisualFactory = createTecelaoVisualImpl;

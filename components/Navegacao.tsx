@@ -8,6 +8,7 @@ const DESTINOS = [
   { href: "/buscar", nome: "Buscar", desenho: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 21 21" },
   { href: "/cronologia", nome: "Cronologia", desenho: "M12 3v18M12 7h7M12 12H5M12 17h7" },
   { href: "/personagens", nome: "Personagens", desenho: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9c1-5 15-5 16 0" },
+  { href: "/arena", nome: "Arena", desenho: "M12 2.5l7.5 2.8v6.1c0 4.6-3.2 8.3-7.5 10.1-4.3-1.8-7.5-5.5-7.5-10.1V5.3zM13 7l-3 5h4l-3 5" },
   { href: "/ranking", nome: "Ranking", desenho: "M4 20v-6h4v6M10 20V4h4v16M16 20v-10h4v10" },
   { href: "/conta", nome: "Conta", desenho: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm-6 12c2-4 10-4 12 0" },
 ];

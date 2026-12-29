@@ -1,0 +1,531 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { Sfx } from "@/lib/arena/audio";
+import { emptyInput, type Combatant, type Input } from "@/lib/arena/core/kit";
+import { Match, type Alert, type Banner, type HudSnap, type KillEntry, type MatchConfig, type Summary } from "@/lib/arena/core/match";
+import { clamp, flat, yawDir } from "@/lib/arena/core/math";
+import type { AbilityKey, HeroId } from "@/lib/arena/core/types";
+import { readPad } from "@/lib/arena/gamepad";
+import { HEROES } from "@/lib/arena/heroes";
+import { KITS, VISUALS } from "@/lib/arena/kits";
+import { loadRecord, nextRecord, saveRecord } from "@/lib/arena/records";
+import { Minions } from "@/lib/arena/render/Minions";
+import { buildArena, type ArenaScene } from "@/lib/arena/render/ArenaScene";
+import { instantiateHero, type HeroInstance } from "@/lib/arena/render/AssetPipeline";
+import { locoPose } from "@/lib/arena/render/locoPose";
+import { HeroPoser, type PoseSpec } from "@/lib/arena/render/Rig";
+import type { HeroVisual } from "@/lib/arena/render/visual";
+import "./arena.css";
+import { Hud, PauseMenu, SummaryView, type Pop } from "./GameUi";
+
+const KEYS: Record<string, AbilityKey> = { KeyQ: "Q", KeyE: "E", ShiftLeft: "SHIFT", ShiftRight: "SHIFT", KeyV: "V", KeyR: "R" };
+const ABS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R"];
+
+interface View { id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement }
+/** Trajes escuros (Tecelão): um brilho de base azulado para o preto não virar silhueta nos mapas noturnos. */
+function liftDark(inst: HeroInstance) {
+  inst.model.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh) return;
+    for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
+      const s = mt as THREE.MeshStandardMaterial;
+      if (s.emissive) { s.emissiveMap = null; s.emissive.set("#2b3045"); s.emissiveIntensity = 0.7; s.needsUpdate = true; }
+      if (s.color && s.color.getHex() < 0x181818) s.color.set("#1c2238");
+      if (typeof s.roughness === "number") s.roughness = Math.min(s.roughness, 0.55);
+    }
+  });
+}
+
+/** Sentinela de treino: silhueta robótica (cabeça, ombros, tronco, núcleo brilhante) com cor de destaque por alvo. */
+function makeSentinel(color: number, h: number) {
+  const g = new THREE.Group();
+  const body = new THREE.MeshStandardMaterial({ color: 0x2a3550, metalness: 0.7, roughness: 0.35 });
+  const trim = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.1, roughness: 0.3 });
+  const part = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, (y - 0.5) * h, z); m.castShadow = true; g.add(m); return m; };
+  part(new THREE.CylinderGeometry(0.42, 0.5, 0.08 * h, 12), body, 0, 0.04);                    // base
+  part(new THREE.BoxGeometry(0.16, 0.34 * h, 0.16), body, 0, 0.22);                               // coluna
+  part(new THREE.BoxGeometry(0.62, 0.38 * h, 0.34), body, 0, 0.55);                               // tronco
+  part(new THREE.SphereGeometry(0.2, 12, 8), trim, 0, 0.58, 0.17);                                // núcleo
+  part(new THREE.SphereGeometry(0.2, 12, 8), body, -0.43, 0.7);                                   // ombros
+  part(new THREE.SphereGeometry(0.2, 12, 8), body, 0.43, 0.7);
+  part(new THREE.BoxGeometry(0.12, 0.3 * h, 0.12), body, -0.48, 0.5);                             // braços
+  part(new THREE.BoxGeometry(0.12, 0.3 * h, 0.12), body, 0.48, 0.5);
+  part(new THREE.SphereGeometry(0.22, 14, 10), body, 0, 0.86);                                    // cabeça
+  part(new THREE.BoxGeometry(0.3, 0.06, 0.1), trim, 0, 0.87, 0.18);                               // visor
+  part(new THREE.TorusGeometry(0.46, 0.02, 6, 28).rotateX(Math.PI / 2), trim, 0, 0.8);            // anel de ombros
+  return g;
+}
+
+/** Chefe da Horda: o mesmo modelo do herói, escurecido, com brilho vermelho. */
+function tintBoss(inst: HeroInstance) {
+  inst.model.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh) return;
+    for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
+      const s = mt as THREE.MeshStandardMaterial;
+      if (s.color) s.color.multiplyScalar(0.32);
+      if (s.emissive) { s.emissive.lerp(new THREE.Color("#8a0a30"), 0.65); s.emissiveIntensity = Math.max(0.6, s.emissiveIntensity ?? 0); }
+    }
+  });
+}
+interface Props { cfg: MatchConfig; onExit(): void; onRematch(): void }
+
+export default function Game({ cfg, onExit, onRematch }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const tags = useRef<HTMLDivElement>(null);
+  const fpsEl = useRef<HTMLSpanElement>(null);
+  const ctl = useRef<{ resume(): void; pause(): void; setVolume(v: number): void; setMuted(m: boolean): void } | null>(null);
+  const [snap, setSnap] = useState<HudSnap | null>(null);
+  const [kills, setKills] = useState<KillEntry[]>([]);
+  const [banners, setBanners] = useState<Banner[]>([]);
+  const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [pops, setPops] = useState<Pop[]>([]);
+  const [paused, setPaused] = useState(false);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [view, setView] = useState<"podium" | "table">("podium");
+  const [sound, setSound] = useState({ muted: false, volume: 0.5 });
+  const [sens, setSens] = useState(1);
+  const [pad, setPad] = useState(false);
+  const [lockHint, setLockHint] = useState(false);
+  const state = useRef({ paused: false, sens: 1 });
+  state.current.sens = sens;
+
+  const resume = useCallback(() => ctl.current?.resume(), []);
+
+  useEffect(() => {
+    const el = host.current!;
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.domElement.className = "ar-canvas"; el.appendChild(renderer.domElement);
+
+    const urlMap = new URLSearchParams(window.location.search).get("mapa");
+    const match = new Match({ ...cfg, map: (["bifrost", "heliporto", "neon", "santuario", "simulacao"].includes(urlMap ?? "") ? urlMap : cfg.map) as MatchConfig["map"] });
+    const world = match.world, player = match.player;
+    const arena: ArenaScene = buildArena(renderer, match.map.id, match.orbs);
+    const scene = arena.scene;
+    const minions = new Minions(scene);
+    const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 400);
+    const fxRoot = new THREE.Group(); scene.add(fxRoot);
+    const nc = document.createElement("canvas"); nc.width = nc.height = 64;
+    const nx = nc.getContext("2d")!; const id = nx.createImageData(64, 64);
+    for (let i = 0; i < id.data.length; i += 4) { const r = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = r; id.data[i + 3] = 255; }
+    nx.putImageData(id, 0, 0);
+    const noise = new THREE.CanvasTexture(nc); noise.wrapS = noise.wrapT = THREE.RepeatWrapping;
+
+    const sfx = new Sfx(); sfx.resume();
+
+    // ---------- entrada ----------
+    let yaw = Math.PI, pitch = -0.12; // começa olhando para o centro
+    yaw = Math.atan2(player.pos.x, player.pos.z) + 0; // aponta para o centro da arena
+    const down = new Set<string>();
+    const pressedQ: Partial<Record<AbilityKey, boolean>> = {};
+    let lmbDown = false, lmbPressed = false, jumpPressed = false, doubleJump = false, lastJump = -9, padPrev = { jump: false, fire: false, pause: false, Q: false, E: false, SHIFT: false, V: false, R: false };
+    const input: Input = emptyInput();
+    let paused = false, ended = false, summaryShown = false;
+    const setPausedBoth = (p: boolean) => { paused = p; state.current.paused = p; setPaused(p); };
+
+    const onKey = (e: KeyboardEvent, d: boolean) => {
+      if (e.repeat) return;
+      if (d) down.add(e.code); else down.delete(e.code);
+      const k = KEYS[e.code];
+      if (k && d && !paused) pressedQ[k] = true;
+      if (e.code === "Space") { if (d && !paused) { jumpPressed = true; const n = performance.now(); if (n - lastJump < 280) doubleJump = true; lastJump = n; } e.preventDefault(); }
+      if (d && !paused && cfg.mode === "treino") { if (e.code === "KeyH") match.cycleHero(); else if (e.code === "KeyU") match.fillUlt(); }
+      if (d && (e.code === "KeyP" || e.code === "Escape") && !ended) { if (paused) ctl.current?.resume(); else ctl.current?.pause(); }
+    };
+    const kd = (e: KeyboardEvent) => onKey(e, true), ku = (e: KeyboardEvent) => onKey(e, false);
+    window.addEventListener("keydown", kd); window.addEventListener("keyup", ku);
+    const canvas = renderer.domElement;
+    // gancho de automação: sem pointer lock a partida roda igual (a mira vem de __arenaGame.look)
+    const noLock = (window as unknown as { __arenaNoLock?: boolean }).__arenaNoLock === true;
+    const lock = () => {
+      if (noLock || document.pointerLockElement === canvas) return;
+      try { const r = canvas.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => undefined); } catch { /* sem pointer lock: segue só com controle */ }
+    };
+    const md = (e: MouseEvent) => {
+      if (paused || ended) return;
+      if (document.pointerLockElement !== canvas) lock();
+      if (e.button === 0) { lmbDown = true; lmbPressed = true; }
+    };
+    const mu = (e: MouseEvent) => { if (e.button === 0) lmbDown = false; };
+    const mm = (e: MouseEvent) => { if (document.pointerLockElement === canvas && !paused) { const s = 0.0025 * state.current.sens; yaw -= e.movementX * s; pitch = clamp(pitch - e.movementY * s, -1.1, 1.1); } };
+    canvas.addEventListener("mousedown", md); window.addEventListener("mouseup", mu); window.addEventListener("mousemove", mm);
+    let hadLock = false;
+    const plc = () => {
+      if (noLock) return;
+      const locked = document.pointerLockElement === canvas;
+      setLockHint(!locked && !paused && !ended);
+      if (locked) { hadLock = true; setLockHint(false); }
+      else if (hadLock && !ended) { hadLock = false; if (!paused) ctl.current?.pause(); }
+    };
+    document.addEventListener("pointerlockchange", plc);
+    const vis = () => { if (document.hidden && !ended && !paused) ctl.current?.pause(); };
+    document.addEventListener("visibilitychange", vis);
+    lock();
+    setLockHint(!noLock);
+
+    // ---------- visuais ----------
+    const views = new Map<string, View>();
+    const loading = new Set<string>();
+    let alive = true;
+    const dummyMeshes = new Map<string, THREE.Object3D>();
+    const makeTag = (c: Combatant) => {
+      const tag = document.createElement("div"); tag.className = "ar-tag";
+      const nm = document.createElement("span"); nm.textContent = match.nameOf(c.id);
+      const st = document.createElement("em");
+      const bar = document.createElement("i"); const fill = document.createElement("b"); bar.appendChild(fill);
+      tag.append(nm, st, bar); tags.current?.appendChild(tag);
+      if (c.boss) tag.dataset.boss = "1";
+      tag.dataset.team = c.team === player.team && c.team !== "solo" ? "ally" : "foe";
+      return { tag, fill, st };
+    };
+    const ensureView = (c: Combatant) => {
+      if (c.cls) return;
+      if (c.hero === "dummy") {
+        if (dummyMeshes.has(c.id) || c.cls) return;
+        const color = ({ dummy0: 0xd24a3a, dummy1: 0xe08a2f, dummy2: 0x9b4cff } as Record<string, number>)[c.id] ?? 0xd24a3a;
+        const m = makeSentinel(color, c.height);
+        scene.add(m); dummyMeshes.set(c.id, m);
+        const { tag, fill, st } = makeTag(c); (m.userData as { tag: HTMLDivElement; fill: HTMLElement; st: HTMLElement; last: string }) = { tag, fill, st, last: "" };
+        return;
+      }
+      if (views.has(c.id) || loading.has(c.id)) return;
+      loading.add(c.id);
+      instantiateHero(c.hero as HeroId, renderer.capabilities.getMaxAnisotropy()).then((inst) => {
+        loading.delete(c.id);
+        if (!alive) { inst.dispose(); return; }
+        scene.add(inst.pivot); inst.pivot.rotation.order = "YXZ";
+        const poser = new HeroPoser(inst);
+        const visual = VISUALS[c.hero as HeroId]({ inst, fxRoot, camera, world, noise });
+        if (c.hero === "tecelao" && !c.boss) liftDark(inst);
+        if (c.boss) { tintBoss(inst); inst.pivot.scale.setScalar(c.scale ?? 1); }
+        const { tag, fill } = makeTag(c);
+        views.set(c.id, { id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill });
+      }).catch(() => loading.delete(c.id));
+    };
+
+    // ---------- tela ----------
+    const fit = () => { const w = el.clientWidth || 1, h = el.clientHeight || 1; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+    const ro = new ResizeObserver(fit); ro.observe(el); fit();
+    const proj = new THREE.Vector3();
+    const toScreen = (x: number, y: number, z: number) => { proj.set(x, y, z).project(camera); return { x: (proj.x * 0.5 + 0.5) * el.clientWidth, y: (-proj.y * 0.5 + 0.5) * el.clientHeight, on: proj.z < 1 && proj.z > -1 }; };
+
+    // ---------- controle externo (menu de pausa e automação) ----------
+    let freezeUntil = 0;
+    const api = {
+      match, world, player,
+      resume: () => { if (ended) return; setPausedBoth(false); lock(); },
+      pause: () => { if (ended) return; setPausedBoth(true); if (document.pointerLockElement === canvas) document.exitPointerLock?.(); for (const k of down) down.delete(k); lmbDown = false; },
+      setVolume: (v: number) => sfx.setVolume(v), setMuted: (m: boolean) => sfx.setMuted(m),
+      press: (k: AbilityKey) => { pressedQ[k] = true; },
+      hold: (k: string, on: boolean) => { if (on) down.add(k); else down.delete(k); },
+      lmb: (on: boolean) => { if (on && !lmbDown) lmbPressed = true; lmbDown = on; },
+      jump: (dbl = false) => { jumpPressed = true; if (dbl) doubleJump = true; },
+      look: (y: number, p: number) => { yaw = y; pitch = p; },
+      fillUlt: () => { player.ult = 100; },
+      resetCd: () => { for (const k of ABS) player.cd[k] = 0; },
+      finish: (r: "win" | "lose") => match.finish(r),
+      skip: () => { if (match.phase === "countdown") match.phaseT = 0.02; },
+      teleport: (x: number, z: number) => { player.pos.x = x; player.pos.z = z; },
+      state: () => ({ phase: match.phase, t: world.time, hp: player.hp, ult: player.ult, pos: { ...player.pos }, scores: { ...match.scores }, wave: match.wave, enemies: world.combatants.filter((c) => c.team !== player.team && c.alive).length }),
+      perf: { fps: 0, min: 999, samples: [] as number[] },
+    };
+    ctl.current = api as unknown as typeof ctl.current;
+    (window as unknown as { __arenaGame: typeof api }).__arenaGame = api;
+
+    // ---------- laço ----------
+    let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, hudT = 0, fov = 65, shake = 0, podiumT = 0, overT = 0, lastShot = 0;
+    let wasCd: Record<string, number> = {}, prevPhase = match.phase, prevCount = 99, prevHp = player.hp, prevAlive = true, prevBanner = 0;
+    const podiumGroup = new THREE.Group(); scene.add(podiumGroup);
+    const zoneRing = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff4057", transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    const zoneOut = new THREE.Mesh(new THREE.RingGeometry(1, 3, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff2040", transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }));
+    zoneRing.position.y = zoneOut.position.y = 0.08; zoneRing.visible = zoneOut.visible = false; scene.add(zoneRing, zoneOut);
+    const beaconMeshes = Array.from({ length: 4 }, () => {
+      const group = new THREE.Group(); const mat = new THREE.MeshBasicMaterial({ color: "#3dff8a", transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+      group.add(new THREE.Mesh(new THREE.CircleGeometry(1.5, 32).rotateX(-Math.PI / 2), mat));
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.42, 1.5, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#3dff8a", side: THREE.DoubleSide }));
+      const fill = new THREE.Mesh(new THREE.CircleGeometry(1.4, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.45, depthWrite: false }));
+      fill.position.y = 0.01;
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3, 8, 1, true), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.35, depthWrite: false })); beam.position.y = 1.5;
+      group.add(ring, fill, beam); group.visible = false; scene.add(group);
+      return { group, mat, ring: ring as THREE.Mesh & { material: THREE.MeshBasicMaterial }, fill };
+    });
+    const mtags = Array.from({ length: 10 }, () => {
+      const el = document.createElement("div"); el.className = "ar-tag"; el.dataset.team = "foe"; el.style.display = "none";
+      const name = document.createElement("span"); const bar = document.createElement("i"); const fill = document.createElement("b"); bar.appendChild(fill); el.append(name, bar);
+      tags.current?.appendChild(el); return { el, name, fill };
+    });
+    let podiumBuilt = false;
+    const podiumSlots: { id: string; x: number; z: number; rows: Summary["rows"][number] }[] = [];
+    const buildPodium = (s: Summary) => {
+      const rows = [...s.rows].sort((a, b) => (b.mvp ? 1 : 0) - (a.mvp ? 1 : 0) || b.kills - a.kills || b.damage - a.damage).slice(0, 6);
+      const mvp = rows.findIndex((r) => r.mvp);
+      if (mvp > 0) { const [m] = rows.splice(mvp, 1); rows.splice(Math.floor(rows.length / 2), 0, m); }
+      const cz = match.map.radius * 0.5;
+      const plat = new THREE.Mesh(new THREE.BoxGeometry(rows.length * 2.2 + 1, 0.4, 3.6), new THREE.MeshStandardMaterial({ color: "#10131c", metalness: 0.6, roughness: 0.4 }));
+      plat.position.set(0, 0.2, cz); plat.receiveShadow = true; podiumGroup.add(plat);
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(rows.length * 2.2 + 1, 0.06, 0.1), new THREE.MeshBasicMaterial({ color: "#ffc21a" })); edge.position.set(0, 0.43, cz + 1.8); podiumGroup.add(edge);
+      rows.forEach((r, i) => { const x = (i - (rows.length - 1) / 2) * 2.2; podiumSlots.push({ id: r.id, x, z: cz + (r.mvp ? 0.5 : 0), rows: r }); });
+      for (const c of world.combatants) { const v = views.get(c.id); if (v && !podiumSlots.some((p) => p.id === c.id)) v.inst.pivot.visible = false; }
+      for (const m of dummyMeshes.values()) m.visible = false;
+      tags.current?.replaceChildren();
+      arena.orbs.forEach((o) => (o.mesh.visible = false));
+      podiumBuilt = true;
+    };
+
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (!paused) t += dt;
+      const pd = readPad();
+      if (pd.connected !== undefined) setPad((p) => (p === pd.connected ? p : pd.connected));
+
+      // pausa pelo controle
+      if (pd.pause && !padPrev.pause && !ended) { if (paused) api.resume(); else api.pause(); }
+      for (const c of world.combatants) if (!views.has(c.id) && !loading.has(c.id) && (!ended || podiumBuilt === false)) ensureView(c);
+
+      if (!paused && !ended) {
+        if (pd.connected) {
+          const s = 2.6 * state.current.sens * dt;
+          yaw -= pd.lookX * s; pitch = clamp(pitch - pd.lookY * s * 0.8, -1.1, 1.1);
+          if (pd.jump && !padPrev.jump) { jumpPressed = true; const n = performance.now(); if (n - lastJump < 280) doubleJump = true; lastJump = n; }
+          for (const k of ["Q", "E", "SHIFT", "V", "R"] as const) if (pd[k] && !padPrev[k]) pressedQ[k] = true;
+          if (pd.fire && !padPrev.fire) lmbPressed = true;
+        }
+        padPrev = { jump: pd.jump, fire: pd.fire, pause: pd.pause, Q: pd.Q, E: pd.E, SHIFT: pd.SHIFT, V: pd.V, R: pd.R };
+        acc += dt;
+        while (acc >= world.dt) {
+          acc -= world.dt;
+          if (performance.now() < freezeUntil) continue; // hitstop global: congela a simulação por alguns milissegundos
+          const fwd = flat(yawDir(yaw)); const right = { x: -fwd.z, y: 0, z: fwd.x };
+          const f = (down.has("KeyW") ? 1 : 0) - (down.has("KeyS") ? 1 : 0) - (pd.connected ? pd.moveY : 0);
+          const r = (down.has("KeyD") ? 1 : 0) - (down.has("KeyA") ? 1 : 0) + (pd.connected ? pd.moveX : 0);
+          const m = Math.max(1, Math.hypot(f, r));
+          input.move.x = (fwd.x * f + right.x * r) / m; input.move.z = (fwd.z * f + right.z * r) / m;
+          const cp = Math.cos(pitch);
+          input.aim = { x: -Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp };
+          input.jump = down.has("Space") || pd.jump; input.jumpPressed = jumpPressed; input.doubleJump = doubleJump;
+          input.lmb = lmbDown || pd.fire; input.lmbPressed = lmbPressed;
+          input.pressed = { ...pressedQ };
+          input.held = { Q: down.has("KeyQ") || pd.Q, E: down.has("KeyE") || pd.E, SHIFT: down.has("ShiftLeft") || down.has("ShiftRight") || pd.SHIFT, V: down.has("KeyV") || pd.V, R: down.has("KeyR") || pd.R };
+          jumpPressed = false; doubleJump = false; lmbPressed = false; for (const k of Object.keys(pressedQ)) delete pressedQ[k as AbilityKey];
+          match.step({ ...input, move: { ...input.move }, aim: { ...input.aim }, pressed: { ...input.pressed }, held: { ...input.held } });
+          const hs = match.consumeHitstop();
+          if (hs > 0) freezeUntil = performance.now() + hs;
+        }
+      }
+
+      const events = match.drainFx();
+      const ui = match.drainUi();
+
+      // sons e tremor a partir do estado
+      if (!paused) {
+        for (const k of ABS) { const was = wasCd[k] ?? 0; if (was <= 0 && player.cd[k] > 0 && k !== "R") sfx.ability(k); }
+        if (player.ult < wasCd.ult && wasCd.ult >= 100) { sfx.ability("R"); shake = Math.max(shake, 0.5); }
+        wasCd = { ...player.cd, ult: player.ult };
+        if (player.hp < prevHp - 0.5) { sfx.hurt(); shake = Math.max(shake, Math.min(0.5, (prevHp - player.hp) / 80)); }
+        prevHp = player.hp;
+        if (player.alive !== prevAlive) { if (!player.alive) sfx.death(); prevAlive = player.alive; }
+        const snapPhase = match.phase;
+        if (snapPhase === "countdown") { const c = Math.ceil(match.phaseT); if (c !== prevCount) { prevCount = c; if (c > 0) sfx.countdown(false); } }
+        if (prevPhase === "countdown" && snapPhase === "live") sfx.countdown(true);
+        prevPhase = snapPhase;
+        if (input.lmb && player.alive && match.phase !== "countdown" && performance.now() - lastShot > 260) { lastShot = performance.now(); sfx.shot(match.hero); }
+        for (const e of events) {
+          if (e.kind === "hit" && e.owner === player.id) sfx.hit((e.data.amount as number) >= 45);
+          else if (e.kind === "orb" && e.owner === player.id) sfx.orb();
+          else if (e.kind === "death") { const by = e.data.by === player.id; if (by) sfx.kill(); }
+          else if (e.kind === "hitstop") { shake = Math.max(shake, 0.4); sfx.boom(); }
+          else if (e.kind === "bastiao_parry" && e.owner === player.id) sfx.parry();
+        }
+      }
+
+      // visuais dos combatantes
+      const hide = new Set(views.keys());
+      for (const c of world.combatants) {
+        let v = views.get(c.id);
+        if (v && c.hero !== "dummy" && v.hero !== c.hero) { v.tag.remove(); v.visual.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(c.id); v = undefined; }
+        if (c.cls) continue;
+        if (c.hero === "dummy") {
+          const m = dummyMeshes.get(c.id); if (!m) continue;
+          m.visible = c.alive && !ended; m.position.set(c.pos.x, c.pos.y + c.height / 2, c.pos.z);
+          const ud = m.userData as { tag: HTMLDivElement; fill: HTMLElement; st: HTMLElement; last: string };
+          const info = match.dummyInfo(c.id);
+          const txt = info ? `Dano ${info.total} · DPS ${info.dps}` : "";
+          if (txt !== ud.last) { ud.last = txt; ud.st.textContent = txt; }
+          const sp = toScreen(c.pos.x, c.pos.y + c.height + 0.5, c.pos.z);
+          ud.tag.style.display = c.alive && sp.on && !ended ? "" : "none"; ud.tag.style.transform = `translate(${sp.x}px,${sp.y}px) translate(-50%,-100%)`; ud.fill.style.transform = `scaleX(${clamp(c.hp / c.maxHp, 0, 1)})`;
+          continue;
+        }
+        if (!v) continue;
+        hide.delete(c.id);
+        const showBody = c.alive || ended;
+        v.inst.pivot.visible = showBody;
+        if (!showBody) { v.tag.style.display = "none"; continue; }
+        if (!ended) {
+          v.inst.pivot.position.set(c.pos.x, c.pos.y, c.pos.z);
+          const p = v.visual.pose?.(c, t, dt) ?? null;
+          const base = p ?? locoPose(c, t);
+          const { pitch: pp = 0, roll = 0, spin = 0, flip = 0, ...spec } = base;
+          v.inst.pivot.rotation.set(pp + flip, c.yaw + Math.PI + spin, roll);
+          v.poser.pose(spec as PoseSpec, dt, Math.sin(t * 1.7));
+          if (!paused) v.visual.update(c, events, dt, t);
+        }
+        if (c === player) { v.tag.style.display = "none"; continue; }
+        const sp = toScreen(c.pos.x, c.pos.y + c.height + 0.45, c.pos.z);
+        const near = Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) < 70;
+        v.tag.style.display = sp.on && near && !ended ? "" : "none";
+        v.tag.style.transform = `translate(${sp.x}px,${sp.y}px) translate(-50%,-100%)`;
+        v.hpFill.style.transform = `scaleX(${clamp(c.hp / c.maxHp, 0, 1)})`;
+      }
+      // remove visuais de combatantes que saíram da simulação (corpos antigos da horda)
+      for (const id2 of hide) { const v = views.get(id2); if (!v) continue; v.tag.remove(); v.visual.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(id2); }
+      for (const [id2, m] of dummyMeshes) if (!world.combatants.some((c) => c.id === id2)) { (m.userData as { tag: HTMLDivElement }).tag.remove(); scene.remove(m); dummyMeshes.delete(id2); }
+
+      // orbes e ponto
+      match.orbs.forEach((o, i) => { const m = arena.orbs[i]; if (m && !ended) m.mesh.visible = o.active && world.time >= o.readyAt; });
+      if (!ended) minions.update(world.combatants, t); else minions.update([], t);
+      // inimigos comuns da Horda: etiquetas de vida só nos 10 mais próximos
+      const near = ended ? [] : world.combatants.filter((c) => c.cls && c.alive).map((c) => ({ c, d: Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) })).sort((a, b) => a.d - b.d).slice(0, mtags.length);
+      mtags.forEach((mt, i) => {
+        const n = near[i];
+        if (!n) { mt.el.style.display = "none"; return; }
+        const sp = toScreen(n.c.pos.x, n.c.pos.y + n.c.height + 0.4, n.c.pos.z);
+        mt.el.style.display = sp.on ? "" : "none";
+        mt.el.style.transform = `translate(${sp.x}px,${sp.y}px) translate(-50%,-100%)`;
+        mt.fill.style.transform = `scaleX(${clamp(n.c.hp / n.c.maxHp, 0, 1)})`;
+        const nm = match.nameOf(n.c.id); if (mt.name.textContent !== nm) mt.name.textContent = nm;
+      });
+      // anel da Morte Súbita
+      const zr = match.zoneRadius;
+      zoneRing.visible = zoneOut.visible = zr !== null && !ended;
+      if (zr !== null) { zoneRing.scale.set(zr, 1, zr); zoneOut.scale.set(zr, 1, zr); (zoneRing.material as THREE.MeshBasicMaterial).opacity = 0.75 + Math.sin(t * 6) * 0.25; }
+      // sinalizadores de revive (Arena 2v2)
+      beaconMeshes.forEach((b, i) => {
+        const bc = match.beacons[i];
+        b.group.visible = !!bc && !ended;
+        if (!bc) return;
+        const mine = bc.team === player.team;
+        b.group.position.set(bc.pos.x, 0.06, bc.pos.z);
+        b.mat.color.set(mine ? "#3dff8a" : "#ff4057"); b.ring.material.color.set(mine ? "#3dff8a" : "#ff4057");
+        b.fill.scale.setScalar(Math.max(0.001, bc.progress / 2.5));
+        b.group.scale.setScalar(1 + Math.sin(t * 5) * 0.04);
+      });
+      const pt = arena.point; const pmode = cfg.mode === "dominacao";
+      pt.ring.visible = pt.fill.visible = pmode;
+      if (pmode) {
+        const c = match.snapshot().control; const col = c?.contested ? "#ffc21a" : c?.team === "a" ? "#2fc4ff" : c?.team === "b" ? "#ff4057" : "#ffffff";
+        pt.mat.color.set(col); pt.fillMat.color.set(col); pt.fillMat.opacity = 0.1 + (c?.progress ?? 0) * 0.18;
+      }
+
+      // câmera
+      const kfov = player.alive ? (KITS[match.hero].fov?.(player) ?? 65) : 65;
+      fov += (kfov - fov) * (1 - Math.exp(-8 * dt));
+      shake = Math.max(0, shake - dt * 1.6);
+      if (!ended) {
+        if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+        const cp = Math.cos(pitch);
+        const fwdA = { x: -Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp };
+        const fl = flat(yawDir(yaw)); const rt = { x: -fl.z, z: fl.x };
+        const head = { x: player.pos.x, y: player.pos.y + 1.6, z: player.pos.z };
+        const sh = shake * shake * 0.35;
+        camera.position.set(head.x - fwdA.x * 4.4 + rt.x * 0.8 + (Math.random() - 0.5) * sh, Math.max(0.4, head.y - fwdA.y * 4.4 + 0.2) + (Math.random() - 0.5) * sh, head.z - fwdA.z * 4.4 + rt.z * 0.8 + (Math.random() - 0.5) * sh);
+        camera.lookAt(head.x + fwdA.x * 14 + rt.x * 0.8, head.y + fwdA.y * 14, head.z + fwdA.z * 14 + rt.z * 0.8);
+      }
+
+      // fim de partida: depois de 2,6 s mostra o pódio
+      if (match.phase === "over") {
+        if (!ended) { ended = true; overT = 0; document.exitPointerLock?.(); if (match.result === "win") sfx.victory(); else sfx.defeat(); }
+        overT += dt;
+        if (overT > 2.6 && !summaryShown) {
+          summaryShown = true; const s = match.summary();
+          if (cfg.mode === "horda") { const r = nextRecord(loadRecord(), s.wave ?? 0, s.kills ?? 0); saveRecord(r.record); s.record = { ...r.record, newWave: r.newWave, newKills: r.newKills }; }
+          buildPodium(s); setSummary(s);
+        }
+      }
+      if (podiumBuilt) {
+        podiumT += dt;
+        const cz = match.map.radius * 0.5;
+        camera.fov = 38; camera.updateProjectionMatrix();
+        const orbit = Math.sin(podiumT * 0.35) * 0.9;
+        camera.position.set(orbit, 1.7, cz + 8.5); camera.lookAt(0, 1.15, cz);
+        for (const slot of podiumSlots) {
+          const v = views.get(slot.id); if (!v) continue;
+          const c = world.combatants.find((x) => x.id === slot.id)!; c.vel = { x: 0, y: 0, z: 0 }; c.grounded = true;
+          v.inst.pivot.visible = true; v.inst.pivot.position.set(slot.x, 0.4 + (slot.rows.mvp ? 0.0 : 0), slot.z);
+          const base = locoPose(c, t); const { pitch: pp = 0, roll = 0, spin = 0, flip = 0, ...spec } = base;
+          v.inst.pivot.rotation.set(0, Math.PI * 0 + (-slot.x * 0.06), 0);
+          void pp; void roll; void spin; void flip;
+          v.poser.pose(spec as PoseSpec, dt, Math.sin(t * 1.7));
+          v.inst.pivot.rotation.y = -slot.x * 0.05;
+        }
+      }
+
+      arena.update(dt, t);
+      renderer.render(scene, camera);
+
+      frames++; fpsT += dt; hudT += dt;
+      if (fpsT >= 0.5) {
+        const fps = Math.round(frames / fpsT); frames = 0; fpsT = 0;
+        api.perf.fps = fps; api.perf.samples.push(fps); if (api.perf.samples.length > 600) api.perf.samples.shift(); api.perf.min = Math.min(api.perf.min, fps);
+        if (fpsEl.current) fpsEl.current.textContent = `${fps} FPS`;
+      }
+      // interface a ~15 Hz ou quando há eventos
+      const dirty = ui.banners.length || ui.alerts.length || ui.pops.length;
+      if (hudT >= 1 / 15 || dirty) {
+        hudT = 0;
+        if (!paused) setSnap(match.snapshot());
+        if (ui.banners.length) { setBanners((b) => [...b, ...ui.banners].slice(-3)); sfx.banner(); prevBanner = now; }
+        if (ui.alerts.length) setAlerts((a) => [...a, ...ui.alerts].slice(-4));
+        if (ui.pops.length) {
+          const add: Pop[] = ui.pops.map((p) => { const s = toScreen(p.at.x, p.at.y + 1.7, p.at.z); return { id: p.id, amount: Math.round(p.amount), kill: p.kill, x: s.x + (Math.random() - 0.5) * 30, y: s.y - 10, on: s.on }; }).filter((p) => p.on);
+          if (add.length) setPops((a) => [...a, ...add].slice(-14));
+        }
+        setKills((k) => (k.length === match.kills.length && k[k.length - 1]?.id === match.kills[match.kills.length - 1]?.id ? k : match.kills.slice(-5)));
+      }
+      void prevBanner;
+    };
+    raf = requestAnimationFrame(loop);
+
+    // limpa banners/avisos/pops com o tempo
+    const gc = window.setInterval(() => {
+      setBanners((b) => (b.length ? b.slice(1) : b));
+    }, 2600);
+    const gc2 = window.setInterval(() => { setAlerts((a) => (a.length ? a.slice(1) : a)); setPops((p) => (p.length ? p.slice(-6) : p)); }, 1800);
+
+    return () => {
+      alive = false; ended = true; cancelAnimationFrame(raf); ro.disconnect(); clearInterval(gc); clearInterval(gc2);
+      window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku);
+      canvas.removeEventListener("mousedown", md); window.removeEventListener("mouseup", mu); window.removeEventListener("mousemove", mm);
+      document.removeEventListener("pointerlockchange", plc); document.removeEventListener("visibilitychange", vis);
+      if (document.pointerLockElement === canvas) document.exitPointerLock?.();
+      for (const v of views.values()) { v.visual.dispose(); v.inst.dispose(); }
+      for (const m of dummyMeshes.values()) m.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) { x.geometry.dispose(); (x.material as THREE.Material).dispose(); } });
+      minions.dispose(); arena.dispose(); noise.dispose(); renderer.dispose(); canvas.remove();
+      delete (window as unknown as { __arenaGame?: unknown }).__arenaGame;
+    };
+  }, [cfg]);
+
+  const hero = HEROES[snap?.hero ?? cfg.hero];
+  return (
+    <div className="ar-game" style={{ ["--cor" as string]: hero.cor }} data-paused={paused ? "1" : "0"}>
+      <div className="ar-stage" ref={host} />
+      <div className="ar-tags" ref={tags} aria-hidden="true" />
+      {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} />}
+      <span className="ar-fps" ref={fpsEl} aria-hidden="true" />
+      {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}
+      {paused && !summary && (
+        <PauseMenu
+          cfg={cfg} sound={sound} sens={sens}
+          onResume={resume} onExit={onExit} onRematch={onRematch}
+          onMuted={(m) => { setSound((s) => ({ ...s, muted: m })); ctl.current?.setMuted(m); }}
+          onVolume={(v) => { setSound((s) => ({ ...s, volume: v })); ctl.current?.setVolume(v); }}
+          onSens={setSens}
+        />
+      )}
+      {summary && <SummaryView summary={summary} view={view} onView={setView} onRematch={onRematch} onExit={onExit} />}
+    </div>
+  );
+}

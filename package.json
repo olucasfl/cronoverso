@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test lib/*.test.ts",
+    "test": "node --test \"lib/**/*.test.ts\"",
     "verificar": "node scripts/verify-top100-stories.mjs",
     "dados": "node scripts/gerar-titulos.mjs",
     "herois": "node scripts/gerar-herois.mjs",
@@ -19,9 +19,11 @@
     "@fontsource/saira-condensed": "^6.0.1",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@supabase/supabase-js": "^2.121.0",
+    "@types/three": "^0.188.0",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "three": "^0.188.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -1,0 +1,301 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { SimWorld, makeCombatant } from "../core/world.ts";
+import { emptyInput, type Combatant, type Input } from "../core/kit.ts";
+import { v, yawOf } from "../core/math.ts";
+import { TECELAO, TECELAO_KIT } from "./tecelao.ts";
+
+function setup(enemyPos = v(0, 0, -2), ctrl: Combatant["ctrl"] = "dummy") {
+  const w = new SimWorld(3);
+  const me = w.add(makeCombatant("me", "tecelao", "a", TECELAO.hp, v(0, 0, 0), "player"), TECELAO_KIT);
+  const foe = w.add(makeCombatant("foe", "dummy", "b", 1000, enemyPos, ctrl));
+  return { w, me, foe };
+}
+const inp = (patch: Partial<Input> = {}): Input => ({ ...emptyInput(), ...patch });
+const press = (k: "Q" | "E" | "SHIFT" | "V" | "R"): Input => inp({ pressed: { [k]: true }, held: { [k]: true } });
+const run = (w: SimWorld, me: Combatant, input: Input, steps = 1) => { for (let i = 0; i < steps; i++) { w.setInput(me.id, input); w.step(); } };
+const idle = (w: SimWorld, me: Combatant, steps: number) => run(w, me, inp(), steps);
+
+test("dados: 225 de vida e velocidade 115%", () => {
+  const { me } = setup();
+  assert.equal(TECELAO.hp, 225);
+  assert.ok(Math.abs((me.kit.speedMult as number) - 8.6 / 7.5) < 1e-9);
+});
+
+test("LMB: combo de 3 golpes de 32 de dano com intervalo, e quem está longe não leva", () => {
+  const { w, me, foe } = setup();
+  run(w, me, inp({ lmb: true, lmbPressed: true }));
+  assert.equal(foe.hp, 1000 - 32);
+  run(w, me, inp({ lmb: true }), 5); // ainda dentro do intervalo de 0,36 s
+  assert.equal(foe.hp, 1000 - 32);
+  run(w, me, inp({ lmb: true }), 30);
+  assert.ok(foe.hp <= 1000 - 64);
+  assert.ok(w.damageLog.every((d) => d.amount === 32 && d.tag === "basic"));
+  const far = setup(v(0, 0, -9));
+  run(far.w, far.me, inp({ lmb: true, lmbPressed: true }), 3);
+  assert.equal(far.foe.hp, 1000);
+});
+
+test("Q: 30 de dano, 60% de lentidão por 2 s, recarga 6 s; alvo no chão não ganha flightLock", () => {
+  const { w, me, foe } = setup(v(0, 0, -8));
+  run(w, me, press("Q"));
+  assert.equal(me.cd.Q > 5.9, true);
+  idle(w, me, 30);
+  assert.equal(foe.hp, 970);
+  assert.equal(w.statusValue(foe, "slow"), 0.6);
+  assert.equal(w.hasStatus(foe, "flightLock"), false);
+  assert.equal(w.damageLog.at(-1)?.tag, "Q");
+  idle(w, me, 125); // 2 s depois
+  assert.equal(w.hasStatus(foe, "slow"), false);
+  assert.equal(TECELAO.habilidades.find((h) => h.key === "Q")?.recarga, 6);
+});
+
+test("Q em alvo no ar aplica flightLock de 1,5 s e derruba", () => {
+  const { w, me, foe } = setup(v(0, 0, -8));
+  foe.pos.y = 3; foe.grounded = false; foe.gravityScale = 0; // pairando
+  // mira no peito do alvo: o projétil sai a ~1,4 m de altura e sobe até y = 3,9
+  const aim = { x: 0, y: (3.9 - 1.42) / 8, z: -1 }; const l = Math.hypot(aim.y, aim.z); aim.y /= l; aim.z /= l;
+  run(w, me, inp({ aim, pressed: { Q: true } }));
+  idle(w, me, 30);
+  assert.equal(foe.hp, 970);
+  assert.equal(w.hasStatus(foe, "flightLock"), true);
+  assert.ok(foe.vel.y <= 0);
+});
+
+test("Q não silencia: a teia só aplica slow, nunca stun", () => {
+  const { w, me, foe } = setup(v(0, 0, -6));
+  run(w, me, press("Q")); idle(w, me, 25);
+  assert.equal(w.hasStatus(foe, "stun"), false);
+  assert.equal(w.hasStatus(foe, "silence"), false);
+});
+
+test("E: esquiva dá 0,35 s de intangibilidade, anula dano e tem recarga de 6 s", () => {
+  const { w, me, foe } = setup(v(0, 0, -20));
+  run(w, me, press("E"));
+  assert.equal(w.hasStatus(me, "intangible"), true);
+  assert.equal(w.damage(me, 50, foe), 0);
+  assert.ok(me.cd.E > 5.9);
+  const x0 = me.pos.x, z0 = me.pos.z;
+  idle(w, me, 10);
+  assert.ok(Math.hypot(me.pos.x - x0, me.pos.z - z0) > 1.5, "deslocou");
+  idle(w, me, 15); // passou de 0,35 s
+  assert.equal(w.hasStatus(me, "intangible"), false);
+  assert.equal(w.damage(me, 50, foe) > 0, true);
+  assert.equal(me.moveLock, false);
+});
+
+test("E sem direção vai para trás da mira", () => {
+  const { w, me } = setup(v(0, 0, -20));
+  run(w, me, press("E")); idle(w, me, 10);
+  assert.ok(me.pos.z > 1.5);
+});
+
+test("Shift: web-zip puxa em direção ao ponto mirado, termina e libera o corpo; recarga 5 s", () => {
+  const { w, me } = setup(v(0, 0, -25));
+  me.pos = v(0, 0, 10);
+  run(w, me, inp({ aim: { x: 0, y: -0.2, z: -0.98 } }));
+  run(w, me, inp({ aim: { x: 0, y: -0.2, z: -0.98 }, pressed: { SHIFT: true } }));
+  assert.ok(me.cd.SHIFT > 4.9);
+  assert.equal(me.moveLock, true);
+  assert.ok((me.kit.zipK as number) >= 0);
+  idle(w, me, 120);
+  assert.equal(me.moveLock, false);
+  assert.ok(me.pos.z < 7, `avançou (z=${me.pos.z})`);
+  assert.equal(TECELAO_KIT.fov?.(me) ?? 65, 65 + 15 * (me.kit.zipK as number));
+});
+
+test("Shift em inimigo: vai até ele e já pode golpear; fov abre durante o zip", () => {
+  const { w, me, foe } = setup(v(0, 0, -14));
+  const aim = { x: 0, y: (0.9 - 1.4) / 14, z: -1 };
+  run(w, me, inp({ aim, pressed: { SHIFT: true } }));
+  let maxFov = 65;
+  for (let i = 0; i < 90; i++) { w.setInput("me", inp({ aim })); w.step(); maxFov = Math.max(maxFov, TECELAO_KIT.fov!(me)); }
+  assert.ok(maxFov > 72, `fov abriu (${maxFov})`);
+  assert.ok(Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) < 3.2);
+  assert.equal(me.moveLock, false);
+});
+
+test("salto duplo: um impulso no ar, o segundo é recusado, e recarrega ao pousar", () => {
+  const { w, me } = setup(v(0, 0, -20));
+  run(w, me, inp({ jumpPressed: true }));
+  assert.ok(me.vel.y > 7);
+  idle(w, me, 10);
+  const vyBefore = me.vel.y;
+  run(w, me, inp({ jumpPressed: true }));
+  assert.ok(me.vel.y > vyBefore + 3, "impulso extra");
+  assert.equal(me.kit.airJumps, 0);
+  idle(w, me, 6);
+  const vy = me.vel.y;
+  run(w, me, inp({ jumpPressed: true }));
+  assert.ok(me.vel.y <= vy, "sem terceiro pulo");
+  idle(w, me, 200);
+  assert.equal(me.grounded, true);
+  idle(w, me, 1);
+  assert.equal(me.kit.airJumps, 1);
+  assert.ok(w.events.some((e) => e.kind === "flip"));
+});
+
+test("V: armadilha prende (root 1,5 s) quem pisa, uma vez, recarga 8 s; voador não dispara", () => {
+  const { w, me, foe } = setup(v(0, 0, -3));
+  run(w, me, inp({ aim: { x: 0, y: 0, z: -1 }, pressed: { V: true } }));
+  assert.ok(me.cd.V > 7.9);
+  assert.equal((me.kit.traps as unknown[]).length, 1);
+  foe.pos.y = 4; foe.grounded = false; foe.gravityScale = 0;
+  idle(w, me, 30);
+  assert.equal(w.hasStatus(foe, "root"), false, "no ar não pisa");
+  foe.pos.y = 0; foe.gravityScale = 1;
+  idle(w, me, 2);
+  assert.equal(w.hasStatus(foe, "root"), true);
+  assert.equal((me.kit.traps as unknown[]).length, 0);
+  assert.ok(w.events.some((e) => e.kind === "trapTrigger"));
+  idle(w, me, 100); // 1,6 s
+  assert.equal(w.hasStatus(foe, "root"), false);
+});
+
+test("armadilha expira sozinha depois de um tempo", () => {
+  const { w, me } = setup(v(0, 0, -30));
+  run(w, me, inp({ pressed: { V: true } }));
+  assert.equal((me.kit.traps as unknown[]).length, 1);
+  idle(w, me, 60 * 15);
+  assert.equal((me.kit.traps as unknown[]).length, 0);
+  assert.ok(w.events.some((e) => e.kind === "trapExpire"));
+});
+
+test("R exige 100 de carga e zera; salta e explode em 360° com 140 de dano + root 2 s", () => {
+  const { w, me, foe } = setup(v(0, 0, -3));
+  const behind = w.add(makeCombatant("b2", "dummy", "b", 1000, v(0, 0, 4)));
+  const far = w.add(makeCombatant("b3", "dummy", "b", 1000, v(0, 0, -20)));
+  me.ult = 99;
+  run(w, me, press("R")); idle(w, me, 40);
+  assert.equal(foe.hp, 1000);
+  me.ult = 100;
+  run(w, me, press("R"));
+  assert.equal(me.ult, 0);
+  assert.ok(me.vel.y > 5, "saltou");
+  idle(w, me, 40);
+  assert.equal(foe.hp, 860);
+  assert.equal(behind.hp, 860);
+  assert.equal(far.hp, 1000);
+  assert.equal(w.hasStatus(foe, "root"), true);
+  assert.equal(w.hasStatus(behind, "root"), true);
+  assert.equal(w.hasStatus(foe, "stun"), false);
+  assert.ok(w.events.some((e) => e.kind === "quakeBlast"));
+  idle(w, me, 125);
+  assert.equal(w.hasStatus(foe, "root"), false);
+});
+
+test("R derruba voadores atingidos com flightLock", () => {
+  const { w, me, foe } = setup(v(0, 0, -3));
+  foe.pos.y = 2.5; foe.grounded = false; foe.gravityScale = 0;
+  me.ult = 100;
+  run(w, me, press("R")); idle(w, me, 40);
+  assert.equal(w.hasStatus(foe, "flightLock"), true);
+  assert.equal(foe.hp, 860);
+});
+
+test("stun bloqueia tudo: golpe, Q, E, Shift, V, R, salto aéreo", () => {
+  const { w, me, foe } = setup(v(0, 0, -3));
+  w.applyStatus(me, "stun", 2);
+  me.ult = 100;
+  run(w, me, inp({ lmb: true, lmbPressed: true, pressed: { Q: true, E: true, SHIFT: true, V: true, R: true }, jumpPressed: true }), 20);
+  assert.equal(foe.hp, 1000);
+  assert.equal(me.ult, 100);
+  assert.equal(me.cd.Q, 0); assert.equal(me.cd.E, 0); assert.equal(me.cd.SHIFT, 0); assert.equal(me.cd.V, 0);
+  assert.equal((me.kit.traps as unknown[]).length, 0);
+  assert.equal(w.hasStatus(me, "intangible"), false);
+});
+
+test("stun no meio do web-zip interrompe e solta o corpo", () => {
+  const { w, me } = setup(v(0, 0, -25));
+  me.pos = v(0, 0, 10);
+  run(w, me, inp({ aim: { x: 0, y: -0.2, z: -0.98 }, pressed: { SHIFT: true } }));
+  assert.equal(me.moveLock, true);
+  w.applyStatus(me, "stun", 1);
+  idle(w, me, 2);
+  assert.equal(me.moveLock, false);
+});
+
+test("root e slow recebidos NÃO impedem golpe, Q, V nem R (E e Shift, que são deslocamento, ficam presos)", () => {
+  const { w, me, foe } = setup(v(0, 0, -2));
+  w.applyStatus(me, "root", 5); w.applyStatus(me, "slow", 5, 0.6);
+  run(w, me, inp({ lmb: true, lmbPressed: true }));
+  assert.equal(foe.hp, 968);
+  run(w, me, press("Q"));
+  assert.ok(me.cd.Q > 5);
+  run(w, me, press("V"));
+  assert.ok(me.cd.V > 7);
+  me.ult = 100;
+  run(w, me, press("R")); idle(w, me, 40);
+  assert.ok(me.ult < 20, "gastou a carga (só sobra o que o próprio dano recarregou)");
+  assert.ok(foe.hp < 968 - 100, "explosão no lugar, sem pular");
+  assert.ok(me.pos.y < 0.5);
+  run(w, me, press("E")); run(w, me, press("SHIFT"));
+  assert.equal(me.cd.E, 0); assert.equal(me.cd.SHIFT, 0);
+});
+
+test("só slow (sem root): esquiva e zip funcionam", () => {
+  const { w, me } = setup(v(0, 0, -25));
+  w.applyStatus(me, "slow", 5, 0.6);
+  run(w, me, press("E"));
+  assert.ok(me.cd.E > 5);
+});
+
+test("Sentido Aranha: avisa quando um inimigo mira em você, de costas é 'back'; boneco não dispara", () => {
+  const { w, me, foe } = setup(v(0, 0, -10), "bot");
+  foe.yaw = yawOf(v(0, 0, 1)); // olha para mim (+z)
+  me.yaw = yawOf(v(0, 0, -1)); // eu olho para ele
+  idle(w, me, 10);
+  let ev = w.events.filter((e) => e.kind === "spidersense");
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0].data.kind, "aim");
+  assert.ok((ev[0].data.dir as { z: number }).z < -0.9);
+  assert.ok((me.kit.sense as { until: number }).until > w.time);
+
+  const t2 = setup(v(0, 0, -10), "bot");
+  t2.foe.yaw = yawOf(v(0, 0, 1));
+  t2.me.yaw = yawOf(v(0, 0, 1)); // de costas para ele
+  run(t2.w, t2.me, inp({ aim: { x: 0, y: 0, z: 1 } }), 10);
+  ev = t2.w.events.filter((e) => e.kind === "spidersense");
+  assert.equal(ev[0].data.kind, "back");
+
+  const t3 = setup(v(0, 0, -10), "dummy");
+  t3.foe.yaw = yawOf(v(0, 0, 1));
+  idle(t3.w, t3.me, 10);
+  assert.equal(t3.w.events.filter((e) => e.kind === "spidersense").length, 0);
+});
+
+test("Sentido Aranha: dano pelas costas e projétil inimigo vindo em sua direção disparam o alerta", () => {
+  const { w, me, foe } = setup(v(0, 0, 6), "bot");
+  foe.yaw = yawOf(v(0, 0, -1));
+  me.yaw = yawOf(v(0, 0, -1)); // eu olho para -z, ele está em +z (atrás)
+  w.damage(me, 10, foe, { tag: "t" });
+  const ev = w.events.filter((e) => e.kind === "spidersense");
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0].data.kind, "back");
+  assert.equal(me.hp, TECELAO.hp - 10, "mitigate não altera o dano");
+
+  const t2 = setup(v(0, 0, -15), "bot");
+  t2.foe.yaw = yawOf(v(1, 0, 0)); // não mira em mim
+  t2.w.spawnProjectile({ owner: t2.foe, tag: "x", pos: v(0, 1, -12), vel: v(0, 0, 30), radius: 0.2, life: 2 });
+  idle(t2.w, t2.me, 8);
+  assert.ok(t2.w.events.some((e) => e.kind === "spidersense" && e.data.kind === "proj"));
+});
+
+test("hud: saltos, fio de teia, armadilhas e sentido", () => {
+  const { w, me } = setup(v(0, 0, -30));
+  const h = TECELAO_KIT.hud!(me);
+  assert.deepEqual(h.resources.map((r) => r.label), ["Saltos", "Fio de teia", "Armadilhas", "Sentido"]);
+  assert.equal(h.resources[0].value, 2);
+  run(w, me, press("V"));
+  assert.equal(TECELAO_KIT.hud!(me).resources[2].value, 1);
+});
+
+test("determinismo: mesma sequência de entradas, mesmo resultado", () => {
+  const go = () => {
+    const { w, me, foe } = setup(v(0, 0, -6));
+    run(w, me, press("Q")); idle(w, me, 20); run(w, me, press("E")); idle(w, me, 30);
+    me.ult = 100; run(w, me, press("R")); idle(w, me, 60);
+    return [foe.hp, me.pos.x, me.pos.z, w.damageLog.length];
+  };
+  assert.deepEqual(go(), go());
+});

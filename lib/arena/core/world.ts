@@ -1,0 +1,184 @@
+import { ABILITY_KEYS } from "./abilityKeys.ts";
+import { BODY, DT, GRAVITY } from "./constants.ts";
+import type { Combatant, DamageOpts, FxEvent, HeroKit, Input, Projectile, ProjectileSpec, Team, World } from "./kit.ts";
+import { emptyInput } from "./kit.ts";
+import { add, clamp, dist, dist2D, distToSegment, dot, flat, len, makeRng, norm, scale, sub, v, yawDir, yawOf, type V } from "./math.ts";
+import type { HeroId } from "./types";
+
+export const ARENA_RADIUS = 32;
+
+export interface Stat { kills: number; deaths: number; damage: number; blocked: number; heal: number }
+export interface Obstacle { x: number; z: number; r: number }
+
+export function makeCombatant(id: string, hero: HeroId | "dummy", team: Team, hp: number, pos: V = v(), ctrl: Combatant["ctrl"] = "dummy"): Combatant {
+  const cd = {} as Combatant["cd"];
+  for (const k of ABILITY_KEYS) cd[k] = 0;
+  return {
+    id, team, hero, pos: { ...pos }, vel: v(), yaw: 0, radius: BODY.radius, height: BODY.height,
+    hp, maxHp: hp, alive: true, grounded: true, cd, ult: 0, status: {}, gravityScale: 1, moveLock: false, kit: {}, ctrl,
+  };
+}
+
+interface Timer { at: number; fn: (w: World) => void }
+
+/** Simulação determinística a 60 Hz: física simples, dano, status, projéteis e eventos para a camada visual. */
+export class SimWorld implements World {
+  time = 0; dt = DT;
+  combatants: Combatant[] = [];
+  projectiles: Projectile[] = [];
+  events: FxEvent[] = [];
+  /** Registro de dano para testes e placar. */
+  damageLog: { source: string; target: string; amount: number; tag: string }[] = [];
+  private kits = new Map<string, HeroKit>();
+  private inputs = new Map<string, Input>();
+  private timers: Timer[] = [];
+  private nextProj = 1;
+  rng: () => number;
+  /** Pilares e muretas redondas: empurram quem encosta. */
+  obstacles: Obstacle[] = [];
+  arenaRadius = ARENA_RADIUS;
+  stats = new Map<string, Stat>();
+  /** Quanto cada ponto de dano causado carrega de Ultimate. */
+  ultPerDamage = 0.12;
+
+  constructor(seed = 1) { this.rng = makeRng(seed); }
+
+  add(c: Combatant, kit?: HeroKit) {
+    this.combatants.push(c);
+    if (kit) { this.kits.set(c.id, kit); kit.init(c); }
+    this.inputs.set(c.id, emptyInput());
+    this.stats.set(c.id, { kills: 0, deaths: 0, damage: 0, blocked: 0, heal: 0 });
+    return c;
+  }
+  setInput(id: string, input: Input) { this.inputs.set(id, input); }
+  kitOf(c: Combatant) { return this.kits.get(c.id); }
+  setKit(c: Combatant, kit: HeroKit) { this.kits.set(c.id, kit); kit.init(c); }
+  remove(id: string) { this.combatants = this.combatants.filter((c) => c.id !== id); this.kits.delete(id); this.inputs.delete(id); }
+
+  enemiesOf(c: Combatant) { return this.combatants.filter((o) => o.alive && o !== c && (c.team === "solo" || o.team === "solo" ? true : o.team !== c.team)); }
+  alliesOf(c: Combatant) { return this.combatants.filter((o) => o.alive && o !== c && c.team !== "solo" && o.team === c.team); }
+
+  applyStatus(t: Combatant, name: string, seconds: number, value = 1) {
+    const cur = t.status[name];
+    if (cur && cur.until > this.time + seconds && cur.value >= value) return;
+    t.status[name] = { until: this.time + seconds, value };
+  }
+  hasStatus(c: Combatant, name: string) { const s = c.status[name]; return !!s && s.until > this.time; }
+  statusValue(c: Combatant, name: string, fallback = 0) { return this.hasStatus(c, name) ? c.status[name].value : fallback; }
+  clearStatus(c: Combatant, name: string) { delete c.status[name]; }
+
+  damage(target: Combatant, amount: number, source: Combatant, opts: DamageOpts = {}) {
+    if (!target.alive || amount <= 0) return 0;
+    if (this.hasStatus(target, "intangible") && !opts.pierce) { this.stat(target).blocked += amount; return 0; }
+    let final = amount;
+    if (!opts.pierce) {
+      const kit = this.kits.get(target.id);
+      if (kit?.mitigate) final = kit.mitigate(target, final, source, this, opts);
+      final *= 1 - clamp(this.statusValue(target, "dmgReduce", 0), 0, 0.95);
+    }
+    final = Math.max(0, final);
+    if (final < amount) this.stat(target).blocked += amount - final;
+    if (final <= 0) return 0;
+    target.hp = Math.max(0, target.hp - final);
+    if (opts.knockback) { target.vel = add(target.vel, opts.knockback); target.grounded = false; }
+    source.ult = clamp(source.ult + final * this.ultPerDamage, 0, 100);
+    if (source !== target) this.stat(source).damage += final;
+    this.damageLog.push({ source: source.id, target: target.id, amount: final, tag: opts.tag ?? "" });
+    this.kits.get(source.id)?.onHit?.(source, target, final, this, opts);
+    this.fx("hit", source, { target: target.id, amount: final, tag: opts.tag ?? "", at: { ...target.pos } });
+    if (target.hp <= 0) { target.alive = false; this.stat(target).deaths++; if (source !== target) this.stat(source).kills++; this.fx("death", target, { by: source.id, tag: opts.tag ?? "" }); }
+    return final;
+  }
+  stat(c: Combatant): Stat { let s = this.stats.get(c.id); if (!s) { s = { kills: 0, deaths: 0, damage: 0, blocked: 0, heal: 0 }; this.stats.set(c.id, s); } return s; }
+  heal(t: Combatant, amount: number) { const b = t.hp; t.hp = Math.min(t.maxHp, t.hp + amount); this.stat(t).heal += t.hp - b; }
+
+  private valid(owner: Combatant, o: Combatant) { return o.alive && this.enemiesOf(owner).includes(o); }
+  inCircle(owner: Combatant, center: V, radius: number) {
+    return this.enemiesOf(owner).filter((o) => dist2D(o.pos, center) <= radius + o.radius && center.y <= o.pos.y + o.height + 1.5 && center.y >= o.pos.y - 2);
+  }
+  inCone(owner: Combatant, origin: V, dir: V, range: number, halfAngle: number) {
+    const d = flat(dir);
+    return this.enemiesOf(owner).filter((o) => {
+      const to = sub(o.pos, origin); const dd = Math.hypot(to.x, to.z);
+      if (dd > range + o.radius) return false;
+      if (dd < 0.01) return true;
+      return Math.acos(clamp(dot(flat(to), d), -1, 1)) <= halfAngle + Math.atan2(o.radius, dd);
+    });
+  }
+  inCapsule(owner: Combatant, a: V, b: V, radius: number) {
+    return this.enemiesOf(owner).filter((o) => distToSegment(add(o.pos, v(0, o.height / 2, 0)), a, b) <= radius + o.radius);
+  }
+
+  spawnProjectile(s: ProjectileSpec) {
+    const p: Projectile = { id: this.nextProj++, owner: s.owner, tag: s.tag, pos: { ...s.pos }, vel: { ...s.vel }, radius: s.radius, life: s.life, gravity: s.gravity ?? 0, hit: new Set(), data: s.data ?? {}, onHit: s.onHit, onExpire: s.onExpire, onUpdate: s.onUpdate, dead: false };
+    this.projectiles.push(p);
+    this.fx("projectile", s.owner, { id: p.id, tag: s.tag });
+    return p;
+  }
+  schedule(seconds: number, fn: (w: World) => void) { this.timers.push({ at: this.time + seconds, fn }); }
+  fx(kind: string, owner: Combatant, data: Record<string, unknown> = {}) { this.events.push({ kind, t: this.time, owner: owner.id, data }); }
+
+  /** Esvazia os eventos visuais acumulados (a camada de render chama a cada quadro). */
+  drainEvents() { const e = this.events; this.events = []; return e; }
+
+  step() {
+    this.time += this.dt;
+    for (const c of this.combatants) {
+      if (!c.alive) continue;
+      for (const k of ABILITY_KEYS) if (c.cd[k] > 0) c.cd[k] = Math.max(0, c.cd[k] - this.dt);
+      const input = this.inputs.get(c.id) ?? emptyInput();
+      this.kits.get(c.id)?.update(c, input, this);
+      this.physics(c, input);
+    }
+    for (const p of this.projectiles) this.stepProjectile(p);
+    this.projectiles = this.projectiles.filter((p) => !p.dead);
+    const due = this.timers.filter((t) => t.at <= this.time);
+    this.timers = this.timers.filter((t) => t.at > this.time);
+    for (const t of due) t.fn(this);
+  }
+
+  private physics(c: Combatant, input: Input) {
+    const stunned = this.hasStatus(c, "stun");
+    const rooted = this.hasStatus(c, "root") || stunned;
+    if (!c.moveLock) {
+      const speed = BODY.walk * (c.ctrl === "dummy" ? 0 : this.speedMult(c)) * (this.hasStatus(c, "slow") ? 1 - clamp(this.statusValue(c, "slow", 0.5), 0, 1) : 1);
+      const want = rooted ? { x: 0, z: 0 } : { x: input.move.x * speed, z: input.move.z * speed };
+      const acc = c.grounded ? BODY.accel : BODY.accel * 0.35;
+      const dvx = want.x - c.vel.x, dvz = want.z - c.vel.z;
+      const dl = Math.hypot(dvx, dvz), maxd = (Math.hypot(want.x, want.z) > 0 ? acc : BODY.decel) * this.dt;
+      if (dl > 1e-6) { const k = Math.min(1, maxd / dl); c.vel.x += dvx * k; c.vel.z += dvz * k; }
+      if (input.jumpPressed && c.grounded && !rooted) { c.vel.y = BODY.jump; c.grounded = false; }
+      c.vel.y -= GRAVITY * c.gravityScale * this.dt;
+    }
+    c.pos = add(c.pos, scale(c.vel, this.dt));
+    if (c.pos.y <= 0) { c.pos.y = 0; if (c.vel.y < 0) c.vel.y = 0; c.grounded = true; } else c.grounded = false;
+    const r = Math.hypot(c.pos.x, c.pos.z);
+    if (r > this.arenaRadius) { c.pos.x *= this.arenaRadius / r; c.pos.z *= this.arenaRadius / r; }
+    for (const o of this.obstacles) {
+      const dx = c.pos.x - o.x, dz = c.pos.z - o.z, d = Math.hypot(dx, dz), min = o.r + c.radius;
+      if (d < min && c.pos.y < 3) { const k = d > 1e-6 ? min / d : 1; c.pos.x = o.x + (d > 1e-6 ? dx * k : min); c.pos.z = o.z + (d > 1e-6 ? dz * k : 0); }
+    }
+    const mv = Math.hypot(input.aim.x, input.aim.z);
+    if (mv > 0.01 && c.ctrl !== "dummy") c.yaw = yawOf(input.aim);
+  }
+  private speedMult(c: Combatant) { return (this.kits.has(c.id) ? (c.kit.speedMult as number | undefined) ?? 1 : 1); }
+
+  private stepProjectile(p: Projectile) {
+    p.onUpdate?.(p, this.dt, this);
+    p.vel.y -= p.gravity * this.dt;
+    p.pos = add(p.pos, scale(p.vel, this.dt));
+    p.life -= this.dt;
+    for (const t of this.enemiesOf(p.owner)) {
+      if (p.hit.has(t.id)) continue;
+      const mid = add(t.pos, v(0, t.height / 2, 0));
+      if (dist(mid, p.pos) <= p.radius + t.radius + t.height * 0.3) {
+        p.hit.add(t.id);
+        if (p.onHit?.(t, p, this)) { p.dead = true; break; }
+      }
+    }
+    if (p.pos.y < 0 && p.gravity > 0) { p.life = 0; }
+    if (!p.dead && p.life <= 0) { p.dead = true; p.onExpire?.(p, this); }
+  }
+}
+
+export { len, norm, yawDir };
