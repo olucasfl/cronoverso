@@ -10,7 +10,9 @@ import { rosterFor } from "./modes.ts";
 import type { AbilityKey, ArenaMapId, Difficulty, GameModeId, HeroId } from "./types";
 import { SimWorld, makeCombatant } from "./world.ts";
 
-export interface MatchConfig { mode: GameModeId; hero: HeroId; difficulty: Difficulty; map?: ArenaMapId; seed?: number }
+/** Vaga de uma partida online (além do anfitrião): humano remoto ou bot, com herói e time da sala. */
+export interface OnlineSlot { id: string; name: string; hero: HeroId; team: Team; human: boolean }
+export interface MatchConfig { mode: GameModeId; hero: HeroId; difficulty: Difficulty; map?: ArenaMapId; seed?: number; /** Id do anfitrião online (padrão "player"). */ hostId?: string; /** Partida online: substitui os bots padrão por estas vagas. */ online?: OnlineSlot[] }
 export type Phase = "countdown" | "live" | "roundEnd" | "suddenDeath" | "over";
 
 export interface KillEntry { id: number; t: number; killer: string; killerName: string; killerHero: HeroId | "dummy"; killerTeam: Team; victim: string; victimName: string; victimHero: HeroId | "dummy"; victimTeam: Team; tag: string; mine: boolean; me: boolean }
@@ -120,6 +122,8 @@ export class Match {
   private mid = 1;
   private shotAt = 0;
   private teams: { player: Team; foe: Team };
+  /** Entrada mais recente de cada humano remoto (partida online). */
+  readonly remoteInputs = new Map<string, Input>();
 
   constructor(cfg: MatchConfig) {
     this.cfg = cfg;
@@ -133,9 +137,10 @@ export class Match {
     const ffa = cfg.mode === "caos";
     this.teams = { player: ffa ? "solo" : "a", foe: ffa ? "solo" : "b" };
     this.roundTimer = RULES.rounds.time[cfg.mode] ?? (cfg.mode === "dominacao" ? RULES.dom.time : cfg.mode === "caos" ? RULES.caos.time : 0);
-    this.player = this.world.add(makeCombatant("player", cfg.hero, this.teams.player, HEROES[cfg.hero].hp, v(), "player"), KITS[cfg.hero]);
-    this.slot.set("player", 0);
-    this.names.set("player", "Você");
+    const pid = cfg.hostId ?? "player";
+    this.player = this.world.add(makeCombatant(pid, cfg.hero, this.teams.player, HEROES[cfg.hero].hp, v(), "player"), KITS[cfg.hero]);
+    this.slot.set(pid, 0);
+    this.names.set(pid, "Você");
     this.buildRoster();
     this.buildOrbs();
     this.pickPortals();
@@ -153,6 +158,13 @@ export class Match {
     this.names.set(id, name ?? NAMES[(this.world.combatants.length - 2) % NAMES.length]);
     return c;
   }
+  /** Humano controlado por outro navegador: usa o id da conta, para os clientes reconhecerem o próprio corpo. */
+  addRemote(id: string, hero: HeroId, team: Team, name: string) {
+    const c = this.world.add(makeCombatant(id, hero, team, HEROES[hero].hp, v(), "remote"), KITS[hero]);
+    this.slot.set(id, this.world.combatants.filter((o) => o.team === team && o !== c).length);
+    this.names.set(id, name);
+    return c;
+  }
   private buildRoster() {
     const { mode, hero } = this.cfg;
     if (mode === "treino") {
@@ -163,6 +175,13 @@ export class Match {
         this.names.set(id, ["Alvo parado", "Alvo em zigue-zague", "Alvo atirador"][i]);
         this.dummies.set(id, { total: 0, log: [] });
       });
+      return;
+    }
+    if (this.cfg.online) {
+      for (const s of this.cfg.online) {
+        if (s.human) this.addRemote(s.id, s.hero, s.team, s.name);
+        else this.addBot(s.hero, s.team, s.name);
+      }
       return;
     }
     for (const r of rosterFor(mode, hero).slice(1)) if (r.hero) this.addBot(r.hero, r.team === "ally" ? this.teams.player : r.team === "foe" ? this.teams.foe : "solo");
@@ -282,6 +301,7 @@ export class Match {
     for (const c of w.combatants) {
       if (c === this.player) w.setInput(c.id, acting && c.alive ? playerInput : emptyInput());
       else if (c.cls) w.setInput(c.id, acting && c.alive ? this.minionInput(c) : emptyInput());
+      else if (c.ctrl === "remote") w.setInput(c.id, acting && c.alive ? (this.remoteInputs.get(c.id) ?? emptyInput()) : emptyInput());
       else if (c.ctrl === "bot") {
         const bc = myTeamBeacon(c.team);
         w.setInput(c.id, acting && c.alive ? this.ai.think(c, w, { point: this.cfg.mode === "dominacao" ? this.map.point : undefined, chasePlayerId: undefined, terrain: this.map.terrain, pillars: this.map.obstacles, heals: this.healSpots(), covers: this.coverPoints, revive: bc ? { x: bc.pos.x, z: bc.pos.z } : undefined }) : emptyInput());
@@ -592,7 +612,7 @@ export class Match {
       else if (!this.tieOT) { this.tieOT = true; this.overtime = true; this.banner("sudden", "PRORROGAÇÃO", "Quem pontuar primeiro vence"); }
     }
     const p = this.player; if (!p.alive && !this.respawnAt.has(p.id)) this.respawnAt.set(p.id, w.time + D.respawn);
-    for (const c of w.combatants) if (!c.alive && c.ctrl === "bot" && c.hero !== "dummy" && !this.respawnAt.has(c.id)) this.respawnAt.set(c.id, w.time + D.respawn);
+    for (const c of w.combatants) if (!c.alive && (c.ctrl === "bot" || c.ctrl === "remote") && c.hero !== "dummy" && !this.respawnAt.has(c.id)) this.respawnAt.set(c.id, w.time + D.respawn);
   }
 
   private caos(dt: number) {

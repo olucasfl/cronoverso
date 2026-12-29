@@ -27,7 +27,7 @@ export interface Combatant {
   moveLock: boolean;
   /** Estado privado do kit do herói. */
   kit: Record<string, unknown>;
-  ctrl: "player" | "bot" | "dummy";
+  ctrl: "player" | "bot" | "dummy" | "remote";
   /** Inimigos da Horda: classe própria (usam `hero: "dummy"` só para ficar fora de placar e retratos). */
   cls?: "scout" | "gunner" | "tank";
   /** Variante sombria de um herói (chefe da Horda): maior, com 3x de vida. */
