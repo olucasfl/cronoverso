@@ -350,3 +350,24 @@ test("V: a armadilha causa 30 de dano e prende por 1,5 s", () => {
   assert.equal(foe.hp, 970);
   assert.equal(w.hasStatus(foe, "root"), true);
 });
+
+test("Balanço de Teia: vira pêndulo (corda não estica), segurando Shift ganha altura e soltando mantém o embalo", () => {
+  const { w, me } = setup(v(0, 0, -40), "dummy");
+  me.pos.y = 8; me.grounded = false;
+  const aim = { x: 0, y: 0.35, z: -0.94 };
+  run(w, me, inp({ aim, pressed: { SHIFT: true }, held: { SHIFT: true } }));
+  const zip = () => me.kit.zip as { active: boolean; target: { x: number; y: number; z: number } } | null;
+  let maxD = 0, minY = 99; const anchor = { ...(zip()?.target ?? { x: 0, y: 20, z: -20 }) };
+  for (let i = 0; i < 90; i++) {
+    run(w, me, inp({ aim, held: { SHIFT: true } }));
+    const d = Math.hypot(me.pos.x - anchor.x, me.pos.y + 1.4 - anchor.y, me.pos.z - anchor.z);
+    maxD = Math.max(maxD, d); minY = Math.min(minY, me.pos.y);
+  }
+  assert.ok(zip()?.active, "ainda balançando");
+  assert.ok(maxD < 29, `corda esticou demais: ${maxD}`);
+  assert.ok(minY < 8, "desce no arco");
+  run(w, me, inp({ aim }), 3); // soltou
+  assert.ok(!zip()?.active);
+  assert.ok(Math.hypot(me.vel.x, me.vel.z) > 6, "mantém embalo ao soltar");
+  assert.ok(me.cd.SHIFT <= 0.9 + 1e-6);
+});
