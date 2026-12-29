@@ -1,6 +1,7 @@
 import { HEROES } from "../heroes/index.ts";
 import { KITS } from "../kits.ts";
 import { BotController, TUNING } from "./ai.ts";
+import { ULT_CHARGE } from "./constants.ts";
 import { BOSS_HP_MULT, BOSS_SCALE, MAX_ENEMIES, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
 import { emptyInput, type Combatant, type FxEvent, type Input, type Team } from "./kit.ts";
 import { DEFAULT_MAP, MAPS, type MapLayout } from "./maps.ts";
@@ -57,7 +58,7 @@ export const RULES = {
 
 const NAMES = ["Alfa", "Bravo", "Delta", "Eco", "Foxtrot", "Gama", "Hotel"];
 const HERO_CYCLE: HeroId[] = ["armadura", "tecelao", "bastiao", "estrondo"];
-const CD_KEYS: AbilityKey[] = ["Q", "E", "SHIFT", "V"];
+const CD_KEYS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "RMB"];
 const hash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
 
 interface Track { attempts: number; hits: number; lastLmb: number; lastHit: number }
@@ -169,7 +170,7 @@ export class Match {
     const R = this.map.radius, M = this.cfg.mode;
     const o = (x: number, z: number, kind: Orb["kind"], amount: number, respawn: number, active = true): Orb => ({ pos: this.clearOf(v(x, 0, z)), kind, amount, respawn, readyAt: 0, active });
     if (M === "duelo") this.orbs = [o(0, 0, "health", 100, 15), o(-R * 0.6, 0, "ult", 25, 20), o(R * 0.6, 0, "ult", 25, 20)];
-    else if (M === "arena2v2") this.orbs = [o(-R * 0.55, 0, "health", 100, 15), o(R * 0.55, 0, "health", 100, 15), o(0, 0, "ult", 30, 25)];
+    else if (M === "arena2v2") this.orbs = [o(-R * 0.55, 0, "health", 100, 15), o(R * 0.55, 0, "health", 100, 15), o(0, 0, "ult", ULT_CHARGE.orb, 25)];
     else if (M === "dominacao" || M === "caos") this.orbs = [o(-R * 0.62, 0, "health", 100, 15), o(R * 0.62, 0, "health", 100, 15), o(0, R * 0.55, "ult", 25, 20), o(0, -R * 0.55, "ult", 25, 20)];
     else if (M === "horda") {
       const h = RULES.horda;
@@ -384,7 +385,7 @@ export class Match {
       if (killer && killer !== victim && killer.alive) {
         w.heal(killer, RULES.caos.heal);
         for (const k of CD_KEYS) killer.cd[k] = Math.max(0, killer.cd[k] - RULES.caos.cdCut);
-        if (wasLeader) { killer.ult = Math.min(100, killer.ult + RULES.caos.leaderUlt); if (killer === this.player) this.alert("Líder derrubado: +15% Ultimate", "good"); }
+        if (wasLeader) { killer.ult = Math.min(100, killer.ult + RULES.caos.leaderUlt); if (killer === this.player) this.alert("Líder derrubado: +15% extra de Ultimate", "good"); }
         if (killer === this.player) this.alert("Sifão: +60 HP e recargas reduzidas", "good");
       }
     }
@@ -658,7 +659,7 @@ export class Match {
     const w = this.world, p = this.player, h = HEROES[this.hero], M = this.cfg.mode;
     const timed = M === "duelo" || M === "arena2v2" || M === "dominacao" || M === "caos";
     const timer = timed && !(this.overtime && (M === "duelo" || M === "arena2v2")) ? Math.max(0, Math.ceil(this.roundTimer)) : null;
-    const abilities = CD_KEYS.map((key) => ({ key, remaining: p.cd[key], total: h.habilidades.find((a) => a.key === key)?.recarga ?? 1 }));
+    const abilities = (["RMB", "Q", "E", "SHIFT", "V"] as AbilityKey[]).map((key) => ({ key, remaining: p.cd[key], total: h.habilidades.find((a) => a.key === key)?.recarga ?? 1 }));
     const target = M === "dominacao" ? RULES.dom.goal : M === "caos" ? RULES.caos.kills : M === "duelo" || M === "arena2v2" ? RULES.rounds.wins : 0;
     const fighters = this.fighters();
     const board = M === "caos" ? [...fighters].sort((a, b) => this.kc(b) - this.kc(a)).map((c) => ({ id: c.id, nome: this.names.get(c.id) ?? c.id, kills: this.kc(c), you: c === p, leader: c.id === this.leaderId, hero: c.hero })) : [];

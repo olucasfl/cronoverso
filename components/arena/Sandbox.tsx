@@ -59,7 +59,7 @@ export default function Sandbox() {
     let yaw = 0, pitch = -0.12;
     const down = new Set<string>();
     const pressedQ: Partial<Record<AbilityKey, boolean>> = {};
-    let lmbDown = false, lmbPressed = false, jumpPressed = false, doubleJump = false, lastJump = -9;
+    let lmbDown = false, rmbDown = false, lmbPressed = false, jumpPressed = false, doubleJump = false, lastJump = -9;
     const onKey = (e: KeyboardEvent, d: boolean) => {
       if (e.repeat) return;
       if (d) down.add(e.code); else down.delete(e.code);
@@ -70,10 +70,11 @@ export default function Sandbox() {
     };
     const kd = (e: KeyboardEvent) => onKey(e, true), ku = (e: KeyboardEvent) => onKey(e, false);
     window.addEventListener("keydown", kd); window.addEventListener("keyup", ku);
-    const md = (e: MouseEvent) => { if (e.button === 0) { lmbDown = true; lmbPressed = true; } if (document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock?.(); };
-    const mu = (e: MouseEvent) => { if (e.button === 0) lmbDown = false; };
+    const md = (e: MouseEvent) => { if (e.button === 0) { lmbDown = true; lmbPressed = true; } if (e.button === 2) { rmbDown = true; pressedQ.RMB = true; } if (document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock?.(); };
+    const mu = (e: MouseEvent) => { if (e.button === 0) lmbDown = false; if (e.button === 2) rmbDown = false; };
+    const noMenu = (e: Event) => e.preventDefault();
     const mm = (e: MouseEvent) => { if (document.pointerLockElement === renderer.domElement) { yaw -= e.movementX * 0.0025; pitch = clamp(pitch - e.movementY * 0.0025, -1.1, 1.1); } };
-    renderer.domElement.addEventListener("mousedown", md); window.addEventListener("mouseup", mu); window.addEventListener("mousemove", mm);
+    renderer.domElement.addEventListener("contextmenu", noMenu); renderer.domElement.addEventListener("mousedown", md); window.addEventListener("mouseup", mu); window.addEventListener("mousemove", mm);
 
     // Interface para automação (prints e testes no navegador).
     const script: { at: number; fn: () => void }[] = [];
@@ -120,7 +121,7 @@ export default function Sandbox() {
         input.aim = { x: -Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp };
         input.jump = down.has("Space"); input.jumpPressed = jumpPressed; input.doubleJump = doubleJump;
         input.lmb = lmbDown; input.lmbPressed = lmbPressed;
-        input.pressed = { ...pressedQ }; input.held = { Q: down.has("KeyQ"), E: down.has("KeyE"), SHIFT: down.has("ShiftLeft") || down.has("ShiftRight"), V: down.has("KeyV"), R: down.has("KeyR") };
+        input.pressed = { ...pressedQ }; input.held = { Q: down.has("KeyQ"), E: down.has("KeyE"), SHIFT: down.has("ShiftLeft") || down.has("ShiftRight"), V: down.has("KeyV"), R: down.has("KeyR"), RMB: rmbDown };
         jumpPressed = false; doubleJump = false; lmbPressed = false; for (const k of Object.keys(pressedQ)) delete pressedQ[k as AbilityKey];
         world.setInput("player", { ...input, move: { ...input.move }, aim: { ...input.aim }, pressed: { ...input.pressed }, held: { ...input.held } });
         world.step();
@@ -155,7 +156,7 @@ export default function Sandbox() {
       if (hud.current) {
         const hd = KITS[hero].hud?.(player);
         hud.current.textContent = `${HEROES[hero].nome}  ${fps} FPS\nHP ${Math.round(player.hp)}/${player.maxHp}  ULT ${Math.round(player.ult)}\n` +
-          (["Q", "E", "SHIFT", "V", "R"] as AbilityKey[]).map((k) => `${k} ${player.cd[k].toFixed(1)}`).join("  ") + "\n" +
+          (["RMB", "Q", "E", "SHIFT", "V", "R"] as AbilityKey[]).map((k) => `${k} ${player.cd[k].toFixed(1)}`).join("  ") + "\n" +
           (hd?.resources.map((x) => `${x.label} ${x.value.toFixed(1)}/${x.max}`).join("  ") ?? "") + "\n" +
           `bonecos ${dummies.map((d) => Math.round(d.hp)).join(" ")}`;
       }
@@ -165,7 +166,7 @@ export default function Sandbox() {
     return () => {
       alive = false; cancelAnimationFrame(raf); ro.disconnect();
       window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku);
-      renderer.domElement.removeEventListener("mousedown", md); window.removeEventListener("mouseup", mu); window.removeEventListener("mousemove", mm);
+      renderer.domElement.removeEventListener("contextmenu", noMenu); renderer.domElement.removeEventListener("mousedown", md); window.removeEventListener("mouseup", mu); window.removeEventListener("mousemove", mm);
       visual?.dispose(); inst?.dispose(); stage.dispose(); renderer.dispose(); renderer.domElement.remove();
       delete (window as unknown as { __arena?: unknown }).__arena;
     };

@@ -3,10 +3,10 @@ export interface PadState {
   connected: boolean;
   moveX: number; moveY: number; lookX: number; lookY: number;
   fire: boolean; jump: boolean; pause: boolean;
-  Q: boolean; E: boolean; SHIFT: boolean; V: boolean; R: boolean;
+  Q: boolean; E: boolean; SHIFT: boolean; V: boolean; R: boolean; RMB: boolean;
 }
 
-export const EMPTY_PAD: PadState = { connected: false, moveX: 0, moveY: 0, lookX: 0, lookY: 0, fire: false, jump: false, pause: false, Q: false, E: false, SHIFT: false, V: false, R: false };
+export const EMPTY_PAD: PadState = { connected: false, moveX: 0, moveY: 0, lookX: 0, lookY: 0, fire: false, jump: false, pause: false, Q: false, E: false, SHIFT: false, V: false, R: false, RMB: false };
 
 export function deadzone(x: number, dz = 0.16) {
   const a = Math.abs(x);
@@ -25,6 +25,6 @@ export function readPad(): PadState {
     moveX: deadzone(gp.axes[0] ?? 0), moveY: deadzone(gp.axes[1] ?? 0),
     lookX: deadzone(gp.axes[2] ?? 0, 0.2), lookY: deadzone(gp.axes[3] ?? 0, 0.2),
     fire: trig(7) || b(7), jump: b(0), pause: b(9),
-    Q: b(2), E: b(1), SHIFT: b(4) || b(10), V: b(3), R: trig(6) || b(5),
+    Q: b(2), E: b(1), SHIFT: b(4) || b(10), V: b(3), R: b(5), RMB: trig(6),
   };
 }

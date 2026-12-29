@@ -407,6 +407,13 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
           for (let i = 0; i < 5; i++) smokeP.emit(at.x + rs() * 0.4, at.y + rs() * 0.3, at.z + rs() * 0.4, rs() * 1.2, 0.8 + rnd(), rs() * 1.2, 1.1, 0.5, 1.8, 0.55, 0xd0d0d6, 0x707078, 1.2);
           break;
         }
+        case "pulse": {
+          _a.set(self.pos.x, self.pos.y + 0.9, self.pos.z);
+          ringP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.6, 1, 6, 0.9, CYAN);
+          glowP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.2, 3.4, 0.45, 0.8, HOT, CYAN);
+          burst(_a.x, _a.y, _a.z, 24, 10, true, CYAN);
+          break;
+        }
         case "shield": {
           _a.set(self.pos.x, self.pos.y + 0.9, self.pos.z);
           ringP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.4, 0.8, 4.5, 0.9, CYAN);

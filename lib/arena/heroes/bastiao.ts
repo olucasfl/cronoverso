@@ -16,15 +16,16 @@ export const BASTIAO: HeroDefinition = {
   hp: 375,
   velocidade: 7.9,
   velocidadePct: 105,
-  basico: { nome: "Socos e Escudo", dano: 38, texto: "Combo de socos e escudadas de médio-curto alcance." },
+  basico: { nome: "Varredura de Escudo", dano: 42, texto: "Giro amplo com o escudo: onda cinética em arco de 120° e 5,5 m, que acerta todos à frente." },
   danoIndice: 3,
   passiva: {
     nome: "Defesa Inabalável",
-    texto: "Segurar a guarda reduz o dano frontal. Ativar a guarda nos primeiros 0,25 s antes de um golpe faz o Parry Perfeito: reflete projéteis ao atacante com uma onda de choque azul e branca.",
+    texto: "Segurar a guarda (botão direito) reduz o dano frontal. Ativar a guarda até 0,25 s antes de um golpe faz o Parry Perfeito: devolve o projétil teleguiado ao atacante com o dobro da velocidade e uma onda de choque azul e branca.",
   },
   habilidades: [
-    { key: "Q", nome: "Arremesso de Escudo", texto: "Lança o escudo girando, com rastro tricolor e mira magnética, ricocheteando em até 3 alvos. Em alvo no ar, derruba por 1,5 s.", recarga: 6, numeros: "65 de dano, ricocheteia em até 3 alvos" },
-    { key: "E", nome: "Postura Defensiva", texto: "Ergue o escudo e cria uma barreira frontal. Nos primeiros 0,25 s vale como Parry Perfeito.", recarga: 7, numeros: "-65% de dano frontal" },
+    { key: "Q", nome: "Arremesso de Escudo", texto: "Lança o escudo girando, com rastro tricolor e mira magnética, ricocheteando em até 3 alvos. Em alvo no ar, derruba por 1,5 s.", recarga: 5.5, numeros: "65 de dano, ricocheteia em até 3 alvos" },
+    { key: "RMB", nome: "Guarda de Vibranium", texto: "Segure o botão direito para erguer o escudo (até 3,5 s). Nos primeiros 0,25 s vale como Parry Perfeito. A recarga começa quando a guarda cai.", recarga: 5, numeros: "-70% de dano frontal" },
+    { key: "E", nome: "Grito de Liderança", texto: "Um brado que acelera e protege: você e os aliados próximos ganham velocidade e vida extra azul.", recarga: 9, numeros: "+25% de velocidade e +65 de escudo por 3,5 s" },
     { key: "SHIFT", nome: "Investida de Escudo", texto: "Avança com o escudo à frente, atropela e empurra o primeiro inimigo atingido.", recarga: 6, numeros: "50 de dano + empurrão forte" },
     { key: "V", nome: "Impacto Sísmico", texto: "Bate o escudo no chão e abre um cone frontal de energia que levanta os inimigos.", recarga: 8, numeros: "55 de dano + levanta inimigos" },
     { key: "R", nome: "Onda de Choque Vibranium", texto: "Salta e golpeia o solo com força máxima: anel de choque azul e branco de longo alcance.", recarga: 0, numeros: "150 de dano em cone largo + atordoa por 1,8 s" },
@@ -68,10 +69,11 @@ export interface BastiaoState {
 
 /** Números de balanceamento (fonte: tabela do herói). */
 export const BASTIAO_TUNING = {
-  guardMax: 3, guardMin: 0.3, parryWindow: 0.25, guardReduce: 0.65,
+  guardMax: 3.5, guardMin: 0.3, parryWindow: 0.25, guardReduce: 0.7,
   /** cos(70°): a guarda cobre um arco frontal de 140°. */
   frontCos: 0.34, parryReflect: 0.5, guardSpeed: 0.55,
-  swingDur: [0.38, 0.38, 0.5], swingHit: 0.14, swingRange: 2.6, swingHalf: 0.7, comboReset: 0.9,
+  swingDur: [0.45, 0.45, 0.45], swingHit: 0.16, swingRange: 5.5, swingHalf: 1.047, comboReset: 0.9,
+  cryRadius: 12, cryHaste: 1.25, cryShield: 65, crySeconds: 3.5,
   qDamage: 65, qSpeed: 30, qOut: 0.9, qBounceRange: 12, qMaxTargets: 3, qLock: 1.5, qAssist: 0.3,
   dashSpeed: 24, dashTime: 0.4, dashDamage: 50, dashKnock: 16,
   slamDamage: 55, slamRange: 7.5, slamHalf: 0.6, slamLift: 9, slamHop: 5.5,
@@ -101,7 +103,7 @@ function parryProjectiles(self: Combatant, w: World) {
     const to = sub(p.pos, c0);
     if (len(to) > 4.5 || dot(flat(to), f) < 0.2) continue;
     const attacker = p.owner;
-    const speed = Math.max(len(p.vel), 12) * 1.2;
+    const speed = Math.max(len(p.vel), 12) * 2;
     p.vel = scale(norm(sub(chest(attacker, 1), p.pos)), speed);
     p.owner = self; p.hit.clear(); p.data.reflected = true; p.life = Math.max(p.life, 3);
     // se o míssil guarda o alvo, o alvo agora é quem atirou
@@ -168,10 +170,10 @@ function swingHit(self: Combatant, step: number, w: World) {
   const dir = yawDir(self.yaw);
   const targets = w.inCone(self, self.pos, dir, T.swingRange, T.swingHalf);
   for (const t of targets) {
-    const kb = step === 2 ? scale(dir, 7) : scale(dir, 1.5);
-    w.damage(t, BASTIAO.basico.dano, self, { tag: step === 2 ? "basic2" : "basic", knockback: v(kb.x, step === 2 ? 1.5 : 0, kb.z), from: self.pos });
+    const kb = scale(dir, 3);
+    w.damage(t, BASTIAO.basico.dano, self, { tag: step === 2 ? "basic2" : "basic", knockback: v(kb.x, 0.5, kb.z), from: self.pos });
   }
-  w.fx("bastiao_swing_hit", self, { step, n: targets.length });
+  w.fx("bastiao_swing_hit", self, { step, n: targets.length, at: { ...self.pos }, yaw: self.yaw, range: T.swingRange });
 }
 
 function slamImpact(self: Combatant, s: BastiaoState, w: World) {
@@ -256,7 +258,7 @@ export const BASTIAO_KIT: HeroKit = {
     if (s.guard) {
       self.kit.speedMult = base * T.guardSpeed;
       s.guardLeft = Math.max(0, s.guardEnd - w.time);
-      if (w.time >= s.guardEnd || (!input.held.E && w.time - s.guardT0 >= T.guardMin)) { s.guard = false; s.guardLeft = 0; }
+      if (w.time >= s.guardEnd || (!input.held.RMB && w.time - s.guardT0 >= T.guardMin)) { s.guard = false; s.guardLeft = 0; self.cd.RMB = cdOf("RMB"); }
       else if (w.time - s.guardT0 <= T.parryWindow) parryProjectiles(self, w);
     }
 
@@ -293,9 +295,18 @@ export const BASTIAO_KIT: HeroKit = {
       self.cd.Q = cdOf("Q"); s.guard = false; s.swing = null;
       throwShield(self, s, input, w);
     }
-    // --- Postura Defensiva ---
-    if (input.pressed.E && self.cd.E <= 0 && !s.guard && !s.thrown) {
-      self.cd.E = cdOf("E"); s.guard = true; s.guardT0 = w.time; s.guardEnd = w.time + T.guardMax; s.swing = null;
+    // --- Grito de Liderança ---
+    if (input.pressed.E && self.cd.E <= 0) {
+      self.cd.E = cdOf("E");
+      for (const t of [self, ...w.alliesOf(self).filter((a) => dist(a.pos, self.pos) <= T.cryRadius)]) {
+        w.applyStatus(t, "haste", T.crySeconds, T.cryHaste);
+        w.applyStatus(t, "tempHp", T.crySeconds, T.cryShield);
+      }
+      w.fx("bastiao_cry", self, { radius: T.cryRadius, seconds: T.crySeconds });
+    }
+    // --- Guarda de Vibranium (botão direito) ---
+    if (input.pressed.RMB && self.cd.RMB <= 0 && !s.guard && !s.thrown) {
+      s.guard = true; s.guardT0 = w.time; s.guardEnd = w.time + T.guardMax; s.swing = null;
       self.kit.speedMult = base * T.guardSpeed;
       w.fx("bastiao_guard", self, { seed: w.rng() });
     }
@@ -334,6 +345,8 @@ export const BASTIAO_KIT: HeroKit = {
     // a escudada final do combo trava um instante (metade do hitstop da Ultimate)
     if (opts.tag === "basic2") w.fx("hitstop", self, { ms: HITSTOP_MS / 2 });
   },
+
+  guarding(self) { return S(self).guard; },
 
   fov(self) {
     const s = S(self);

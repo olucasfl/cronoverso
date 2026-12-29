@@ -45,6 +45,7 @@ export interface Input {
   /** Dois toques rápidos no pulo no mesmo quadro. */
   doubleJump: boolean;
   lmb: boolean; lmbPressed: boolean;
+  /** Botão direito (defesa): segurado em `held.RMB`, clique em `pressed.RMB`. */
   pressed: Partial<Record<AbilityKey, boolean>>;
   held: Partial<Record<AbilityKey, boolean>>;
 }
@@ -128,6 +129,8 @@ export interface HeroKit {
   update(self: Combatant, input: Input, w: World): void;
   /** Reduz (ou reflete) um dano que vai entrar. Devolve o valor final. Não aplique dano aqui. */
   mitigate?(self: Combatant, amount: number, source: Combatant, w: World, opts: DamageOpts): number;
+  /** Verdadeiro enquanto a defesa do botão direito está erguida: o dano que ela barra carrega a Ultimate. */
+  guarding?(self: Combatant): boolean;
   /** Chamado quando este herói acerta alguém (para passivas que contam acertos). */
   onHit?(self: Combatant, target: Combatant, amount: number, w: World, opts: DamageOpts): void;
   /** Campo de visão desejado nesse instante (padrão 65°). */

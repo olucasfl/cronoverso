@@ -20,10 +20,10 @@ export const TUNING: Record<Difficulty, DifficultyTuning> = {
 
 /** Alcance de preferência e de ataque do botão básico por herói. */
 const PROFILE: Record<HeroId, { prefer: number; attack: number; shiftMin: number; guardKey: AbilityKey | null }> = {
-  armadura: { prefer: 14, attack: 40, shiftMin: 24, guardKey: "E" },
-  tecelao: { prefer: 3.5, attack: 2.4, shiftMin: 9, guardKey: "E" },
-  bastiao: { prefer: 4, attack: 2.6, shiftMin: 8, guardKey: "E" },
-  estrondo: { prefer: 4, attack: 3.4, shiftMin: 10, guardKey: null },
+  armadura: { prefer: 14, attack: 40, shiftMin: 24, guardKey: "RMB" },
+  tecelao: { prefer: 3.5, attack: 20, shiftMin: 9, guardKey: "RMB" },
+  bastiao: { prefer: 4, attack: 5, shiftMin: 8, guardKey: "RMB" },
+  estrondo: { prefer: 6, attack: 24, shiftMin: 10, guardKey: "RMB" },
 };
 
 interface Brain { target: string | null; nextThink: number; err: V; strafe: number; nextStrafe: number; lastHp: number; ultReadyAt: number; input: Input }
@@ -105,8 +105,7 @@ export class BotController {
     if (decide) {
       const ready = (k: AbilityKey) => self.cd[k] <= 0;
       const roll = () => w.rng() < tune.abilityRate;
-      if (tookHit && prof.guardKey && ready(prof.guardKey) && w.rng() < tune.guardChance) inp.pressed[prof.guardKey] = true;
-      else if (tookHit && self.hero === "tecelao" && ready("E") && w.rng() < tune.guardChance) inp.pressed.E = true;
+      if (tookHit && prof.guardKey && ready(prof.guardKey) && w.rng() < tune.guardChance) { inp.pressed[prof.guardKey] = true; inp.held[prof.guardKey] = true; }
       else if (ready("Q") && d2 < 28 && roll()) inp.pressed.Q = true;
       else if (ready("V") && d2 < 16 && roll()) inp.pressed.V = true;
       else if (ready("SHIFT") && d2 > prof.shiftMin && roll()) inp.pressed.SHIFT = true;

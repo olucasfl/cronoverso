@@ -1,4 +1,5 @@
 import { ABILITY_KEYS } from "./abilityKeys.ts";
+import { ULT_CHARGE } from "./constants.ts";
 import { BODY, DT, GRAVITY } from "./constants.ts";
 import type { Combatant, DamageOpts, FxEvent, HeroKit, Input, Projectile, ProjectileSpec, Team, World } from "./kit.ts";
 import { emptyInput } from "./kit.ts";
@@ -39,7 +40,7 @@ export class SimWorld implements World {
   arenaRadius = ARENA_RADIUS;
   stats = new Map<string, Stat>();
   /** Quanto cada ponto de dano causado carrega de Ultimate. */
-  ultPerDamage = 0.12;
+  ultPerDamage = ULT_CHARGE.perDamage;
 
   constructor(seed = 1) { this.rng = makeRng(seed); }
 
@@ -77,7 +78,17 @@ export class SimWorld implements World {
       final *= 1 - clamp(this.statusValue(target, "dmgReduce", 0), 0, 0.95);
     }
     final = Math.max(0, final);
-    if (final < amount) this.stat(target).blocked += amount - final;
+    // Vida extra temporária (Grito de Liderança): absorve antes da vida de verdade.
+    if (final > 0 && !opts.pierce && this.hasStatus(target, "tempHp")) {
+      const st = target.status.tempHp, soak = Math.min(st.value, final);
+      st.value -= soak; final -= soak;
+      if (st.value <= 0) delete target.status.tempHp;
+    }
+    if (final < amount) {
+      this.stat(target).blocked += amount - final;
+      // Quem defende bem carrega a Ultimate: só conta o que a defesa do botão direito barrou.
+      if (!opts.pierce && target !== source && this.kits.get(target.id)?.guarding?.(target)) target.ult = clamp(target.ult + (amount - final) * ULT_CHARGE.perBlocked, 0, 100);
+    }
     if (final <= 0) return 0;
     target.hp = Math.max(0, target.hp - final);
     if (opts.knockback) { target.vel = add(target.vel, opts.knockback); target.grounded = false; }
@@ -86,7 +97,7 @@ export class SimWorld implements World {
     this.damageLog.push({ source: source.id, target: target.id, amount: final, tag: opts.tag ?? "" });
     this.kits.get(source.id)?.onHit?.(source, target, final, this, opts);
     this.fx("hit", source, { target: target.id, amount: final, tag: opts.tag ?? "", at: { ...target.pos } });
-    if (target.hp <= 0) { target.alive = false; this.stat(target).deaths++; if (source !== target) this.stat(source).kills++; this.fx("death", target, { by: source.id, tag: opts.tag ?? "" }); }
+    if (target.hp <= 0) { if (source !== target && source.ctrl !== "dummy" && !source.cls) source.ult = clamp(source.ult + ULT_CHARGE.kill, 0, 100); target.alive = false; this.stat(target).deaths++; if (source !== target) this.stat(source).kills++; this.fx("death", target, { by: source.id, tag: opts.tag ?? "" }); }
     return final;
   }
   stat(c: Combatant): Stat { let s = this.stats.get(c.id); if (!s) { s = { kills: 0, deaths: 0, damage: 0, blocked: 0, heal: 0 }; this.stats.set(c.id, s); } return s; }
@@ -126,6 +137,7 @@ export class SimWorld implements World {
     for (const c of this.combatants) {
       if (!c.alive) continue;
       for (const k of ABILITY_KEYS) if (c.cd[k] > 0) c.cd[k] = Math.max(0, c.cd[k] - this.dt);
+      if (c.ctrl !== "dummy" && !c.cls) c.ult = clamp(c.ult + ULT_CHARGE.perSecond * this.dt, 0, 100);
       const input = this.inputs.get(c.id) ?? emptyInput();
       this.kits.get(c.id)?.update(c, input, this);
       this.physics(c, input);
@@ -161,7 +173,7 @@ export class SimWorld implements World {
     const mv = Math.hypot(input.aim.x, input.aim.z);
     if (mv > 0.01 && c.ctrl !== "dummy") c.yaw = yawOf(input.aim);
   }
-  private speedMult(c: Combatant) { return (this.kits.has(c.id) ? (c.kit.speedMult as number | undefined) ?? 1 : 1); }
+  private speedMult(c: Combatant) { return (this.kits.has(c.id) ? (c.kit.speedMult as number | undefined) ?? 1 : 1) * this.statusValue(c, "haste", 1); }
 
   private stepProjectile(p: Projectile) {
     p.onUpdate?.(p, this.dt, this);

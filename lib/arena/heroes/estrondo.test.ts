@@ -147,14 +147,14 @@ test("V: o círculo avisa 0,6 s antes e só quem continua dentro leva 75", () =>
 
 test("R: exige 100 de carga, avisa 0,6 s, causa 200 no centro e quem sai do círculo escapa", () => {
   const no = setup([v(0, 0, -10)]);
-  no.me.ult = 99;
+  no.me.ult = 90;
   act(no.w, (i) => { i.pressed.R = true; i.aim = aimAt(no.me, v(0, 0, -10)); }, 60);
-  assert.equal(no.me.ult, 99); assert.equal(no.w.events.length, 0);
+  assert.ok(Math.abs(no.me.ult - 91.2) < 1e-6); assert.equal(no.w.events.length, 0);
 
   const { w, me, ds } = setup([v(0, 0, -10), v(0, 0, -10.5), v(7, 0, -10)]);
   me.ult = 100;
   act(w, (i) => { i.pressed.R = true; i.aim = aimAt(me, v(0, 0, -10)); });
-  assert.equal(me.ult, 0);
+  assert.ok(me.ult < 1);
   const tele = w.events.filter((e) => e.kind === "telegraph");
   assert.equal(tele.filter((e) => e.data.kind === "R").length, 1);
   assert.equal(tele.filter((e) => e.data.kind === "R-bolt").length, EST.rBolts);
@@ -269,4 +269,44 @@ test("hud mostra acertos da passiva e o estado do martelo", () => {
   assert.equal(h.resources[1].value, 0);
   assert.equal(h.resources[0].max, 3);
   assert.equal(ESTRONDO_KIT.fov!(me), 65);
+});
+
+test("LMB à distância: relâmpago de 35 até 28 m, a cada 0,38 s; fora do alcance não acerta", () => {
+  const { w } = setup([v(0, 0, -12), v(0, 0, -40)]);
+  act(w, (i) => { i.lmb = true; i.aim = v(0, 0, -1); }, 60, true);
+  const hits = dmg(w, "d0", "basic");
+  assert.ok(hits.length >= 2 && hits.length <= 3, `raios: ${hits.length}`);
+  assert.ok(hits.every((h) => h.amount === 35));
+  assert.equal(dmg(w, "d1", "basic").length, 0, "40 m está fora dos 28 m");
+  assert.ok(w.events.some((e) => e.kind === "boltShot"));
+});
+
+test("LMB colado (menos de 3 m) vira martelada de 48", () => {
+  const { w } = setup([v(0, 0, -2)]);
+  act(w, (i) => { i.lmb = true; i.lmbPressed = true; i.aim = v(0, 0, -1); }, 40, true);
+  assert.equal(dmg(w, "d0", "basic")[0].amount, 48);
+});
+
+test("RMB: Barreira de Tempestade bloqueia 65% de frente, queima quem encosta e recarrega 8 s ao soltar", () => {
+  const { w, me, ds } = setup([v(0, 0, -1.5), v(0, 0, 9)]);
+  const foe = ds[0];
+  act(w, (i) => { i.pressed.RMB = true; i.held.RMB = true; i.aim = v(0, 0, -1); }, 30, true);
+  assert.equal((me.kit as unknown as EstrondoState).barrier, true);
+  assert.equal(me.cd.RMB, 0, "a recarga só conta ao soltar");
+  assert.ok(sum(dmg(w, "d0", "RMB")) > 8, "queimou o inimigo encostado");
+  assert.ok(Math.abs(w.damage(me, 100, foe, { tag: "t", from: v(0, 0, -5) }) - 35) < 1e-6, "-65% de frente");
+  assert.equal(w.damage(me, 100, ds[1], { tag: "t", from: v(0, 0, 9) }), 100, "sem redução por trás");
+  const u0 = me.ult;
+  w.damage(me, 100, foe, { tag: "t", from: v(0, 0, -5) });
+  assert.ok(me.ult - u0 > 12.9, "barrou 65: +13");
+  act(w, () => {}, 5);
+  assert.equal((me.kit as unknown as EstrondoState).barrier, false);
+  assert.ok(me.cd.RMB > 7.8 && me.cd.RMB <= 8);
+});
+
+test("RMB: a barreira cai sozinha em 2,5 s", () => {
+  const { w, me } = setup([]);
+  act(w, (i) => { i.pressed.RMB = true; i.held.RMB = true; }, 60 * 3, true);
+  assert.equal((me.kit as unknown as EstrondoState).barrier, false);
+  assert.ok(me.cd.RMB > 7);
 });

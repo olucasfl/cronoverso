@@ -293,6 +293,7 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
       }
       case "flip": { act.flipT = t; act.flipDur = d.dur; act.flipDir = d.dir; spawnRing(t, self.pos.x, self.pos.y, self.pos.z, 0.2, 1.1, 0.3, "#ffffff"); break; }
       case "zip": { act.zipHand = d.hand; act.zipAnchor.set(d.target.x, d.target.y, d.target.z); act.zipEndT = -9; act.trailUntil = t + 1.6; spawnSplat(t, d.target.x, d.target.y, d.target.z, 0.7, false, 0.5); break; }
+      case "sling_kick": { spawnRing(t, d.at.x, d.at.y + 0.9, d.at.z, 0.6, d.radius, 0.4, "#ff3355"); spawnRing(t, d.at.x, d.at.y + 0.9, d.at.z, 0.3, d.radius * 0.7, 0.5, "#ffffff"); break; }
       case "zipEnd": { act.zipEndT = t; act.trailUntil = t + 0.3; break; }
       case "trapSet": {
         const tr = traps.find((q) => !q.on) ?? traps[0];

@@ -16,9 +16,9 @@ interface Props {
 }
 
 type Tab = "jogar" | "herois";
-type AbId = "P" | "LMB" | "Q" | "E" | "SHIFT" | "V" | "R";
-const AB_ORDER: AbId[] = ["P", "LMB", "Q", "E", "SHIFT", "V", "R"];
-const AB_LABEL: Record<AbId, string> = { P: "Passiva", LMB: "LMB", Q: "Q", E: "E", SHIFT: "Shift", V: "V", R: "R" };
+type AbId = "P" | "LMB" | "RMB" | "Q" | "E" | "SHIFT" | "V" | "R";
+const AB_ORDER: AbId[] = ["P", "LMB", "RMB", "Q", "E", "SHIFT", "V", "R"];
+const AB_LABEL: Record<AbId, string> = { P: "Passiva", LMB: "LMB", RMB: "RMB", Q: "Q", E: "E", SHIFT: "Shift", V: "V", R: "R" };
 
 function Bar({ rotulo, valor, max, texto }: { rotulo: string; valor: number; max: number; texto: string }) {
   return (

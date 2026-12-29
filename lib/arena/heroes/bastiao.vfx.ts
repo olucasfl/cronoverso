@@ -251,6 +251,21 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
           burst(at.x, at.y + 0.3, at.z, 24, 9, true);
         }
         break;
+      case "bastiao_swing_hit":
+        if (at) {
+          const y = d.yaw as number, r = d.range as number;
+          ring(GEO.ult, ICE, at.x, at.y + 0.1, at.z, y, 0.3, r, 0.28, 0.9);
+          ring(GEO.ult, BLUE, at.x, at.y + 0.1, at.z, y, 0.2, r * 0.85, 0.36, 0.7);
+          burst(at.x, at.y + 1, at.z, 6, 5);
+        }
+        break;
+      case "bastiao_cry": {
+        const rr = d.radius as number;
+        ring(GEO.full, ICE, self.pos.x, 0.1, self.pos.z, 0, 0.5, rr, 0.5, 0.9);
+        ring(GEO.full, BLUE, self.pos.x, 0.1, self.pos.z, 0, 0.3, rr * 0.7, 0.7, 0.8);
+        burst(self.pos.x, self.pos.y + 1.2, self.pos.z, 18, 6, true);
+        break;
+      }
       case "hit": if (at) burst(at.x, at.y + 1, at.z, 5, 4); break;
       default: break;
     }

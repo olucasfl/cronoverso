@@ -12,37 +12,47 @@ function setup(enemyPos = v(0, 0, -2), ctrl: Combatant["ctrl"] = "dummy") {
   return { w, me, foe };
 }
 const inp = (patch: Partial<Input> = {}): Input => ({ ...emptyInput(), ...patch });
-const press = (k: "Q" | "E" | "SHIFT" | "V" | "R"): Input => inp({ pressed: { [k]: true }, held: { [k]: true } });
+const press = (k: "Q" | "E" | "SHIFT" | "V" | "R" | "RMB"): Input => inp({ pressed: { [k]: true }, held: { [k]: true } });
 const run = (w: SimWorld, me: Combatant, input: Input, steps = 1) => { for (let i = 0; i < steps; i++) { w.setInput(me.id, input); w.step(); } };
 const idle = (w: SimWorld, me: Combatant, steps: number) => run(w, me, inp(), steps);
 
-test("dados: 225 de vida e velocidade 115%", () => {
+test("dados: 235 de vida e velocidade 115%", () => {
   const { me } = setup();
-  assert.equal(TECELAO.hp, 225);
+  assert.equal(TECELAO.hp, 235);
   assert.ok(Math.abs((me.kit.speedMult as number) - 8.6 / 7.5) < 1e-9);
 });
 
-test("LMB: combo de 3 golpes de 32 de dano com intervalo, e quem está longe não leva", () => {
+test("LMB colado (menos de 2,8 m): golpe acrobático de 34 em combo de 3", () => {
   const { w, me, foe } = setup();
   run(w, me, inp({ lmb: true, lmbPressed: true }));
-  assert.equal(foe.hp, 1000 - 32);
+  assert.equal(foe.hp, 1000 - 34);
   run(w, me, inp({ lmb: true }), 5); // ainda dentro do intervalo de 0,36 s
-  assert.equal(foe.hp, 1000 - 32);
+  assert.equal(foe.hp, 1000 - 34);
   run(w, me, inp({ lmb: true }), 30);
-  assert.ok(foe.hp <= 1000 - 64);
-  assert.ok(w.damageLog.every((d) => d.amount === 32 && d.tag === "basic"));
-  const far = setup(v(0, 0, -9));
-  run(far.w, far.me, inp({ lmb: true, lmbPressed: true }), 3);
-  assert.equal(far.foe.hp, 1000);
+  assert.ok(foe.hp <= 1000 - 68);
+  assert.ok(w.damageLog.every((d) => d.amount === 34 && d.tag === "basic"));
 });
 
-test("Q: 30 de dano, 60% de lentidão por 2 s, recarga 6 s; alvo no chão não ganha flightLock", () => {
+test("LMB à distância: teia de 26 a cada 0,32 s até 26 m; 3 acertos seguidos enredam (45% por 1,5 s)", () => {
+  const { w, me, foe } = setup(v(0, 0, -14));
+  run(w, me, inp({ lmb: true, lmbPressed: true, aim: { x: 0, y: 0, z: -1 } }), 35);
+  assert.ok(w.damageLog.length >= 2, `teias: ${w.damageLog.length}`);
+  assert.ok(w.damageLog.every((d) => d.amount === 26 && d.tag === "basic"));
+  assert.equal(w.hasStatus(foe, "slow"), false, "ainda não são 3 acertos");
+  run(w, me, inp({ lmb: true, aim: { x: 0, y: 0, z: -1 } }), 25);
+  assert.equal(w.statusValue(foe, "slow"), 0.45, "Enredado");
+  const far = setup(v(0, 0, -40));
+  run(far.w, far.me, inp({ lmb: true, lmbPressed: true, aim: { x: 0, y: 0, z: -1 } }), 90);
+  assert.equal(far.foe.hp, 1000, "fora dos 26 m");
+});
+
+test("Q: 40 de dano, 65% de lentidão por 2 s, recarga 6 s; alvo no chão não ganha flightLock", () => {
   const { w, me, foe } = setup(v(0, 0, -8));
   run(w, me, press("Q"));
   assert.equal(me.cd.Q > 5.9, true);
   idle(w, me, 30);
-  assert.equal(foe.hp, 970);
-  assert.equal(w.statusValue(foe, "slow"), 0.6);
+  assert.equal(foe.hp, 960);
+  assert.equal(w.statusValue(foe, "slow"), 0.65);
   assert.equal(w.hasStatus(foe, "flightLock"), false);
   assert.equal(w.damageLog.at(-1)?.tag, "Q");
   idle(w, me, 125); // 2 s depois
@@ -57,7 +67,7 @@ test("Q em alvo no ar aplica flightLock de 1,5 s e derruba", () => {
   const aim = { x: 0, y: (3.9 - 1.42) / 8, z: -1 }; const l = Math.hypot(aim.y, aim.z); aim.y /= l; aim.z /= l;
   run(w, me, inp({ aim, pressed: { Q: true } }));
   idle(w, me, 30);
-  assert.equal(foe.hp, 970);
+  assert.equal(foe.hp, 960);
   assert.equal(w.hasStatus(foe, "flightLock"), true);
   assert.ok(foe.vel.y <= 0);
 });
@@ -69,12 +79,12 @@ test("Q não silencia: a teia só aplica slow, nunca stun", () => {
   assert.equal(w.hasStatus(foe, "silence"), false);
 });
 
-test("E: esquiva dá 0,35 s de intangibilidade, anula dano e tem recarga de 6 s", () => {
+test("RMB: Reflexo Acrobático dá 0,35 s de intangibilidade, anula dano e tem recarga de 6 s", () => {
   const { w, me, foe } = setup(v(0, 0, -20));
-  run(w, me, press("E"));
+  run(w, me, press("RMB"));
   assert.equal(w.hasStatus(me, "intangible"), true);
   assert.equal(w.damage(me, 50, foe), 0);
-  assert.ok(me.cd.E > 5.9);
+  assert.ok(me.cd.RMB > 5.9);
   const x0 = me.pos.x, z0 = me.pos.z;
   idle(w, me, 10);
   assert.ok(Math.hypot(me.pos.x - x0, me.pos.z - z0) > 1.5, "deslocou");
@@ -84,9 +94,9 @@ test("E: esquiva dá 0,35 s de intangibilidade, anula dano e tem recarga de 6 s"
   assert.equal(me.moveLock, false);
 });
 
-test("E sem direção vai para trás da mira", () => {
+test("RMB sem direção vai para trás da mira", () => {
   const { w, me } = setup(v(0, 0, -20));
-  run(w, me, press("E")); idle(w, me, 10);
+  run(w, me, press("RMB")); idle(w, me, 10);
   assert.ok(me.pos.z > 1.5);
 });
 
@@ -173,8 +183,8 @@ test("R exige 100 de carga e zera; salta e explode em 360° com 140 de dano + ro
   assert.equal(me.ult, 0);
   assert.ok(me.vel.y > 5, "saltou");
   idle(w, me, 40);
-  assert.equal(foe.hp, 860);
-  assert.equal(behind.hp, 860);
+  assert.equal(foe.hp, 850);
+  assert.equal(behind.hp, 850);
   assert.equal(far.hp, 1000);
   assert.equal(w.hasStatus(foe, "root"), true);
   assert.equal(w.hasStatus(behind, "root"), true);
@@ -190,7 +200,7 @@ test("R derruba voadores atingidos com flightLock", () => {
   me.ult = 100;
   run(w, me, press("R")); idle(w, me, 40);
   assert.equal(w.hasStatus(foe, "flightLock"), true);
-  assert.equal(foe.hp, 860);
+  assert.equal(foe.hp, 850);
 });
 
 test("stun bloqueia tudo: golpe, Q, E, Shift, V, R, salto aéreo", () => {
@@ -200,7 +210,7 @@ test("stun bloqueia tudo: golpe, Q, E, Shift, V, R, salto aéreo", () => {
   run(w, me, inp({ lmb: true, lmbPressed: true, pressed: { Q: true, E: true, SHIFT: true, V: true, R: true }, jumpPressed: true }), 20);
   assert.equal(foe.hp, 1000);
   assert.equal(me.ult, 100);
-  assert.equal(me.cd.Q, 0); assert.equal(me.cd.E, 0); assert.equal(me.cd.SHIFT, 0); assert.equal(me.cd.V, 0);
+  assert.equal(me.cd.Q, 0); assert.equal(me.cd.E, 0); assert.equal(me.cd.RMB, 0); assert.equal(me.cd.SHIFT, 0); assert.equal(me.cd.V, 0);
   assert.equal((me.kit.traps as unknown[]).length, 0);
   assert.equal(w.hasStatus(me, "intangible"), false);
 });
@@ -219,25 +229,25 @@ test("root e slow recebidos NÃO impedem golpe, Q, V nem R (E e Shift, que são 
   const { w, me, foe } = setup(v(0, 0, -2));
   w.applyStatus(me, "root", 5); w.applyStatus(me, "slow", 5, 0.6);
   run(w, me, inp({ lmb: true, lmbPressed: true }));
-  assert.equal(foe.hp, 968);
+  assert.equal(foe.hp, 966);
   run(w, me, press("Q"));
   assert.ok(me.cd.Q > 5);
   run(w, me, press("V"));
   assert.ok(me.cd.V > 7);
   me.ult = 100;
   run(w, me, press("R")); idle(w, me, 40);
-  assert.ok(me.ult < 20, "gastou a carga (só sobra o que o próprio dano recarregou)");
-  assert.ok(foe.hp < 968 - 100, "explosão no lugar, sem pular");
+  assert.ok(me.ult < 100, "gastou a carga (só sobra o que o próprio dano recarregou)");
+  assert.ok(foe.hp < 966 - 100, "explosão no lugar, sem pular");
   assert.ok(me.pos.y < 0.5);
-  run(w, me, press("E")); run(w, me, press("SHIFT"));
-  assert.equal(me.cd.E, 0); assert.equal(me.cd.SHIFT, 0);
+  run(w, me, press("RMB")); run(w, me, press("SHIFT")); run(w, me, press("E"));
+  assert.equal(me.cd.RMB, 0); assert.equal(me.cd.SHIFT, 0); assert.equal(me.cd.E, 0);
 });
 
 test("só slow (sem root): esquiva e zip funcionam", () => {
   const { w, me } = setup(v(0, 0, -25));
   w.applyStatus(me, "slow", 5, 0.6);
-  run(w, me, press("E"));
-  assert.ok(me.cd.E > 5);
+  run(w, me, press("RMB"));
+  assert.ok(me.cd.RMB > 5);
 });
 
 test("Sentido Aranha: avisa quando um inimigo mira em você, de costas é 'back'; boneco não dispara", () => {
@@ -293,9 +303,50 @@ test("hud: saltos, fio de teia, armadilhas e sentido", () => {
 test("determinismo: mesma sequência de entradas, mesmo resultado", () => {
   const go = () => {
     const { w, me, foe } = setup(v(0, 0, -6));
-    run(w, me, press("Q")); idle(w, me, 20); run(w, me, press("E")); idle(w, me, 30);
+    run(w, me, press("Q")); idle(w, me, 20); run(w, me, press("RMB")); idle(w, me, 30);
     me.ult = 100; run(w, me, press("R")); idle(w, me, 60);
     return [foe.hp, me.pos.x, me.pos.z, w.damageLog.length];
   };
   assert.deepEqual(go(), go());
+});
+
+test("RMB dispara sozinho uma teia de contra-ataque (25) no inimigo da mira", () => {
+  const { w, me, foe } = setup(v(0, 0, -10));
+  run(w, me, inp({ aim: { x: 0, y: 0, z: -1 }, pressed: { RMB: true }, held: { RMB: true } }));
+  idle(w, me, 30);
+  assert.equal(w.damageLog.filter((d) => d.tag === "counter").length, 1);
+  assert.equal(foe.hp, 975);
+});
+
+test("E: Estilingue Aranha puxa até o inimigo mirado e dá um chute em área de 55 ao chegar; sem alvo não gasta recarga", () => {
+  const none = setup(v(0, 0, -50));
+  run(none.w, none.me, inp({ aim: { x: 0, y: 0, z: -1 }, pressed: { E: true } }));
+  assert.equal(none.me.cd.E, 0);
+  const { w, me, foe } = setup(v(0, 0, -14));
+  const near = w.add(makeCombatant("near", "dummy", "b", 1000, v(1.5, 0, -14)));
+  const aim = { x: 0, y: (0.9 - 1.4) / 14, z: -1 };
+  run(w, me, inp({ aim, pressed: { E: true } }));
+  assert.ok(me.cd.E > 6.9 && me.cd.E <= 7);
+  idle(w, me, 90);
+  assert.equal(w.damageLog.filter((d) => d.tag === "E" && d.target === "foe").length, 1);
+  assert.equal(w.damageLog.find((d) => d.tag === "E" && d.target === "foe")!.amount, 55);
+  assert.ok(w.damageLog.some((d) => d.tag === "E" && d.target === "near"), "chute em área");
+  assert.ok(w.events.some((e) => e.kind === "sling_kick"));
+  assert.equal(foe.hp <= 945, true);
+});
+
+test("Instinto Predador: cada abate reduz em 2,5 s as recargas ativas", () => {
+  const { w, me, foe } = setup(v(0, 0, -3), "bot");
+  foe.hp = 20; me.cd.Q = 6; me.cd.V = 8; me.cd.RMB = 1;
+  w.damage(foe, 40, me, { tag: "t" });
+  assert.equal(foe.alive, false);
+  assert.ok(Math.abs(me.cd.Q - 3.5) < 1e-9 && Math.abs(me.cd.V - 5.5) < 1e-9 && me.cd.RMB === 0);
+});
+
+test("V: a armadilha causa 30 de dano e prende por 1,5 s", () => {
+  const { w, me, foe } = setup(v(0, 0, -3));
+  run(w, me, inp({ aim: { x: 0, y: 0, z: -1 }, pressed: { V: true } }));
+  idle(w, me, 40);
+  assert.equal(foe.hp, 970);
+  assert.equal(w.hasStatus(foe, "root"), true);
 });

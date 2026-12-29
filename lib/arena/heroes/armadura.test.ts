@@ -12,16 +12,18 @@ function setup(opts: { air?: number; dummyZ?: number; seed?: number } = {}) {
   const me = w.add(makeCombatant("me", "armadura", "a", ARMADURA.hp, v(0, opts.air ?? 0, 0), "player"), ARMADURA_KIT);
   const dz = w.add(makeCombatant("d", "dummy", "b", 5000, v(0, 0, opts.dummyZ ?? -10)));
   const input: Input = emptyInput();
-  const press = (...keys: ("Q" | "E" | "SHIFT" | "V" | "R")[]) => { for (const k of keys) input.pressed[k] = true; };
+  const press = (...keys: ("Q" | "E" | "SHIFT" | "V" | "R" | "RMB")[]) => { for (const k of keys) input.pressed[k] = true; };
+  /** Teclas mantidas (botão direito do escudo). */
+  const held: Partial<Record<"Q" | "E" | "SHIFT" | "V" | "R" | "RMB", boolean>> = {};
   /** Roda `s` segundos; os "pressed" valem só no primeiro quadro, como no jogo. */
   const run = (s: number) => {
     for (let i = 0; i < STEPS(s); i++) {
-      w.setInput("me", { ...input, move: { ...input.move }, aim: { ...input.aim }, pressed: { ...input.pressed }, held: {} });
+      w.setInput("me", { ...input, move: { ...input.move }, aim: { ...input.aim }, pressed: { ...input.pressed }, held: { ...held } });
       input.pressed = {}; input.jumpPressed = false; input.doubleJump = false; input.lmbPressed = false;
       w.step();
     }
   };
-  return { w, me, dz, input, press, run };
+  return { w, me, dz, input, press, held, run };
 }
 const kit = (c: Combatant) => armaduraState(c);
 const dmgBy = (w: SimWorld, tag: string) => w.damageLog.filter((d) => d.tag === tag).reduce((s, d) => s + d.amount, 0);
@@ -31,7 +33,7 @@ test("dados: vida 250 e tabela de números", () => {
   assert.equal(me.maxHp, 250);
   assert.equal(ARMADURA.hp, 250);
   assert.equal(T.basic.dmg, 28);
-  assert.equal(T.q.cd, 5); assert.equal(T.e.cd, 9); assert.equal(T.shift.cd, 6); assert.equal(T.v.cd, 8);
+  assert.equal(T.q.cd, 5); assert.equal(T.rmb.cd, 9); assert.equal(T.e.cd, 8); assert.equal(T.shift.cd, 6); assert.equal(T.v.cd, 12);
   assert.equal(kit(me).fuel, 4);
 });
 
@@ -58,28 +60,55 @@ test("Q: Rajada de 55 de dano e recarga de 5 s", () => {
   assert.equal(dz.alive, true);
 });
 
-test("E: Escudo de Energia reduz 50% por 3 s, recarga de 9 s", () => {
-  const { w, me, press, run } = setup();
+test("RMB: Escudo de Energia reduz 50% enquanto segura (até 3 s); a recarga de 9 s conta ao soltar", () => {
+  const { w, me, press, held, run } = setup();
   const foe = makeCombatant("foe", "dummy", "b", 1000, v(0, 0, -3));
   w.add(foe);
-  press("E"); run(0.1);
-  assert.ok(me.cd.E > 8.5 && me.cd.E <= 9);
+  held.RMB = true; press("RMB"); run(0.7);
+  assert.equal(kit(me).shielding, true);
+  assert.equal(me.cd.RMB, 0, "a recarga só começa ao soltar");
   assert.equal(w.damage(me, 40, foe), 20);
-  run(3.1);
-  assert.equal(w.hasStatus(me, "dmgReduce"), false);
+  held.RMB = false; run(0.1);
+  assert.equal(kit(me).shielding, false);
+  assert.ok(me.cd.RMB > 8.7 && me.cd.RMB <= 9);
   assert.equal(w.damage(me, 40, foe), 40);
+  // segurando o tempo todo, quebra em 3 s
+  me.cd.RMB = 0; held.RMB = true; press("RMB"); run(3.2);
+  assert.equal(kit(me).shielding, false);
+  assert.ok(me.cd.RMB > 8);
 });
 
-test("V: 4 mísseis de 22, homing em alvo fora da linha de mira, recarga 8 s", () => {
+test("RMB: o dano barrado carrega a Ultimate (0,20 por ponto)", () => {
+  const { w, me, press, held, run } = setup();
+  const foe = makeCombatant("foe", "dummy", "b", 1000, v(0, 0, -3));
+  w.add(foe);
+  held.RMB = true; press("RMB"); run(0.1);
+  const before = me.ult;
+  w.damage(me, 100, foe);
+  assert.ok(Math.abs(me.ult - before - 50 * 0.2) < 1e-6, `ult ${me.ult - before}`);
+});
+
+test("E: Pulso Repulsor causa 40 de dano em 5 m e empurra; recarga 8 s", () => {
+  const { w, me, press, run } = setup({ dummyZ: -3 });
+  const far = makeCombatant("far", "dummy", "b", 1000, v(0, 0, -9));
+  w.add(far);
+  press("E"); run(0.2);
+  assert.equal(dmgBy(w, "E"), 40);
+  assert.equal(far.hp, 1000);
+  assert.ok(me.cd.E > 7.5 && me.cd.E <= 8);
+  assert.ok(w.combatants.find((c) => c.id === "d")!.vel.z < -1 || w.combatants.find((c) => c.id === "d")!.pos.z < -3, "empurrado");
+});
+
+test("V: 4 mísseis de 20, homing em alvo fora da linha de mira, recarga 12 s", () => {
   const { w, me, dz, input, press, run } = setup();
   dz.pos = v(4, 0, -12); // fora do eixo
   input.aim = { x: 0.2, y: 0, z: -1 };
   press("V"); run(3);
   const hits = w.damageLog.filter((d) => d.tag === "V");
   assert.equal(hits.length, 4);
-  assert.ok(hits.every((h) => h.amount === 22));
-  assert.equal(dz.hp, 5000 - 88);
-  assert.ok(me.cd.V > 4 && me.cd.V <= 8);
+  assert.ok(hits.every((h) => h.amount === 20));
+  assert.equal(dz.hp, 5000 - 80);
+  assert.ok(me.cd.V > 8 && me.cd.V <= 12);
 });
 
 test("Shift: voo consome 4 s de combustível, FOV 78 e recarrega no chão", () => {
@@ -136,19 +165,19 @@ test("stun bloqueia tudo e derruba o voo", () => {
   run(0.1);
   assert.equal(kit(me).flying, false);
   input.aim = { x: 0, y: 0, z: -1 }; input.lmb = true;
-  press("Q", "E", "V"); run(0.8);
+  press("Q", "E", "V", "RMB"); run(0.8);
   assert.equal(w.damageLog.length, 0);
-  assert.equal(me.cd.Q, 0); assert.equal(me.cd.E, 0); assert.equal(me.cd.V, 0);
+  assert.equal(me.cd.Q, 0); assert.equal(me.cd.E, 0); assert.equal(me.cd.V, 0); assert.equal(me.cd.RMB, 0);
   me.ult = 100; press("R"); run(0.2);
   assert.equal(kit(me).beam, 0);
   assert.equal(dz.hp, 5000);
 });
 
-test("root e slow não impedem mirar, atirar nem usar E/Q/V", () => {
-  const { w, me, dz, input, press, run } = setup();
+test("root e slow não impedem mirar, atirar nem usar RMB/Q/V", () => {
+  const { w, me, dz, input, press, held, run } = setup();
   w.applyStatus(me, "root", 3); w.applyStatus(me, "slow", 3, 0.6);
-  input.lmb = true;
-  press("Q", "E", "V"); run(1.5);
+  input.lmb = true; held.RMB = true;
+  press("Q", "RMB", "V"); run(1.5);
   assert.ok(dmgBy(w, "basic") >= 28);
   assert.equal(dmgBy(w, "Q"), 55);
   assert.ok(w.hasStatus(me, "dmgReduce"));
@@ -176,7 +205,7 @@ test("R: só com 100 de carga; carrega 0,7 s, causa 180 ao longo do feixe, paira
   run(2);
   assert.equal(kit(me).beam, 0);
   assert.ok(Math.abs(dmgBy(w, "R") - 180) < 1e-6, `dano do feixe ${dmgBy(w, "R")}`);
-  assert.equal(me.ult, 0, "o feixe não recarrega a própria Ultimate");
+  assert.ok(me.ult < 5, "o feixe não recarrega a própria Ultimate");
   assert.ok(dz.hp < 5000);
 });
 

@@ -9,7 +9,7 @@ import { HEROES } from "@/lib/arena/heroes";
 
 export interface Pop { id: number; amount: number; kill: boolean; x: number; y: number; on: boolean }
 
-const KEY_LABEL: Record<AbilityKey, string> = { Q: "Q", E: "E", SHIFT: "Shift", V: "V", R: "R" };
+const KEY_LABEL: Record<AbilityKey, string> = { Q: "Q", E: "E", SHIFT: "Shift", V: "V", R: "R", RMB: "RMB" };
 const STATUS_LABEL: Record<string, string> = { slow: "Lento", root: "Preso", stun: "Atordoado", flightLock: "Voo bloqueado", dmgReduce: "Escudo", intangible: "Esquiva", lifted: "No ar" };
 const heroName = (h: HeroId | "dummy") => (h === "dummy" ? "Boneco" : HEROES[h].nome);
 const heroColor = (h: HeroId | "dummy") => (h === "dummy" ? "#d24a3a" : HEROES[h].cor);
@@ -234,7 +234,7 @@ export function PauseMenu({ cfg, sound, sens, onResume, onExit, onRematch, onMut
           <label>Volume <b>{sound.muted ? "Mudo" : `${Math.round(sound.volume * 100)}%`}</b><input type="range" min="0" max="1" step="0.05" value={sound.volume} onChange={(e) => onVolume(Number(e.target.value))} /></label>
           <label className="ar-check"><input type="checkbox" checked={sound.muted} onChange={(e) => onMuted(e.target.checked)} /> Silenciar efeitos</label>
         </div>
-        <p className="ar-keys">WASD mover · Espaço pular · Mouse mirar · Clique atacar · Q E Shift V habilidades · R Ultimate · Esc pausa</p>
+        <p className="ar-keys">WASD mover · Espaço pular · Mouse mirar · Botão esquerdo atacar · Botão direito defender · Q E Shift V poderes · R Ultimate · Esc pausa</p>
       </div>
     </div>
   );

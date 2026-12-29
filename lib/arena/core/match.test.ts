@@ -146,10 +146,10 @@ test("duelo: orbe de cura dá +100 HP e só volta em 15 s", () => {
 });
 
 // ---------------------------------------------------------------- ARENA 2v2
-test("arena 2v2: 120 s por rodada, 2 curas (+100/15 s) e 1 Ultimate central (+30%/25 s)", () => {
+test("arena 2v2: 120 s por rodada, 2 curas (+100/15 s) e 1 Ultimate central (+25%/25 s)", () => {
   const m = mk("arena2v2");
   assert.equal(m.roundTimer, 120);
-  assert.deepEqual(m.orbs.map((o) => `${o.kind}:${o.amount}:${o.respawn}`).sort(), ["health:100:15", "health:100:15", "ult:30:25"]);
+  assert.deepEqual(m.orbs.map((o) => `${o.kind}:${o.amount}:${o.respawn}`).sort(), ["health:100:15", "health:100:15", "ult:25:25"]);
   assert.equal(m.world.combatants.filter((c) => c.team === "a").length, 2);
   assert.equal(m.world.combatants.filter((c) => c.team === "b").length, 2);
 });

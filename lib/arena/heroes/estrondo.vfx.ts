@@ -528,6 +528,16 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
         if (pts.length) burst(pts[0].x, pts[0].y, pts[0].z, 18, 7);
         break;
       }
+      case "boltShot": {
+        const f = d.from as Pt, to = d.to as Pt;
+        P1.set(f.x, f.y, f.z); P2.set(to.x, to.y, to.z);
+        const b = arc(P1, P2, 0.1, 0.22, 0.5, CYAN);
+        if (b) branches(b, 2, 1.2, 0.04);
+        burst(to.x, to.y, to.z, d.hit ? 10 : 4, 6);
+        break;
+      }
+      case "barrier": fieldT = d.duration as number; fieldR = 2.4; fieldArc = 0; break;
+      case "barrierEnd": fieldT = 0; break;
       case "charged": {
         if (hammer) { hammer.localToWorld(P1.copy(HEAD_C)); burst(P1.x, P1.y, P1.z, 22, 6); for (let i = 0; i < 3; i++) { P2.set(rnd(-1, 1), rnd(-0.2, 1), rnd(-1, 1)).normalize().multiplyScalar(1.3).add(P1); arc(P1, P2, 0.05, 0.25, 0.3, CYAN); } }
         break;

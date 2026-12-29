@@ -19,13 +19,14 @@ export const ARMADURA: HeroDefinition = {
   danoIndice: 4,
   passiva: {
     nome: "Propulsão Tática",
-    texto: "Toque duplo no pulo, no ar, faz um air-dash com rastro de plasma. No ar os poderes recarregam 35% mais rápido. Cada habilidade que acerta acumula Sobrecarga do Reator: +8% de dano por carga, até 3.",
+    texto: "Toque duplo no pulo, no ar, faz um air-dash com rastro de plasma. No ar os poderes recarregam 35% mais rápido. Cada habilidade que acerta acumula Sobrecarga do Reator: +8% de dano por carga, até 3, por 4 s.",
   },
   habilidades: [
-    { key: "Q", nome: "Rajada Repulsora", texto: "Disparo rápido de plasma ciano das palmas, com faíscas no impacto.", recarga: 5, numeros: "55 de dano" },
-    { key: "E", nome: "Escudo de Energia", texto: "Cúpula holográfica hexagonal ao redor do corpo: reduz 50% do dano por 3 s.", recarga: 9, numeros: "-50% de dano por 3 s" },
+    { key: "Q", nome: "Rajada Repulsora", texto: "Disparo rápido de plasma ciano das palmas, com faíscas no impacto e um empurrão leve.", recarga: 5, numeros: "55 de dano + empurrão leve" },
+    { key: "RMB", nome: "Escudo de Energia", texto: "Segure o botão direito: cúpula holográfica hexagonal ao redor do corpo, que reduz 50% do dano enquanto durar (até 3 s). A recarga começa quando você solta.", recarga: 9, numeros: "-50% de dano, até 3 s" },
+    { key: "E", nome: "Pulso Repulsor", texto: "Onda de choque circular ao redor da armadura: dano e empurrão em quem estiver colado.", recarga: 8, numeros: "40 de dano em 5 m + repulsão" },
     { key: "SHIFT", nome: "Voo Supersônico", texto: "Arrancada aérea livre em alta velocidade, com trilhas nos propulsores. Combustível de 4,0 s; recarrega ao tocar o chão.", recarga: 6, numeros: "45 de energia" },
-    { key: "V", nome: "Salva de Micro-Mísseis", texto: "Quatro mini-mísseis teleguiados dos ombros, com explosão em área.", recarga: 8, numeros: "4 x 22 de dano" },
+    { key: "V", nome: "Salva de Micro-Mísseis", texto: "Quatro mini-mísseis teleguiados dos ombros, com explosão em área.", recarga: 12, numeros: "4 x 20 de dano (80)" },
     { key: "R", nome: "Unibeam Máximo", texto: "Carrega o reator por 0,7 s e dispara um feixe contínuo e largo que atravessa a arena.", recarga: 0, numeros: "180 de dano contínuo" },
   ],
   dica: "Fique no ar: é lá que seus poderes voltam mais rápido e o Unibeam fica mais difícil de ser interrompido.",
@@ -58,9 +59,10 @@ const ab = (k: AbilityKey) => ARMADURA.habilidades.find((h) => h.key === k)!;
 export const ARMADURA_TUNING = {
   basic: { dmg: ARMADURA.basico.dano, interval: 0.3, speed: 70, radius: 0.12, life: 1.1 },
   q: { dmg: 55, cd: ab("Q").recarga, speed: 90, radius: 0.3, life: 1 },
-  e: { cd: ab("E").recarga, seconds: 3, reduce: 0.5 },
+  rmb: { cd: ab("RMB").recarga, seconds: 3, reduce: 0.5, minHold: 0.6 },
+  e: { cd: ab("E").recarga, radius: 5, dmg: 40, push: 11 },
   shift: { cd: ab("SHIFT").recarga, fuel: 4, speed: 24, lock: 1.5, minHold: 0.25 },
-  v: { cd: ab("V").recarga, count: 4, dmg: 22, gap: 0.1, splash: 1.8, speed: 30, turn: 4, life: 3 },
+  v: { cd: ab("V").recarga, count: 4, dmg: 20, gap: 0.1, splash: 1.8, speed: 30, turn: 4, life: 3 },
   r: { charge: 0.7, duration: 1.8, tickEvery: 0.1, total: 180, length: 40, width: 0.45 },
   dash: { speed: 20, seconds: 0.22, cooldown: 1.2 },
   /** No ar as habilidades recarregam 35% mais rápido. */
@@ -71,7 +73,7 @@ export const ARMADURA_TUNING = {
 const T = ARMADURA_TUNING;
 const KEYS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R"];
 /** Habilidades (não o tiro básico) que acumulam Sobrecarga. */
-const CHARGE_TAGS = new Set(["Q", "V", "R"]);
+const CHARGE_TAGS = new Set(["Q", "E", "V", "R"]);
 
 /** Estado privado do kit em `self.kit`. A camada visual também lê isto para saber o que animar. */
 export interface ArmaduraState {
@@ -83,7 +85,7 @@ export interface ArmaduraState {
   /** 0 nada, 1 carregando o reator, 2 feixe aceso. */
   beam: 0 | 1 | 2; beamT: number; beamTicks: number; beamMult: number; beamLen: number; beamDur: number;
   ax: number; ay: number; az: number;
-  shieldUntil: number;
+  shieldUntil: number; shielding: boolean; shieldT0: number;
   lastShotT: number; lastQT: number; lastVT: number; lastET: number;
 }
 
@@ -93,7 +95,7 @@ const fresh = (): ArmaduraState => ({
   nextShot: 0, over: 0, overUntil: 0,
   castId: 0, castOf: {}, chargedOf: {},
   beam: 0, beamT: 0, beamTicks: 0, beamMult: 1, beamLen: T.r.length, beamDur: T.r.duration,
-  ax: 0, ay: 0, az: -1, shieldUntil: 0,
+  ax: 0, ay: 0, az: -1, shieldUntil: 0, shielding: false, shieldT0: 0,
   lastShotT: -9, lastQT: -9, lastVT: -9, lastET: -9,
 });
 
@@ -125,6 +127,13 @@ function endFlight(self: Combatant, k: ArmaduraState, w: World) {
   k.flying = false;
   self.vel = scale(self.vel, 0.45);
   w.fx("flightEnd", self, { fuel: k.fuel });
+}
+function endShield(self: Combatant, k: ArmaduraState, w: World) {
+  if (!k.shielding) return;
+  k.shielding = false; k.shieldUntil = w.time;
+  self.cd.RMB = T.rmb.cd;
+  w.clearStatus(self, "dmgReduce");
+  w.fx("shieldEnd", self);
 }
 function endDash(self: Combatant, k: ArmaduraState) {
   if (!k.dashing) return;
@@ -166,7 +175,7 @@ function fireQ(self: Combatant, k: ArmaduraState, w: World) {
   self.cd.Q = T.q.cd; k.lastQT = w.time; k.castId++; k.castOf.Q = k.castId;
   w.spawnProjectile({
     owner: self, tag: "Q", pos: o, vel: scale(toward(self, k, o), T.q.speed), radius: T.q.radius, life: T.q.life,
-    onHit: (t, p, ww) => { ww.damage(t, T.q.dmg * m, self, { tag: "Q", from: p.pos }); return true; },
+    onHit: (t, p, ww) => { const d = flat(p.vel); ww.damage(t, T.q.dmg * m, self, { tag: "Q", from: p.pos, knockback: v(d.x * 0.06, 0, d.z * 0.06) }); return true; },
   });
   w.fx("shot", self, { tag: "Q" });
 }
@@ -262,7 +271,7 @@ export const ARMADURA_KIT: HeroKit = {
     // stun bloqueia tudo e derruba o voo e o feixe
     if (w.hasStatus(self, "stun")) {
       if (k.flying) endFlight(self, k, w);
-      endDash(self, k); endBeam(self, k, w); settle(self, k);
+      endDash(self, k); endBeam(self, k, w); endShield(self, k, w); settle(self, k);
       return;
     }
 
@@ -315,10 +324,25 @@ export const ARMADURA_KIT: HeroKit = {
     // Tiros Repulsores (LMB): cadência fixa, pode atirar voando, enraizado ou lento
     if (input.lmb && w.time >= k.nextShot) { k.nextShot = w.time + T.basic.interval; k.lastShotT = w.time; fireBolt(self, k, w); }
     if (input.pressed.Q && self.cd.Q <= 0) fireQ(self, k, w);
-    if (input.pressed.E && self.cd.E <= 0) {
-      self.cd.E = T.e.cd; k.shieldUntil = w.time + T.e.seconds; k.lastET = w.time;
-      w.applyStatus(self, "dmgReduce", T.e.seconds, T.e.reduce);
+    // Escudo de Energia (botão direito): vale enquanto segura, até 3 s; a recarga só começa ao soltar ou quebrar.
+    if (k.shielding) {
+      const over = w.time - k.shieldT0 >= T.rmb.seconds;
+      if (over || (!input.held.RMB && w.time - k.shieldT0 >= T.rmb.minHold)) endShield(self, k, w);
+      else w.applyStatus(self, "dmgReduce", 0.1, T.rmb.reduce);
+    } else if (input.pressed.RMB && self.cd.RMB <= 0) {
+      k.shielding = true; k.shieldT0 = w.time; k.shieldUntil = w.time + T.rmb.seconds; k.lastET = w.time;
+      w.applyStatus(self, "dmgReduce", 0.1, T.rmb.reduce);
       w.fx("shield", self, { until: k.shieldUntil });
+    }
+    // Pulso Repulsor (E)
+    if (input.pressed.E && self.cd.E <= 0) {
+      self.cd.E = T.e.cd; k.castId++; k.castOf.E = k.castId;
+      const m = mult(k);
+      for (const t of w.inCircle(self, self.pos, T.e.radius)) {
+        const away = flat(sub(t.pos, self.pos)); const d = Math.hypot(away.x, away.z) || 1;
+        w.damage(t, T.e.dmg * m, self, { tag: "E", from: self.pos, knockback: v((away.x / d) * T.e.push, 3, (away.z / d) * T.e.push) });
+      }
+      w.fx("pulse", self, { radius: T.e.radius });
     }
     if (input.pressed.V && self.cd.V <= 0) {
       self.cd.V = T.v.cd; k.lastVT = w.time; k.castId++; k.castOf.V = k.castId;
@@ -342,6 +366,7 @@ export const ARMADURA_KIT: HeroKit = {
     k.overUntil = w.time + T.overcharge.decay;
     w.fx("overcharge", self, { stacks: k.over });
   },
+  guarding(self) { return armaduraState(self).shielding; },
   fov(self) { return armaduraState(self).flying ? FOV.dash : FOV.base; },
   hud(self) {
     const k = armaduraState(self);

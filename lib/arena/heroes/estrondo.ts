@@ -1,7 +1,7 @@
 import { BODY } from "../core/constants.ts";
 import type { Combatant, HeroKit, HudInfo, Input, Projectile, World } from "../core/kit.ts";
 import { ARENA_RADIUS } from "../core/world.ts";
-import { add, clamp, dist2D, flat, norm, scale, sub, v, yawOf, type V } from "../core/math.ts";
+import { add, clamp, dist2D, dot, flat, norm, scale, sub, v, yawDir, yawOf, type V } from "../core/math.ts";
 import type { HeroDefinition } from "../core/types";
 import { createEstrondoVisual as createVisual } from "./estrondo.vfx.ts";
 import type { VisualFactory } from "../render/visual.ts";
@@ -17,13 +17,14 @@ export const ESTRONDO: HeroDefinition = {
   hp: 325,
   velocidade: 7.1,
   velocidadePct: 95,
-  basico: { nome: "Golpe de Mjölnir", dano: 48, texto: "Golpe de martelo em arco amplo." },
+  basico: { nome: "Relâmpagos do Mjölnir", dano: 35, texto: "Raio elétrico à distância (até 28 m). Com o alvo colado (menos de 3 m), vira um golpe pesado de martelo em arco, com 48 de dano." },
   danoIndice: 5,
   passiva: {
     nome: "Condutor de Tempestade",
-    texto: "Cada golpe corpo a corpo ou habilidade carrega o Mjölnir com energia estática. A cada 3 acertos, o próximo ataque dispara arcos elétricos em cadeia entre inimigos próximos.",
+    texto: "Cada golpe corpo a corpo ou habilidade carrega o Mjölnir com energia estática. A cada 3 acertos, o próximo ataque dispara arcos elétricos em cadeia (30 de dano) entre até 2 inimigos próximos.",
   },
   habilidades: [
+    { key: "RMB", nome: "Barreira de Tempestade", texto: "Segure o botão direito: gira o Mjölnir à frente do corpo por até 2,5 s, bloqueando 65% do dano frontal e queimando quem encostar. A recarga começa ao soltar.", recarga: 8, numeros: "-65% de dano frontal + 20 de dano/s no contato" },
     { key: "Q", nome: "Arremesso do Mjölnir", texto: "Lança o martelo em linha reta com rastro de relâmpagos, atravessa inimigos e volta à mão.", recarga: 7, numeros: "60 de dano na ida + 40 na volta" },
     { key: "E", nome: "Campo Eletromagnético", texto: "Aura de tempestade por 3 s: dano contínuo a quem chega perto e repulsão dos inimigos.", recarga: 9, numeros: "25 de dano/s + empurrão em área" },
     { key: "SHIFT", nome: "Voo do Martelo", texto: "Gira o Mjölnir e arranca em voo direcional rápido, com rastro elétrico.", recarga: 7, numeros: "Arrancada longa + 45 de dano no caminho" },
@@ -56,7 +57,9 @@ export const ESTRONDO: HeroDefinition = {
 /** Números de balanceamento que não aparecem na ficha (a ficha em ESTRONDO é a fonte do resto). */
 export const EST = {
   swingWindup: 0.24, swingTotal: 0.55, swingCd: 0.9, swingRange: 3.4, swingHalfAngle: 1.05, swingKnock: 4,
-  hitsToCharge: 3, chainDamage: 35, chainRange: 8, chainJumps: 4,
+  hitsToCharge: 3, chainDamage: 30, chainRange: 8, chainJumps: 2,
+  boltCd: 0.38, boltRange: 28, boltDamage: 35, meleeRange: 3, meleeDamage: 48,
+  rmbMax: 2.5, rmbMin: 0.4, rmbReduce: 0.65, rmbRadius: 2.2, rmbDps: 20, rmbCd: 8,
   qSpeed: 30, qReach: 22, qBackSpeed: 34, qOut: 60, qBack: 40, qRadius: 0.7,
   eDuration: 3, eRadius: 5.5, eDps: 25, eTick: 0.25, ePush: 6,
   flightSpeed: 32, flightTime: 0.42, flightDamage: 45, flightRadius: 1.0,
@@ -73,11 +76,14 @@ export interface EstrondoState {
   fieldT: number; fieldTick: number;
   flightT: number; flightDir: V; flightHit: Set<string>; flightEnd: number;
   castVT: number;
+  /** Barreira de Tempestade (botão direito). */
+  barrier: boolean; barrierT0: number;
   /** Ultimate: tempo desde a conjuração (-1 = nenhuma), id para cancelar, ponto de impacto e origem do salto. */
   ultT: number; ultId: number; ultFrom: V; ultTo: V; ultLanded: number;
   speedMult: number;
 }
 
+const cdOf = (k: string) => ESTRONDO.habilidades.find((h) => h.key === k)!.recarga;
 const st = (c: Combatant) => c.kit as unknown as EstrondoState;
 const center = (c: Combatant) => add(c.pos, v(0, c.height * 0.55, 0));
 
@@ -136,12 +142,29 @@ function resolveSwing(self: Combatant, input: Input, k: EstrondoState, w: World)
   const dir = flat(input.aim);
   w.fx("swingHit", self, { dir, at: add(self.pos, scale(dir, 1.6)) });
   for (const t of w.inCone(self, self.pos, dir, EST.swingRange, EST.swingHalfAngle)) {
-    w.damage(t, ESTRONDO.basico.dano, self, { tag: "basic", knockback: scale(norm(sub(t.pos, self.pos)), EST.swingKnock) });
+    w.damage(t, EST.meleeDamage, self, { tag: "basic", knockback: scale(norm(sub(t.pos, self.pos)), EST.swingKnock) });
   }
 }
 
+/** Relâmpago do botão esquerdo: raio instantâneo na linha da mira, para o primeiro inimigo (até 28 m). */
+function fireBolt(self: Combatant, input: Input, k: EstrondoState, w: World) {
+  k.attackId++; k.lmbCd = EST.boltCd; k.throwT = -1;
+  self.yaw = yawOf(input.aim);
+  const aim = norm(input.aim);
+  const from = add(self.pos, v(0, 1.45, 0));
+  const to = add(from, scale(aim, EST.boltRange));
+  let best: Combatant | null = null, bt = Infinity;
+  for (const t of w.inCapsule(self, from, to, 0.25)) {
+    const d = dist2D(t.pos, self.pos);
+    if (d < bt) { bt = d; best = t; }
+  }
+  const end = best ? center(best) : to;
+  w.fx("boltShot", self, { from, to: end, hit: !!best });
+  if (best) w.damage(best, EST.boltDamage, self, { tag: "basic", knockback: scale(flat(aim), 1.5) });
+}
+
 function castQ(self: Combatant, input: Input, k: EstrondoState, w: World) {
-  self.cd.Q = ESTRONDO.habilidades[0].recarga;
+  self.cd.Q = cdOf("Q");
   k.attackId++; k.hammerOut = true; k.throwT = 0;
   const dir = norm(v(input.aim.x, clamp(input.aim.y, -0.4, 0.5), input.aim.z));
   self.yaw = yawOf(input.aim);
@@ -173,7 +196,7 @@ function castQ(self: Combatant, input: Input, k: EstrondoState, w: World) {
 }
 
 function castE(self: Combatant, k: EstrondoState, w: World) {
-  self.cd.E = ESTRONDO.habilidades[1].recarga;
+  self.cd.E = cdOf("E");
   k.attackId++; k.fieldT = EST.eDuration; k.fieldTick = EST.eTick;
   w.fx("field", self, { duration: EST.eDuration, radius: EST.eRadius });
 }
@@ -195,7 +218,7 @@ function tickField(self: Combatant, k: EstrondoState, w: World) {
 }
 
 function castShift(self: Combatant, input: Input, k: EstrondoState, w: World) {
-  self.cd.SHIFT = ESTRONDO.habilidades[2].recarga;
+  self.cd.SHIFT = cdOf("SHIFT");
   k.attackId++; k.swingT = -1;
   const dir = norm(v(input.aim.x, clamp(input.aim.y, -0.4, 0.6), input.aim.z));
   k.flightT = 0; k.flightDir = dir; k.flightHit = new Set();
@@ -223,7 +246,7 @@ function tickFlight(self: Combatant, k: EstrondoState, w: World) {
 
 /** Golpe Trovão: o círculo avisa agora, o dano só entra 0,6 s depois e só em quem ainda estiver dentro. */
 function castV(self: Combatant, input: Input, k: EstrondoState, w: World) {
-  self.cd.V = ESTRONDO.habilidades[3].recarga;
+  self.cd.V = cdOf("V");
   k.attackId++; k.castVT = 0;
   const at = groundPoint(self, input.aim, EST.vRange);
   self.yaw = yawOf(input.aim);
@@ -293,7 +316,7 @@ export const ESTRONDO_KIT: HeroKit = {
     Object.assign(k, {
       hits: 0, charged: false, attackId: 0, countedId: 0, swingT: -1, swingDone: false, lmbCd: 0,
       hammerOut: false, throwT: -1, qProj: null, fieldT: 0, fieldTick: 0,
-      flightT: -1, flightDir: v(0, 0, -1), flightHit: new Set<string>(), flightEnd: -9, castVT: -1,
+      flightT: -1, flightDir: v(0, 0, -1), flightHit: new Set<string>(), flightEnd: -9, castVT: -1, barrier: false, barrierT0: 0,
       ultT: -1, ultId: 0, ultFrom: v(), ultTo: v(), ultLanded: -1,
       speedMult: ESTRONDO.velocidade / BODY.walk,
     });
@@ -309,6 +332,7 @@ export const ESTRONDO_KIT: HeroKit = {
     // stun bloqueia tudo e interrompe o que estava em curso.
     if (w.hasStatus(self, "stun")) {
       cancelFlight(self, k); cancelUlt(self, k, w); k.swingT = -1; k.fieldT = 0;
+      if (k.barrier) { k.barrier = false; self.cd.RMB = EST.rmbCd; }
       return;
     }
     // flightLock cancela e impede o que é voo (Shift e o salto da R).
@@ -328,7 +352,23 @@ export const ESTRONDO_KIT: HeroKit = {
     if (input.pressed.Q && self.cd.Q <= 0 && !k.hammerOut) castQ(self, input, k, w);
     if (input.pressed.E && self.cd.E <= 0) castE(self, k, w);
     if (input.pressed.V && self.cd.V <= 0) castV(self, input, k, w);
-    if ((input.lmb || input.lmbPressed) && k.lmbCd <= 0 && k.swingT < 0 && !k.hammerOut) startSwing(self, input, k, w);
+    // Barreira de Tempestade (botão direito): bloqueia à frente e queima quem encosta; a recarga conta a partir do fim.
+    if (k.barrier) {
+      const over = w.time - k.barrierT0 >= EST.rmbMax;
+      if (over || (!input.held.RMB && w.time - k.barrierT0 >= EST.rmbMin)) { k.barrier = false; self.cd.RMB = EST.rmbCd; w.fx("barrierEnd", self, {}); }
+      else {
+        for (const t of w.inCircle(self, self.pos, EST.rmbRadius)) w.damage(t, EST.rmbDps * w.dt, self, { tag: "RMB" });
+        self.yaw = yawOf(input.aim);
+      }
+    } else if (input.pressed.RMB && self.cd.RMB <= 0 && !k.hammerOut && k.swingT < 0) {
+      k.barrier = true; k.barrierT0 = w.time; k.attackId++;
+      w.fx("barrier", self, { duration: EST.rmbMax });
+    }
+    if (!k.barrier && (input.lmb || input.lmbPressed) && k.lmbCd <= 0 && k.swingT < 0 && !k.hammerOut) {
+      // colado: martelada pesada; de longe: relâmpago
+      const close = w.enemiesOf(self).some((e) => dist2D(e.pos, self.pos) < EST.meleeRange + e.radius);
+      if (close) startSwing(self, input, k, w); else fireBolt(self, input, k, w);
+    }
   },
   onHit(self, target, _amount, w, opts) {
     const k = st(self);
@@ -342,6 +382,15 @@ export const ESTRONDO_KIT: HeroKit = {
       k.hits = EST.hitsToCharge; k.charged = true;
       w.fx("charged", self, {});
     }
+  },
+  guarding(self) { return st(self).barrier; },
+  mitigate(self, amount, source, _w, opts) {
+    const k = st(self);
+    if (!k.barrier || source === self) return amount;
+    const from = opts.from ?? source.pos;
+    const to = flat(sub(from, self.pos));
+    const aim = yawDir(self.yaw);
+    return dot(to, aim) >= 0.34 || Math.hypot(to.x, to.z) < 0.01 ? amount * (1 - EST.rmbReduce) : amount;
   },
   fov(self) {
     const k = st(self);
