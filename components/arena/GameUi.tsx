@@ -221,9 +221,7 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds }: { b
   );
 }
 
-export function PauseMenu({ extra, cfg, sound, sens, binds, onBinds, onResume, onExit, onRematch, onMuted, onVolume, onSens }: {
-  /** Menu online (trocar herói/time/espectador): a partida NÃO pausa para quem está nela. */
-  extra?: React.ReactNode;
+export function PauseMenu({ cfg, sound, sens, binds, onBinds, onResume, onExit, onRematch, onMuted, onVolume, onSens }: {
   cfg: MatchConfig; sound: { muted: boolean; volume: number }; sens: number; binds: Bindings; onBinds(b: Bindings): void;
   onResume(): void; onExit(): void; onRematch(): void; onMuted(m: boolean): void; onVolume(v: number): void; onSens(s: number): void;
 }) {
@@ -236,15 +234,14 @@ export function PauseMenu({ extra, cfg, sound, sens, binds, onBinds, onResume, o
   return (
     <div className="ar-pause" role="dialog" aria-modal="true" aria-label="Pausa">
       <div className="ar-pause-card">
-        <p className="ar-eyebrow">{extra ? "Menu · a partida continua" : "Pausado"}</p>
+        <p className="ar-eyebrow">Pausado</p>
         <h2>{mode?.nome}</h2>
         <p className="ar-pause-sub">{map.nome} · {HEROES[cfg.hero].nome}</p>
         <ul className="ar-rules">{(MODE_RULES[cfg.mode] ?? []).map((r) => <li key={r}>{r}</li>)}</ul>
         <button type="button" className="ar-btn ar-btn-main" autoFocus onClick={onResume}><span>Continuar</span></button>
         <button type="button" className="ar-btn" onClick={() => setView("controls")}><span>Controles</span></button>
-        {extra}
-        {!extra && <button type="button" className="ar-btn" onClick={onRematch}><span>Reiniciar partida</span></button>}
-        <button type="button" className="ar-btn" onClick={onExit}><span>{extra ? "Sair da partida" : "Voltar ao lobby"}</span></button>
+        <button type="button" className="ar-btn" onClick={onRematch}><span>Reiniciar partida</span></button>
+        <button type="button" className="ar-btn" onClick={onExit}><span>Voltar ao lobby</span></button>
         <div className="ar-opts">
           <label>Sensibilidade <b>{sens.toFixed(1)}x</b><input type="range" min="0.3" max="2.5" step="0.1" value={sens} onChange={(e) => onSens(Number(e.target.value))} /></label>
           <label>Volume <b>{sound.muted ? "Mudo" : `${Math.round(sound.volume * 100)}%`}</b><input type="range" min="0" max="1" step="0.05" value={sound.volume} onChange={(e) => onVolume(Number(e.target.value))} /></label>

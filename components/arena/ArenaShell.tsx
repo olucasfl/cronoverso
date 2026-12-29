@@ -13,7 +13,6 @@ import { useSessao } from "@/lib/conta";
 import { useSala, usePresenca } from "@/lib/arena/online/useSala";
 import { encerrarPartida, entrarPorCodigo, rodadaValendo } from "@/lib/arena/online/salas";
 import { partidaDaSala } from "@/lib/arena/online/partida";
-import { OnlineMenu } from "./OnlineMenu";
 import { LoadingScreen } from "./LoadingScreen";
 
 const Game = dynamic(() => import("./Game"), { ssr: false });
@@ -102,7 +101,7 @@ export default function ArenaShell() {
           net={{ role: papel, myId: partida.myId, roomId: partida.roomId, clients: bootClients }}
           onRound={partida.role === "host" ? (live) => void rodadaValendo(live) : undefined}
           onBody={partida.role === "spectator" ? () => { setComCorpo(true); setOnlineKey((k) => k + 1); } : undefined}
-          menu={<OnlineMenu eu={online.eu} mode={sala!.mode} membros={online.membros} />} />
+          room={{ eu: online.eu, sala: sala!, membros: online.membros, quem: online.quem, mutados: online.mutados, mutar: online.mutar, souHost: partida.role === "host", onEncerrar: saindo }} />
       )}
       {assets && !partida && screen === "IN_MATCH" && match && <Game key={round} cfg={match} onExit={leave} onRematch={() => { setMatch({ ...match }); setRound((r) => r + 1); }} />}
       {assets && !partida && screen !== "IN_MATCH" && (

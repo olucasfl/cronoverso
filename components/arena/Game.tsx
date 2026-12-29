@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { Sfx } from "@/lib/arena/audio";
 import { emptyInput, type Combatant, type Input } from "@/lib/arena/core/kit";
+import { EscMenu, type Qualidade, type SalaInfo } from "./EscMenu";
 import { createGameNet, type NetBoot } from "@/lib/arena/online/net/gameNet";
 import { Match, type OnlineSlot, type Alert, type Banner, type HudSnap, type KillEntry, type MatchConfig, type Summary } from "@/lib/arena/core/match";
 import { clamp, flat, yawDir } from "@/lib/arena/core/math";
@@ -92,21 +93,21 @@ interface Props {
   net?: NetBoot;
   /** Vagas atuais da sala (muda durante a partida: troca de herói, time, espectador). */
   roster?: OnlineSlot[];
-  /** Conteúdo extra do menu Esc online (trocar herói/time/espectador). */
-  menu?: React.ReactNode;
+  /** Dados da sala para o menu Esc online. */
+  room?: SalaInfo;
   /** Anfitrião: um round começou/terminou (a sala bloqueia a troca de time só durante ele). */
   onRound?(live: boolean): void;
   /** Espectador: o anfitrião já criou o meu corpo (entrei como jogador). */
   onBody?(): void;
 }
 
-export default function Game({ cfg, onExit, onRematch, net, roster, menu, onRound, onBody }: Props) {
+export default function Game({ cfg, onExit, onRematch, net, roster, room, onRound, onBody }: Props) {
   const onRoundRef = useRef(onRound); onRoundRef.current = onRound;
   const onBodyRef = useRef(onBody); onBodyRef.current = onBody;
   const host = useRef<HTMLDivElement>(null);
   const tags = useRef<HTMLDivElement>(null);
   const fpsEl = useRef<HTMLSpanElement>(null);
-  const ctl = useRef<{ resume(): void; pause(): void; setVolume(v: number): void; setMuted(m: boolean): void } | null>(null);
+  const ctl = useRef<{ resume(): void; pause(): void; setVolume(v: number): void; setMuted(m: boolean): void; setQualidade(q: Qualidade): void } | null>(null);
   const [snap, setSnap] = useState<HudSnap | null>(null);
   const miniSrc = useRef<(() => MiniData) | null>(null);
   const [kills, setKills] = useState<KillEntry[]>([]);
@@ -118,6 +119,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, menu, onRoun
   const [view, setView] = useState<"podium" | "table">("podium");
   const [sound, setSound] = useState({ muted: false, volume: 0.5 });
   const [sens, setSens] = useState(1);
+  const [showFps, setShowFps] = useState(true);
+  const [qualidade, setQualidade] = useState<Qualidade>("padrao");
+  useEffect(() => { ctl.current?.setQualidade(qualidade); }, [qualidade]);
   const [pad, setPad] = useState(false);
   const [lockHint, setLockHint] = useState(false);
   const [binds, setBinds] = useState<Bindings>(() => loadBindings());
@@ -300,6 +304,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, menu, onRoun
       match, world, player,
       resume: () => { if (ended) return; setPausedBoth(false); lock(); },
       pause: () => { if (ended) return; setPausedBoth(true); if (document.pointerLockElement === canvas) document.exitPointerLock?.(); for (const k of down) down.delete(k); lmbDown = false; },
+      setQualidade: (q: Qualidade) => { renderer.setPixelRatio(q === "performance" ? 0.75 : Math.min(window.devicePixelRatio, 1.5)); fit(); },
       setVolume: (v: number) => sfx.setVolume(v), setMuted: (m: boolean) => sfx.setMuted(m),
       press: (k: AbilityKey) => { pressedQ[k] = true; },
       hold: (k: string, on: boolean) => { if (on) down.add(k); else down.delete(k); },
@@ -685,7 +690,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, menu, onRoun
       <div className="ar-tags" ref={tags} aria-hidden="true" />
       {snap && !summary && snap.phase !== "over" && <Minimap source={miniSrc} />}
       {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} />}
-      <span className="ar-fps" ref={fpsEl} aria-hidden="true" />
+      <span className="ar-fps" ref={fpsEl} aria-hidden="true" hidden={!showFps} />
       {netWait && <div className="ar-netwait" role="status">Conectando à partida…</div>}
       {spec && !summary && (
         <div className="ar-spec" role="status">
@@ -694,9 +699,19 @@ export default function Game({ cfg, onExit, onRematch, net, roster, menu, onRoun
         </div>
       )}
       {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}
-      {paused && !summary && (
+      {paused && !summary && room && (
+        <EscMenu
+          cfg={cfg} room={room} heroAtual={snap?.hero ?? cfg.hero} sound={sound} sens={sens} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
+          fps={showFps} onFps={setShowFps} qualidade={qualidade} onQualidade={setQualidade}
+          onResume={resume} onExit={onExit}
+          onMuted={(m) => { setSound((s) => ({ ...s, muted: m })); ctl.current?.setMuted(m); }}
+          onVolume={(v) => { setSound((s) => ({ ...s, volume: v })); ctl.current?.setVolume(v); }}
+          onSens={setSens}
+        />
+      )}
+      {paused && !summary && !room && (
         <PauseMenu
-          extra={menu} cfg={{ ...cfg, hero: (snap?.hero ?? cfg.hero) }} sound={sound} sens={sens} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
+          cfg={cfg} sound={sound} sens={sens} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
           onResume={resume} onExit={onExit} onRematch={onRematch}
           onMuted={(m) => { setSound((s) => ({ ...s, muted: m })); ctl.current?.setMuted(m); }}
           onVolume={(v) => { setSound((s) => ({ ...s, volume: v })); ctl.current?.setVolume(v); }}

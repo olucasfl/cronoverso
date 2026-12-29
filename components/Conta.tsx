@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { PERSONAGENS } from "@/data/personagens";
 import { supabase, useSessao, type DadosDaConta } from "@/lib/conta";
 import { gravarPrefs } from "@/lib/preferencias";
 import { enviarVistos, gravarVistos, lerVistos } from "@/lib/progresso";
+import { ArenaPortal } from "./ArenaPortal";
 import { Perfil } from "./Perfil";
 import { Retrato } from "./Retrato";
 
@@ -30,11 +30,7 @@ export function Conta() {
         <div className="esqueleto conector" role="status" aria-label="Carregando a conta"><i /><i /><i /></div>
       ) : sessao ? (
         <>
-          <Link href="/arena" className="entrada-arena">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l7.5 2.8v6.1c0 4.6-3.2 8.3-7.5 10.1-4.3-1.8-7.5-5.5-7.5-10.1V5.3zM13 7l-3 5h4l-3 5" /></svg>
-            <span><small>Novo · jogo</small><b>Arena de Heróis</b><em>4 heróis, 6 modos, 5 arenas</em></span>
-            <i aria-hidden="true">Jogar</i>
-        </Link>
+          <ArenaPortal />
           <Perfil key={sessao.user.id} email={sessao.user.email ?? ""} dados={sessao.user.user_metadata as DadosDaConta} />
         </>
       ) : (

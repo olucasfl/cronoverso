@@ -637,3 +637,44 @@
 .ar-onl-row button[aria-pressed="true"] { background: var(--ax-yellow); color: #1b1300; } .ar-onl-row button[data-team="a"][aria-pressed="false"] { box-shadow: inset 0 -3px #2f7bff; } .ar-onl-row button[data-team="b"][aria-pressed="false"] { box-shadow: inset 0 -3px #ff4057; }
 .ar-onl button:disabled { opacity: 0.5; cursor: default; }
 .ar-onl-msg { margin: 0; font: 600 0.9rem "Rajdhani", sans-serif; color: var(--ax-yellow); }
+
+/* menu Esc online: painel largo em 3 colunas (abas no celular) */
+.ar-esc { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 1rem; background: rgba(4, 7, 13, 0.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.ar-esc-card { display: grid; gap: 0.9rem; width: min(64rem, 96vw); max-height: 94vh; padding: 1.3rem 1.5rem 1.4rem; background: rgba(10, 13, 20, 0.82); border-top: 3px solid var(--ax-yellow); clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px)); overflow: hidden; }
+.ar-esc-narrow { width: min(42rem, 94vw); overflow-y: auto; }
+.ar-esc-head h2 { margin: 0; font: 900 italic 2.2rem/1 "Saira Condensed", sans-serif; text-transform: uppercase; } .ar-esc-head small { margin-left: 0.7rem; font: 600 0.95rem "Rajdhani", sans-serif; letter-spacing: 0.04em; color: var(--ax-dim); text-transform: none; font-style: normal; }
+.ar-esc-tabs { display: none; }
+.ar-esc-cols { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 1.1rem; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.ar-esc-col { display: grid; align-content: start; gap: 0.7rem; min-width: 0; }
+.ar-esc-box { display: grid; gap: 0.5rem; padding: 0.8rem 0.9rem; background: rgba(255, 255, 255, 0.05); border-left: 3px solid var(--ax-line); }
+.ar-esc-box h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; margin: 0; font: 800 0.75rem "Saira Condensed", sans-serif; letter-spacing: 0.22em; text-transform: uppercase; color: var(--ax-yellow); }
+.ar-esc-box h3 em { font: 700 0.72rem "Rajdhani", sans-serif; font-style: normal; letter-spacing: 0.04em; text-transform: none; color: var(--ax-dim); }
+.ar-esc-code { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; } .ar-esc-code b { font: 900 1.6rem "Saira Condensed", sans-serif; letter-spacing: 0.3em; }
+.ar-esc button:not(.ar-btn) { min-height: 36px; padding: 0 0.7rem; border: 0; cursor: pointer; color: var(--ax-text); background: rgba(255, 255, 255, 0.1); font: 800 0.78rem "Saira Condensed", sans-serif; letter-spacing: 0.1em; text-transform: uppercase; }
+.ar-esc button:not(.ar-btn):hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); } .ar-esc button:disabled { opacity: 0.55; cursor: default; }
+.ar-esc-net { display: flex; align-items: center; gap: 0.5rem; margin: 0; font: 700 0.9rem "Rajdhani", sans-serif; color: var(--ax-dim); } .ar-esc-net i { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: #888; } .ar-esc-net i[data-ok="1"] { background: #3dff8a; }
+.ar-esc-players { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+.ar-esc-players li { display: flex; align-items: center; gap: 0.5rem; min-height: 36px; font: 700 0.95rem "Rajdhani", sans-serif; } .ar-esc-pn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-esc-dot { width: 0.6rem; height: 0.6rem; background: #888; transform: rotate(45deg); } .ar-esc-players li[data-team="a"] .ar-esc-dot, .ar-esc-players li[data-team="coop"] .ar-esc-dot { background: #2f7bff; } .ar-esc-players li[data-team="b"] .ar-esc-dot { background: #ff4057; } .ar-esc-players li[data-team="ffa"] .ar-esc-dot { background: var(--ax-yellow); }
+.ar-esc-players button[aria-pressed="true"] { background: rgba(255, 64, 87, 0.3); }
+.ar-btn-warn span { color: #ff8a97; } .ar-esc-note { margin: -0.3rem 0 0; font: 600 0.8rem "Rajdhani", sans-serif; color: var(--ax-dim); }
+.ar-esc-heroes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.ar-esc-heroes button { position: relative; display: grid; grid-template-columns: 3.2rem 1fr; grid-template-rows: auto auto auto; column-gap: 0.6rem; align-items: center; min-height: 5rem; padding: 0.5rem; text-align: left; border-bottom: 3px solid var(--hc); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+.ar-esc-hf { grid-row: 1 / 4; width: 3.2rem; height: 4rem; overflow: hidden; display: grid; place-items: center; background: color-mix(in srgb, var(--hc) 35%, #0a0d14); } .ar-esc-hf img { width: 100%; height: 100%; object-fit: cover; } .ar-esc-hf .ar-foto-ini { font: 900 italic 1.8rem "Saira Condensed", sans-serif; }
+.ar-esc-heroes b { font: 900 italic 1.05rem "Saira Condensed", sans-serif; letter-spacing: 0.04em; } .ar-esc-heroes small { font: 600 0.78rem "Rajdhani", sans-serif; text-transform: none; letter-spacing: 0; color: var(--ax-dim); } .ar-esc-heroes em { font: 800 0.68rem "Saira Condensed", sans-serif; font-style: normal; letter-spacing: 0.16em; text-transform: uppercase; color: var(--hc); }
+.ar-esc-heroes button[aria-pressed="true"] { background: color-mix(in srgb, var(--hc) 30%, #0a0d14); box-shadow: inset 0 0 0 2px var(--ax-yellow); }
+.ar-esc-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.ar-esc-teams button { display: grid; gap: 0.1rem; min-height: 4.2rem; padding: 0.55rem 0.7rem; text-align: left; border-left: 4px solid #888; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+.ar-esc-teams button[data-team="a"] { border-left-color: #2f7bff; } .ar-esc-teams button[data-team="b"] { border-left-color: #ff4057; } .ar-esc-teams button[data-team="spec"] { border-left-color: var(--ax-yellow); grid-column: 1 / -1; min-height: 3.4rem; }
+.ar-esc-teams b { font: 900 italic 1.1rem "Saira Condensed", sans-serif; } .ar-esc-teams span { font: 700 0.9rem "Rajdhani", sans-serif; letter-spacing: 0.04em; text-transform: none; color: var(--ax-dim); } .ar-esc-teams small { font: 800 0.68rem "Saira Condensed", sans-serif; letter-spacing: 0.16em; color: var(--ax-yellow); }
+.ar-esc-teams button[aria-pressed="true"] { background: rgba(245, 197, 24, 0.2); }
+.ar-esc-msg { margin: 0; font: 700 0.92rem "Rajdhani", sans-serif; color: var(--ax-yellow); }
+.ar-esc-q { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; } .ar-esc-q span { flex-basis: 100%; font: 600 0.85rem "Rajdhani", sans-serif; color: var(--ax-dim); } .ar-esc-q button[aria-pressed="true"] { background: var(--ax-yellow); color: #1b1300; }
+.ar-esc-mode { margin: 0; font: 600 0.95rem "Rajdhani", sans-serif; color: var(--ax-dim); } .ar-esc-mode b { color: var(--ax-text); font: 900 italic 1.2rem "Saira Condensed", sans-serif; text-transform: uppercase; }
+.ar-esc .ar-rules { margin: 0; font-size: 0.88rem; }
+@media (max-width: 767px) {
+  .ar-esc { padding: 0.5rem; } .ar-esc-card { padding: 1rem; max-height: 96vh; } .ar-esc-head h2 { font-size: 1.6rem; }
+  .ar-esc-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
+  .ar-esc-tabs button { min-height: 44px; } .ar-esc-tabs button[aria-selected="true"] { background: var(--ax-yellow); color: #1b1300; }
+  .ar-esc-cols { grid-template-columns: 1fr; } .ar-esc-col[data-on="0"] { display: none; }
+}
