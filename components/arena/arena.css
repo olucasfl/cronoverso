@@ -713,3 +713,7 @@
 .ar-tab-name i { position: absolute; left: 0.6rem; bottom: 2px; height: 2px; background: #3ddc84; max-width: calc(100% - 1.2rem); }
 .ar-tab-card footer { padding: 0.45rem 1.2rem; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: #6f82a8; text-align: center; }
 @media (max-width: 720px) { .ar-tab-table th:nth-child(n+6), .ar-tab-table td:nth-child(n+6) { display: none; } }
+
+/* recarga: a tecla vai para o canto e o tempo ocupa o centro (antes os dois se sobrepunham) */
+.ar-ab-box[data-cd="1"] b { position: absolute; top: 2px; left: 5px; font-size: 0.62rem; opacity: 0.75; }
+.ar-ab-box[data-cd="1"] u { font-size: 1.35rem; font-variant-numeric: tabular-nums; }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { HeroId } from "@/lib/arena/core/types";
 import { HEROES, HERO_ORDER } from "@/lib/arena/heroes";
-import { adicionarBot, convidarAmigo, entrarPorCodigo, meuEstado, sairDaSala } from "@/lib/arena/online/salas";
+import { adicionarBot, convidarAmigo, meuEstado, removerMembro, sairDaSala } from "@/lib/arena/online/salas";
 import type { Atividade, Membro, Sala, TimeSala } from "@/lib/arena/online/tipos";
 import { buscarPessoas, meusVinculos, pedirAmizade, responderPedido } from "@/lib/social/friends";
 import type { PessoaBusca, Vinculo } from "@/lib/social/types";
@@ -29,13 +29,12 @@ interface Props {
 }
 
 /** Gaveta lateral do lobby (estilo painel Social): amigos, pedidos e código da sala. */
-export function SocialDrawer({ logado, eu, sala, membros, hero, souHost, presenca, criar, onClose, onAviso, abaInicial = "amigos" }: Props) {
+export function SocialDrawer({ logado, eu, sala, membros, souHost, presenca, criar, onClose, onAviso, abaInicial = "amigos" }: Props) {
   const [aba, setAba] = useState<Aba>(abaInicial);
   const [vinculos, setVinculos] = useState<Vinculo[]>([]);
   const [convidados, setConvidados] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
   const [achados, setAchados] = useState<PessoaBusca[]>([]);
-  const [codigo, setCodigo] = useState("");
   const [copiado, setCopiado] = useState(false);
 
   const recarregar = useCallback(async () => setVinculos(await meusVinculos()), []);
@@ -69,11 +68,6 @@ export function SocialDrawer({ logado, eu, sala, membros, hero, souHost, presenc
     if (!sala && !(await criar())) return; // convidar já cria a sala online; se falhar, o aviso já foi mostrado
     const r = await convidarAmigo(id);
     if (r.ok) setConvidados((s) => new Set(s).add(id)); else onAviso(r.aviso);
-  }
-  async function entrar() {
-    const r = await entrarPorCodigo(codigo, hero);
-    onAviso(r.ok ? "Você entrou na sala." : r.aviso);
-    if (r.ok) onClose();
   }
   async function copiar() {
     if (!sala) return;
@@ -161,11 +155,35 @@ export function SocialDrawer({ logado, eu, sala, membros, hero, souHost, presenc
 
         {logado && aba === "sala" && (
           <div className="ar-soc-body">
+            <h3>{sala ? `Na sala · ${membros.filter((m) => m.team !== "spec").length}/4` : "Sala"}</h3>
             {sala ? (
+              <ul>
+                {membros.map((m) => {
+                  const amigo = amigos.find((a) => a.id === m.user_id);
+                  const nome = m.bot_name ? `${m.bot_name} (bot)` : m.user_id === eu ? "Você" : amigo ? `@${amigo.username ?? "amigo"}` : "Jogador";
+                  const lugar = m.team === "spec" ? "Espectador" : m.team === "a" ? "Time Azul" : m.team === "b" ? "Time Vermelho" : "Jogador";
+                  return (
+                    <li key={m.id} className="ar-soc-row">
+                      <span className="ar-soc-dot" data-on="1" aria-hidden="true" />
+                      <div><b>{nome}{m.user_id === sala.host ? " · Host" : ""}</b><small>{HEROES[m.hero as HeroId]?.nome ?? ""} · {lugar}{m.ready ? " · Pronto" : ""}</small></div>
+                      {souHost && m.user_id !== eu ? <button type="button" className="ar-soc-btn ghost" onClick={async () => { const r = await removerMembro(m.id); if (!r.ok) onAviso(r.aviso); }}>Remover</button> : <span />}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : <p className="ar-soc-none">Você está offline. Convide um amigo e a sala online é criada na hora; se sair dela, você volta a ficar offline.</p>}
+
+            <h3>Convidar amigos <em>{online.length}</em></h3>
+            <ul>
+              {online.filter((a) => !membros.some((m) => m.user_id === a.id)).map((a) => <Linha key={a.id} p={a} extra={
+                <button type="button" className="ar-soc-btn" data-done={convidados.has(a.id) ? "1" : "0"} disabled={convidados.has(a.id)} onClick={() => convidar(a.id)}>
+                  {convidados.has(a.id) ? "Convidado ✓" : "Convidar"}
+                </button>} />)}
+              {online.length === 0 && <li className="ar-soc-none">Nenhum amigo online agora.</li>}
+            </ul>
+
+            {sala && (
               <>
-                <h3>Código da sala</h3>
-                <p className="ar-soc-code" aria-label={`Código ${sala.code.split("").join(" ")}`}>{sala.code}</p>
-                <button type="button" className="ar-soc-cta" onClick={copiar}>{copiado ? "Copiado ✓" : "Copiar convite"}</button>
                 <h3>Seu lugar</h3>
                 <div className="ar-soc-teams" role="group" aria-label="Time">
                   {sala.mode === "caos" || sala.mode === "horda"
@@ -176,19 +194,10 @@ export function SocialDrawer({ logado, eu, sala, membros, hero, souHost, presenc
                     </>)}
                   <button type="button" aria-pressed={euMembro?.team === "spec"} onClick={() => time("spec")}>Espectador</button>
                 </div>
+                <button type="button" className="ar-soc-cta" onClick={copiar}>{copiado ? "Link copiado ✓" : "Copiar link de convite"}</button>
                 <button type="button" className="ar-soc-btn ghost" onClick={async () => { await sairDaSala(); onClose(); }}>Sair da sala</button>
               </>
-            ) : (
-              <>
-                <p className="ar-soc-none">Você está offline. Convide um amigo na aba Amigos e a sala online é criada na hora; se sair dela, você volta a ficar offline.</p>
-                <button type="button" className="ar-soc-cta" onClick={() => setAba("amigos")}>Ver amigos</button>
-              </>
             )}
-            <h3>Entrar por código</h3>
-            <form className="ar-soc-join" onSubmit={(e) => { e.preventDefault(); void entrar(); }}>
-              <input value={codigo} onChange={(e) => setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))} placeholder="ABC123" aria-label="Código da sala" autoComplete="off" />
-              <button type="submit" className="ar-soc-btn" disabled={codigo.length !== 6}>Entrar</button>
-            </form>
           </div>
         )}
       </aside>

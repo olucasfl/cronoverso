@@ -264,7 +264,7 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab }
             const on = a.remaining <= 0.05;
             return (
               <div key={a.key} className="ar-ab" data-ready={on ? "1" : "0"}>
-                <span className="ar-ab-box"><b>{shortLabel(binds[ACTION_OF[a.key]])}</b>{!on && <i style={{ transform: `scaleY(${Math.min(1, a.remaining / a.total)})` }} />}{!on && <u>{a.remaining >= 10 ? Math.ceil(a.remaining) : a.remaining.toFixed(1)}</u>}</span>
+                <span className="ar-ab-box" data-cd={on ? "0" : "1"}><b>{shortLabel(binds[ACTION_OF[a.key]])}</b>{!on && <i style={{ transform: `scaleY(${Math.min(1, a.remaining / a.total)})` }} />}{!on && <u>{a.remaining >= 10 ? Math.ceil(a.remaining) : a.remaining.toFixed(1)}</u>}</span>
                 <small>{h.habilidades.find((x) => x.key === a.key)?.nome ?? ""}</small>
               </div>
             );
