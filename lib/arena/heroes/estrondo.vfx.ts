@@ -319,6 +319,8 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
   const crack = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, depthWrite: false, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   crack.visible = false; crack.renderOrder = 4; root.add(crack);
   let crackT = -1;
+  /** Antecipação do Golpe Trovão: faíscas e arcos convergem para o círculo durante o aviso. */
+  let charge: { c: Pt; r: number; until: number; dur: number } | null = null;
   const grab = <T extends { active: boolean }>(pool: T[]) => pool.find((p) => !p.active) ?? null;
 
   // ---- helpers de efeito
@@ -474,6 +476,7 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
     switch (e.kind) {
       case "telegraph": {
         grab(teles)?.start(d.center as Pt, d.radius as number, d.duration as number);
+        if (d.kind === "V") charge = { c: d.center as Pt, r: d.radius as number, until: performance.now() / 1000 + (d.duration as number), dur: d.duration as number };
         break;
       }
       case "ultCancel": teles.forEach((t) => t.hide()); break;
@@ -783,6 +786,19 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
       for (const s of shocks) s.tick(dt);
       for (const c of columns) c.tick(dt);
       sparks.tick(dt);
+      if (charge) {
+        const left = charge.until - performance.now() / 1000;
+        if (left <= 0) charge = null;
+        else {
+          const p = 1 - left / charge.dur;                       // 0 -> 1: cada vez mais intenso
+          if (rnd(0, 1) < 0.25 + 0.7 * p) {
+            const a = rnd(0, 6.28), rr = charge.r * rnd(0.3, 1);
+            P1.set(charge.c.x + Math.cos(a) * rr, 0.1, charge.c.z + Math.sin(a) * rr); P2.set(charge.c.x, 0.1 + 6 * p, charge.c.z);
+            arc(P1, P2, 0.03 + 0.04 * p, 0.12, 0.3);
+            burst(P1.x, 0.2, P1.z, 2, 3);
+          }
+        }
+      }
       if (crackT >= 0) {
         crackT += dt;
         (crack.material as THREE.MeshBasicMaterial).opacity = crackT < 0.08 ? crackT / 0.08 : Math.max(0, 1 - (crackT - 3.5) / 1.5);

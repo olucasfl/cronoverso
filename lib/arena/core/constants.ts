@@ -14,18 +14,18 @@ export const BODY = {
 
 export const HITSTOP_MS = 40;
 
-/** Carga padronizada da Ultimate (R), em pontos percentuais; vale para os 4 heróis. */
+/** Carga padronizada da Ultimate (R), em pontos percentuais; vale para os 4 heróis. Metade do ritmo antigo: a ultimate demora o dobro e, em troca, bate bem mais forte. */
 export const ULT_CHARGE = {
   /** Passiva no tempo, por segundo. */
-  perSecond: 1.2,
-  /** Por ponto de dano causado (100 de dano = 35%). */
-  perDamage: 0.35,
+  perSecond: 0.6,
+  /** Por ponto de dano causado (100 de dano = 17,5%). */
+  perDamage: 0.175,
   /** Por ponto de dano bloqueado com a defesa do botão direito. */
-  perBlocked: 0.2,
+  perBlocked: 0.1,
   /** Por abate. */
-  kill: 15,
+  kill: 7.5,
   /** Por orbe de Ultimate. */
-  orb: 25,
+  orb: 12.5,
 } as const;
 export const FOV = { base: 65, dash: 78 } as const;
 

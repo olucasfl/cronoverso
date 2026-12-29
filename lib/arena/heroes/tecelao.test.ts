@@ -171,7 +171,7 @@ test("armadilha expira sozinha depois de um tempo", () => {
   assert.ok(w.events.some((e) => e.kind === "trapExpire"));
 });
 
-test("R exige 100 de carga e zera; salta e explode em 360° com 140 de dano + root 2 s", () => {
+test("R exige 100 de carga e zera; salta e explode em 360° com 240 de dano + root 2,8 s", () => {
   const { w, me, foe } = setup(v(0, 0, -3));
   const behind = w.add(makeCombatant("b2", "dummy", "b", 1000, v(0, 0, 4)));
   const far = w.add(makeCombatant("b3", "dummy", "b", 1000, v(0, 0, -20)));
@@ -183,14 +183,14 @@ test("R exige 100 de carga e zera; salta e explode em 360° com 140 de dano + ro
   assert.equal(me.ult, 0);
   assert.ok(me.vel.y > 5, "saltou");
   idle(w, me, 40);
-  assert.equal(foe.hp, 850);
-  assert.equal(behind.hp, 850);
+  assert.equal(foe.hp, 760);
+  assert.equal(behind.hp, 760);
   assert.equal(far.hp, 1000);
   assert.equal(w.hasStatus(foe, "root"), true);
   assert.equal(w.hasStatus(behind, "root"), true);
   assert.equal(w.hasStatus(foe, "stun"), false);
   assert.ok(w.events.some((e) => e.kind === "quakeBlast"));
-  idle(w, me, 125);
+  idle(w, me, 180);
   assert.equal(w.hasStatus(foe, "root"), false);
 });
 
@@ -200,7 +200,7 @@ test("R derruba voadores atingidos com flightLock", () => {
   me.ult = 100;
   run(w, me, press("R")); idle(w, me, 40);
   assert.equal(w.hasStatus(foe, "flightLock"), true);
-  assert.equal(foe.hp, 850);
+  assert.equal(foe.hp, 760);
 });
 
 test("stun bloqueia tudo: golpe, Q, E, Shift, V, R, salto aéreo", () => {
@@ -349,4 +349,37 @@ test("V: a armadilha causa 30 de dano e prende por 1,5 s", () => {
   idle(w, me, 40);
   assert.equal(foe.hp, 970);
   assert.equal(w.hasStatus(foe, "root"), true);
+});
+
+test("Balanço de Teia: vira pêndulo (corda não estica), segurando Shift ganha altura e soltando mantém o embalo", () => {
+  const { w, me } = setup(v(0, 0, -40), "dummy");
+  me.pos.y = 8; me.grounded = false;
+  const aim = { x: 0, y: 0.35, z: -0.94 };
+  run(w, me, inp({ aim, pressed: { SHIFT: true }, held: { SHIFT: true } }));
+  const zip = () => me.kit.zip as { active: boolean; target: { x: number; y: number; z: number } } | null;
+  let maxD = 0, minY = 99; const anchor = { ...(zip()?.target ?? { x: 0, y: 20, z: -20 }) };
+  for (let i = 0; i < 90; i++) {
+    run(w, me, inp({ aim, held: { SHIFT: true } }));
+    const d = Math.hypot(me.pos.x - anchor.x, me.pos.y + 1.4 - anchor.y, me.pos.z - anchor.z);
+    maxD = Math.max(maxD, d); minY = Math.min(minY, me.pos.y);
+  }
+  assert.ok(zip()?.active, "ainda balançando");
+  assert.ok(maxD < 29, `corda esticou demais: ${maxD}`);
+  assert.ok(minY < 8, "desce no arco");
+  run(w, me, inp({ aim }), 3); // soltou
+  assert.ok(!zip()?.active);
+  assert.ok(Math.hypot(me.vel.x, me.vel.z) > 6, "mantém embalo ao soltar");
+  assert.ok(me.cd.SHIFT <= 0.9 + 1e-6);
+});
+
+test("Aderência: no ar contra a parede desliza devagar, pular solta para longe", () => {
+  const { w, me } = setup(v(0, 0, -40), "dummy");
+  w.obstacles.push({ x: 0, z: -1.6, r: 1, h: 30 } as never);
+  me.pos.y = 12; me.grounded = false; me.vel.y = 0;
+  const push = inp({ move: { x: 0, z: -1 } });
+  run(w, me, push, 30);
+  assert.equal(me.kit.cling, true);
+  assert.ok(me.vel.y >= -2.3, `desliza devagar (${me.vel.y})`);
+  run(w, me, inp({ move: { x: 0, z: -1 }, jumpPressed: true }));
+  assert.ok(me.vel.z > 4 && me.vel.y > 6, "pulo da parede lança para longe e para cima");
 });

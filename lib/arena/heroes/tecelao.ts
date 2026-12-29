@@ -79,13 +79,14 @@ const COUNTER = { dmg: 25, range: 26 };
 const STING = { dmg: 55, radius: 3.2, push: 9, speedFloor: 1.9 };
 const KILL_CDCUT = 2.5;
 const DODGE_T = 0.35, DODGE_SPEED = 13;
+const SWING = { minLen: 5, maxLen: 24, maxT: 4.5, minHold: 0.22, pump: 9, kick: 7, drag: 0.12, release: 1.18, cdAfter: 0.9, gravity: 0.92, minAnchor: 10, pullMax: 16 };
 const ZIP = { speed: 34, range: 40, maxT: 1.3, hit: 1.9, ground: 1.4, tolerance: 1.4, pull: 7, fov: 15 };
 const TRAP = { radius: 1.7, root: 1.5, arm: 0.35, life: 14, max: 2, ahead: 3, dmg: 30 };
-const R = { damage: 150, root: 2, radius: 6.5, delay: 0.45, leap: 10.5 };
+const R = { damage: 240, root: 2.8, radius: 7.5, delay: 0.45, leap: 10.5 };
 const AIR_JUMP = 7.8;
 const SENSE = { scanEvery: 0.1, aimCos: 0.94, range: 28, hold: 0.9 };
 
-interface Zip { active: boolean; t: number; target: V; dist0: number; enemy: string | null; hand: 0 | 1; kick?: boolean }
+interface Zip { active: boolean; t: number; target: V; dist0: number; enemy: string | null; hand: 0 | 1; kick?: boolean; /** balanço de pêndulo: comprimento da corda */ swing?: number }
 interface Trap { id: number; pos: V; armAt: number; until: number }
 interface State {
   airJumps: number; speedMult: number;
@@ -94,6 +95,8 @@ interface State {
   combo: number; lastAtk: number; nextAtk: number; hand: 0 | 1;
   dodgeActive: boolean; dodgeUntil: number; dodgeDir: V;
   zip: Zip | null; zipK: number;
+  /** Aderência na parede: grudado agora, há quanto tempo e para que lado fica a parede. */
+  cling: boolean; clingT: number; clingDir: V;
   traps: Trap[]; trapSeq: number;
   senseAt: Record<string, number>; scanAt: number;
   /** Último alerta do Sentido Aranha: o HUD de arcos lê `until`, `dir` (mundo, plano XZ) e `strength`. */
@@ -111,7 +114,7 @@ function freshState(): State {
     airJumps: 1, speedMult: TECELAO.velocidade / BODY.walk, webTarget: null, webStacks: 0, webAt: -9, nextWeb: 0,
     combo: 0, lastAtk: -9, nextAtk: 0, hand: 0,
     dodgeActive: false, dodgeUntil: 0, dodgeDir: v(0, 0, -1),
-    zip: null, zipK: 0, traps: [], trapSeq: 1, senseAt: {}, scanAt: 0,
+    zip: null, zipK: 0, cling: false, clingT: 0, clingDir: v(0, 0, -1), traps: [], trapSeq: 1, senseAt: {}, scanAt: 0,
     sense: { until: 0, dir: { x: 0, z: -1 }, kind: "", strength: 0 }, aim: v(0, 0, -1), senseLeft: 0,
   };
 }
@@ -170,6 +173,17 @@ function endZip(self: Combatant, s: State, w: World, arrived: boolean) {
   const z = s.zip;
   if (!z?.active) return;
   z.active = false;
+  if (z.swing) {
+    // soltar a corda no arco lança o corpo: mantém o embalo e dá um empurrão para cima e para a frente
+    const h = Math.hypot(self.vel.x, self.vel.z), sp = Math.hypot(h, self.vel.y);
+    if (sp > 6) { self.vel.x *= SWING.release; self.vel.z *= SWING.release; if (self.vel.y > 0) self.vel.y *= SWING.release; }
+    const cap = 30, hh = Math.hypot(self.vel.x, self.vel.z);
+    if (hh > cap) { self.vel.x *= cap / hh; self.vel.z *= cap / hh; }
+    self.cd.SHIFT = Math.min(self.cd.SHIFT, SWING.cdAfter);
+    w.fx("zipEnd", self, { at: { ...z.target }, swing: true });
+    lockRefresh(self, s);
+    return;
+  }
   // Conserva parte do embalo, sem virar míssil.
   self.vel.x *= 0.7; self.vel.z *= 0.7; self.vel.y *= 0.6;
   const h = Math.hypot(self.vel.x, self.vel.z);
@@ -212,6 +226,23 @@ function startZip(self: Combatant, s: State, input: Input, w: World, kick = fals
   const r = Math.hypot(target.x, target.z);
   if (r > 31) { target.x *= 31 / r; target.z *= 31 / r; }
   const hand = s.hand; s.hand = (1 - s.hand) as 0 | 1;
+  if (!kick && !enemy && aim.y >= -0.08) {
+    // BALANÇO: a corda prende num ponto alto (parede mirada, ou o ar) e o corpo vira pêndulo
+    const hit = w.rayEnd(origin, v(origin.x + aim.x * ZIP.range, origin.y + aim.y * ZIP.range, origin.z + aim.z * ZIP.range));
+    let a = hit.blocked && hit.end.y > origin.y + 3 ? hit.end : v(origin.x + aim.x * 22, origin.y + Math.max(SWING.minAnchor, aim.y * 22 + 6), origin.z + aim.z * 22);
+    if (a.y < origin.y + SWING.minAnchor) a = v(a.x, origin.y + SWING.minAnchor, a.z);
+    // ponto alto o bastante para o corpo subir no arco em vez de ser arrastado rente ao chão
+    a = v(a.x, Math.min(34, Math.max(a.y, origin.y + Math.hypot(a.x - origin.x, a.z - origin.z) * 0.85)), a.z);
+    const rr = Math.hypot(a.x, a.z); if (rr > 31) { a.x *= 31 / rr; a.z *= 31 / rr; }
+    // corda curta o bastante para o fundo do arco passar a ~4 m do chão: voa em vez de arrastar
+    const len0 = clamp(Math.min(dist(origin, a), a.y - 6), SWING.minLen, SWING.maxLen);
+    s.zip = { active: true, t: 0, target: a, dist0: len0, enemy: null, hand, swing: len0 };
+    // arrancada: um chute tangente na direção da mira dá o primeiro arco
+    const fw = norm(flat(aim)); self.vel.x += fw.x * SWING.kick; self.vel.z += fw.z * SWING.kick; if (self.vel.y < 8) self.vel.y = 8; // saltinho ao lançar a teia
+    w.fx("zip", self, { target: { ...a }, enemy: null, hand, swing: true });
+    lockRefresh(self, s);
+    return true;
+  }
   const d0 = dist(v(self.pos.x, self.pos.y + 0.9, self.pos.z), target);
   s.zip = { active: true, t: 0, target, dist0: Math.max(d0, 1), enemy: enemy?.id ?? null, hand, kick };
   if (enemy && d0 > 3) { // "puxa o alvo": um empurrão em sua direção, só para fechar a distância
@@ -221,6 +252,27 @@ function startZip(self: Combatant, s: State, input: Input, w: World, kick = fals
   w.fx("zip", self, { target: { ...target }, enemy: enemy?.id ?? null, hand });
   lockRefresh(self, s);
   return true;
+}
+
+function tickSwing(self: Combatant, s: State, w: World, input: Input) {
+  const z = s.zip!, ropeLen = z.swing!;
+  const held = !!input.held.SHIFT;
+  if ((!held && z.t > SWING.minHold) || input.jumpPressed || z.t > SWING.maxT || (self.grounded && z.t > 0.35 && self.vel.y <= 0)) { endZip(self, s, w, false); return; }
+  const dt = w.dt, p = v(self.pos.x, self.pos.y + 1.4, self.pos.z);
+  const rel = sub(p, z.target), d = len(rel) || 1, n = scale(rel, 1 / d);
+  self.vel.y -= GRAVITY * SWING.gravity * dt;                       // moveLock: a gravidade é nossa
+  const mv = norm(v(input.move.x, 0, input.move.z));
+  if (Math.hypot(input.move.x, input.move.z) > 0.1) {               // "bombear": empurrar no sentido do movimento aumenta o arco
+    self.vel.x += mv.x * SWING.pump * dt; self.vel.z += mv.z * SWING.pump * dt;
+  }
+  self.vel.x *= 1 - SWING.drag * dt; self.vel.z *= 1 - SWING.drag * dt;
+  if (d > ropeLen) {
+    // corda esticada: a velocidade radial vira, no máximo, uma puxada que fecha a folga (sem acumular a cada quadro)
+    const vr = self.vel.x * n.x + self.vel.y * n.y + self.vel.z * n.z;
+    const want = -Math.min((d - ropeLen) * 5, SWING.pullMax);
+    if (vr > want) { const dv = want - vr; self.vel.x += n.x * dv; self.vel.y += n.y * dv; self.vel.z += n.z * dv; }
+  }
+  z.t += dt;
 }
 
 function tickZip(self: Combatant, s: State, w: World) {
@@ -391,7 +443,23 @@ export const TECELAO_KIT: HeroKit = {
       if (now >= s.dodgeUntil) s.dodgeActive = false;
       else { self.vel.x = s.dodgeDir.x * DODGE_SPEED; self.vel.z = s.dodgeDir.z * DODGE_SPEED; self.vel.y -= GRAVITY * w.dt; } // moveLock: a gravidade é nossa
     }
-    if (s.zip?.active) tickZip(self, s, w);
+    // aderência na parede: no ar, empurrando contra uma parede, gruda e desliza devagar (até 2,2 s); pular solta com impulso para longe
+    const mvL = Math.hypot(input.move.x, input.move.z);
+    s.cling = false;
+    if (!self.grounded && !s.zip?.active && !s.dodgeActive && mvL > 0.1 && self.vel.y < 3 && s.clingT < 2.2) {
+      const a = v(self.pos.x, self.pos.y + 1.1, self.pos.z), d = norm(v(input.move.x, 0, input.move.z));
+      if (w.rayEnd(a, v(a.x + d.x * 0.9, a.y, a.z + d.z * 0.9)).blocked) { s.cling = true; s.clingDir = d; }
+    }
+    if (s.cling) {
+      s.clingT += w.dt;
+      self.vel.x *= 0.2; self.vel.z *= 0.2; self.vel.y = Math.max(self.vel.y, -1.7); s.airJumps = 1; // a gravidade do passo ainda soma ~0,4
+      if (input.jumpPressed) {
+        s.cling = false; s.clingT = 0.9;
+        self.vel.x = -s.clingDir.x * 8; self.vel.z = -s.clingDir.z * 8; self.vel.y = 9.5;
+        w.fx("wallJump", self, { dir: s.clingDir });
+      }
+    } else if (self.grounded) s.clingT = 0;
+    if (s.zip?.active) { if (s.zip.swing) tickSwing(self, s, w, input); else tickZip(self, s, w); }
     lockRefresh(self, s);
 
     // Salto duplo: um impulso extra no ar; dois toques no mesmo quadro no chão dão um salto alto com mortal.

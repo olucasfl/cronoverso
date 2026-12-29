@@ -6,10 +6,12 @@ import { Sfx } from "@/lib/arena/audio";
 import { emptyInput, type Combatant, type Input } from "@/lib/arena/core/kit";
 import { EscMenu, type Qualidade, type SalaInfo } from "./EscMenu";
 import { createGameNet, type NetBoot } from "@/lib/arena/online/net/gameNet";
-import { Match, type OnlineSlot, type Alert, type Banner, type HudSnap, type KillEntry, type MatchConfig, type Summary } from "@/lib/arena/core/match";
+import { Match, type Orb, type OnlineSlot, type Alert, type Banner, type HudSnap, type KillEntry, type MatchConfig, type Summary } from "@/lib/arena/core/match";
 import { clamp, flat, yawDir } from "@/lib/arena/core/math";
 import type { AbilityKey, HeroId } from "@/lib/arena/core/types";
-import { readPad } from "@/lib/arena/gamepad";
+import { readPad, EMPTY_PAD, type PadState } from "@/lib/arena/gamepad";
+import { touch, isTouchDevice, loadTouchPrefs, assistAim } from "@/lib/arena/touch";
+import TouchControls from "./TouchControls";
 import { HEROES } from "@/lib/arena/heroes";
 import { KITS, VISUALS } from "@/lib/arena/kits";
 import { loadRecord, nextRecord, saveRecord } from "@/lib/arena/records";
@@ -18,6 +20,7 @@ import { buildArena, type ArenaScene } from "@/lib/arena/render/ArenaScene";
 import { instantiateHero, type HeroInstance } from "@/lib/arena/render/AssetPipeline";
 import { locoPose } from "@/lib/arena/render/locoPose";
 import { HeroPoser, type PoseSpec } from "@/lib/arena/render/Rig";
+import { applyLoco, isSpecial, newLoco, stepLoco, type LocoState, type Spec } from "@/lib/arena/render/locomotion";
 import type { HeroVisual } from "@/lib/arena/render/visual";
 import "./arena.css";
 import { Hud, PauseMenu, SummaryView, type Pop } from "./GameUi";
@@ -28,7 +31,7 @@ import { miniData, type MiniData } from "@/lib/arena/core/minimap";
 
 const ABS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R", "RMB"];
 
-interface View { sil?: THREE.Mesh; aura?: THREE.Group; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
+interface View { loco: LocoState; sil?: THREE.Mesh; aura?: THREE.Group; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
 /** Trajes escuros (Tecelão): um brilho de base azulado para o preto não virar silhueta nos mapas noturnos. */
 function liftDark(inst: HeroInstance) {
   inst.model.traverse((o) => {
@@ -78,6 +81,15 @@ function corruptBoss(inst: HeroInstance, scale: number): THREE.Group {
       if (s.emissive) { s.emissive.copy(lit ? glow : crimson); s.emissiveIntensity = lit ? 2.4 : 0.35; }
     }
   });
+  // chifres e espinhos de ombro: o "herói sombrio" lê como vilão pela silhueta (preto e vermelho, como os modelos de referência)
+  const box = new THREE.Box3().setFromObject(inst.model); const top = (box.max.y - box.min.y) / Math.max(0.5, scale);
+  const hornMat = new THREE.MeshStandardMaterial({ color: "#1a0508", emissive: "#ff2a3c", emissiveIntensity: 1.1, metalness: 0.6, roughness: 0.35 });
+  const horn = (x: number, y: number, z: number, rz: number, rx: number, len: number, r: number) => {
+    const m = new THREE.Mesh(new THREE.ConeGeometry(r, len, 8), hornMat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); inst.pivot.add(m); m.castShadow = true;
+  };
+  horn(0.13, top - 0.02, 0.0, -0.45, -0.25, 0.5, 0.06); horn(-0.13, top - 0.02, 0.0, 0.45, -0.25, 0.5, 0.06);
+  horn(0.42, top * 0.82, -0.02, -1.1, 0, 0.42, 0.07); horn(-0.42, top * 0.82, -0.02, 1.1, 0, 0.42, 0.07);
+  horn(0.0, top * 0.72, -0.28, 0, -1.2, 0.5, 0.06);
   const aura = new THREE.Group();
   const disc = new THREE.Mesh(new THREE.CircleGeometry(1.9, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#0a0210", transparent: true, opacity: 0.55, depthWrite: false }));
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.45, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#c01cff", transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
@@ -126,12 +138,24 @@ interface Props {
   onBody?(): void;
 }
 
+/** Nome e uma linha para cada item do mapa (aparece ao mirar nele). */
+const ORB_TIP: Record<string, { nome: string; desc: (n: number) => string } | undefined> = {
+  health: { nome: "Cura", desc: (n) => `Recupera ${n} de vida` },
+  supply: { nome: "Suprimento", desc: () => "Vida e carga de Ultimate" },
+  ult: { nome: "Ultimate", desc: (n) => `+${n}% de carga da Ultimate` },
+  cdr: { nome: "Recarga", desc: (n) => `Reduz ${n} s das recargas` },
+  haste: { nome: "Fúria", desc: (n) => `+${n}% de velocidade e dano por 6 s` },
+  supreme: { nome: "Orbe Supremo", desc: (n) => `+${n}% de Ultimate e escudo` },
+};
+const tipDir = new THREE.Vector3(), tipV = new THREE.Vector3();
+
 export default function Game({ cfg, onExit, onRematch, net, roster, room, onRound, onBody }: Props) {
   const onRoundRef = useRef(onRound); onRoundRef.current = onRound;
   const onBodyRef = useRef(onBody); onBodyRef.current = onBody;
   const host = useRef<HTMLDivElement>(null);
   const tags = useRef<HTMLDivElement>(null);
   const fpsEl = useRef<HTMLSpanElement>(null);
+  const tipEl = useRef<HTMLDivElement>(null);
   const ctl = useRef<{ resume(): void; pause(): void; setVolume(v: number): void; setMuted(m: boolean): void; setQualidade(q: Qualidade): void } | null>(null);
   const [snap, setSnap] = useState<HudSnap | null>(null);
   const [tab, setTab] = useState(false);
@@ -150,6 +174,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   useEffect(() => { ctl.current?.setQualidade(qualidade); }, [qualidade]);
   const [pad, setPad] = useState(false);
   const [lockHint, setLockHint] = useState(false);
+  const [touchMode, setTouchMode] = useState(false);
+  useEffect(() => { if (isTouchDevice()) { loadTouchPrefs(); setTouchMode(true); } }, []);
   const [binds, setBinds] = useState<Bindings>(() => loadBindings());
   const state = useRef({ paused: false, sens: 1, binds });
   state.current.sens = sens;
@@ -274,8 +300,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     document.addEventListener("pointerlockchange", plc);
     const vis = () => { if (document.hidden && !ended && !paused) ctl.current?.pause(); };
     document.addEventListener("visibilitychange", vis);
-    lock();
-    setLockHint(!noLock);
+    const onTouchDev = isTouchDevice();
+    if (!onTouchDev) lock();
+    setLockHint(!noLock && !onTouchDev);
 
     // ---------- visuais ----------
     const views = new Map<string, View>();
@@ -312,18 +339,45 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         const visual = VISUALS[c.hero as HeroId]({ inst, fxRoot, camera, world, noise });
         if (c.hero === "tecelao" && !c.boss) liftDark(inst);
         let aura: THREE.Group | undefined;
-        if (c.boss) { inst.pivot.scale.setScalar(c.scale ?? 1); aura = corruptBoss(inst, c.scale ?? 1); }
+        if (c.boss || c.elite) { inst.pivot.scale.setScalar(c.scale ?? 1); aura = corruptBoss(inst, c.scale ?? 1); }
         const { tag, fill } = makeTag(c);
         // contorno de aliado atrás de paredes: cápsula azul leve, só aparece quando a linha de visão está bloqueada
         const sil = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, Math.max(0.2, c.height - 0.8), 4, 12), new THREE.MeshBasicMaterial({ color: "#2fc4ff", transparent: true, opacity: 0.34, depthTest: false, depthWrite: false }));
         sil.position.y = c.height / 2; sil.renderOrder = 998; sil.visible = false; inst.pivot.add(sil);
-        views.set(c.id, { id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill, sil, aura });
+        views.set(c.id, { loco: newLoco(), id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill, sil, aura });
       }).catch(() => loading.delete(c.id));
     };
 
     // ---------- tela ----------
     const fit = () => { const w = el.clientWidth || 1, h = el.clientHeight || 1; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const ro = new ResizeObserver(fit); ro.observe(el); fit();
+    // marcadores do objetivo da Horda: anel no chão, preenchimento pelo progresso e uma coluna de luz
+    const objMarks = [0, 1].map(() => {
+      const g = new THREE.Group(); g.visible = false;
+      const mk = (geo: THREE.BufferGeometry, color: number, op: number, add = true) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false }));
+      const ring = mk(new THREE.RingGeometry(0.94, 1, 48), 0xffffff, 0.9); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06;
+      const fill = mk(new THREE.CircleGeometry(1, 40), 0xffffff, 0.35); fill.rotation.x = -Math.PI / 2; fill.position.y = 0.05;
+      const pillar = mk(new THREE.CylinderGeometry(1, 1, 36, 20, 1, true), 0xffffff, 0.16); pillar.position.y = 18;
+      g.add(ring, fill, pillar); scene.add(g);
+      return { g, ring, fill, pillar };
+    });
+    const objColor = { fountain: 0x2fc4ff, generators: 0xffc21a, tower: 0xff4057 } as const;
+    const syncObj = (t: number) => {
+      const o = match.obj;
+      objMarks.forEach((mk, i) => {
+        const n = o && !o.done ? o.nodes[i] : null;
+        mk.g.visible = !!n;
+        if (!n || !o) return;
+        const col = o.failed ? 0x666666 : objColor[o.kind];
+        for (const m of [mk.ring, mk.fill, mk.pillar]) (m.material as THREE.MeshBasicMaterial).color.setHex(col);
+        const r = n.r;
+        mk.g.position.set(n.x, 0, n.z); mk.ring.scale.set(r, r, r);
+        const p = o.kind === "generators" ? n.pct : 1;
+        mk.fill.scale.set(r * Math.max(0.001, p), r * Math.max(0.001, p), 1);
+        mk.pillar.scale.set(r * 0.8, 1, r * 0.8); (mk.pillar.material as THREE.MeshBasicMaterial).opacity = 0.28 + 0.08 * Math.sin(t * 3);
+        mk.pillar.visible = o.kind !== "fountain" || true;
+      });
+    };
     const proj = new THREE.Vector3();
     const toScreen = (x: number, y: number, z: number) => { proj.set(x, y, z).project(camera); return { x: (proj.x * 0.5 + 0.5) * el.clientWidth, y: (-proj.y * 0.5 + 0.5) * el.clientHeight, on: proj.z < 1 && proj.z > -1 }; };
 
@@ -345,6 +399,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       finish: (r: "win" | "lose") => match.finish(r),
       skip: () => { if (match.phase === "countdown") match.phaseT = 0.02; },
       teleport: (x: number, z: number) => { player.pos.x = x; player.pos.z = z; },
+      orbs: () => match.orbs.map((o) => ({ kind: o.kind, active: o.active, x: o.pos.x, y: o.pos.y, z: o.pos.z, amount: o.amount })),
+      objMarks: () => objMarks.map((m) => [m.g.visible, m.g.position.x, m.g.position.z, m.fill.scale.x]),
+      openOrbs: () => { for (const o of match.orbs) { o.active = true; o.readyAt = 0; } },
       wave: (n: number) => { match.wave = n - 1; match.hs.phase = "break"; match.hs.timer = 0.05; },
       hurtBoss: (pct: number) => { for (const c of world.combatants) if (c.boss && c.alive) c.hp = c.maxHp * pct; },
       state: () => ({ phase: match.phase, t: world.time, hp: player.hp, ult: player.ult, pos: { ...player.pos }, scores: { ...match.scores }, wave: match.wave, enemies: world.combatants.filter((c) => c.team !== player.team && c.alive).length }),
@@ -356,7 +413,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     // ---------- laço ----------
     let lastSpecKey = "";
     let netWaitOn = !!netBoot && netBoot.role !== "host";
-    let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, hudT = 0, fov = 65, shake = 0, camReach = 4.4, podiumT = 0, overT = 0, lastShot = 0;
+    let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, hudT = 0, fov = 65, shake = 0, fovKick = 0, stepD = 0, wasGround = true, fallV = 0, camReach = 4.4, podiumT = 0, overT = 0, lastShot = 0;
     let wasCd: Record<string, number> = {}, prevPhase = match.phase, prevCount = 99, prevHp = player.hp, prevAlive = true, prevBanner = 0;
     const podiumGroup = new THREE.Group(); scene.add(podiumGroup);
     const zoneRing = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff4057", transparent: true, depthWrite: false, side: THREE.DoubleSide }));
@@ -410,8 +467,22 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       raf = requestAnimationFrame(loop);
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (!paused) t += dt;
-      const pd = readPad();
-      if (pd.connected !== undefined) setPad((p) => (p === pd.connected ? p : pd.connected));
+      const real = readPad();
+      setPad((p) => (p === real.connected ? p : real.connected));
+      // toque: mira assistida e tiro automático puxam a mira para o inimigo mais próximo do centro
+      let autoFire = false;
+      if (touch.active && !paused && !ended && player.alive) {
+        const s = 0.0034 * state.current.sens;
+        yaw -= touch.lookDX * s; pitch = clamp(pitch - touch.lookDY * s, -1.1, 1.1); touch.lookDX = touch.lookDY = 0;
+        const eye = { x: player.pos.x, y: player.pos.y + 1.55, z: player.pos.z };
+        const pts: { x: number; y: number; z: number }[] = [];
+        for (const c of world.combatants) if (c.alive && c.team !== player.team) pts.push({ x: c.pos.x, y: c.pos.y + c.height * 0.62, z: c.pos.z });
+        const rate = touch.fire ? 9 : 1.6, a = assistAim(yaw, pitch, eye, pts, touch.assist ? 1 - Math.exp(-dt * rate) : 0, touch.fire ? 0.24 : 0.16, 34);
+        yaw = a.yaw; pitch = clamp(a.pitch, -1.1, 1.1); autoFire = touch.autoFire && a.onTarget;
+      }
+      const pd: PadState = touch.active
+        ? { ...EMPTY_PAD, connected: true, moveX: touch.moveX, moveY: touch.moveY, fire: touch.fire || autoFire, jump: touch.jump, Q: touch.Q, E: touch.E, SHIFT: touch.SHIFT, V: touch.V, R: touch.R, RMB: touch.RMB }
+        : real;
 
       // pausa pelo controle
       if (pd.pause && !padPrev.pause && !ended) { if (paused) api.resume(); else api.pause(); }
@@ -479,8 +550,25 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         if (netBoot?.role === "host" && (snapPhase === "live" || snapPhase === "suddenDeath") !== (prevPhase === "live" || prevPhase === "suddenDeath")) onRoundRef.current?.(snapPhase === "live" || snapPhase === "suddenDeath");
         prevPhase = snapPhase;
         if (input.lmb && player.alive && match.phase !== "countdown" && performance.now() - lastShot > 260) { lastShot = performance.now(); sfx.shot(match.hero); }
+        // passos por piso e pouso (só o jogador local): a cada ~2 m andados; mais curto correndo
+        if (player.alive && !paused) {
+          const sp = Math.hypot(player.vel.x, player.vel.z);
+          if (player.grounded && sp > 2.5) {
+            stepD += sp * dt;
+            const stride = sp > 9 ? 2.6 : 1.9;
+            if (stepD >= stride) {
+              stepD = 0;
+              const nearFountain = match.map.id === "santuario" && Math.hypot(player.pos.x, player.pos.z) < 4;
+              sfx.step(nearFountain ? "agua" : player.pos.y > 0.5 ? "madeira" : "pedra", Math.min(3, sp / 4));
+            }
+          } else if (!player.grounded) { fallV = Math.max(fallV, -player.vel.y); }
+          if (player.grounded && !wasGround && fallV > 5) { sfx.land(fallV); shake = Math.max(shake, Math.min(0.3, fallV / 40)); fovKick = Math.max(fovKick, -2); }
+          if (player.grounded) fallV = 0;
+          wasGround = player.grounded;
+        }
         for (const e of events) {
-          if (e.kind === "hit" && e.owner === player.id) sfx.hit((e.data.amount as number) >= 45);
+          if (e.kind === "hit" && e.owner === player.id) { const amt = e.data.amount as number; sfx.hit(amt >= 45); if (amt >= 45) { shake = Math.max(shake, Math.min(0.3, amt / 220)); fovKick = Math.max(fovKick, Math.min(3, amt / 40)); } }
+          else if (e.kind === "bastiao_bounce" && e.owner === player.id) { sfx.hit(true); sfx.parry(); shake = Math.max(shake, 0.12); }
           else if (e.kind === "orb" && e.owner === player.id) sfx.orb();
           else if (e.kind === "death") { const by = e.data.by === player.id; if (by) sfx.kill(); }
           else if (e.kind === "hitstop") { shake = Math.max(shake, 0.4); sfx.boom(); }
@@ -492,7 +580,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       // quem a câmera acompanha: eu, ou (espectador) outro jogador / câmera livre
       const meC = match.me;
       const isSpecRole = netBoot?.role === "spectator";
-      const dead = !!gnet && !isSpecRole && !meC.alive && !match.respawning(meC.id) && match.phase !== "over";
+      // morto sem renascer: online sempre espectra; offline só onde há aliados vivos para acompanhar (Horda e 2v2)
+      const dead = (!!gnet || cfg.mode === "horda" || cfg.mode === "arena2v2") && !isSpecRole && !meC.alive && !match.respawning(meC.id) && match.phase !== "over";
       specActive = (isSpecRole || dead) && !ended;
       let viewed: Combatant = player;
       if (specActive) {
@@ -538,7 +627,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           const p = v.visual.pose?.(c, t, dt) ?? null;
           const base = p ?? locoPose(c, t);
           const { pitch: pp = 0, roll = 0, spin = 0, flip = 0, ...spec } = base;
-          v.inst.pivot.rotation.set(pp + flip, c.yaw + Math.PI + spin, roll);
+          const lo = stepLoco(v.loco, c, dt); // diagonal, pulo e pouso (só visual)
+          applyLoco(spec as Spec, v.loco, c);
+          v.inst.pivot.rotation.set(pp + flip, c.yaw + Math.PI + spin + (c.grounded && !isSpecial(c) ? lo.yawOffset : 0), roll);
           v.poser.pose(spec as PoseSpec, dt, Math.sin(t * 1.7));
           if (!paused) v.visual.update(c, events, dt, t);
         }
@@ -563,7 +654,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       for (const [id2, m] of dummyMeshes) if (!world.combatants.some((c) => c.id === id2)) { (m.userData as { tag: HTMLDivElement }).tag.remove(); scene.remove(m); dummyMeshes.delete(id2); }
 
       // orbes e ponto
-      if (!ended) { arena.syncPedestals(match.orbs, world.time, dt); arena.setPortals(match.waveSpawn); }
+      if (!ended) { arena.syncPedestals(match.orbs, world.time, dt); syncObj(world.time); arena.setPortals(match.waveSpawn); }
       if (!ended) minions.update(world.combatants, t, world.time); else minions.update([], t, world.time);
       // inimigos comuns da Horda: etiquetas de vida só nos 10 mais próximos
       const near = ended ? [] : world.combatants.filter((c) => c.cls && c.alive).map((c) => ({ c, d: Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) })).sort((a, b) => a.d - b.d).slice(0, mtags.length);
@@ -602,10 +693,10 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
       // câmera
       const kfov = viewed.alive && viewed.hero !== "dummy" ? (KITS[viewed.hero as HeroId]?.fov?.(viewed) ?? 65) : 65;
-      fov += (kfov - fov) * (1 - Math.exp(-8 * dt));
+      fov += (kfov - fov) * (1 - Math.exp(-8 * dt)); fovKick -= fovKick * Math.min(1, dt * 9);
       shake = Math.max(0, shake - dt * 1.6);
       if (!ended) {
-        if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+        if (Math.abs(camera.fov - (fov + fovKick)) > 0.01) { camera.fov = fov + fovKick; camera.updateProjectionMatrix(); }
         if (specActive && viewed !== player) { yaw = viewed.yaw; pitch = -0.12; }
         const cp = Math.cos(pitch);
         const fwdA = { x: -Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp };
@@ -667,6 +758,28 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       arena.update(dt, t);
       const co = (window as unknown as { __arenaCam?: number[] }).__arenaCam; // gancho de inspeção: câmera livre para capturas
       if (co) { camera.position.set(co[0], co[1], co[2]); camera.lookAt(co[3], co[4], co[5]); }
+      // rótulo do item sob a mira: só nome e uma linha, direto no DOM (sem estado a cada quadro)
+      if (tipEl.current) {
+        let hit: Orb | null = null, best = 0.992;
+        if (!ended) {
+          camera.getWorldDirection(tipDir);
+          for (const o of match.orbs) {
+            if (!o.active || !ORB_TIP[o.kind]) continue;
+            tipV.set(o.pos.x - camera.position.x, o.pos.y + 0.9 - camera.position.y, o.pos.z - camera.position.z);
+            const d = tipV.length(); if (d > 38 || d < 0.5) continue;
+            const dot = tipV.dot(tipDir) / d;
+            if (dot > best) {
+              const re = world.rayEnd({ x: camera.position.x, y: camera.position.y, z: camera.position.z }, { x: o.pos.x, y: o.pos.y + 0.9, z: o.pos.z });
+              if (!re.blocked || Math.hypot(re.end.x - o.pos.x, re.end.z - o.pos.z) < 1.2) { best = dot; hit = o; } // parede no meio esconde o rótulo
+            }
+          }
+        }
+        const t = hit ? ORB_TIP[hit.kind] : null, key = t ? `${t.nome}|${hit!.amount}` : "";
+        if (tipEl.current.dataset.k !== key) {
+          tipEl.current.dataset.k = key; tipEl.current.hidden = !t;
+          if (t) tipEl.current.innerHTML = `<b>${t.nome}</b><span>${t.desc(hit!.amount)}</span>`;
+        }
+      }
       renderer.render(scene, camera);
 
       frames++; fpsT += dt; hudT += dt;
@@ -715,11 +828,12 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
   const hero = HEROES[snap?.hero ?? cfg.hero];
   return (
-    <div className="ar-game" style={{ ["--cor" as string]: hero.cor }} data-paused={paused ? "1" : "0"}>
+    <div className="ar-game" style={{ ["--cor" as string]: hero.cor }} data-paused={paused ? "1" : "0"} data-touch={touchMode ? "1" : "0"}>
       <div className="ar-stage" ref={host} />
       <div className="ar-tags" ref={tags} aria-hidden="true" />
       {snap && !summary && snap.phase !== "over" && <Minimap source={miniSrc} />}
       {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} tab={tab} />}
+      <div className="ar-orbtip" ref={tipEl} hidden aria-hidden="true" />
       <span className="ar-fps" ref={fpsEl} aria-hidden="true" hidden={!showFps} />
       {netWait && <div className="ar-netwait" role="status">Conectando à partida…</div>}
       {spec && !summary && (
@@ -727,6 +841,12 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           <b>{spec.modo === "livre" ? "CÂMERA LIVRE" : `ESPECTANDO: ${spec.nome}`}</b>
           <small>{spec.modo === "livre" ? "WASD + mouse · Shift acelera · C volta para os jogadores" : `A / D ou clique para trocar${spec.papel === "espectador" ? " · C câmera livre" : ""}`}</small>
         </div>
+      )}
+      {touchMode && snap && !summary && !spec && snap.phase !== "over" && (
+        <TouchControls
+          abilities={snap.abilities.map((a) => ({ ...a, nome: hero.habilidades.find((x) => x.key === a.key)?.nome ?? "" }))}
+          ult={snap.ult} onPause={() => ctl.current?.pause()} hidden={paused}
+        />
       )}
       {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}
       {paused && !summary && room && (

@@ -29,9 +29,11 @@ export interface Combatant {
   kit: Record<string, unknown>;
   ctrl: "player" | "bot" | "dummy" | "remote";
   /** Inimigos da Horda: classe própria (usam `hero: "dummy"` só para ficar fora de placar e retratos). */
-  cls?: "scout" | "gunner" | "tank";
+  cls?: "scout" | "gunner" | "tank" | "leaper" | "sniper" | "tower" | "drone";
   /** Variante sombria de um herói (chefe da Horda): maior, com 3x de vida. */
   boss?: boolean;
+  /** Versão sombria comum das ondas normais: herói corrompido, mais forte que um inimigo, mais fraco que o chefe. */
+  elite?: boolean;
   /** Escala visual e de hitbox (chefe = 1,15). */
   scale?: number;
 }

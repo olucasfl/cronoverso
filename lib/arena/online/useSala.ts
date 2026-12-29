@@ -51,6 +51,8 @@ export function useSala() {
     return () => { vivo = false; void supabase!.removeChannel(ch); };
   }, [recarregar]);
 
+  const [gesto, setGesto] = useState<{ de: string; g: number; n: number } | null>(null);
+  const ultimoGesto = useRef(0);
   // chat da sala: canal broadcast por sala (mensagens não passam pelo banco)
   const salaId = sala?.id;
   useEffect(() => {
@@ -61,10 +63,23 @@ export function useSala() {
         if (mutados.has(p.de)) return;
         push({ tipo: "jogador", de: p.de, texto: limparTexto(String(p.texto ?? "")), t: Date.now() });
       })
+      .on("broadcast", { event: "gesto" }, ({ payload }) => {
+        const p = payload as { de: string; g: number };
+        if (typeof p?.de === "string" && Number.isInteger(p.g)) setGesto({ de: p.de, g: p.g, n: Date.now() });
+      })
       .subscribe();
     canal.current = ch;
     return () => { canal.current = null; void supabase!.removeChannel(ch); };
   }, [salaId, push, mutados]);
+
+  /** Gesto do seu herói no lobby: aparece para todos na sala. */
+  const enviarGesto = useCallback((g: number) => {
+    if (!canal.current || !eu) return;
+    const agora = Date.now();
+    if (agora - ultimoGesto.current < 1500) return;
+    ultimoGesto.current = agora;
+    void canal.current.send({ type: "broadcast", event: "gesto", payload: { de: eu, g } });
+  }, [eu]);
 
   const enviarChat = useCallback((texto: string): boolean => {
     const t = limparTexto(texto);
@@ -82,7 +97,7 @@ export function useSala() {
     (window as unknown as { __arenaSala?: { recarregar: () => Promise<void> } }).__arenaSala = { recarregar };
   }, [recarregar]);
   const souHost = !!sala && sala.host === eu;
-  return { eu, sala, membros, quem, convites, msgs, mutados, mutar, enviarChat, recarregar, souHost, nomeDe, push };
+  return { gesto, enviarGesto, eu, sala, membros, quem, convites, msgs, mutados, mutar, enviarChat, recarregar, souHost, nomeDe, push };
 }
 
 /** Presença no site: quem está online e fazendo o quê. Cada aba anuncia a própria atividade. */

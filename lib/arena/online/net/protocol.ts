@@ -9,7 +9,7 @@ export interface InputCmd { seq: number; input: Input }
 export interface InputPacket { t: "in"; from: string; cmds: InputCmd[]; /** Último evento (número de sequência) que este cliente já recebeu. */ evAck?: number }
 
 export interface BodyState {
-  id: string; hero: string; team: string; ctrl: string; cls?: string; boss?: boolean; scale?: number; /** Estado do kit (efeitos visuais dos outros jogadores leem daqui). */ k?: unknown; x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number;
+  id: string; hero: string; team: string; ctrl: string; cls?: string; boss?: boolean; elite?: boolean; scale?: number; /** Estado do kit (efeitos visuais dos outros jogadores leem daqui). */ k?: unknown; x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number;
   hp: number; maxHp: number; alive: boolean; grounded: boolean; ult: number;
   cd: Record<string, number>;
   /** nome -> [segundos restantes, valor] */
@@ -38,7 +38,7 @@ export function bodyOf(c: Combatant, now: number, withKit = false): BodyState {
   for (const [k, s] of Object.entries(c.status)) if (s.until > now) st[k] = [r3(s.until - now), r3(s.value)];
   const cd: Record<string, number> = {};
   for (const [k, n] of Object.entries(c.cd)) cd[k] = r3(n);
-  return { id: c.id, hero: c.hero, team: c.team, ctrl: c.ctrl, cls: c.cls, boss: c.boss, scale: c.scale, k: withKit ? jsonSafe(c.kit) : undefined, x: r3(c.pos.x), y: r3(c.pos.y), z: r3(c.pos.z), vx: r3(c.vel.x), vy: r3(c.vel.y), vz: r3(c.vel.z), yaw: r3(c.yaw), hp: Math.round(c.hp * 10) / 10, maxHp: c.maxHp, alive: c.alive, grounded: c.grounded, ult: r3(c.ult), cd, st };
+  return { id: c.id, hero: c.hero, team: c.team, ctrl: c.ctrl, cls: c.cls, boss: c.boss, elite: c.elite, scale: c.scale, k: withKit ? jsonSafe(c.kit) : undefined, x: r3(c.pos.x), y: r3(c.pos.y), z: r3(c.pos.z), vx: r3(c.vel.x), vy: r3(c.vel.y), vz: r3(c.vel.z), yaw: r3(c.yaw), hp: Math.round(c.hp * 10) / 10, maxHp: c.maxHp, alive: c.alive, grounded: c.grounded, ult: r3(c.ult), cd, st };
 }
 
 /** Copia o estado de um corpo da rede para um Combatant (o que vem do servidor manda). */

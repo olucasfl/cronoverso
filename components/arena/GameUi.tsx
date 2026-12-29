@@ -1,4 +1,5 @@
 "use client";
+import { PORTAL_INFO } from "@/lib/arena/core/maps";
 import { useState } from "react";
 import type { Alert, Banner, HudSnap, KillEntry, MatchConfig, Summary, TableRow } from "@/lib/arena/core/match";
 import { MAPS } from "@/lib/arena/core/maps";
@@ -182,8 +183,15 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab }
       <ScoreBoard snap={snap} />
       {tab && <TabBoard snap={snap} />}
       {snap.supremeIn !== undefined && <p className="ar-supreme" key={snap.supremeIn}>Orbe Supremo abre em <b>{snap.supremeIn}</b></p>}
+      {snap.objective && snap.mode === "horda" && (
+        <div className={`ar-obj ar-obj-${snap.objective.kind}${snap.objective.failed ? " is-failed" : ""}`} role="status">
+          <b>{snap.objective.failed ? "Objetivo perdido" : snap.objective.title}</b>
+          <i style={{ ["--p" as string]: String(Math.max(0, Math.min(1, snap.objective.pct))) }} aria-hidden="true" />
+          <span>{snap.objective.detail}</span>
+        </div>
+      )}
       {snap.portals && snap.portals.length > 0 && snap.mode === "horda" && (
-        <p className="ar-portals" aria-label="Portais da onda">Invasão: {snap.portals.map((p) => <b key={p}>{p}</b>)}</p>
+        <p className="ar-portals" aria-label="Portais da onda">Invasão: {snap.portals.map((p) => <b key={p} title={PORTAL_INFO[p]?.nome} style={PORTAL_INFO[p] ? { background: PORTAL_INFO[p].cor, color: "#10131c" } : undefined}>{p}</b>)}</p>
       )}
       {snap.boss && (
         <div className="ar-boss" data-fury={snap.boss.fury ? "1" : "0"} aria-label={`Chefe: ${snap.boss.nome}`}>
@@ -251,7 +259,7 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab }
         </div>
         <div className="ar-dock-c">
           {snap.resources.length > 0 && (
-            <div className="ar-res">{snap.resources.map((r) => <span key={r.label}><small>{r.label}</small><i><b style={{ transform: `scaleX(${Math.min(1, r.value / r.max)})` }} /></i></span>)}</div>
+            <div className="ar-res">{snap.resources.map((r) => <span key={r.label} className={r.label === "Superaquecido" ? "is-hot" : r.label === "Combustível" && r.value / r.max < 0.3 ? "is-low" : undefined}><small>{r.label}</small><i><b style={{ transform: `scaleX(${Math.min(1, r.value / r.max)})` }} /></i></span>)}</div>
           )}
           <div className="ar-hp" data-low={hpPct < 0.3 ? "1" : "0"} style={{ ["--segs" as string]: segs }}>
             <i style={{ transform: `scaleX(${hpPct})` }} />

@@ -2,10 +2,12 @@ import { HEROES } from "../heroes/index.ts";
 import { KITS } from "../kits.ts";
 import { BotController, TUNING } from "./ai.ts";
 import { ULT_CHARGE } from "./constants.ts";
-import { BOSS_HP_MULT, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, MAX_ENEMIES, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
+import { makeObjective, objectiveSnap, type ObjSnap, tickGenerators, fountainDrain, FOUNTAIN, type Objective } from "./objective.ts";
+import { BOSS_HP_MULT, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, partyScale, pickSpawnSet, eliteCount, ELITE, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
 import { emptyInput, type Combatant, type FxEvent, type Input, type Team } from "./kit.ts";
-import { DEFAULT_MAP, layoutFor, type MapLayout, type PedestalKind } from "./maps.ts";
+import { DEFAULT_MAP, PORTAL_INFO, layoutFor, type MapLayout, type PedestalKind } from "./maps.ts";
 import { add, dist2D, flat, norm, scale, sub, v, yawOf, type V } from "./math.ts";
+import { NavGrid } from "./nav.ts";
 import { rosterFor } from "./modes.ts";
 import { jsonSafe, revive, type NetEv, type NetMatch } from "./netstate.ts";
 import type { AbilityKey, ArenaMapId, Difficulty, GameModeId, HeroId } from "./types";
@@ -13,7 +15,7 @@ import { SimWorld, makeCombatant } from "./world.ts";
 
 /** Vaga de uma partida online (além do anfitrião): humano remoto ou bot, com herói e time da sala. */
 export interface OnlineSlot { id: string; name: string; hero: HeroId; team: Team; human: boolean }
-export interface MatchConfig { /** Réplica de cliente: nunca simula, só recebe o estado do servidor. */ replica?: boolean; /** Quem está jogando neste navegador (id da conta); padrão: o anfitrião. */ local?: string; /** Nomes de exibição por id (partida online). */ names?: Record<string, string>; mode: GameModeId; hero: HeroId; difficulty: Difficulty; map?: ArenaMapId; seed?: number; /** Id do anfitrião online (padrão "player"). */ hostId?: string; /** Partida online: substitui os bots padrão por estas vagas. */ online?: OnlineSlot[] }
+export interface MatchConfig { /** Réplica de cliente: nunca simula, só recebe o estado do servidor. */ replica?: boolean; /** Quem está jogando neste navegador (id da conta); padrão: o anfitrião. */ local?: string; /** Nomes de exibição por id (partida online). */ names?: Record<string, string>; mode: GameModeId; hero: HeroId; difficulty: Difficulty; map?: ArenaMapId; seed?: number; /** Id do anfitrião online (padrão "player"). */ hostId?: string; /** Partida online: substitui os bots padrão por estas vagas. */ online?: OnlineSlot[]; /** Heróis escolhidos no lobby para os bots aliados, na ordem das vagas (o que faltar usa o padrão). */ allies?: HeroId[] }
 export type Phase = "countdown" | "live" | "roundEnd" | "suddenDeath" | "over";
 
 export interface KillEntry { id: number; t: number; killer: string; killerName: string; killerHero: HeroId | "dummy"; killerTeam: Team; victim: string; victimName: string; victimHero: HeroId | "dummy"; victimTeam: Team; tag: string; mine: boolean; me: boolean }
@@ -44,7 +46,7 @@ export interface HudSnap {
   dps?: { now: number; peak: number; total: number };
   wave?: number; breakIn?: number; enemiesLeft?: number; kills?: number; boss?: { nome: string; hp: number; max: number; fury: boolean };
   /** Portais por onde a onda sai (Horda) e segundos até o Orbe Supremo abrir (só nos últimos 5 s). */
-  portals?: string[]; supremeIn?: number;
+  portals?: string[]; supremeIn?: number; objective?: ObjSnap;
   control?: { team: Team | null; progress: number; contested: boolean; overtime: boolean; pctA: number; pctB: number };
   beacons: { id: number; mine: boolean; progress: number; left: number }[];
   hitmarker: number; killmarker: number; damageTaken: number;
@@ -125,6 +127,12 @@ export class Match {
   /** Portais pelos quais a próxima onda (ou a atual) sai, e por onde cada inimigo entrou. */
   waveSpawn: string[] = [];
   private minWp = new Map<string, { x: number; z: number; until: number }>();
+  /** Navegação dos inimigos terrestres da Horda (nasce na primeira vez que precisa; o mapa não muda). */
+  /** Peso de cada portal ativo da onda (um despeja mais que os outros). */
+  private spawnWeights: number[] = [];
+  /** Objetivo da onda atual (Horda). */
+  obj: Objective | null = null;
+  private nav: NavGrid | null = null; private navAt = -1;
   private furious = new Set<string>();
   private deadAt = new Map<string, number>();
   private mid = 1;
@@ -201,7 +209,8 @@ export class Match {
       }
       return;
     }
-    for (const r of rosterFor(mode, hero).slice(1)) if (r.hero) this.addBot(r.hero, r.team === "ally" ? this.teams.player : r.team === "foe" ? this.teams.foe : "solo");
+    let ai = 0;
+    for (const r of rosterFor(mode, hero).slice(1)) if (r.hero) this.addBot(r.team === "ally" ? (this.cfg.allies?.[ai++] ?? r.hero) : r.hero, r.team === "ally" ? this.teams.player : r.team === "foe" ? this.teams.foe : "solo");
   }
   private clearOf(p: V): V {
     let q = { ...p };
@@ -391,6 +400,11 @@ export class Match {
     if (!target || !c.cls) return inp;
     let dir = flat(sub(target.pos, c.pos));
     let want = minionWants(c.cls, bd);
+    // sem linha reta (prédio, muro): segue o caminho calculado em vez de bater na parede
+    if (c.cls !== "gunner" && c.cls !== "drone" && this.nav && !this.nav.clear(c.pos.x, c.pos.z, target.pos.x, target.pos.z)) {
+      const nd = this.nav.dir(c.pos.x, c.pos.z);
+      if (nd) { dir = v(nd.x, 0, nd.z); want = { move: 1, attack: false }; }
+    }
     const wp = this.minWp.get(c.id);
     if (wp) {
       const dw = Math.hypot(wp.x - c.pos.x, wp.z - c.pos.z);
@@ -398,14 +412,26 @@ export class Match {
       if (dw < 3 || w.time > wp.until) this.minWp.delete(c.id);
       else { dir = flat(v(wp.x - c.pos.x, 0, wp.z - c.pos.z)); want = { move: 1, attack: c.cls === "gunner" && bd < 24 }; }
     }
+    // objetivo do chafariz: um em cada três (batedor, saltador, blindado) vai atrás dele em vez de atrás de você
+    const ob = this.obj;
+    if (ob && ob.kind === "fountain" && !ob.failed && (c.cls === "scout" || c.cls === "leaper" || c.cls === "tank") && hash(c.id) % 3 === 0 && this.nav?.clear(c.pos.x, c.pos.z, FOUNTAIN.x, FOUNTAIN.z)) {
+      if (Math.hypot(c.pos.x, c.pos.z) > FOUNTAIN.r + 0.3) { dir = flat(v(-c.pos.x, 0, -c.pos.z)); want = { move: 1, attack: false }; }
+      else want = { move: 0, attack: false };
+    }
     const side = v(-dir.z, 0, dir.x);
-    const lateral = c.cls === "gunner" ? Math.sin(w.time * 0.8 + hash(c.id)) * 0.7 : ((hash(c.id) % 3) - 1) * 0.25;
+    // movimento menos robótico: batedores e saltadores ziguezagueiam e só disparam na reta final; o franco-atirador não se mexe de lado
+    const hs = hash(c.id);
+    const lateral = c.cls === "gunner" ? Math.sin(w.time * 0.8 + hs) * 0.7
+      : c.cls === "drone" ? Math.sin(w.time * 2.4 + hs) * 0.8
+      : c.cls === "scout" || c.cls === "leaper" ? Math.sin(w.time * 1.7 + hs) * 0.6
+      : c.cls === "sniper" ? 0 : ((hs % 3) - 1) * 0.25;
+    if ((c.cls === "scout" || c.cls === "leaper") && bd > 14 && want.move > 0) want = { ...want, move: 0.7 + 0.3 * Math.sin(w.time * 0.9 + hs * 1.3) };
     const m = add(scale(dir, want.move), scale(side, bd > 3 ? lateral : 0));
     const ml = Math.hypot(m.x, m.z);
     if (ml > 0.01) inp.move = { x: m.x / Math.max(1, ml), z: m.z / Math.max(1, ml) };
     const mid = add(target.pos, v(0, target.height * 0.55, 0));
     const err = TUNING[this.cfg.difficulty].aimError * 1.4;
-    inp.aim = norm(add(norm(sub(mid, add(c.pos, v(0, c.cls === "gunner" ? 1.4 : 1.2, 0)))), v((w.rng() - 0.5) * err, 0, (w.rng() - 0.5) * err)));
+    inp.aim = norm(add(norm(sub(mid, add(c.pos, v(0, c.cls === "gunner" ? 1.4 : c.cls === "tower" ? 6 : 1.2, 0)))), v((w.rng() - 0.5) * err, 0, (w.rng() - 0.5) * err)));
     inp.lmb = want.attack;
     return inp;
   }
@@ -700,6 +726,8 @@ export class Match {
   }
 
   // ---------- horda ----------
+  /** Grupo atual: humanos vivos ou não (a vaga conta) e aliados da máquina; recalculado a cada onda. */
+  private party() { const f = this.friendlies(); const humans = f.filter((c) => c.ctrl !== "bot").length; return partyScale(Math.max(1, humans), f.length - humans); }
   private friendlies() { return this.world.combatants.filter((c) => c.team === "a" && c.hero !== "dummy"); }
   /** Pedestais de cura abertos ou que abrem em até 4 s: para onde o bot recua com pouca vida. */
   private healSpots(): V[] {
@@ -717,34 +745,45 @@ export class Match {
   /** Sorteia de quais portais a próxima onda sai (mais portais nas ondas altas). */
   private pickPortals() {
     if (this.cfg.mode !== "horda") return;
-    const n = this.wave + 1 < 3 ? 2 : this.wave + 1 < 8 ? 3 : 4;
-    const labels = this.map.portals.map((p) => p.label);
-    for (let i = labels.length - 1; i > 0; i--) { const j = Math.floor(this.world.rng() * (i + 1)); [labels[i], labels[j]] = [labels[j], labels[i]]; }
-    this.waveSpawn = labels.slice(0, n);
+    const r = pickSpawnSet(() => this.world.rng(), this.map.portals.map((p) => p.label), this.waveSpawn, this.wave + 1, this.party().n);
+    this.waveSpawn = r.labels; this.spawnWeights = r.weights;
   }
   private hordeSpawn(plan: ReturnType<typeof wavePlan>) {
     const w = this.world, R = this.map.radius;
     const portals = this.map.portals.filter((p) => this.waveSpawn.includes(p.label));
-    const pick = () => portals[Math.floor(w.rng() * portals.length)] ?? this.map.portals[0];
+    const order = this.waveSpawn.map((l) => portals.find((p) => p.label === l)!).filter(Boolean);
+    const sumW = this.spawnWeights.reduce((a, b) => a + b, 0) || 1;
+    const pick = () => { let r = w.rng() * sumW; for (let i = 0; i < order.length; i++) { r -= this.spawnWeights[i] ?? 1; if (r <= 0) return order[i]; } return order[0] ?? this.map.portals[0]; };
     const place = (pt = pick()): V => v(pt.x * 0.97 + (w.rng() - 0.5) * 4, 0, pt.z * 0.97 + (w.rng() - 0.5) * 4);
-    const room = () => MAX_ENEMIES - w.combatants.filter((c) => c.team === "b" && c.alive).length;
-    const add1 = (cls: MinionCls) => {
+    const room = () => this.party().maxEnemies - w.combatants.filter((c) => c.team === "b" && c.alive).length;
+    // cada portão tem um tipo preferido: metade das vezes o inimigo sai do portão ativo que "gosta" dele
+    const pickFor = (cls: string) => {
+      const fav = order.find((p) => PORTAL_INFO[p.label]?.prefere === cls);
+      return fav && w.rng() < 0.55 ? fav : pick();
+    };
+    const add1 = (cls: Exclude<MinionCls, "tower">) => {
       if (room() <= 0) return;
       const m = MINION[cls], id = `m${this.mid++}`;
-      const c = w.add(makeCombatant(id, "dummy", "b", Math.round(m.hp * plan.hpScale), place(), "bot"), minionKit(cls));
+      const c = w.add(makeCombatant(id, "dummy", "b", Math.round(m.hp * plan.hpScale), place(pickFor(cls)), "bot"), minionKit(cls));
       c.cls = cls; c.radius = m.radius; c.height = m.height; this.names.set(id, m.nome);
       c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
       this.assignRoute(c);
     };
     for (let i = 0; i < plan.boss; i++) {
       const h = bossHero(plan.wave, i), id = `boss${this.mid++}`;
-      const c = w.add(makeCombatant(id, h, "b", Math.round(HEROES[h].hp * BOSS_HP_MULT * bossHpScale(plan.wave)), place(), "bot"), KITS[h]);
+      const c = w.add(makeCombatant(id, h, "b", Math.round(HEROES[h].hp * BOSS_HP_MULT * bossHpScale(plan.wave) * this.party().boss), place(), "bot"), KITS[h]);
       c.boss = true; c.scale = BOSS_SCALE; c.radius *= BOSS_SCALE; c.height *= BOSS_SCALE;
       this.banner("boss", `${HEROES[h].nome} Sombrio`, "Chefe da onda " + plan.wave);
       this.names.set(id, `${HEROES[h].nome} Sombrio`);
       c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
     }
-    (["scout", "gunner", "tank"] as MinionCls[]).forEach((cls) => { for (let i = 0; i < plan[cls]; i++) add1(cls); });
+    for (let i = 0; i < eliteCount(plan.wave, this.party()); i++) {
+      const h = bossHero(plan.wave + 2, i), id = `elite${this.mid++}`;
+      const c = w.add(makeCombatant(id, h, "b", Math.round(HEROES[h].hp * ELITE.hpMult * plan.hpScale), place(pickFor("elite")), "bot"), KITS[h]);
+      c.elite = true; c.scale = ELITE.scale; c.radius *= ELITE.scale; c.height *= ELITE.scale;
+      this.names.set(id, `${HEROES[h].nome} Sombrio`); c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
+    }
+    (["scout", "leaper", "sniper", "drone", "gunner", "tank"] as const).forEach((cls) => { for (let i = 0; i < plan[cls]; i++) add1(cls); });
   }
   /** Último chefe da onda caiu: levanta os aliados caídos e dá Sobrecarga da Vitória (recargas +20% por 12 s). */
   private victoryReward() {
@@ -759,7 +798,7 @@ export class Match {
   /** Rota por classe: batedores flanqueiam pelos corredores laterais, atiradores sobem nas lajes, blindados vão pelo centro. */
   private assignRoute(c: Combatant) {
     const w = this.world;
-    if (c.cls === "scout") {
+    if (c.cls === "scout" || c.cls === "leaper") {
       const n = Math.hypot(c.pos.x, c.pos.z) || 1, px = -c.pos.z / n, pz = c.pos.x / n, s = w.rng() < 0.5 ? -1 : 1;
       this.minWp.set(c.id, { x: c.pos.x * 0.55 + px * s * 20, z: c.pos.z * 0.55 + pz * s * 20, until: w.time + 7 });
     } else if (c.cls === "gunner") {
@@ -771,8 +810,58 @@ export class Match {
       (c.kit as { hoverY?: number }).hoverY = best.y + 1.8;
     }
   }
+  /** Cria o objetivo da onda; a torre nasce como um inimigo parado e alto. */
+  private startObjective(plan: ReturnType<typeof wavePlan>) {
+    this.obj = makeObjective(plan.wave, () => this.world.rng(), this.party().n, plan.hpScale);
+    const o = this.obj;
+    if (!o) return;
+    if (o.kind === "tower") {
+      const w = this.world, id = `tower${this.mid++}`, n = o.nodes[0];
+      const c = w.add(makeCombatant(id, "dummy", "b", o.maxHp, v(n.x, 0, n.z), "bot"), minionKit("tower"));
+      c.cls = "tower"; c.radius = MINION.tower.radius; c.height = MINION.tower.height; this.names.set(id, MINION.tower.nome);
+      c.yaw = yawOf(v(-n.x, 0, -n.z)); o.towerId = id;
+    }
+    this.banner("point", o.title.toUpperCase(), o.detail);
+  }
+  private tickObjective(dt: number, foes: Combatant[]) {
+    const o = this.obj, w = this.world;
+    if (!o || o.done || o.failed) return;
+    if (o.kind === "fountain") {
+      o.hp = Math.max(0, o.hp - fountainDrain(foes, dt)); o.nodes[0].pct = o.hp / o.maxHp;
+      if (o.hp <= 0) {
+        o.failed = true;
+        this.banner("point", "CHAFARIZ DESTRUÍDO", "Reforços chegando");
+        this.alert("Chafariz destruído", "bad");
+        for (let i = 0; i < 4; i++) this.extraMinion("scout");
+      }
+    } else if (o.kind === "generators") {
+      if (tickGenerators(o, this.friendlies().filter((c) => c.alive).map((c) => c.pos), foes.map((c) => c.pos), dt)) this.completeObjective();
+    } else if (o.kind === "tower") {
+      const t = w.combatants.find((c) => c.id === o.towerId);
+      if (!t || !t.alive) this.completeObjective();
+      else o.hp = t.hp, o.nodes[0].pct = t.hp / t.maxHp;
+    }
+  }
+  private completeObjective() {
+    const o = this.obj; if (!o || o.done) return;
+    o.done = true;
+    for (const c of this.friendlies()) if (c.alive) { this.world.heal(c, c.maxHp * 0.4); c.ult = Math.min(100, c.ult + 30); }
+    this.banner("point", "OBJETIVO CUMPRIDO", "Todos recuperam vida · +30% de Ultimate");
+  }
+  /** Reforço fora do plano (chafariz perdido): sai de um portal ativo. */
+  private extraMinion(cls: "scout" | "leaper" | "gunner" | "tank" | "sniper") {
+    const w = this.world, m = MINION[cls];
+    const portals = this.map.portals.filter((p) => this.waveSpawn.includes(p.label));
+    const pt = portals[Math.floor(w.rng() * portals.length)] ?? this.map.portals[0];
+    const id = `m${this.mid++}`;
+    const c = w.add(makeCombatant(id, "dummy", "b", Math.round(m.hp * wavePlan(this.wave, this.party()).hpScale), v(pt.x * 0.97 + (w.rng() - 0.5) * 4, 0, pt.z * 0.97 + (w.rng() - 0.5) * 4), "bot"), minionKit(cls));
+    c.cls = cls; c.radius = m.radius; c.height = m.height; this.names.set(id, m.nome); c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
+    this.assignRoute(c);
+  }
   private beginBreak() {
     const w = this.world;
+    if (this.obj && this.obj.kind !== "generators" && !this.obj.failed && !this.obj.done) this.completeObjective(); // chafariz de pé ou torre caída
+    this.obj = null;
     this.hs.phase = "break"; this.hs.timer = this.wave === 0 ? RULES.horda.firstBreak : RULES.horda.breakTime;
     this.pickPortals();
     if (this.wave > 0) {
@@ -786,6 +875,8 @@ export class Match {
     const w = this.world, H = this.hs;
     for (const [id, at] of [...this.deadAt]) if (w.time - at > 2.5) { this.deadAt.delete(id); w.remove(id); this.minInputs.delete(id); }
     if (this.friendlies().every((c) => !c.alive) && this.wave > 0 && H.phase === "wave") { this.finish("end", `Onda ${this.wave}`); return; }
+    if (!this.nav && !this.replica && this.map.terrain.boxes.length) this.nav = new NavGrid(this.map.terrain, this.map.obstacles, this.map.radius);
+    if (this.nav && w.time - this.navAt >= 0.4) { this.navAt = w.time; this.nav.flow(this.friendlies().filter((f) => f.alive).map((f) => f.pos)); }
     const foes = w.combatants.filter((c) => c.team === "b" && c.alive);
     for (const f of this.friendlies()) if (f.alive && w.hasStatus(f, "overcharge")) for (const k of CD_KEYS) f.cd[k] = Math.max(0, f.cd[k] - dt * VICTORY_OVERCHARGE.cdrate);
     for (const b of foes) {
@@ -803,11 +894,13 @@ export class Match {
       if (H.timer <= 0) {
         this.wave++; H.phase = "wave"; this.waveSpawn = this.waveSpawn.length ? this.waveSpawn : [];
         for (const o of this.orbs) o.active = false;
-        const plan = wavePlan(this.wave);
+        const plan = wavePlan(this.wave, this.party());
         this.hordeSpawn(plan);
+        this.startObjective(plan);
         this.banner(plan.isBoss ? "boss" : "wave", plan.isBoss ? `ONDA ${this.wave}: CHEFE` : `ONDA ${this.wave}`, `${planTotal(plan)} inimigos`);
       }
     } else if (!foes.length) this.beginBreak();
+    else this.tickObjective(dt, foes);
     this.scores.a = this.wave;
   }
 
@@ -860,7 +953,7 @@ export class Match {
       hs: { ...this.hs }, res: this.result, t0: this.t0,
       ob: this.orbs.map((o) => ({ x: o.pos.x, y: o.pos.y, z: o.pos.z, kind: o.kind, amount: o.amount, respawn: isFinite(o.respawn) ? o.respawn : -1, readyAt: isFinite(o.readyAt) ? o.readyAt : null, active: o.active, lockFor: o.lockFor, every: o.every, total: isFinite(o.total) ? o.total : 0, warned: o.warned })),
       bc: this.beacons.map((b) => ({ id: b.id, victim: b.victim, team: b.team, x: b.pos.x, z: b.pos.z, expires: b.expires, progress: b.progress })),
-      kl: this.kills.slice(-6), ctl: { ...this.control }, dom: this.domOvertime, tie: this.tieOT, rsp, st, ws: [...this.waveSpawn],
+      kl: this.kills.slice(-6), ctl: { ...this.control }, dom: this.domOvertime, tie: this.tieOT, rsp, st, ws: [...this.waveSpawn], ob2: this.obj ? { ...this.obj, nodes: this.obj.nodes.map((n) => ({ ...n })) } : null,
     };
     void t;
   }
@@ -872,7 +965,7 @@ export class Match {
     const w = this.world, p = this.player;
     w.time = time;
     this.phase = m.ph; this.phaseT = m.pt; this.scores = { a: m.sc[0], b: m.sc[1] }; this.round = m.rd; this.wave = m.wv; this.roundTimer = m.rt; this.overtime = m.ot; this.zoneRadius = m.zr; this.leaderId = m.ld;
-    this.hs = { ...m.hs }; this.t0 = m.t0; this.domOvertime = m.dom; this.tieOT = m.tie; this.waveSpawn = [...m.ws];
+    this.hs = { ...m.hs }; this.t0 = m.t0; this.domOvertime = m.dom; this.tieOT = m.tie; this.waveSpawn = [...m.ws]; this.obj = m.ob2 ? { ...m.ob2, nodes: m.ob2.nodes.map((n) => ({ ...n })) } : null;
     this.control = { ...this.control, team: m.ctl.team as Team | null, capTeam: m.ctl.capTeam as Team | null, cap: m.ctl.cap, contested: m.ctl.contested, pctA: m.ctl.pctA, pctB: m.ctl.pctB };
     this.orbs = m.ob.map((o) => ({ pos: v(o.x, o.y, o.z), kind: o.kind as PedestalKind, amount: o.amount, respawn: o.respawn < 0 ? Infinity : o.respawn, readyAt: o.readyAt ?? Infinity, active: o.active, lockFor: o.lockFor, every: o.every, total: o.total, warned: o.warned }));
     this.beacons = m.bc.map((b) => ({ id: b.id, victim: b.victim, team: b.team as Team, pos: v(b.x, 0, b.z), expires: b.expires, progress: b.progress }));
@@ -947,6 +1040,7 @@ export class Match {
       enemiesLeft: foesLeft, kills: M === "horda" ? w.stat(p).kills : undefined,
       boss: bosses.length ? { nome: bosses.length > 1 ? `Variantes Sombrias x${bosses.length}` : this.names.get(bosses[0].id) ?? "Chefe", hp: bosses.reduce((s, b) => s + b.hp, 0), max: bosses.reduce((s, b) => s + b.maxHp, 0), fury: bosses.some((b) => this.furious.has(b.id)) } : undefined,
       portals: M === "horda" ? this.waveSpawn : undefined,
+      objective: M === "horda" && this.obj ? objectiveSnap(this.obj) : undefined,
       supremeIn: (() => { const o = this.orbs.find((q) => q.every && q.active && isFinite(q.readyAt) && q.readyAt - w.time > 0 && q.readyAt - w.time <= 5); return o ? Math.ceil(o.readyAt - w.time) : undefined; })(),
       control: M === "dominacao" ? { team: this.control.team, progress: this.control.capTeam ? this.control.cap : this.control.team ? 1 : 0, contested: this.control.contested, overtime: this.domOvertime || this.overtime, pctA: this.control.pctA, pctB: this.control.pctB } : undefined,
       beacons: this.beacons.map(bb),

@@ -78,12 +78,14 @@ export class HeroPoser {
     return m;
   }
 
-  pose(spec: PoseSpec, dt: number, breath = 0) {
+  pose(spec: PoseSpec, dt: number, breath = 0, pre?: () => void) {
     const k = 1 - Math.exp(-14 * dt);
     const { pivot, model } = this.inst;
     // 1) repouso
     for (const [b, d] of this.bind) { b.quaternion.copy(d.q); b.position.copy(d.p); }
     model.position.y = this.baseY;
+    pivot.updateMatrixWorld(true);
+    pre?.(); // movimento de tronco, cabeça e tecidos entra aqui: os membros miram a partir dele
     pivot.updateMatrixWorld(true);
     pivot.getWorldQuaternion(_pivotQ);
 

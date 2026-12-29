@@ -15,6 +15,13 @@ export interface PedestalDef {
   every?: number;
 }
 export interface Portal { x: number; z: number; label: string }
+/** Identidade de cada portão da Horda: nome, cor e o tipo de inimigo que mais sai dele. */
+export const PORTAL_INFO: Record<string, { nome: string; cor: string; prefere: string }> = {
+  N: { nome: "Portão Norte", cor: "#ff5a3c", prefere: "scout" },
+  S: { nome: "Portão Sul", cor: "#ffc21a", prefere: "tank" },
+  L: { nome: "Portão Leste", cor: "#2fc4ff", prefere: "sniper" },
+  O: { nome: "Portão Oeste", cor: "#b36bff", prefere: "leaper" },
+};
 
 /** Dados puros de cada arena: onde nascem os times, as orbes, os pilares com colisão e o ponto de Dominação. */
 export interface MapLayout {
@@ -30,6 +37,10 @@ export interface MapLayout {
   portals: Portal[];
   /** Pontos altos para a IA (atiradores, flancos). */
   highSpots: V[];
+  /** Cenário próprio (substitui o visual do tema): a Praça Velha da Horda. */
+  scenery?: "praca";
+  /** Enfeites sem colisão (árvores, postes). */
+  decor?: { kind: "tree" | "lamp"; x: number; z: number }[];
 }
 
 const at = (x: number, z: number): V => ({ x, y: 0, z });
@@ -190,24 +201,77 @@ function chaosStructure(): Partial<MapLayout> {
   };
 }
 
-/** Horda: 90 m, 4 portais (N/S/L/O), muralhas, rampas e lajes nos cantos para os atiradores. */
-function hordeStructure(): Partial<MapLayout> {
+/**
+ * Horda: a Praça Velha. Praça central com fonte e arcada, 4 ruas largas até os portais e 4 bairros:
+ * NE Mercado (becos com toldos e barracas), NW Galeria (pórtico de colunas), SE Viaduto (passa por cima e por baixo),
+ * SW Torre (telhados em degraus). Prédios com pátio interno, rotas cruzadas e telhados para quem sobe.
+ */
+export function hordeStructure(): Partial<MapLayout> {
   const R = 45;
-  const slabs = [[24, 24], [-24, 24], [24, -24], [-24, -24]].map(([x, z]) => box(x, z, 5, 5, PLAT_TOP, PLAT_Y0));
-  const ramps: Terrain["ramps"] = [[24, 24], [-24, 24], [24, -24], [-24, -24]].map(([x, z]) => ({ x: x * 0.6, z, hx: 4.5, hz: 3.2, axis: "x" as const, dir: (x > 0 ? 1 : -1) as 1 | -1, top: PLAT_TOP }));
-  // a rampa fica entre o centro e a laje: x = ±14.4 com 9 m de comprimento termina em ±(14.4+4.5)=18.9 ≈ borda da laje (±19)
-  const walls = [
-    ...[-8, 8].flatMap((x) => [box(x, 24, 0.6, 9, 2.2), box(x, -24, 0.6, 9, 2.2)]),
-    ...[-8, 8].flatMap((z) => [box(24, z, 9, 0.6, 2.2), box(-24, z, 9, 0.6, 2.2)]),
-    ...[[0, 13], [0, -13], [13, 0], [-13, 0]].map(([x, z]) => box(x, z, 2.2, 0.6, WALL)),
-  ];
+  const bx = (x: number, z: number, hx: number, hz: number, top: number, style = 0, y0 = 0) => ({ ...box(x, z, hx, hz, top, y0), style });
+  const quad = (sx: number, sz: number, f: (m: (x: number, z: number) => [number, number]) => void) => f((x, z) => [x * sx, z * sz]);
+  const boxes: ReturnType<typeof bx>[] = [];
+  const ramps: Terrain["ramps"] = [];
+  const obstacles: MapLayout["obstacles"] = [];
+  const decor: NonNullable<MapLayout["decor"]> = [];
+
+  // blocos comuns aos 4 quadrantes (espelhados); cada bairro troca ou soma o que o torna único
+  const common = (sx: number, sz: number, skip: string[] = []) => {
+    const P = (x: number, z: number) => [x * sx, z * sz] as const;
+    const add = (name: string, x: number, z: number, hx: number, hz: number, top: number, style: number, y0 = 0) => { if (!skip.includes(name)) { const [px, pz] = P(x, z); boxes.push(bx(px, pz, hx, hz, top, style, y0)); } };
+    add("B1", 10.25, 21, 4.75, 5, 10, 0);
+    add("B2", 24, 9.75, 6, 4.25, 12, 1);
+    add("B4", 9.25, 34.5, 3.75, 5.5, 9, 3);
+    add("B5", 36.5, 12.5, 3.5, 6.5, 10, 0);
+    if (!skip.includes("B3")) {
+      // prédio com pátio: 4 muros com portas e uma galeria elevada no lado oeste (rampa interna)
+      const W = 8, st = 2;
+      add("B3", 20.5, 18.6, 2.5, 0.6, W, st); add("B3", 27.5, 18.6, 2.5, 0.6, W, st);
+      add("B3", 24, 29.4, 6, 0.6, W, st);
+      add("B3", 18.6, 21.1, 0.6, 1.9, W, st); add("B3", 18.6, 26.9, 0.6, 1.9, W, st);
+      add("B3", 29.4, 24, 0.6, 5.4, W, st);
+      add("B3", 21.6, 24, 2.4, 4.8, 4.6, 1, 4.2);
+      const [rx, rz] = P(26.4, 21);
+      ramps.push({ x: rx, z: rz, hx: 2.4, hz: 1.6, axis: "x", dir: sx > 0 ? -1 : 1, top: 4.6 });
+    }
+  };
+  common(1, 1);                                  // SE Viaduto
+  common(1, -1, []);                             // NE Mercado
+  common(-1, -1, ["B2"]);                        // NW Galeria (o B2 vira pórtico)
+  common(-1, 1, ["B3"]);                         // SW Torre (o pátio vira torre)
+
+  // NE Mercado: toldos sobre o beco e barracas de cobertura na rua
+  boxes.push(bx(24, -16, 6, 2, 3.2, 4, 2.9));
+  for (const [x, z, hx, hz] of [[13, -9, 1.1, 0.7], [13.5, -13.5, 0.8, 1.2], [16.2, -6.6, 1.2, 0.6]] as const) boxes.push(bx(x, z, hx, hz, 1.1, 4));
+  // NW Galeria: miolo alto, colunata na frente, teto da colunata e degraus
+  boxes.push(bx(-26, -9.75, 4.5, 4.25, 12, 2), bx(-19.4, -9.75, 1.9, 4.25, 8.6, 2, 8));
+  for (const z of [-12.6, -9.75, -6.9]) obstacles.push({ x: -18.3, z, r: 0.8, h: 8 });
+  ramps.push({ x: -16.2, z: -9.75, hx: 1.6, hz: 4, axis: "x", dir: 1, top: 1.2 });
+  // SE Viaduto: laje sobre a rua do leste (passa por baixo) com rampa de subida pelo lado
+  boxes.push(bx(35, 0, 5, 4, 5, 2, 4.4));
+  ramps.push({ x: 26, z: 2.5, hx: 4, hz: 1.5, axis: "x", dir: 1, top: 5 });
+  // SW Torre: miolo alto + telhado em degrau com rampa
+  boxes.push(bx(-24, 24, 4, 4, 20, 2), bx(-15.5, 22, 1.6, 2.5, 5, 1));
+  ramps.push({ x: -15.5, z: 27, hx: 1.6, hz: 2.5, axis: "z", dir: -1, top: 5 });
+
+  // praça: fonte baixa (dá para pular) com estátua no centro e a arcada do anfiteatro ao sul
+  obstacles.push({ x: 0, z: 0, r: 2.6, h: 1.1 }, { x: 0, z: 0, r: 0.6, h: 6 });
+  for (const deg of [35, 47.6, 60.2]) for (const flip of [1, -1]) {
+    const a = (deg * Math.PI) / 180; obstacles.push({ x: Math.cos(a) * 15.5 * flip, z: Math.sin(a) * 15.5, r: 0.9, h: 9 });
+  }
+  for (const [x, z] of [[-9, -9], [9, -9], [-9, 9], [9, 9], [0, -13], [0, 13], [-13, 0], [13, 0]]) decor.push({ kind: "tree", x, z });
+  for (const [x, z] of [[-5, -5], [5, -5], [-5, 5], [5, 5], [0, -25], [0, 25], [25, 0], [-25, 0]]) decor.push({ kind: "lamp", x, z });
+
+  const supply = [[16.5, 16.5], [-16.5, 16.5], [16.5, -16.5], [-16.5, -16.5]].map(([x, z]) => ({ kind: "supply" as const, x, y: 0, z, amount: 100, respawn: Infinity }));
+  const health = [[24, 24], [24, -24], [-24, -24]].map(([x, z]) => ({ kind: "health" as const, x, y: 0, z, amount: 100, respawn: 40 }));
   return {
-    radius: R, spawnsA: [at(0, 0), at(-3, 2.5), at(3, 2.5), at(0, 5)], spawnsB: ring(4, 40, 0), ffa: ring(5, 30, 0),
-    obstacles: [[-5, -5], [5, -5], [-5, 5], [5, 5]].map(([x, z]) => ({ x, z, r: 1.2, h: 5 })),
-    terrain: { boxes: [...slabs, ...walls], ramps, pads: [] },
+    radius: R, scenery: "praca", decor,
+    spawnsA: ring(4, 6.5, Math.PI / 4), spawnsB: ring(4, 40, 0), ffa: ring(5, 30, 0),
+    obstacles, point: { x: 0, z: 0, r: 8 },
+    terrain: { boxes, ramps, pads: [] },
     portals: [{ x: 0, z: -41, label: "N" }, { x: 0, z: 41, label: "S" }, { x: 41, z: 0, label: "L" }, { x: -41, z: 0, label: "O" }],
-    pedestals: [[-8, -8], [8, -8], [-8, 8], [8, 8]].map(([x, z]) => ({ kind: "supply" as const, x, y: 0, z, amount: 100, respawn: Infinity })),
-    highSpots: slabs.map((b) => ({ x: b.x, y: PLAT_TOP, z: b.z })),
+    pedestals: [...supply, ...health, { kind: "health", x: -15.5, y: 5, z: 22, amount: 100, respawn: 40 }],
+    highSpots: [at(21.6, 24), at(21.6, -24), at(-21.6, -24), at(35, 0), at(-15.5, 22), at(-19.4, -9.75)].map((p, i) => ({ ...p, y: i === 0 || i === 1 || i === 2 ? 4.6 : i === 3 ? 5 : i === 4 ? 5 : 8.6 })),
   };
 }
 

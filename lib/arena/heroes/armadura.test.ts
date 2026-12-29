@@ -33,8 +33,8 @@ test("dados: vida 250 e tabela de números", () => {
   assert.equal(me.maxHp, 250);
   assert.equal(ARMADURA.hp, 250);
   assert.equal(T.basic.dmg, 28);
-  assert.equal(T.q.cd, 5); assert.equal(T.rmb.cd, 9); assert.equal(T.e.cd, 8); assert.equal(T.shift.cd, 6); assert.equal(T.v.cd, 12);
-  assert.equal(kit(me).fuel, 4);
+  assert.equal(T.q.cd, 5); assert.equal(T.rmb.cd, 9); assert.equal(T.e.cd, 8); assert.equal(T.shift.cd, 10); assert.equal(T.v.cd, 12);
+  assert.equal(kit(me).fuel, 3);
 });
 
 test("LMB: tiros de 28 de dano com cadência fixa, sem gastar recarga", () => {
@@ -78,14 +78,14 @@ test("RMB: Escudo de Energia reduz 50% enquanto segura (até 3 s); a recarga de 
   assert.ok(me.cd.RMB > 8);
 });
 
-test("RMB: o dano barrado carrega a Ultimate (0,20 por ponto)", () => {
+test("RMB: o dano barrado carrega a Ultimate (0,10 por ponto)", () => {
   const { w, me, press, held, run } = setup();
   const foe = makeCombatant("foe", "dummy", "b", 1000, v(0, 0, -3));
   w.add(foe);
   held.RMB = true; press("RMB"); run(0.1);
   const before = me.ult;
   w.damage(me, 100, foe);
-  assert.ok(Math.abs(me.ult - before - 50 * 0.2) < 1e-6, `ult ${me.ult - before}`);
+  assert.ok(Math.abs(me.ult - before - 50 * 0.1) < 1e-6, `ult ${me.ult - before}`);
 });
 
 test("E: Pulso Repulsor causa 40 de dano em 5 m e empurra; recarga 8 s", () => {
@@ -111,7 +111,7 @@ test("V: 4 mísseis de 20, homing em alvo fora da linha de mira, recarga 12 s", 
   assert.ok(me.cd.V > 8 && me.cd.V <= 12);
 });
 
-test("Shift: voo consome 4 s de combustível, FOV 78 e recarrega no chão", () => {
+test("Shift: voo consome 3 s de combustível, FOV 78 e superaquece ao zerar", () => {
   const { w, me, input, press, run } = setup();
   assert.equal(ARMADURA_KIT.fov?.(me), 65);
   input.aim = { x: 0, y: 0.5, z: -0.87 };
@@ -122,20 +122,26 @@ test("Shift: voo consome 4 s de combustível, FOV 78 e recarrega no chão", () =
   assert.equal(ARMADURA_KIT.fov?.(me), 78);
   assert.ok(me.pos.y > 2, "decolou");
   assert.ok(Math.hypot(me.vel.x, me.vel.y, me.vel.z) > 15, "velocidade supersônica");
-  assert.ok(me.cd.SHIFT > 5 && me.cd.SHIFT <= 6);
+  assert.ok(me.cd.SHIFT > 9 && me.cd.SHIFT <= 10);
   // aponta para o chão e segue voando: combustível 4 s deve ser a trava, não o solo
   input.aim = { x: 0, y: 0.3, z: -0.95 };
-  run(4);
+  run(3.2);
   assert.equal(kit(me).flying, false);
   assert.ok(kit(me).fuel <= 0.001);
+  assert.equal(kit(me).hot, true, "superaqueceu");
   assert.equal(me.moveLock, false);
   assert.equal(ARMADURA_KIT.fov?.(me), 65);
   // sem combustível não decola de novo no ar, mesmo com a recarga pronta
   me.cd.SHIFT = 0; press("SHIFT"); run(0.1);
   assert.equal(kit(me).flying, false);
-  // ao pousar o combustível volta
-  me.pos.y = 0; me.vel = v(); run(0.2);
-  assert.equal(kit(me).fuel, 4);
+  // superaquecido: no chão a recarga é lenta e tem pausa; voar de novo só depois dos 5 s
+  me.pos.y = 0; me.vel = v(); run(1.2);
+  assert.ok(kit(me).fuel < 0.7, "recarga lenta");
+  me.cd.SHIFT = 0; kit(me).fuel = 3; press("SHIFT"); run(0.1);
+  assert.equal(kit(me).flying, false, "bloqueado pelo superaquecimento");
+  run(5); assert.equal(kit(me).hot, false);
+  me.cd.SHIFT = 0; press("SHIFT"); run(0.2);
+  assert.equal(kit(me).flying, true, "voltou a voar");
   assert.equal(w.hasStatus(me, "stun"), false);
 });
 
@@ -188,7 +194,7 @@ test("root e slow não impedem mirar, atirar nem usar RMB/Q/V", () => {
   assert.equal(kit(me).flying, false);
 });
 
-test("R: só com 100 de carga; carrega 0,7 s, causa 180 ao longo do feixe, paira e zera a carga", () => {
+test("R: só com 100 de carga; carrega 0,7 s, causa 330 ao longo do feixe, paira e zera a carga", () => {
   const { w, me, dz, input, press, run } = setup({ air: 5 });
   me.ult = 99; press("R"); run(0.2);
   assert.equal(kit(me).beam, 0, "99 não basta");
@@ -204,7 +210,7 @@ test("R: só com 100 de carga; carrega 0,7 s, causa 180 ao longo do feixe, paira
   assert.ok(Math.abs(me.pos.y - y0) < 0.01, "paira");
   run(2);
   assert.equal(kit(me).beam, 0);
-  assert.ok(Math.abs(dmgBy(w, "R") - 180) < 1e-6, `dano do feixe ${dmgBy(w, "R")}`);
+  assert.ok(Math.abs(dmgBy(w, "R") - 330) < 1e-6, `dano do feixe ${dmgBy(w, "R")}`);
   assert.ok(me.ult < 5, "o feixe não recarrega a própria Ultimate");
   assert.ok(dz.hp < 5000);
 });
@@ -218,7 +224,7 @@ test("stun interrompe o Unibeam no meio", () => {
   w.applyStatus(me, "stun", 1); run(0.2);
   assert.equal(kit(me).beam, 0);
   assert.ok(dmgBy(w, "R") - before < 25);
-  assert.ok(dmgBy(w, "R") < 180);
+  assert.ok(dmgBy(w, "R") < 330);
 });
 
 test("air-dash: segundo toque no pulo no ar, uma vez por salto; reseta no chão", () => {

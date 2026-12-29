@@ -59,7 +59,7 @@ export interface BastiaoState {
   guard: boolean; guardT0: number; guardEnd: number; guardLeft: number;
   combo: number; comboT: number;
   swing: { t0: number; step: number; done: boolean } | null;
-  dash: { t0: number; until: number; dir: V } | null;
+  dash: { t0: number; until: number; dir: V; go: number } | null;
   slam: { t0: number } | null;
   ult: { t0: number } | null;
   /** O escudo está fora da mão (Q). */
@@ -75,9 +75,9 @@ export const BASTIAO_TUNING = {
   swingDur: [0.45, 0.45, 0.45], swingHit: 0.16, swingRange: 5.5, swingHalf: 1.047, comboReset: 0.9,
   cryRadius: 12, cryHaste: 1.25, cryShield: 65, crySeconds: 3.5,
   qDamage: 65, qSpeed: 30, qOut: 0.9, qBounceRange: 12, qMaxTargets: 3, qLock: 1.5, qAssist: 0.3,
-  dashSpeed: 24, dashTime: 0.4, dashDamage: 50, dashKnock: 16,
+  dashSpeed: 24, dashTime: 0.4, dashWind: 0.15, dashRamp: 0.22, dashDamage: 50, dashKnock: 16,
   slamDamage: 55, slamRange: 7.5, slamHalf: 0.6, slamLift: 9, slamHop: 5.5,
-  ultDamage: 150, ultRange: 14, ultHalf: 1.15, ultStun: 1.8, ultLeap: 9,
+  ultDamage: 240, ultRange: 16, ultHalf: 1.3, ultStun: 2.4, ultLeap: 9,
 } as const;
 const T = BASTIAO_TUNING;
 const D = BASTIAO.habilidades;
@@ -224,8 +224,11 @@ export const BASTIAO_KIT: HeroKit = {
     // --- investida em andamento ---
     if (s.dash) {
       const d = s.dash;
-      self.vel.x = d.dir.x * T.dashSpeed; self.vel.z = d.dir.z * T.dashSpeed;
+      // antecipação: agacha e firma o escudo (parado) antes de arrancar; depois ganha velocidade em ~0,2 s, como alguém pesado
+      const sp = w.time < d.go ? 0 : T.dashSpeed * Math.min(1, 0.35 + 0.65 * ((w.time - d.go) / T.dashRamp));
+      self.vel.x = d.dir.x * sp; self.vel.z = d.dir.z * sp;
       if (!self.grounded) self.vel.y -= GRAVITY * w.dt; else self.vel.y = 0;
+      if (w.time < d.go) return;
       const probe = add(self.pos, scale(d.dir, 0.9));
       const hits = w.inCircle(self, probe, 0.9).sort((a, b) => dist(a.pos, self.pos) - dist(b.pos, self.pos));
       if (hits.length) {
@@ -234,7 +237,7 @@ export const BASTIAO_KIT: HeroKit = {
         w.fx("bastiao_dashhit", self, { at: chest(t, 1) });
         s.dash = null; self.moveLock = false; self.vel.x *= 0.15; self.vel.z *= 0.15;
       } else if (w.time >= d.until) {
-        s.dash = null; self.moveLock = false; self.vel.x = d.dir.x * 5; self.vel.z = d.dir.z * 5;
+        s.dash = null; self.moveLock = false; self.vel.x = d.dir.x * 9; self.vel.z = d.dir.z * 9; // derrapa ao parar
       }
       return;
     }
@@ -276,9 +279,9 @@ export const BASTIAO_KIT: HeroKit = {
       self.cd.SHIFT = cdOf("SHIFT"); s.guard = false; s.swing = null;
       const mv = Math.hypot(input.move.x, input.move.z);
       const dir = mv > 0.1 ? norm(v(input.move.x, 0, input.move.z)) : aimFlat(input);
-      s.dash = { t0: w.time, until: w.time + T.dashTime, dir };
+      s.dash = { t0: w.time, until: w.time + T.dashWind + T.dashTime, dir, go: w.time + T.dashWind };
       self.moveLock = true; self.yaw = yawOf(dir);
-      self.vel = v(dir.x * T.dashSpeed, self.grounded ? 0 : self.vel.y * 0.2, dir.z * T.dashSpeed);
+      self.vel = v(0, self.grounded ? 0 : self.vel.y * 0.2, 0);
       w.fx("bastiao_dash", self, { dir });
       return;
     }

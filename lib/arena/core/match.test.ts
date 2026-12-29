@@ -2,11 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Match, RULES } from "./match.ts";
 import { emptyInput, type Combatant } from "./kit.ts";
-import { MINION, wavePlan, planTotal, BOSS_HP_MULT, BOSS_SCALE, bossHero, bossHpScale } from "./horde.ts";
+import { MINION, minionKit, partyScale, pickSpawnSet, wavePlan, planTotal, BOSS_HP_MULT, BOSS_SCALE, bossHero, bossHpScale } from "./horde.ts";
 import { HEROES } from "../heroes/index.ts";
 import { loadRecord, nextRecord, saveRecord, HORDE_KEY } from "../records.ts";
-import { dist2D } from "./math.ts";
+import { dist2D, v } from "./math.ts";
 import type { GameModeId } from "./types";
+import { makeCombatant } from "./world.ts";
 
 type Diff = "facil" | "medio" | "dificil";
 const mk = (mode: GameModeId, difficulty: Diff = "medio") => new Match({ mode, hero: "bastiao", difficulty, seed: 5 });
@@ -393,7 +394,7 @@ test("horda: onda 5 invoca o chefe sombrio (3x vida, escala 1,15) e a barra de c
   assert.equal(m.wave, 5);
   const boss = m.world.combatants.find((c) => c.boss)!;
   assert.ok(boss);
-  assert.equal(boss.maxHp, HEROES[boss.hero as keyof typeof HEROES].hp * BOSS_HP_MULT);
+  assert.equal(boss.maxHp, Math.round(HEROES[boss.hero as keyof typeof HEROES].hp * BOSS_HP_MULT * partyScale(1, 3).boss)); // 1 pessoa + 3 bots
   assert.equal(boss.scale, BOSS_SCALE);
   const s = m.snapshot();
   assert.ok(s.boss && s.boss.max === boss.maxHp && /Sombrio/.test(s.boss.nome));
@@ -487,4 +488,121 @@ test("avisos iguais não empilham: Sentido Aranha aparece uma vez por janela de 
   assert.equal(m.drainUi().alerts.length, 1);
   run(m, 2.1); alert("Sentido Aranha", "info");
   assert.equal(m.drainUi().alerts.length, 1);
+});
+
+test("bots aliados podem repetir herói, inclusive o do jogador", () => {
+  const m = new Match({ mode: "horda", hero: "tecelao", difficulty: "medio", allies: ["tecelao", "tecelao", "armadura"] });
+  const aliados = m.world.combatants.filter((c) => c.team === "a" && c.id !== "player");
+  assert.deepEqual(aliados.map((c) => c.hero), ["tecelao", "tecelao", "armadura"]);
+  assert.equal(new Set(m.world.combatants.map((c) => c.id)).size, m.world.combatants.length, "ids únicos");
+});
+
+test("balanceamento por tamanho do grupo: mais gente, mais inimigos, mais vida e chefe maior", () => {
+  const solo = partyScale(1, 0), duo = partyScale(2, 0), trio = partyScale(3, 0), quad = partyScale(4, 0);
+  for (const wave of [1, 3, 8, 12]) {
+    const t = [solo, duo, trio, quad].map((p) => planTotal(wavePlan(wave, p)));
+    assert.ok(t[0] <= t[1] && t[1] <= t[2] && t[2] <= t[3], `onda ${wave}: ${t}`);
+  }
+  assert.ok(planTotal(wavePlan(10, solo)) >= 4);
+  assert.ok(solo.hp < duo.hp && duo.hp < trio.hp && trio.hp < quad.hp);
+  assert.ok(solo.boss < duo.boss && duo.boss < trio.boss && trio.boss < quad.boss);
+  assert.ok(solo.maxEnemies < quad.maxEnemies && quad.maxEnemies <= 40);
+  assert.ok(trio.extraTank > duo.extraTank && quad.portals === 1 && solo.portals === 0);
+  // sozinho com 3 bots pesa como ~2 pessoas, não como 4
+  assert.ok(Math.abs(partyScale(1, 3).n - 2.2) < 1e-9);
+});
+
+test("portais de invasão variam: de 1 a todos, nunca o mesmo conjunto duas ondas seguidas, todos aparecem", () => {
+  let seed = 7; const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const labels = ["N", "S", "L", "O"];
+  let prev: string[] = []; const seen = new Set<string>(); const sizes = new Set<number>(); let repeated = 0;
+  for (let wave = 1; wave <= 200; wave++) {
+    const r = pickSpawnSet(rng, labels, prev, wave, 2.2);
+    assert.ok(r.labels.length >= 1 && r.labels.length <= 4);
+    assert.equal(r.weights.length, r.labels.length);
+    if (r.labels.length === prev.length && r.labels.every((l) => prev.includes(l))) repeated++;
+    r.labels.forEach((l) => seen.add(l)); sizes.add(r.labels.length); prev = r.labels;
+  }
+  assert.deepEqual([...sizes].sort(), [1, 2, 3, 4]);
+  assert.equal(seen.size, 4);
+  assert.ok(repeated <= 6, `repetiu ${repeated} vezes`);
+});
+
+test("Saltador pousa em área em cima do alvo; Franco-atirador demora 1,1 s e erra quem saiu da linha", () => {
+  const m = mk("horda");
+  m.phase = "live"; m.hs.phase = "break"; m.hs.timer = 999;
+  const w = m.world, p = w.combatants.find((c) => c.id === "player")!;
+  for (const c of w.combatants) if (c.id !== "player") c.pos.x = 999;
+  p.pos.x = 0; p.pos.z = 0;
+  const add = (cls: "leaper" | "sniper", x: number, z: number) => {
+    const c = w.add(makeCombatant(`t${cls}`, "dummy", "b", MINION[cls].hp, v(x, 0, z), "bot"), minionKit(cls));
+    c.cls = cls; c.radius = MINION[cls].radius; c.height = MINION[cls].height; return c;
+  };
+  const leap = add("leaper", 0, 11);
+  const hp0 = p.hp; let airborne = false;
+  for (let i = 0; i < 60 * 3 && p.hp === hp0; i++) { m.step(emptyInput()); if (!leap.grounded && leap.pos.y > 0.5) airborne = true; }
+  assert.ok(airborne, "saltou");
+  assert.ok(p.hp < hp0, "o pouso machuca em área");
+  assert.ok(Math.hypot(leap.pos.x - p.pos.x, leap.pos.z - p.pos.z) < 3.2);
+  w.remove(leap.id);
+  const sn = add("sniper", 0, 40);
+  p.hp = p.maxHp;
+  let first = -1;
+  for (let i = 0; i < 60 * 4 && first < 0; i++) { m.step(emptyInput()); p.pos.x = 8; if (p.hp < p.maxHp) first = i / 60; } // quem sai da linha não leva o tiro
+  assert.equal(first, -1, "andar para o lado desvia da linha travada");
+  assert.ok(sn.alive);
+});
+
+test("objetivos da Horda: rodízio, geradores enchem com aliado em cima, chafariz cai com inimigos, torre dá recompensa", async () => {
+  const { objectiveKindFor, makeObjective, tickGenerators, fountainDrain, GEN_SPOTS, TOWER_SPOTS } = await import("./objective.ts");
+  const { NavGrid } = await import("./nav.ts");
+  assert.equal(objectiveKindFor(1), null); assert.equal(objectiveKindFor(5), null); assert.equal(objectiveKindFor(10), null);
+  assert.deepEqual([2, 3, 4, 6, 7, 8].map(objectiveKindFor), ["fountain", "generators", "tower", "generators", "tower", "fountain"]);
+  const m = mk("horda");
+  const nav = new NavGrid(m.map.terrain, m.map.obstacles, m.map.radius);
+  for (const p of [...GEN_SPOTS, ...TOWER_SPOTS]) {
+    assert.ok(!nav.isBlocked(p.x, p.z), `ponto livre ${p.x},${p.z}`);
+  }
+  // geradores
+  const g = makeObjective(3, () => 0.1, 2, 1)!;
+  assert.equal(g.nodes.length, 2);
+  const at = { x: g.nodes[0].x, y: 0, z: g.nodes[0].z };
+  for (let i = 0; i < 60 * 3; i++) tickGenerators(g, [at], [], 1 / 60);
+  assert.ok(g.nodes[0].pct > 0.3 && g.nodes[0].pct < 0.6 && g.nodes[1].pct === 0);
+  for (let i = 0; i < 60 * 2; i++) tickGenerators(g, [at], [at], 1 / 60); // inimigo em cima trava e esvazia
+  assert.ok(g.nodes[0].pct < 0.35);
+  const at2 = { x: g.nodes[1].x, y: 0, z: g.nodes[1].z };
+  let done = false; for (let i = 0; i < 60 * 40 && !done; i++) done = tickGenerators(g, [at, at2], [], 1 / 60);
+  assert.ok(done);
+  // chafariz
+  assert.ok(fountainDrain([{ cls: "tank", pos: { x: 1, y: 0, z: 1 } }, { cls: "gunner", pos: { x: 1, y: 0, z: 1 } }, { cls: "scout", pos: { x: 30, y: 0, z: 0 } }], 1) === 32);
+  // na partida: onda 4 cria a torre, derrubá-la cumpre o objetivo e cura
+  m.wave = 3; m.hs.phase = "break"; m.hs.timer = 0.01; m.phase = "live"; run(m, 0.2);
+  assert.equal(m.wave, 4);
+  assert.equal(m.obj?.kind, "tower");
+  const tower = m.world.combatants.find((c) => c.cls === "tower")!;
+  assert.ok(tower && tower.height >= 6);
+  m.player.hp = 10;
+  m.world.damage(tower, 99999, m.player);
+  run(m, 0.2);
+  assert.ok(m.obj === null || m.obj.done);
+  assert.ok(m.player.hp > 10 + m.player.maxHp * 0.3, "recompensa cura");
+  assert.ok(m.snapshot().objective === undefined || m.snapshot().objective!.kind === "tower");
+});
+
+test("Drone Bombardeiro: voa até o alvo, avisa 0,7 s, explode em área e morre; portões têm nome e cor", async () => {
+  const { PORTAL_INFO } = await import("./maps.ts");
+  assert.deepEqual(Object.keys(PORTAL_INFO).sort(), ["L", "N", "O", "S"]);
+  const m = mk("horda");
+  m.phase = "live"; m.hs.phase = "break"; m.hs.timer = 999;
+  const w = m.world, p = w.combatants.find((c) => c.id === "player")!;
+  for (const c of w.combatants) if (c.id !== "player") c.pos.x = 999;
+  p.pos.x = 0; p.pos.z = 0;
+  const d = w.add(makeCombatant("drn", "dummy", "b", MINION.drone.hp, v(0, 4.5, 14), "bot"), minionKit("drone"));
+  d.cls = "drone"; d.radius = MINION.drone.radius; d.height = MINION.drone.height;
+  const hp0 = p.hp; let flew = false;
+  for (let i = 0; i < 60 * 6 && d.alive; i++) { m.step(emptyInput()); if (d.pos.y > 2) flew = true; }
+  assert.ok(flew && !d.alive, "voou e explodiu");
+  assert.ok(p.hp < hp0, "a explosão machuca");
+  assert.ok(planTotal(wavePlan(8)) >= wavePlan(8).drone + 1 && wavePlan(8).drone >= 1);
 });

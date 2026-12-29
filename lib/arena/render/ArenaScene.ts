@@ -1,8 +1,10 @@
+import { PORTAL_INFO } from "../core/maps.ts";
 import * as THREE from "three";
 import { MAPS, type MapLayout, type PedestalKind } from "../core/maps";
 import type { Orb } from "../core/match";
 import type { Terrain } from "../core/terrain";
 import type { ArenaMapId } from "../core/types";
+import { PRACA_THEME, buildPraca, pavingTexture } from "./PracaVelha";
 
 /** Cenário de cada arena: tudo gerado por código (texturas em canvas, instâncias), sem PointLight e com piso escuro para os efeitos aditivos aparecerem. */
 export interface ArenaScene {
@@ -47,7 +49,8 @@ function marbleTexture() {
   }, true);
 }
 
-const dsp: { dispose(): void }[] = [];
+// Cada cenário tem a sua lista: o fundo do lobby e a partida podem existir ao mesmo tempo sem derrubar um ao outro.
+let dsp: { dispose(): void }[] = [];
 const keep = <T extends { dispose(): void }>(x: T): T => { dsp.push(x); return x; };
 
 function canvasTex(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, repeat = false) {
@@ -145,7 +148,8 @@ function windowsTexture() {
 }
 
 export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, layout?: MapLayout): ArenaScene {
-  const map = layout ?? MAPS[id], th = THEMES[id], R = map.radius;
+  const own: { dispose(): void }[] = (dsp = []);
+  const map = layout ?? MAPS[id], R = map.radius, praca = map.scenery === "praca", th: Theme = praca ? PRACA_THEME : THEMES[id];
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(th.fog, th.fogDensity);
   renderer.toneMappingExposure = th.exposure;
@@ -164,7 +168,7 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, layout
   const fillL = new THREE.DirectionalLight("#fff2e0", 1.0); fillL.position.set(-20, 6, 22); scene.add(fillL);
 
   // piso
-  const ftex = keep(floorTexture(id, th, R));
+  const ftex = keep(praca ? pavingTexture(R) : floorTexture(id, th, R));
   const floorMat = keep(new THREE.MeshStandardMaterial({ map: ftex, roughness: id === "neon" ? 0.28 : 0.7, metalness: id === "neon" || id === "bifrost" ? 0.55 : 0.1 }));
   const floor = new THREE.Mesh(keep(new THREE.CylinderGeometry(R, R + 0.6, 1.2, 64)), keep(new THREE.MeshStandardMaterial({ color: new THREE.Color(th.floor).multiplyScalar(0.8), roughness: 0.8 })));
   floor.position.y = -0.6; floor.receiveShadow = true;
@@ -180,7 +184,7 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, layout
   // obstáculos com colisão: colunas ou muretas, por tema
   const colMat = keep(new THREE.MeshStandardMaterial({ map: id === "santuario" ? keep(marbleTexture()) : null, color: id === "bifrost" ? th.accent : id === "santuario" ? "#e8edf5" : id === "heliporto" ? "#6a7384" : id === "neon" ? "#251a40" : "#2a3858", metalness: id === "bifrost" ? 0.85 : 0.25, roughness: id === "bifrost" ? 0.35 : 0.6 }));
   const glowMat = keep(new THREE.MeshBasicMaterial({ color: th.line }));
-  for (const o of map.obstacles) {
+  for (const o of praca ? [] : map.obstacles) {
     const h = o.h ?? (id === "heliporto" ? 1.4 : 4.4);
     const g = new THREE.Group(); g.position.set(o.x, 0, o.z);
     if (id === "heliporto" && o.h === undefined) {
@@ -199,12 +203,17 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, layout
   }
 
   // terreno do modo: lajes, muretas e rampas (volumes idênticos aos da simulação)
-  buildTerrain(scene, map.terrain, colMat, glowMat, keep);
+  if (praca) {
+    buildPraca(scene, map, keep);
+    buildTerrain(scene, { ...map.terrain, boxes: [] }, colMat, glowMat, keep); // só as rampas
+  } else buildTerrain(scene, map.terrain, colMat, glowMat, keep);
 
   // cenário ao redor (instanciado)
   const around = new THREE.Group(); scene.add(around);
   const rnd = (() => { let s = 7; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
-  if (id === "bifrost") {
+  if (praca) {
+    // cenário próprio já montado acima
+  } else if (id === "bifrost") {
     const n = 14, pil = new THREE.InstancedMesh(keep(new THREE.CylinderGeometry(0.9, 1.2, 15, 8)), colMat, n);
     const stp = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(0.12, 12, 0.12)), glowMat, n);
     const m = new THREE.Matrix4();
@@ -326,7 +335,7 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, layout
       sky.mat.uniforms.t.value = t;
       portals.update(t);
     },
-    dispose() { for (const d of dsp.splice(0)) d.dispose(); },
+    dispose() { for (const d of own.splice(0)) d.dispose(); },
   };
 }
 
@@ -439,10 +448,10 @@ function buildPortals(scene: THREE.Scene, map: MapLayout, keep: Keep) {
     const fill = new THREE.Mesh(keep(new THREE.CircleGeometry(3.2, 32, 0, Math.PI)), keep(new THREE.MeshBasicMaterial({ color: "#a05bff", transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
     const pad = new THREE.Mesh(keep(new THREE.RingGeometry(2.4, 3.6, 32).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: "#6b2cff", transparent: true, opacity: 0.3, side: THREE.DoubleSide }))); pad.position.y = 0.05;
     g.add(frame, fill, pad); scene.add(g);
-    return { label: p.label, mat, fillMat: fill.material as THREE.MeshBasicMaterial, on: false };
+    return { label: p.label, cor: PORTAL_INFO[p.label]?.cor ?? "#ff3a5c", mat, fillMat: fill.material as THREE.MeshBasicMaterial, on: false };
   });
   return {
     set(active: string[]) { for (const it of items) it.on = active.includes(it.label); },
-    update(t: number) { for (const it of items) { const k = it.on ? 0.65 + 0.3 * Math.sin(t * 6) : 0.25; it.mat.opacity = k; it.mat.color.set(it.on ? "#ff3a5c" : "#6b2cff"); it.fillMat.opacity = it.on ? 0.3 : 0.08; } },
+    update(t: number) { for (const it of items) { const k = it.on ? 0.65 + 0.3 * Math.sin(t * 6) : 0.25; it.mat.opacity = k; it.mat.color.set(it.on ? it.cor : "#3a3560"); it.fillMat.opacity = it.on ? 0.3 : 0.08; } },
   };
 }

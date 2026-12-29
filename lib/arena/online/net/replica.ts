@@ -44,8 +44,8 @@ export class ReplicaDriver {
       if (!c) {
         const hero = (b.hero === "dummy" ? "dummy" : b.hero) as HeroId | "dummy";
         c = w.add(makeCombatant(b.id, hero, b.team as Team, b.maxHp, { x: b.x, y: b.y, z: b.z }, b.ctrl as Combatant["ctrl"]));
-        c.cls = b.cls as Combatant["cls"]; c.boss = b.boss; c.scale = b.scale;
-        if (b.cls || b.boss) { c.radius = 0.5; }
+        c.cls = b.cls as Combatant["cls"]; c.boss = b.boss; c.elite = b.elite; c.scale = b.scale;
+        if (b.cls || b.boss || b.elite) { c.radius = 0.5; }
         if (b.hero !== "dummy") c.height = c.height || 1.8;
       }
       c.team = b.team as Team;

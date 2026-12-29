@@ -13,6 +13,8 @@ export interface NetMatch {
   /** kills, deaths, damage, blocked, heal, tentativas, acertos */
   st: Record<string, [number, number, number, number, number, number, number]>;
   ws: string[];
+  /** objetivo da onda da Horda */
+  ob2?: import("./objective.ts").Objective | null;
 }
 export interface NetEv { seq: number; k: string; o: string; t: number; d: Record<string, unknown> }
 

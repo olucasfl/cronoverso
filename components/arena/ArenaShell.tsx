@@ -81,13 +81,9 @@ export default function ArenaShell() {
   }, []);
 
   const hero = HEROES[prefs.hero];
-  const play = useCallback(() => {
-    // a partida precisa de teclado e mouse (ou controle): no celular só o lobby e a seleção funcionam
-    const coarse = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches && window.innerWidth < 1000;
-    const pad = typeof navigator !== "undefined" && navigator.getGamepads && [...navigator.getGamepads()].some((g) => g?.connected);
-    if (coarse && !pad) { setAviso("A partida precisa de teclado e mouse, ou de um controle. No celular você pode explorar os heróis e os modos."); return; }
+  const play = useCallback((allies?: HeroId[]) => {
     setAviso("");
-    setMatch({ mode: prefs.mode, hero: prefs.hero, difficulty: prefs.difficulty });
+    setMatch({ mode: prefs.mode, hero: prefs.hero, difficulty: prefs.difficulty, allies });
     setRound((r) => r + 1);
     setScreen("IN_MATCH");
   }, [prefs]);

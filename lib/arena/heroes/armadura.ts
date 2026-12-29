@@ -25,7 +25,7 @@ export const ARMADURA: HeroDefinition = {
     { key: "Q", nome: "Rajada Repulsora", texto: "Disparo rápido de plasma ciano das palmas, com faíscas no impacto e um empurrão leve.", recarga: 5, numeros: "55 de dano + empurrão leve" },
     { key: "RMB", nome: "Escudo de Energia", texto: "Segure o botão direito: cúpula holográfica hexagonal ao redor do corpo, que reduz 50% do dano enquanto durar (até 3 s). A recarga começa quando você solta.", recarga: 9, numeros: "-50% de dano, até 3 s" },
     { key: "E", nome: "Pulso Repulsor", texto: "Onda de choque circular ao redor da armadura: dano e empurrão em quem estiver colado.", recarga: 8, numeros: "40 de dano em 5 m + repulsão" },
-    { key: "SHIFT", nome: "Voo Supersônico", texto: "Arrancada aérea livre em alta velocidade, com trilhas nos propulsores. Combustível de 4,0 s; recarrega ao tocar o chão.", recarga: 6, numeros: "45 de energia" },
+    { key: "SHIFT", nome: "Voo Supersônico", texto: "Arrancada aérea em alta velocidade, com trilhas nos propulsores. Combustível de 3,0 s; ao zerar, os propulsores superaquecem e o herói cai por 5 s. Recarrega devagar no chão.", recarga: 10, numeros: "45 de energia" },
     { key: "V", nome: "Salva de Micro-Mísseis", texto: "Quatro mini-mísseis teleguiados dos ombros, com explosão em área.", recarga: 12, numeros: "4 x 20 de dano (80)" },
     { key: "R", nome: "Unibeam Máximo", texto: "Carrega o reator por 0,7 s e dispara um feixe contínuo e largo que atravessa a arena.", recarga: 0, numeros: "180 de dano contínuo" },
   ],
@@ -34,7 +34,7 @@ export const ARMADURA: HeroDefinition = {
     vantagem: "Voo e alcance",
     desvantagem: "Alvo exposto, sem cobertura, com combustível limitado",
     regras: [
-      "O voo (Shift) tem barra de combustível de 4,0 s e entra em recarga ao tocar o chão.",
+      "O voo (Shift) tem 3,0 s de combustível. Ao zerar, os propulsores superaquecem: você cai e fica 5 s sem voar. No chão o combustível recarrega devagar.",
       "Derrubada aérea: levar o Arremesso de Escudo do Capitão América ou o Disparo de Teia do Homem-Aranha no ar interrompe o voo por 1,5 s.",
     ],
   },
@@ -61,9 +61,10 @@ export const ARMADURA_TUNING = {
   q: { dmg: 55, cd: ab("Q").recarga, speed: 90, radius: 0.3, life: 1 },
   rmb: { cd: ab("RMB").recarga, seconds: 3, reduce: 0.5, minHold: 0.6 },
   e: { cd: ab("E").recarga, radius: 5, dmg: 40, push: 11 },
-  shift: { cd: ab("SHIFT").recarga, fuel: 4, speed: 24, lock: 1.5, minHold: 0.25 },
+  /** Voo: 3 s de combustível; zerar = superaquecimento (cai e fica sem voo). No chão recarrega devagar, depois de uma pausa. */
+  shift: { cd: ab("SHIFT").recarga, fuel: 3, speed: 19, lock: 1.5, minHold: 0.25, regen: 0.6, regenDelay: 1, minFuel: 0.9, overheat: 5 },
   v: { cd: ab("V").recarga, count: 4, dmg: 20, gap: 0.1, splash: 1.8, speed: 30, turn: 4, life: 3 },
-  r: { charge: 0.7, duration: 1.8, tickEvery: 0.1, total: 180, length: 40, width: 0.45 },
+  r: { charge: 0.7, duration: 2.2, tickEvery: 0.1, total: 330, length: 40, width: 0.6 },
   dash: { speed: 20, seconds: 0.22, cooldown: 1.2 },
   /** No ar as habilidades recarregam 35% mais rápido. */
   airRecharge: 1.35,
@@ -78,6 +79,8 @@ const CHARGE_TAGS = new Set(["Q", "E", "V", "R"]);
 /** Estado privado do kit em `self.kit`. A camada visual também lê isto para saber o que animar. */
 export interface ArmaduraState {
   fuel: number; flying: boolean; flightT: number;
+  /** Superaquecimento: sem voo até `heatUntil`. `groundT` conta o tempo no chão para a recarga. */
+  heatUntil: number; groundT: number; hot: boolean; heatLeft: number;
   dashing: boolean; dashUntil: number; dashDir: V; dashUsed: boolean; dashReadyAt: number; dashQueuedAt: number;
   nextShot: number;
   over: number; overUntil: number;
@@ -90,7 +93,7 @@ export interface ArmaduraState {
 }
 
 const fresh = (): ArmaduraState => ({
-  fuel: T.shift.fuel, flying: false, flightT: 0,
+  fuel: T.shift.fuel, flying: false, flightT: 0, heatUntil: 0, groundT: 0, hot: false, heatLeft: 0,
   dashing: false, dashUntil: 0, dashDir: v(0, 0, -1), dashUsed: false, dashReadyAt: 0, dashQueuedAt: -1,
   nextShot: 0, over: 0, overUntil: 0,
   castId: 0, castOf: {}, chargedOf: {},
@@ -283,12 +286,16 @@ export const ARMADURA_KIT: HeroKit = {
     // Sobrecarga do Reator: perde uma carga a cada `decay` s sem ganhar nenhuma
     if (k.over > 0 && w.time >= k.overUntil) { k.over--; k.overUntil = w.time + T.overcharge.decay; }
 
+    k.hot = w.time < k.heatUntil; k.heatLeft = k.hot ? k.heatUntil - w.time : 0;
     if (k.beam > 0) { tickBeam(self, k, w); settle(self, k); return; }
 
     const locked = w.hasStatus(self, "flightLock");
     const rooted = w.hasStatus(self, "root");
     if (locked || rooted) { endFlight(self, k, w); endDash(self, k); }
-    if (self.grounded && !k.flying) { k.fuel = T.shift.fuel; k.dashUsed = false; }
+    if (self.grounded && !k.flying) {
+      k.dashUsed = false; k.groundT += dt;
+      if (k.groundT > T.shift.regenDelay && w.time >= k.heatUntil) k.fuel = Math.min(T.shift.fuel, k.fuel + T.shift.regen * dt);
+    } else k.groundT = 0;
 
     // air-dash: segundo toque no pulo no ar, ou `doubleJump` (adiado até sair do chão)
     if (input.jumpPressed) { if (!self.grounded) tryDash(self, k, input, w); }
@@ -305,7 +312,7 @@ export const ARMADURA_KIT: HeroKit = {
     // Voo Supersônico
     if (input.pressed.SHIFT) {
       if (k.flying && k.flightT > T.shift.minHold) endFlight(self, k, w);
-      else if (!k.flying && self.cd.SHIFT <= 0 && !locked && !rooted && k.fuel > 0) {
+      else if (!k.flying && self.cd.SHIFT <= 0 && !locked && !rooted && w.time >= k.heatUntil && k.fuel >= T.shift.minFuel) {
         endDash(self, k);
         k.flying = true; k.flightT = 0; self.cd.SHIFT = T.shift.cd;
         if (self.grounded) { self.pos.y = 0.05; self.vel.y = 5; }
@@ -319,7 +326,7 @@ export const ARMADURA_KIT: HeroKit = {
       const sp = T.shift.speed * (1 - 0.5 * (w.hasStatus(self, "slow") ? clamp(w.statusValue(self, "slow", 0.5), 0, 1) : 0));
       const want = scale(d, sp);
       self.vel = add(self.vel, scale(sub(want, self.vel), Math.min(1, 10 * dt)));
-      if (k.fuel <= 0) endFlight(self, k, w);
+      if (k.fuel <= 0) { endFlight(self, k, w); k.heatUntil = w.time + T.shift.overheat; self.vel.y = Math.min(self.vel.y, -3); w.fx("overheat", self, {}); }
       else if (self.grounded && k.flightT > 0.3 && self.vel.y <= 0) endFlight(self, k, w);
     }
 
@@ -372,7 +379,7 @@ export const ARMADURA_KIT: HeroKit = {
   fov(self) { return armaduraState(self).flying ? FOV.dash : FOV.base; },
   hud(self) {
     const k = armaduraState(self);
-    return { resources: [{ label: "Combustível", value: k.fuel, max: T.shift.fuel }, { label: "Sobrecarga", value: k.over, max: T.overcharge.max }] };
+    return { resources: [k.hot ? { label: "Superaquecido", value: T.shift.overheat - k.heatLeft, max: T.shift.overheat } : { label: "Combustível", value: k.fuel, max: T.shift.fuel }, { label: "Sobrecarga", value: k.over, max: T.overcharge.max }] };
   },
 };
 
