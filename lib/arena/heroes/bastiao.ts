@@ -1,4 +1,6 @@
+import type { HeroKit } from "../core/kit.ts";
 import type { HeroDefinition } from "../core/types";
+import { nullVisual, type VisualFactory } from "../render/visual.ts";
 
 /** Bastião (inspirado em Capitão América). O comportamento de combate entra no Marco 2. */
 export const BASTIAO: HeroDefinition = {
@@ -45,3 +47,7 @@ export const BASTIAO: HeroDefinition = {
     shield: { metalness: 0.9, roughness: 0.28, envMap: 1.3 },
   },
 };
+
+// ---- Marco 2: combate e visual. Os stubs abaixo são trocados pelo subagente do herói. ----
+export const BASTIAO_KIT: HeroKit = { id: "bastiao", init() {}, update() {} };
+export const createBastiaoVisual: VisualFactory = nullVisual;

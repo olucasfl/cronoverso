@@ -55,7 +55,7 @@ function mistTexture(): THREE.CanvasTexture {
   return t;
 }
 
-export function buildStage(renderer: THREE.WebGLRenderer): Stage {
+export function buildStage(renderer: THREE.WebGLRenderer, platformRadius = 5.2): Stage {
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0xa9c4e2, 0.016);
   const disposables: { dispose(): void }[] = [];
@@ -89,9 +89,9 @@ export function buildStage(renderer: THREE.WebGLRenderer): Stage {
 
   // Plataforma metálica clara com anéis luminosos e marcas radiais.
   const metal = track(new THREE.MeshStandardMaterial({ color: 0xd3dae6, metalness: 0.65, roughness: 0.32 }));
-  const plat = new THREE.Mesh(track(new THREE.CylinderGeometry(5.2, 5.5, 0.5, 72)), metal);
+  const plat = new THREE.Mesh(track(new THREE.CylinderGeometry(platformRadius, platformRadius + 0.3, 0.5, 72)), metal);
   plat.position.y = -0.25; plat.receiveShadow = true; scene.add(plat);
-  const trim = new THREE.Mesh(track(new THREE.TorusGeometry(5.25, 0.07, 8, 96)), accentMat());
+  const trim = new THREE.Mesh(track(new THREE.TorusGeometry(platformRadius + 0.05, 0.07, 8, 96)), accentMat());
   trim.rotation.x = Math.PI / 2; trim.position.y = 0.01; scene.add(trim);
   for (const [r0, r1, o] of [[1.5, 1.56, 1], [2.9, 2.94, 0.55], [4.3, 4.34, 0.35]] as const) {
     const ring = new THREE.Mesh(track(new THREE.RingGeometry(r0, r1, 96)), accentMat(o));

@@ -1,4 +1,6 @@
+import type { HeroKit } from "../core/kit.ts";
 import type { HeroDefinition } from "../core/types";
+import { nullVisual, type VisualFactory } from "../render/visual.ts";
 
 /** Tecelão (inspirado em Homem-Aranha). O comportamento de combate entra no Marco 2. */
 export const TECELAO: HeroDefinition = {
@@ -46,3 +48,7 @@ export const TECELAO: HeroDefinition = {
     E_Y_E_S: { emissive: "#ffffff", emissiveIntensity: 1.4 },
   },
 };
+
+// ---- Marco 2: combate e visual. Os stubs abaixo são trocados pelo subagente do herói. ----
+export const TECELAO_KIT: HeroKit = { id: "tecelao", init() {}, update() {} };
+export const createTecelaoVisual: VisualFactory = nullVisual;

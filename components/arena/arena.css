@@ -1,7 +1,7 @@
 /* Arena de Heróis: sistema visual próprio (vidro fino, cortes angulares, aço azul e amarelo). Não usa o CSS do site. */
 .ar-root, .ar-boot {
-  --ax-yellow: #f5c518; --ax-ink: #07101e; --ax-glass: rgba(9, 18, 34, 0.5); --ax-line: rgba(255, 255, 255, 0.14);
-  --ax-text: #f2f6fc; --ax-dim: #a9b8cf; --ax-steel: #5f86b8;
+  --ax-yellow: #f5c518; --ax-ink: #07101e; --ax-glass: rgba(10, 13, 20, 0.78); --ax-line: rgba(255, 255, 255, 0.14);
+  --ax-text: #f2f6fc; --ax-dim: #d3deee; --ax-steel: #5f86b8;
   --ax-cut: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
   position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 3000; overflow: hidden;
   background: #0b1626; color: var(--ax-text); font-family: "Barlow", system-ui, sans-serif;
@@ -32,7 +32,7 @@
 /* Esquerda */
 .ar-left { position: absolute; z-index: 4; left: max(1rem, env(safe-area-inset-left)); top: 5rem; width: 12.5rem; display: grid; gap: 1.4rem; align-content: start; }
 .ar-picker { display: grid; gap: 0.4rem; }
-.ar-chip { position: relative; display: grid; grid-template-columns: 2rem 1fr; align-items: center; gap: 0.7rem; min-height: 3.4rem; padding: 0 0.9rem; text-align: left; background: var(--ax-glass); backdrop-filter: blur(10px); border: 0; color: var(--ax-dim); clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); transition: background 0.2s, color 0.2s, transform 0.2s; }
+.ar-chip { position: relative; background-clip: padding-box; display: grid; grid-template-columns: 2rem 1fr; align-items: center; gap: 0.7rem; min-height: 3.4rem; padding: 0 0.9rem; text-align: left; background: var(--ax-glass); backdrop-filter: blur(10px); border: 0; color: var(--ax-dim); clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); transition: background 0.2s, color 0.2s, transform 0.2s; }
 .ar-chip svg { width: 1.7rem; color: var(--cor); }
 .ar-chip span { font: 800 1.15rem "Saira Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.08em; }
 .ar-chip::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--cor); opacity: 0.35; transition: opacity 0.2s; }
@@ -40,16 +40,16 @@
 .ar-chip[aria-checked="true"] { color: #fff; background: linear-gradient(90deg, color-mix(in srgb, var(--cor) 34%, rgba(9, 18, 34, 0.7)), rgba(9, 18, 34, 0.35)); transform: translateX(6px); }
 .ar-chip[aria-checked="true"]::before { opacity: 1; box-shadow: 0 0 14px var(--cor); }
 
-.ar-squad h2 { font: 700 0.72rem "Saira Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.22em; color: var(--ax-dim); margin-bottom: 0.45rem; text-shadow: 0 1px 6px #000a; }
+.ar-squad h2 { font: 700 0.72rem "Saira Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.22em; color: #fff; margin-bottom: 0.45rem; padding: 0.15rem 0.6rem; width: fit-content; background: rgba(10, 13, 20, 0.78); }
 .ar-squad ul { list-style: none; display: grid; gap: 0.3rem; }
-.ar-squad li { display: grid; grid-template-columns: 1.7rem 1fr; grid-template-areas: "i n" "i s"; column-gap: 0.6rem; align-items: center; padding: 0.35rem 0.7rem; background: rgba(9, 18, 34, 0.38); backdrop-filter: blur(8px); clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); border-left: 3px solid rgba(255, 255, 255, 0.2); }
+.ar-squad li { display: grid; grid-template-columns: 1.7rem 1fr; grid-template-areas: "i n" "i s"; column-gap: 0.6rem; align-items: center; padding: 0.35rem 0.7rem; background: rgba(10, 13, 20, 0.74); backdrop-filter: blur(8px); clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); border-left: 3px solid rgba(255, 255, 255, 0.2); }
 .ar-squad li[data-team="foe"], .ar-squad li[data-team="solo"] { border-left-color: #ff4d5e; }
 .ar-squad li[data-team="ally"] { border-left-color: #4fc3ff; }
 .ar-squad li[data-you] { border-left-color: var(--ax-yellow); background: rgba(40, 34, 8, 0.45); }
 .ar-slot-ico { grid-area: i; display: grid; place-items: center; color: var(--cor, var(--ax-dim)); }
 .ar-slot-ico svg { width: 1.4rem; }
 .ar-squad b { grid-area: n; font: 800 0.92rem/1.1 "Saira Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.06em; }
-.ar-squad small { grid-area: s; font-size: 0.72rem; color: var(--ax-dim); }
+.ar-squad small { grid-area: s; font-size: 0.76rem; font-weight: 600; color: #e4ecf8; }
 
 /* Direita: ficha */
 .ar-sheet { position: absolute; z-index: 4; right: max(1.2rem, env(safe-area-inset-right)); top: 5rem; width: 22.5rem; max-height: calc(100dvh - 15.5rem); overflow-y: auto; scrollbar-width: none; display: grid; gap: 0.8rem; align-content: start; padding: 1.1rem 1.2rem 1.2rem; background: var(--ax-glass); backdrop-filter: blur(14px); clip-path: var(--ax-cut); }
@@ -71,13 +71,13 @@
 .ar-abils button:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
 .ar-abils button[aria-selected="true"] { background: var(--cor); color: #08101c; box-shadow: 0 0 14px color-mix(in srgb, var(--cor) 60%, transparent); }
 .ar-abils button[data-ult]:not([aria-selected="true"]) { color: var(--ax-yellow); }
-.ar-abil-card { display: grid; gap: 0.2rem; padding: 0.8rem 0.9rem; background: rgba(255, 255, 255, 0.07); border-left: 3px solid var(--cor); }
+.ar-abil-card { display: grid; gap: 0.2rem; padding: 0.8rem 0.9rem; background: rgba(0, 0, 0, 0.3); border-left: 3px solid var(--cor); }
 .ar-abil-card small { font: 700 0.72rem "Saira Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.16em; color: var(--cor); }
 .ar-abil-card b { font: 800 1.25rem "Saira Condensed", sans-serif; text-transform: uppercase; }
 .ar-abil-card p { font-size: 0.9rem; line-height: 1.4; color: #d6e0ee; }
 .ar-abil-card em { font-style: normal; font-weight: 700; color: var(--ax-yellow); font-size: 0.86rem; }
 .ar-counter { font-size: 0.82rem; color: #cbd6e6; }
-.ar-counter summary { cursor: pointer; min-height: 2.2rem; display: flex; align-items: center; font: 800 0.8rem "Saira Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: var(--ax-dim); }
+.ar-counter summary { cursor: pointer; min-height: 2.2rem; display: flex; align-items: center; font: 800 0.85rem "Saira Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: #fff; }
 .ar-counter p { margin-top: 0.3rem; }
 .ar-counter ul { margin: 0.4rem 0 0 1.1rem; display: grid; gap: 0.25rem; }
 
@@ -208,3 +208,10 @@
 .ar-credits th { color: var(--ouro); text-transform: uppercase; font: 800 0.8rem var(--font-titulo); letter-spacing: 0.1em; }
 .ar-credits a { color: var(--ouro); text-decoration: underline; }
 
+
+/* Campo de testes */
+.ar-sbx-hud { position: absolute; left: 0.8rem; top: 0.8rem; z-index: 5; margin: 0; padding: 0.5rem 0.7rem; font: 600 0.8rem/1.4 ui-monospace, monospace; color: #fff; background: rgba(10, 13, 20, 0.78); pointer-events: none; }
+.ar-sbx-pick { position: absolute; right: 0.8rem; top: 0.8rem; z-index: 5; display: flex; gap: 0.3rem; align-items: center; }
+.ar-sbx-pick button { min-height: 2.75rem; padding: 0 0.9rem; font: 800 0.85rem "Saira Condensed", sans-serif; text-transform: uppercase; color: #fff; background: rgba(10, 13, 20, 0.78); border: 0; }
+.ar-sbx-pick button[aria-pressed="true"] { background: var(--ax-yellow); color: #0b0f18; }
+.ar-sbx-pick span { font-size: 0.7rem; color: #fff; background: rgba(10, 13, 20, 0.78); padding: 0.3rem 0.5rem; }

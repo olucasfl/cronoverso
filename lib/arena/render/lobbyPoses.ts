@@ -5,33 +5,31 @@ import { mirror, type PoseSpec } from "./Rig";
 
 /** Poses do palco do lobby (o combate de verdade usa as poses do Marco 2). Direções: +x lado esquerdo dele, +y cima, +z frente. */
 const POSES: Record<HeroId, PoseSpec> = {
-  // Paira com as duas palmas à frente, como na arte de seleção.
+  // Paira de leve, braços soltos ao lado do corpo com os cotovelos um pouco dobrados.
   armadura: {
     ...mirror({
-      upperArmL: [0.62, -0.28, 0.55], foreArmL: [0.2, 0.02, 1],
-      thighL: [0.1, -1, 0.04], calfL: [0.06, -1, -0.12], footL: [0, -0.18, 1],
+      upperArmL: [0.24, -0.95, 0.08], foreArmL: [0.14, -0.6, 0.78],
+      thighL: [0.08, -1, 0.03], calfL: [0.05, -1, -0.1], footL: [0, -0.2, 1],
     }),
-    upperArmR: [-0.5, -0.35, 0.7], foreArmR: [-0.05, 0.12, 1],
-    lift: 0.16,
+    lift: 0.1,
   },
-  // Agachado, pronto para saltar: perna de trás esticada, mão da frente solta.
+  // Prontidão ágil: pernas levemente abertas, braços baixos e dobrados.
   tecelao: {
-    upperArmL: [0.5, -0.55, 0.45], foreArmL: [0.18, -0.2, 0.96],
-    upperArmR: [-0.42, -0.8, -0.2], foreArmR: [-0.12, -0.5, -0.86],
-    thighL: [0.34, -0.72, 0.6], calfL: [0.1, -0.82, -0.56], footL: [0, -0.15, 1],
-    thighR: [-0.3, -0.86, -0.4], calfR: [-0.1, -0.78, -0.62], footR: [0, -0.2, 1],
+    ...mirror({ upperArmL: [0.3, -0.92, 0.12], foreArmL: [0.16, -0.58, 0.8] }),
+    thighL: [0.3, -0.9, 0.3], calfL: [0.12, -0.92, -0.36], footL: [0, -0.15, 1],
+    thighR: [-0.26, -0.93, -0.2], calfR: [-0.1, -0.9, -0.42], footR: [0, -0.18, 1],
   },
-  // Guarda alta: escudo à frente no braço esquerdo, punho direito armado.
+  // Guarda baixa: escudo no antebraço esquerdo à frente do corpo, punho direito perto do quadril.
   bastiao: {
-    upperArmL: [0.42, -0.6, 0.62], foreArmL: [0.02, 0.5, 0.86],
-    upperArmR: [-0.32, -0.78, 0.38], foreArmR: [-0.1, 0.3, 0.95],
-    thighL: [0.2, -0.97, 0.14], calfL: [0.1, -0.9, -0.4], footL: [0, -0.15, 1],
-    thighR: [-0.16, -0.95, -0.28], calfR: [-0.06, -0.98, -0.2], footR: [0, -0.1, 1],
+    upperArmL: [0.3, -0.92, 0.12], foreArmL: [0.1, -0.4, 0.91],
+    upperArmR: [-0.22, -0.95, 0.06], foreArmR: [-0.1, -0.6, 0.79],
+    thighL: [0.16, -0.98, 0.1], calfL: [0.08, -0.95, -0.3], footL: [0, -0.15, 1],
+    thighR: [-0.14, -0.97, -0.14], calfR: [-0.06, -0.98, -0.18], footR: [0, -0.1, 1],
   },
-  // Postura firme: martelo na mão direita, braço esquerdo cruzado.
+  // Postura firme: martelo pendurado na mão direita, braço esquerdo relaxado.
   estrondo: {
-    upperArmL: [0.28, -0.82, 0.3], foreArmL: [-0.5, -0.25, 0.83],
-    upperArmR: [-0.3, -0.93, 0.08], foreArmR: [-0.1, -0.82, 0.55],
+    upperArmL: [0.26, -0.95, 0.1], foreArmL: [0.12, -0.62, 0.78],
+    upperArmR: [-0.26, -0.95, 0.06], foreArmR: [-0.1, -0.85, 0.5],
     thighL: [0.14, -1, 0.02], calfL: [0.08, -1, -0.1], footL: [0, -0.15, 1],
     thighR: [-0.14, -1, 0.02], calfR: [-0.08, -1, -0.1], footR: [0, -0.15, 1],
   },

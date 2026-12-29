@@ -1,4 +1,6 @@
+import type { HeroKit } from "../core/kit.ts";
 import type { HeroDefinition } from "../core/types";
+import { nullVisual, type VisualFactory } from "../render/visual.ts";
 
 /** Armadura (inspirado em Homem de Ferro). O comportamento de combate entra no Marco 2. */
 export const ARMADURA: HeroDefinition = {
@@ -45,3 +47,7 @@ export const ARMADURA: HeroDefinition = {
     armor_face: { metalness: 0.7, roughness: 0.3, emissive: "#9fe6ff", emissiveIntensity: 2.2, envMap: 1.2 },
   },
 };
+
+// ---- Marco 2: combate e visual. Os stubs abaixo são trocados pelo subagente do herói. ----
+export const ARMADURA_KIT: HeroKit = { id: "armadura", init() {}, update() {} };
+export const createArmaduraVisual: VisualFactory = nullVisual;

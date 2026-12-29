@@ -1,4 +1,6 @@
+import type { HeroKit } from "../core/kit.ts";
 import type { HeroDefinition } from "../core/types";
+import { nullVisual, type VisualFactory } from "../render/visual.ts";
 
 /** Estrondo (inspirado em Thor). O comportamento de combate entra no Marco 2. */
 export const ESTRONDO: HeroDefinition = {
@@ -45,3 +47,7 @@ export const ESTRONDO: HeroDefinition = {
     thor_cape: { roughness: 0.85 },
   },
 };
+
+// ---- Marco 2: combate e visual. Os stubs abaixo são trocados pelo subagente do herói. ----
+export const ESTRONDO_KIT: HeroKit = { id: "estrondo", init() {}, update() {} };
+export const createEstrondoVisual: VisualFactory = nullVisual;
