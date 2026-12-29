@@ -404,3 +404,20 @@
 @media (prefers-reduced-motion: reduce) { .ar-score-mid[data-ot="1"], .ar-zone { animation: none; } }
 .ar-por .ar-por-ic { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; }
 .ar-por-ic svg { width: 66%; height: 66%; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
+
+/* ---- minimapa tático, aviso do Orbe Supremo, portais e fúria do chefe ---- */
+.ar-mini { position: absolute; top: 3.2rem; left: max(1rem, env(safe-area-inset-left)); width: 144px; height: 144px; pointer-events: none;
+  background: rgba(8, 12, 20, 0.62); border: 1px solid rgba(120, 170, 255, 0.35); clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
+.ar-mini canvas { display: block; }
+.ar-dps { top: 14.4rem; }
+.ar-supreme { position: absolute; top: 5.2rem; left: 50%; transform: translateX(-50%); margin: 0; padding: 0.3rem 0.9rem; font: 800 0.8rem "Saira Condensed", sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: #f1d6ff; background: rgba(60, 20, 90, 0.82); border: 1px solid #d48cff; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+.ar-supreme b { color: #fff; font-size: 1rem; margin-left: 0.3rem; }
+.ar-portals { position: absolute; top: 5.2rem; right: max(1rem, env(safe-area-inset-right)); margin: 0; display: flex; gap: 0.3rem; align-items: center; font: 800 0.72rem "Saira Condensed", sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: #ffb3c0; }
+.ar-portals b { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; color: #fff; background: #ff3a5c; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); animation: ar-blink 0.9s steps(2) infinite; }
+@keyframes ar-blink { 50% { opacity: 0.45; } }
+.ar-boss b em { margin-left: 0.7rem; font-style: normal; font-size: 0.7rem; letter-spacing: 0.14em; color: #ffd0d8; }
+.ar-boss[data-fury="1"] b { color: #c05cff; text-shadow: 0 0 12px rgba(192, 92, 255, 0.8); }
+.ar-boss[data-fury="1"] i { border-color: #c05cff; }
+.ar-boss[data-fury="1"] u { background: linear-gradient(90deg, #5a1a9a, #ff4057); }
+@media (prefers-reduced-motion: reduce) { .ar-portals b { animation: none; } }
+@media (max-width: 760px) { .ar-mini { transform: scale(0.8); transform-origin: top left; top: 2.6rem; } .ar-dps { top: 12rem; } }

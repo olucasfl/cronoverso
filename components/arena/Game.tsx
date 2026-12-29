@@ -19,6 +19,8 @@ import { HeroPoser, type PoseSpec } from "@/lib/arena/render/Rig";
 import type { HeroVisual } from "@/lib/arena/render/visual";
 import "./arena.css";
 import { Hud, PauseMenu, SummaryView, type Pop } from "./GameUi";
+import { Minimap } from "./Minimap";
+import { miniData, type MiniData } from "@/lib/arena/core/minimap";
 
 const KEYS: Record<string, AbilityKey> = { KeyQ: "Q", KeyE: "E", ShiftLeft: "SHIFT", ShiftRight: "SHIFT", KeyV: "V", KeyR: "R" };
 const ABS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R", "RMB"];
@@ -76,6 +78,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
   const fpsEl = useRef<HTMLSpanElement>(null);
   const ctl = useRef<{ resume(): void; pause(): void; setVolume(v: number): void; setMuted(m: boolean): void } | null>(null);
   const [snap, setSnap] = useState<HudSnap | null>(null);
+  const miniSrc = useRef<(() => MiniData) | null>(null);
   const [kills, setKills] = useState<KillEntry[]>([]);
   const [banners, setBanners] = useState<Banner[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
@@ -104,6 +107,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
     const match = new Match({ ...cfg, map: (["bifrost", "heliporto", "neon", "santuario", "simulacao"].includes(urlMap ?? "") ? urlMap : cfg.map) as MatchConfig["map"] });
     const world = match.world, player = match.player;
     const arena: ArenaScene = buildArena(renderer, match.map.id, match.map);
+    miniSrc.current = () => miniData(match);
     const scene = arena.scene;
     const minions = new Minions(scene);
     const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 400);
@@ -234,6 +238,8 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       finish: (r: "win" | "lose") => match.finish(r),
       skip: () => { if (match.phase === "countdown") match.phaseT = 0.02; },
       teleport: (x: number, z: number) => { player.pos.x = x; player.pos.z = z; },
+      wave: (n: number) => { match.wave = n - 1; match.hs.phase = "break"; match.hs.timer = 0.05; },
+      hurtBoss: (pct: number) => { for (const c of world.combatants) if (c.boss && c.alive) c.hp = c.maxHp * pct; },
       state: () => ({ phase: match.phase, t: world.time, hp: player.hp, ult: player.ult, pos: { ...player.pos }, scores: { ...match.scores }, wave: match.wave, enemies: world.combatants.filter((c) => c.team !== player.team && c.alive).length }),
       perf: { fps: 0, min: 999, samples: [] as number[] },
     };
@@ -482,6 +488,8 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       }
 
       arena.update(dt, t);
+      const co = (window as unknown as { __arenaCam?: number[] }).__arenaCam; // gancho de inspeção: câmera livre para capturas
+      if (co) { camera.position.set(co[0], co[1], co[2]); camera.lookAt(co[3], co[4], co[5]); }
       renderer.render(scene, camera);
 
       frames++; fpsT += dt; hudT += dt;
@@ -531,6 +539,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
     <div className="ar-game" style={{ ["--cor" as string]: hero.cor }} data-paused={paused ? "1" : "0"}>
       <div className="ar-stage" ref={host} />
       <div className="ar-tags" ref={tags} aria-hidden="true" />
+      {snap && !summary && snap.phase !== "over" && <Minimap source={miniSrc} />}
       {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} />}
       <span className="ar-fps" ref={fpsEl} aria-hidden="true" />
       {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}

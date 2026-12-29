@@ -388,7 +388,7 @@ function buildPedestals(scene: THREE.Scene, keep: Keep) {
   interface Ped { g: THREE.Group; core: THREE.Mesh; glow: THREE.Mesh; ring: THREE.Mesh; baseRing: THREE.Mesh; rise: number; q: number; kind: PedestalKind }
   const list: Ped[] = [];
   const baseGeo = keep(new THREE.CylinderGeometry(0.85, 1.0, 0.14, 24)), crystal = keep(new THREE.OctahedronGeometry(0.34, 0)), halo = keep(new THREE.OctahedronGeometry(0.52, 0));
-  const baseMat = keep(new THREE.MeshStandardMaterial({ color: "#161c2c", metalness: 0.8, roughness: 0.3 }));
+  const baseMat = keep(new THREE.MeshStandardMaterial({ color: "#3a4a6e", metalness: 0.6, roughness: 0.35, emissive: "#16203a", emissiveIntensity: 0.8 }));
   const addMat = (c: string, o: number) => keep(new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
   let visible = true;
   const ringGeo = (pct: number) => new THREE.RingGeometry(1.08, 1.3, 48, 1, 0, Math.max(0.001, pct * Math.PI * 2)).rotateX(-Math.PI / 2);
@@ -397,11 +397,12 @@ function buildPedestals(scene: THREE.Scene, keep: Keep) {
     const g = new THREE.Group(); g.position.set(o.pos.x, o.pos.y + 0.07, o.pos.z); g.scale.setScalar(big);
     const base = new THREE.Mesh(baseGeo, baseMat); base.receiveShadow = true;
     const baseRing = new THREE.Mesh(keep(new THREE.RingGeometry(0.88, 1.0, 32).rotateX(-Math.PI / 2)), addMat(c.ring, 0.5)); baseRing.position.y = 0.09;
+    const track = new THREE.Mesh(keep(new THREE.RingGeometry(1.08, 1.3, 48).rotateX(-Math.PI / 2)), addMat(c.ring, 0.2)); track.position.y = 0.095;
     const ring = new THREE.Mesh(ringGeo(0), addMat(c.ring, 0.9)); ring.position.y = 0.1;
     const core = new THREE.Mesh(crystal, keep(new THREE.MeshStandardMaterial({ color: c.core, emissive: c.core, emissiveIntensity: 1.2, roughness: 0.2, flatShading: true })));
     const glow = new THREE.Mesh(halo, addMat(c.glow, 0.28));
     core.scale.y = glow.scale.y = 1.5; core.position.y = glow.position.y = 1.0;
-    g.add(base, baseRing, ring, core, glow); scene.add(g);
+    g.add(base, baseRing, track, ring, core, glow); scene.add(g);
     return { g, core, glow, ring, baseRing, rise: 0, q: -1, kind: o.kind };
   };
   return {

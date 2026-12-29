@@ -118,9 +118,13 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad }: { snap: Hu
       <div className="ar-hurt" style={{ opacity: Math.min(0.7, snap.damageTaken * 0.7) }} />
 
       <ScoreBoard snap={snap} />
+      {snap.supremeIn !== undefined && <p className="ar-supreme" key={snap.supremeIn}>Orbe Supremo abre em <b>{snap.supremeIn}</b></p>}
+      {snap.portals && snap.portals.length > 0 && snap.mode === "horda" && (
+        <p className="ar-portals" aria-label="Portais da onda">Invasão: {snap.portals.map((p) => <b key={p}>{p}</b>)}</p>
+      )}
       {snap.boss && (
-        <div className="ar-boss" aria-label={`Chefe: ${snap.boss.nome}`}>
-          <b>{snap.boss.nome}</b>
+        <div className="ar-boss" data-fury={snap.boss.fury ? "1" : "0"} aria-label={`Chefe: ${snap.boss.nome}`}>
+          <b>{snap.boss.nome}<em>{snap.boss.fury ? "Fase 2 · Fúria" : "Fase 1"}</em></b>
           <i><u style={{ transform: `scaleX(${Math.max(0, snap.boss.hp / snap.boss.max)})` }} /></i>
         </div>
       )}
