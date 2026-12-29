@@ -150,14 +150,17 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       if (e.button === 0) { lmbDown = true; lmbPressed = true; }
     };
     const mu = (e: MouseEvent) => { if (e.button === 0) lmbDown = false; };
-    const mm = (e: MouseEvent) => { if (document.pointerLockElement === canvas && !paused) { const s = 0.0025 * state.current.sens; yaw -= e.movementX * s; pitch = clamp(pitch - e.movementY * s, -1.1, 1.1); } };
+    let ignoreMouseUntil = 0;
+    // Chrome às vezes entrega um movementX gigante (ao travar o mouse ou num quadro lento): vira giro de câmera sem ninguém mexer.
+    const mm = (e: MouseEvent) => { if (document.pointerLockElement === canvas && !paused) {
+      if (performance.now() < ignoreMouseUntil || Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return; const s = 0.0025 * state.current.sens; yaw -= e.movementX * s; pitch = clamp(pitch - e.movementY * s, -1.1, 1.1); } };
     canvas.addEventListener("mousedown", md); window.addEventListener("mouseup", mu); window.addEventListener("mousemove", mm);
     let hadLock = false;
     const plc = () => {
       if (noLock) return;
       const locked = document.pointerLockElement === canvas;
       setLockHint(!locked && !paused && !ended);
-      if (locked) { hadLock = true; setLockHint(false); }
+      if (locked) { hadLock = true; ignoreMouseUntil = performance.now() + 120; setLockHint(false); }
       else if (hadLock && !ended) { hadLock = false; if (!paused) ctl.current?.pause(); }
     };
     document.addEventListener("pointerlockchange", plc);
@@ -275,6 +278,17 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
       podiumBuilt = true;
     };
 
+    // A simulação roda a 60 Hz fixos e a tela a 60/120/144 Hz: sem interpolar, alguns quadros repetem a posição e outros pulam dois passos (a "travada").
+    const prevPos = new Map<string, { x: number; y: number; z: number }>();
+    let alpha = 1;
+    const rp = (c: Combatant) => {
+      const q = prevPos.get(c.id);
+      if (!q) return c.pos;
+      const dx = c.pos.x - q.x, dy = c.pos.y - q.y, dz = c.pos.z - q.z;
+      if (dx * dx + dy * dy + dz * dz > 9) return c.pos; // teleporte (renascer, investida longa): não arrasta pelo caminho
+      return { x: q.x + dx * alpha, y: q.y + dy * alpha, z: q.z + dz * alpha };
+    };
+
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -299,6 +313,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
         while (acc >= world.dt) {
           acc -= world.dt;
           if (performance.now() < freezeUntil) continue; // hitstop global: congela a simulação por alguns milissegundos
+          for (const c of world.combatants) { let q = prevPos.get(c.id); if (!q) { q = { x: 0, y: 0, z: 0 }; prevPos.set(c.id, q); } q.x = c.pos.x; q.y = c.pos.y; q.z = c.pos.z; }
           const fwd = flat(yawDir(yaw)); const right = { x: -fwd.z, y: 0, z: fwd.x };
           const f = (down.has("KeyW") ? 1 : 0) - (down.has("KeyS") ? 1 : 0) - (pd.connected ? pd.moveY : 0);
           const r = (down.has("KeyD") ? 1 : 0) - (down.has("KeyA") ? 1 : 0) + (pd.connected ? pd.moveX : 0);
@@ -315,6 +330,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
           const hs = match.consumeHitstop();
           if (hs > 0) freezeUntil = performance.now() + hs;
         }
+        alpha = clamp(acc / world.dt, 0, 1);
       }
 
       const events = match.drainFx();
@@ -365,7 +381,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
         v.inst.pivot.visible = showBody;
         if (!showBody) { v.tag.style.display = "none"; continue; }
         if (!ended) {
-          v.inst.pivot.position.set(c.pos.x, c.pos.y, c.pos.z);
+          const rc = rp(c); v.inst.pivot.position.set(rc.x, rc.y, rc.z);
           const p = v.visual.pose?.(c, t, dt) ?? null;
           const base = p ?? locoPose(c, t);
           const { pitch: pp = 0, roll = 0, spin = 0, flip = 0, ...spec } = base;
@@ -429,7 +445,7 @@ export default function Game({ cfg, onExit, onRematch }: Props) {
         const cp = Math.cos(pitch);
         const fwdA = { x: -Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp };
         const fl = flat(yawDir(yaw)); const rt = { x: -fl.z, z: fl.x };
-        const head = { x: player.pos.x, y: player.pos.y + 1.6, z: player.pos.z };
+        const rpl = rp(player); const head = { x: rpl.x, y: rpl.y + 1.6, z: rpl.z };
         const sh = shake * shake * 0.35;
         camera.position.set(head.x - fwdA.x * 4.4 + rt.x * 0.8 + (Math.random() - 0.5) * sh, Math.max(0.4, head.y - fwdA.y * 4.4 + 0.2) + (Math.random() - 0.5) * sh, head.z - fwdA.z * 4.4 + rt.z * 0.8 + (Math.random() - 0.5) * sh);
         camera.lookAt(head.x + fwdA.x * 14 + rt.x * 0.8, head.y + fwdA.y * 14, head.z + fwdA.z * 14 + rt.z * 0.8);

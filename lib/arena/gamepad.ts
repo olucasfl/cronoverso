@@ -16,14 +16,14 @@ export function deadzone(x: number, dz = 0.16) {
 
 export function readPad(): PadState {
   if (typeof navigator === "undefined" || !navigator.getGamepads) return EMPTY_PAD;
-  const gp = [...navigator.getGamepads()].find((g) => g && g.connected);
+  const gp = [...navigator.getGamepads()].find((g) => g && g.connected && g.mapping === "standard"); // mouse, headset e dispositivos virtuais também se anunciam como controle e deixam um eixo preso, girando a câmera
   if (!gp) return EMPTY_PAD;
   const b = (i: number) => !!gp.buttons[i]?.pressed;
   const trig = (i: number) => (gp.buttons[i]?.value ?? 0) > 0.4;
   return {
     connected: true,
     moveX: deadzone(gp.axes[0] ?? 0), moveY: deadzone(gp.axes[1] ?? 0),
-    lookX: deadzone(gp.axes[2] ?? 0, 0.12), lookY: deadzone(gp.axes[3] ?? 0, 0.12),
+    lookX: deadzone(gp.axes[2] ?? 0, 0.2), lookY: deadzone(gp.axes[3] ?? 0, 0.2),
     fire: trig(7) || b(7), jump: b(0), pause: b(9),
     Q: b(2), E: b(1), SHIFT: b(4) || b(10), V: b(3), R: trig(6) || b(5),
   };
