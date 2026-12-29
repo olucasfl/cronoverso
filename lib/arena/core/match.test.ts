@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Match, RULES } from "./match.ts";
 import { emptyInput, type Combatant } from "./kit.ts";
-import { MINION, wavePlan, planTotal, BOSS_HP_MULT, BOSS_SCALE, bossHero, bossHpScale } from "./horde.ts";
+import { MINION, partyScale, wavePlan, planTotal, BOSS_HP_MULT, BOSS_SCALE, bossHero, bossHpScale } from "./horde.ts";
 import { HEROES } from "../heroes/index.ts";
 import { loadRecord, nextRecord, saveRecord, HORDE_KEY } from "../records.ts";
 import { dist2D } from "./math.ts";
@@ -393,7 +393,7 @@ test("horda: onda 5 invoca o chefe sombrio (3x vida, escala 1,15) e a barra de c
   assert.equal(m.wave, 5);
   const boss = m.world.combatants.find((c) => c.boss)!;
   assert.ok(boss);
-  assert.equal(boss.maxHp, HEROES[boss.hero as keyof typeof HEROES].hp * BOSS_HP_MULT);
+  assert.equal(boss.maxHp, Math.round(HEROES[boss.hero as keyof typeof HEROES].hp * BOSS_HP_MULT * partyScale(1, 3).boss)); // 1 pessoa + 3 bots
   assert.equal(boss.scale, BOSS_SCALE);
   const s = m.snapshot();
   assert.ok(s.boss && s.boss.max === boss.maxHp && /Sombrio/.test(s.boss.nome));
@@ -491,7 +491,22 @@ test("avisos iguais não empilham: Sentido Aranha aparece uma vez por janela de 
 
 test("bots aliados podem repetir herói, inclusive o do jogador", () => {
   const m = new Match({ mode: "horda", hero: "tecelao", difficulty: "medio", allies: ["tecelao", "tecelao", "armadura"] });
-  const aliados = m.world.combatants.filter((c) => c.team === m.teams.player && c.id !== "player");
+  const aliados = m.world.combatants.filter((c) => c.team === "a" && c.id !== "player");
   assert.deepEqual(aliados.map((c) => c.hero), ["tecelao", "tecelao", "armadura"]);
   assert.equal(new Set(m.world.combatants.map((c) => c.id)).size, m.world.combatants.length, "ids únicos");
+});
+
+test("balanceamento por tamanho do grupo: mais gente, mais inimigos, mais vida e chefe maior", () => {
+  const solo = partyScale(1, 0), duo = partyScale(2, 0), trio = partyScale(3, 0), quad = partyScale(4, 0);
+  for (const wave of [1, 3, 8, 12]) {
+    const t = [solo, duo, trio, quad].map((p) => planTotal(wavePlan(wave, p)));
+    assert.ok(t[0] <= t[1] && t[1] <= t[2] && t[2] <= t[3], `onda ${wave}: ${t}`);
+  }
+  assert.ok(planTotal(wavePlan(10, solo)) >= 4);
+  assert.ok(solo.hp < duo.hp && duo.hp < trio.hp && trio.hp < quad.hp);
+  assert.ok(solo.boss < duo.boss && duo.boss < trio.boss && trio.boss < quad.boss);
+  assert.ok(solo.maxEnemies < quad.maxEnemies && quad.maxEnemies <= 40);
+  assert.ok(trio.extraTank > duo.extraTank && quad.portals === 1 && solo.portals === 0);
+  // sozinho com 3 bots pesa como ~2 pessoas, não como 4
+  assert.ok(Math.abs(partyScale(1, 3).n - 2.2) < 1e-9);
 });

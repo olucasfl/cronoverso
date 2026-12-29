@@ -25,14 +25,37 @@ export const VICTORY_OVERCHARGE = { seconds: 12, cdrate: 0.2, revivePct: 0.75 };
 export const WAVE_BREAK = 8;
 export const MAX_ENEMIES = 26;
 
+/**
+ * Tamanho do grupo: humanos contam 1 e aliados da máquina 0,4 (ajudam, mas não jogam como uma pessoa).
+ * Sozinho com 3 bots dá 2,2; quatro pessoas dão 4. Cada faixa muda quantidade, vida, chefe e portais.
+ */
+export interface PartyScale { n: number; count: number; hp: number; boss: number; maxEnemies: number; portals: number; extraTank: number; extraGunner: number }
+export function partyScale(humans: number, bots: number): PartyScale {
+  const n = Math.max(1, Math.min(4, humans + 0.4 * bots));
+  return {
+    n,
+    count: 0.55 + 0.25 * n,                 // 1: 0,8  2: 1,05  3: 1,3  4: 1,55
+    hp: 0.85 + 0.12 * (n - 1),              // inimigos comuns: 0,85 a 1,21
+    boss: 0.8 + 0.45 * (n - 1),             // vida do chefe: 0,8 a 2,15
+    maxEnemies: Math.min(40, Math.round(18 + 5 * n)),
+    portals: n >= 3 ? 1 : 0,                // 3 ou mais: um portal a mais por onda
+    extraTank: n >= 3 ? 1 : 0,
+    extraGunner: n >= 2.5 ? 1 : 0,
+  };
+}
+export const SOLO_SCALE = partyScale(1, 0);
+
 export interface WavePlan { wave: number; scout: number; gunner: number; tank: number; boss: number; isBoss: boolean; hpScale: number }
 
 /** Composição de cada onda. Onda de chefe (5, 10, 15...) traz 1 chefe (2 a partir da onda 25) e só um punhado de batedores. */
-export function wavePlan(wave: number): WavePlan {
+export function wavePlan(wave: number, party: PartyScale = partyScale(2.2, 0)): WavePlan {
   const isBoss = wave % BOSS_EVERY === 0;
-  const hpScale = 1 + 0.06 * (wave - 1);
-  if (isBoss) return { wave, scout: 4, gunner: 0, tank: 0, boss: wave >= BOSS_PAIR_FROM ? 2 : 1, isBoss, hpScale };
-  return { wave, scout: Math.min(14, 3 + wave), gunner: wave >= 2 ? Math.min(6, 1 + Math.floor((wave - 2) / 2)) : 0, tank: Math.min(4, Math.floor(wave / 3)), boss: 0, isBoss, hpScale };
+  const hpScale = (1 + 0.06 * (wave - 1)) * party.hp;
+  const k = party.count, r = (x: number) => Math.round(x * k);
+  if (isBoss) return { wave, scout: Math.max(2, r(4)), gunner: 0, tank: 0, boss: wave >= BOSS_PAIR_FROM ? 2 : 1, isBoss, hpScale };
+  const gunner = wave >= 2 ? Math.min(6 + party.extraGunner * 2, r(1 + Math.floor((wave - 2) / 2)) + (wave >= 4 ? party.extraGunner : 0)) : 0;
+  const tank = Math.min(4 + party.extraTank, r(Math.floor(wave / 3)) + (wave >= 6 ? party.extraTank : 0));
+  return { wave, scout: Math.min(Math.round(14 * k), Math.max(2, r(3 + wave))), gunner, tank, boss: 0, isBoss, hpScale };
 }
 
 export const planTotal = (p: WavePlan) => p.scout + p.gunner + p.tank + p.boss;

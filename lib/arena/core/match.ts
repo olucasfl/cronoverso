@@ -2,7 +2,7 @@ import { HEROES } from "../heroes/index.ts";
 import { KITS } from "../kits.ts";
 import { BotController, TUNING } from "./ai.ts";
 import { ULT_CHARGE } from "./constants.ts";
-import { BOSS_HP_MULT, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, MAX_ENEMIES, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
+import { BOSS_HP_MULT, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, partyScale, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
 import { emptyInput, type Combatant, type FxEvent, type Input, type Team } from "./kit.ts";
 import { DEFAULT_MAP, layoutFor, type MapLayout, type PedestalKind } from "./maps.ts";
 import { add, dist2D, flat, norm, scale, sub, v, yawOf, type V } from "./math.ts";
@@ -709,6 +709,8 @@ export class Match {
   }
 
   // ---------- horda ----------
+  /** Grupo atual: humanos vivos ou não (a vaga conta) e aliados da máquina; recalculado a cada onda. */
+  private party() { const f = this.friendlies(); const humans = f.filter((c) => c.ctrl !== "bot").length; return partyScale(Math.max(1, humans), f.length - humans); }
   private friendlies() { return this.world.combatants.filter((c) => c.team === "a" && c.hero !== "dummy"); }
   /** Pedestais de cura abertos ou que abrem em até 4 s: para onde o bot recua com pouca vida. */
   private healSpots(): V[] {
@@ -726,7 +728,7 @@ export class Match {
   /** Sorteia de quais portais a próxima onda sai (mais portais nas ondas altas). */
   private pickPortals() {
     if (this.cfg.mode !== "horda") return;
-    const n = this.wave + 1 < 3 ? 2 : this.wave + 1 < 8 ? 3 : 4;
+    const n = Math.min(4, (this.wave + 1 < 3 ? 2 : this.wave + 1 < 8 ? 3 : 4) + this.party().portals - (this.party().n < 1.5 ? 1 : 0));
     const labels = this.map.portals.map((p) => p.label);
     for (let i = labels.length - 1; i > 0; i--) { const j = Math.floor(this.world.rng() * (i + 1)); [labels[i], labels[j]] = [labels[j], labels[i]]; }
     this.waveSpawn = labels.slice(0, n);
@@ -736,7 +738,7 @@ export class Match {
     const portals = this.map.portals.filter((p) => this.waveSpawn.includes(p.label));
     const pick = () => portals[Math.floor(w.rng() * portals.length)] ?? this.map.portals[0];
     const place = (pt = pick()): V => v(pt.x * 0.97 + (w.rng() - 0.5) * 4, 0, pt.z * 0.97 + (w.rng() - 0.5) * 4);
-    const room = () => MAX_ENEMIES - w.combatants.filter((c) => c.team === "b" && c.alive).length;
+    const room = () => this.party().maxEnemies - w.combatants.filter((c) => c.team === "b" && c.alive).length;
     const add1 = (cls: MinionCls) => {
       if (room() <= 0) return;
       const m = MINION[cls], id = `m${this.mid++}`;
@@ -747,7 +749,7 @@ export class Match {
     };
     for (let i = 0; i < plan.boss; i++) {
       const h = bossHero(plan.wave, i), id = `boss${this.mid++}`;
-      const c = w.add(makeCombatant(id, h, "b", Math.round(HEROES[h].hp * BOSS_HP_MULT * bossHpScale(plan.wave)), place(), "bot"), KITS[h]);
+      const c = w.add(makeCombatant(id, h, "b", Math.round(HEROES[h].hp * BOSS_HP_MULT * bossHpScale(plan.wave) * this.party().boss), place(), "bot"), KITS[h]);
       c.boss = true; c.scale = BOSS_SCALE; c.radius *= BOSS_SCALE; c.height *= BOSS_SCALE;
       this.banner("boss", `${HEROES[h].nome} Sombrio`, "Chefe da onda " + plan.wave);
       this.names.set(id, `${HEROES[h].nome} Sombrio`);
@@ -814,7 +816,7 @@ export class Match {
       if (H.timer <= 0) {
         this.wave++; H.phase = "wave"; this.waveSpawn = this.waveSpawn.length ? this.waveSpawn : [];
         for (const o of this.orbs) o.active = false;
-        const plan = wavePlan(this.wave);
+        const plan = wavePlan(this.wave, this.party());
         this.hordeSpawn(plan);
         this.banner(plan.isBoss ? "boss" : "wave", plan.isBoss ? `ONDA ${this.wave}: CHEFE` : `ONDA ${this.wave}`, `${planTotal(plan)} inimigos`);
       }
