@@ -74,11 +74,11 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
   const [perfilAberto, setPerfilAberto] = useState<SlotView | null>(null);
   const aliados = HERO_ORDER.filter((x) => x !== hero);
   const vazio = (i: number): SlotView => ({ key: `vazio${i}`, hero: null, team: "ffa", nome: "", host: false, ready: false, you: false, bot: false });
-  const euSlot: SlotView = { key: "eu", hero, team: "ffa", nome: meuNome, host: !!sala && souHost, ready: !!meu?.ready, you: true, bot: false, offline: !sala, username: meuPerfil?.username ?? undefined };
+  const euSlot: SlotView = { key: "eu", uid: eu ?? undefined, hero, team: "ffa", nome: meuNome, host: !!sala && souHost, ready: !!meu?.ready, you: true, bot: false, offline: !sala, username: meuPerfil?.username ?? undefined };
   const squad: SlotView[] = sala
     ? ([
         { ...euSlot, hero: meu?.hero ?? hero },
-        ...jogadores.filter((x) => x.user_id !== eu).map((x): SlotView => ({ key: x.id, hero: x.hero, team: x.team === "a" || x.team === "b" ? x.team : sala.mode === "caos" ? "ffa" : "coop", nome: nomeM(x), host: x.user_id === sala.host, ready: x.ready, you: false, bot: !!x.bot_name, username: x.user_id ? quem[x.user_id]?.username ?? undefined : undefined })),
+        ...jogadores.filter((x) => x.user_id !== eu).map((x): SlotView => ({ key: x.id, uid: x.user_id ?? undefined, hero: x.hero, team: x.team === "a" || x.team === "b" ? x.team : sala.mode === "caos" ? "ffa" : "coop", nome: nomeM(x), host: x.user_id === sala.host, ready: x.ready, you: false, bot: !!x.bot_name, username: x.user_id ? quem[x.user_id]?.username ?? undefined : undefined })),
       ] as SlotView[]).concat(Array.from({ length: 4 }, (_, i) => vazio(i))).slice(0, 4)
     : [euSlot, ...Array.from({ length: Math.min(3, bots) }, (_, i): SlotView => ({ key: `bot${i}`, hero: botHeroes[i] ?? aliados[i % aliados.length], team: "coop", nome: `Bot ${i + 1}`, host: false, ready: true, you: false, bot: true, offline: true })), ...Array.from({ length: 3 - Math.min(3, bots) }, (_, i) => vazio(i + 1 + bots))];
   function aoClicarVaga(i: number) {
@@ -116,7 +116,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
 
   return (
     <div className="ar-lobby" data-tab={tab} data-detalhe={tab === "herois" && detalhe ? "1" : "0"} style={{ ["--cor" as string]: h.cor }}>
-      <Lobby3D perfil={tab === "herois" && detalhe} heroId={hero} modo={mode} titulo={m.nome} squad={tab === "jogar" ? squad : null} onSlot={aoClicarVaga} onRemove={(i) => setBotHeroes((l) => l.filter((_, k) => k !== i - 1))} onPerfil={(x) => { if (x.bot) setBotEdit(Number(x.key.replace("bot", ""))); else setPerfilAberto(x); }} onReady={onReady} onFps={setFps} />
+      <Lobby3D onGesto={online.enviarGesto} gesto={online.gesto} perfil={tab === "herois" && detalhe} heroId={hero} modo={mode} titulo={m.nome} squad={tab === "jogar" ? squad : null} onSlot={aoClicarVaga} onRemove={(i) => setBotHeroes((l) => l.filter((_, k) => k !== i - 1))} onPerfil={(x) => { if (x.bot) setBotEdit(Number(x.key.replace("bot", ""))); else setPerfilAberto(x); }} onReady={onReady} onFps={setFps} />
       <div className="ar-vignette" aria-hidden="true" />
 
       <header className="ar-top">
