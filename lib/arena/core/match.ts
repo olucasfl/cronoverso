@@ -6,6 +6,7 @@ import { BOSS_HP_MULT, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, MAX_ENEMIES,
 import { emptyInput, type Combatant, type FxEvent, type Input, type Team } from "./kit.ts";
 import { DEFAULT_MAP, layoutFor, type MapLayout, type PedestalKind } from "./maps.ts";
 import { add, dist2D, flat, norm, scale, sub, v, yawOf, type V } from "./math.ts";
+import { NavGrid } from "./nav.ts";
 import { rosterFor } from "./modes.ts";
 import { jsonSafe, revive, type NetEv, type NetMatch } from "./netstate.ts";
 import type { AbilityKey, ArenaMapId, Difficulty, GameModeId, HeroId } from "./types";
@@ -125,6 +126,8 @@ export class Match {
   /** Portais pelos quais a próxima onda (ou a atual) sai, e por onde cada inimigo entrou. */
   waveSpawn: string[] = [];
   private minWp = new Map<string, { x: number; z: number; until: number }>();
+  /** Navegação dos inimigos terrestres da Horda (nasce na primeira vez que precisa; o mapa não muda). */
+  private nav: NavGrid | null = null; private navAt = -1;
   private furious = new Set<string>();
   private deadAt = new Map<string, number>();
   private mid = 1;
@@ -391,6 +394,11 @@ export class Match {
     if (!target || !c.cls) return inp;
     let dir = flat(sub(target.pos, c.pos));
     let want = minionWants(c.cls, bd);
+    // sem linha reta (prédio, muro): segue o caminho calculado em vez de bater na parede
+    if (c.cls !== "gunner" && this.nav && !this.nav.clear(c.pos.x, c.pos.z, target.pos.x, target.pos.z)) {
+      const nd = this.nav.dir(c.pos.x, c.pos.z);
+      if (nd) { dir = v(nd.x, 0, nd.z); want = { move: 1, attack: false }; }
+    }
     const wp = this.minWp.get(c.id);
     if (wp) {
       const dw = Math.hypot(wp.x - c.pos.x, wp.z - c.pos.z);
@@ -786,6 +794,8 @@ export class Match {
     const w = this.world, H = this.hs;
     for (const [id, at] of [...this.deadAt]) if (w.time - at > 2.5) { this.deadAt.delete(id); w.remove(id); this.minInputs.delete(id); }
     if (this.friendlies().every((c) => !c.alive) && this.wave > 0 && H.phase === "wave") { this.finish("end", `Onda ${this.wave}`); return; }
+    if (!this.nav && !this.replica && this.map.terrain.boxes.length) this.nav = new NavGrid(this.map.terrain, this.map.obstacles, this.map.radius);
+    if (this.nav && w.time - this.navAt >= 0.4) { this.navAt = w.time; this.nav.flow(this.friendlies().filter((f) => f.alive).map((f) => f.pos)); }
     const foes = w.combatants.filter((c) => c.team === "b" && c.alive);
     for (const f of this.friendlies()) if (f.alive && w.hasStatus(f, "overcharge")) for (const k of CD_KEYS) f.cd[k] = Math.max(0, f.cd[k] - dt * VICTORY_OVERCHARGE.cdrate);
     for (const b of foes) {

@@ -5,7 +5,7 @@
 export const STEP = 0.55; // degrau que o corpo sobe andando
 
 /** Caixa alinhada aos eixos, sólida entre y0 e top. Laje elevada = y0 > 0 (dá para passar por baixo). */
-export interface Box { x: number; z: number; hx: number; hz: number; y0: number; top: number }
+export interface Box { x: number; z: number; hx: number; hz: number; y0: number; top: number; /** Só visual: índice da paleta de fachada do cenário (0 terracota, 1 ocre, 2 pedra, 3 tijolo, 4 toldo). */ style?: number }
 /** Rampa: sobe de 0 até `top` ao longo do eixo, no sentido `dir` (+1 = aumenta o eixo). */
 export interface Ramp { x: number; z: number; hx: number; hz: number; axis: "x" | "z"; dir: 1 | -1; top: number }
 /** Jump-pad: lança quem pisa, com velocidade vertical e horizontal. */
