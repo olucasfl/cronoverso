@@ -9,10 +9,26 @@ const NOTAS: Record<TipoAviso, { f: number[]; gap: number; vol: number }> = {
   erro: { f: [300, 220], gap: 0.12, vol: 0.14 },
 };
 
+/** Os navegadores só liberam áudio depois de um toque/tecla na página: guardamos um contexto e o destravamos no primeiro gesto. */
+let ctx: AudioContext | null = null;
+function contexto(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  if (!ctx) {
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return null;
+    try { ctx = new Ctx(); } catch { return null; }
+  }
+  return ctx;
+}
+if (typeof window !== "undefined") {
+  const destravar = () => { void contexto()?.resume(); };
+  for (const e of ["pointerdown", "keydown", "touchstart"]) window.addEventListener(e, destravar, { once: true, passive: true });
+}
+
 export function somAviso(tipo: TipoAviso) {
   try {
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ac = new Ctx();
+    const ac = contexto(); if (!ac) return;
+    void ac.resume();
     const n = NOTAS[tipo];
     n.f.forEach((f, i) => {
       const o = ac.createOscillator(), g = ac.createGain();
@@ -21,7 +37,6 @@ export function somAviso(tipo: TipoAviso) {
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(n.vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
       o.start(t); o.stop(t + 0.28);
     });
-    setTimeout(() => void ac.close(), 900);
     if (tipo === "convite" || tipo === "pedido") navigator.vibrate?.([80, 60, 80]);
   } catch { /* sem áudio: segue sem som */ }
 }
