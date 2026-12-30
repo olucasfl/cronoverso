@@ -12,8 +12,8 @@ type Drain = ReturnType<Match["drainUi"]>;
  * Ponte entre o laço do jogo (60+ quadros por segundo) e a interface em React: o estado só é publicado a ~15 Hz, ou na hora
  * quando há banner, aviso ou número de dano. Também limpa banners, avisos e números com o tempo.
  */
-/** Faixas que ficam mais tempo na tela (resultado, rodada, chefe, ultimate). */
-const BANNER_MS = new Set((["victory", "defeat", "round", "sudden", "boss", "ult"]));
+/** Faixas que ficam mais tempo na tela (resultado, rodada, chefe). */
+const BANNER_MS = new Set((["victory", "defeat", "round", "sudden", "boss"]));
 
 export class HudBridge {
   private acc = 0;

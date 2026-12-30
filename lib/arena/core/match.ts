@@ -20,7 +20,7 @@ export interface MatchConfig { /** Ferramentas de análise: o jogador local tamb
 export type Phase = "countdown" | "live" | "roundEnd" | "suddenDeath" | "over";
 
 export interface KillEntry { id: number; t: number; killer: string; killerName: string; killerHero: HeroId | "dummy"; killerTeam: Team; victim: string; victimName: string; victimHero: HeroId | "dummy"; victimTeam: Team; tag: string; mine: boolean; me: boolean }
-export interface Banner { id: number; kind: "start" | "round" | "sudden" | "victory" | "defeat" | "wave" | "point" | "boss" | "ult"; text: string; sub?: string }
+export interface Banner { id: number; kind: "start" | "round" | "sudden" | "victory" | "defeat" | "wave" | "point" | "boss"; text: string; sub?: string }
 export interface Alert { id: number; text: string; tone: "good" | "bad" | "info" }
 export interface DamagePop { id: number; amount: number; at: V; kill: boolean; /** Acerto no escudo do Blindado (dano reduzido) ou nas costas dele (crítico). */ kind?: "shield" | "back" }
 
@@ -518,18 +518,6 @@ export class Match {
     }
   }
 
-  /**
-   * A Ultimate é um momento: quem a usa vê o nome dela grande na tela; os inimigos recebem um aviso com o herói; os aliados, um aviso curto.
-   * (O banner é local: não vai pela rede como os da partida, cada jogador monta o seu a partir do evento.)
-   */
-  private onUlt(owner: Combatant) {
-    const h = HEROES[owner.hero as HeroId]; if (!h) return;
-    const nome = h.habilidades.find((a) => a.key === "R")?.nome ?? "Ultimate";
-    if (owner === this.player) { this.banners.push({ id: this.seq++, kind: "ult", text: nome, sub: "Ultimate" }); return; }
-    const foe = owner.team === "solo" || owner.team !== this.player.team;
-    this.alert(foe ? `Ultimate inimiga: ${h.nome} (${nome})` : `${h.nome} usou ${nome}`, foe ? "bad" : "good");
-  }
-
   private processFx() {
     const w = this.world;
     for (; this.seen < w.events.length; this.seen++) {
@@ -553,8 +541,7 @@ export class Match {
           if (this.cfg.mode === "treino") { this.dpsLog.push({ t: w.time, a: amount }); this.dpsTotal += amount; }
         }
         if (target === this.player) this.hurt = 1;
-      } else if (e.kind === "ultUsed") this.onUlt(owner);
-      else if (e.kind === "hitstop") this.hitstopMs = Math.max(this.hitstopMs, Math.min(80, (e.data.ms as number) ?? 40));
+      } else if (e.kind === "hitstop") this.hitstopMs = Math.max(this.hitstopMs, Math.min(80, (e.data.ms as number) ?? 40));
       else if (e.kind === "death") this.onDeath(owner, w.combatants.find((c) => c.id === e.data.by), String(e.data.tag ?? ""));
       else if (owner === this.player) {
         if (e.kind === "bastiao_parry") this.alert("Parry Perfeito!", "good");
@@ -1164,14 +1151,13 @@ export class Match {
   }
   /** Parte "só de apresentação" do processFx: marcador de acerto, números de dano, tremor e alertas do jogador local. */
   private presentFx(kind: string, ownerId: string, d: Record<string, unknown>) {
-    const w = this.world, p = this.player;
+    const p = this.player;
     if (kind === "hit") {
       const amount = d.amount as number, target = d.target as Combatant | undefined;
       if (amount >= 45) this.hitstopMs = Math.max(this.hitstopMs, 40);
       if (ownerId === p.id && target) { this.hitmarker = 1; this.hitHeavy = amount >= 45; this.pops.push({ id: this.seq++, amount, at: { ...(d.at as V) }, kill: !target.alive, kind: d.shield ? "shield" : d.back ? "back" : undefined }); }
       if (target === p) this.hurt = 1;
     } else if (kind === "death") { if (d.by === p.id && ownerId !== p.id) this.killmarker = 1; }
-    else if (kind === "ultUsed") { const o = w.combatants.find((c) => c.id === ownerId); if (o) this.onUlt(o); }
     else if (kind === "hitstop") this.hitstopMs = Math.max(this.hitstopMs, Math.min(80, (d.ms as number) ?? 40));
     else if (ownerId === p.id) {
       if (kind === "bastiao_parry") this.alert("Parry Perfeito!", "good");

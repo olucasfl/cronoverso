@@ -685,22 +685,15 @@ test("cada modo usa o mapa fixo: cfg.map é ignorado sem mapOverride", async () 
 });
 
 // ---------------------------------------------------------------- ULTIMATE COMO MOMENTO
-test("ultimate: ao gastar a barra, o jogador vê o nome dela em uma faixa e o inimigo que a usa gera um aviso", () => {
+test("ultimate: gastar a barra emite o evento interno ultUsed, sem faixa nem aviso de texto na tela", () => {
   const m = new Match({ mode: "duelo", hero: "tecelao", difficulty: "medio", seed: 5 }); live(m); stunBots(m);
   m.drainUi();
   m.player.ult = 100;
   m.step({ ...emptyInput(), aim: { x: 0, y: 0, z: -1 }, pressed: { R: true }, held: { R: true } });
+  assert.ok(m.world.events.some((e) => e.kind === "ultUsed" && e.owner === m.player.id), "evento para os efeitos visuais");
   const ui = m.drainUi();
-  const b = ui.banners.find((x) => x.kind === "ult");
-  assert.ok(b, "faixa da ultimate");
-  assert.equal(b!.text, HEROES.tecelao.habilidades.find((a) => a.key === "R")!.nome);
-  assert.ok(m.player.ult < 50, "a barra foi gasta");
-
-  const foe = bots(m).find((c) => c.team !== m.player.team)!;
-  m.world.fx("ultUsed", foe, { hero: foe.hero });
-  m.step(emptyInput());
-  const al = m.drainUi().alerts.find((a) => /Ultimate inimiga/.test(a.text));
-  assert.ok(al && al.tone === "bad", "aviso de ultimate inimiga");
+  assert.equal(ui.banners.length, 0);
+  assert.ok(!ui.alerts.some((a) => /ultimate|usou/i.test(a.text)), "nenhum aviso de texto da ultimate");
 });
 
 test("acerto pesado (45+) marca a mira como pesada; leve não", () => {
