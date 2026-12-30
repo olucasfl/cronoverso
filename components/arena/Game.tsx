@@ -6,7 +6,7 @@ import { Sfx } from "@/lib/arena/audio";
 import { emptyInput, type Combatant, type Input } from "@/lib/arena/core/kit";
 import { EscMenu, type SalaInfo } from "./EscMenu";
 import type { OpcoesBase } from "./Opcoes";
-import { PRESETS, bloomAtivo, pixelRatioDe, type Qualidade } from "@/lib/arena/graficos";
+import { PRESETS, bloomAtivo, criarEscalador, pixelRatioDe, type Qualidade } from "@/lib/arena/graficos";
 import { qualidadeSalva } from "./Opcoes";
 import { soundEngine } from "@/lib/arena/audio/SoundEngine";
 import { soundsForEvent } from "@/lib/arena/audio/slots";
@@ -244,6 +244,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     // O mapa de sombra é refeito a cada N quadros (N vem do preset), não em todo quadro: cenário fixo + corpos que mexem pouco por quadro.
     renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.info.autoReset = false;
     renderer.domElement.className = "ar-canvas"; el.appendChild(renderer.domElement);
 
     const urlMap = new URLSearchParams(window.location.search).get("mapa");
@@ -417,6 +418,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     // ---------- tela ----------
     let bloom: SelectiveBloom | null = null; // brilho seletivo: só no preset Alto (ou quando o jogador liga nas Opções)
     let gfx = PRESETS.medio, shadowTick = 0;
+    // resolução dinâmica: sob 55 FPS a escala interna cai (até 0,75x) e volta quando o aparelho aguenta de novo
+    const escalador = criarEscalador(); let baseRatio = 1;
     // Culling de animação: fora da tela o esqueleto anima a 10 Hz; no campo de visão e longe (> 20 m), a 30 Hz. Perto e visível: todo quadro.
     const frustum = new THREE.Frustum(), projView = new THREE.Matrix4(), cullSph = new THREE.Sphere(), poseAcc = new Map<string, number>();
     const fit = () => { const w = el.clientWidth || 1, h = el.clientHeight || 1; renderer.setSize(w, h, false); bloom?.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
@@ -462,7 +465,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       aplicarGraficos: () => {
         const q: Qualidade = qualidadeSalva();
         gfx = PRESETS[q];
-        renderer.setPixelRatio(pixelRatioDe(window.devicePixelRatio, q, prefs.escalaRes));
+        baseRatio = pixelRatioDe(window.devicePixelRatio, q, prefs.escalaRes); escalador.reset();
+        renderer.setPixelRatio(baseRatio); fit();
         scene.traverse((o) => {
           const l = o as THREE.DirectionalLight;
           // só o sol projeta sombra (a luz de contorno e a de preenchimento não: cada uma seria mais uma passada de sombra)
@@ -494,7 +498,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       wave: (n: number) => { match.wave = n - 1; match.hs.phase = "break"; match.hs.timer = 0.05; },
       hurtBoss: (pct: number) => { for (const c of world.combatants) if (c.boss && c.alive) c.hp = c.maxHp * pct; },
       state: () => ({ phase: match.phase, t: world.time, hp: player.hp, ult: player.ult, pos: { ...player.pos }, scores: { ...match.scores }, wave: match.wave, enemies: world.combatants.filter((c) => c.team !== player.team && c.alive).length }),
-      perf: { fps: 0, min: 999, samples: [] as number[] },
+      perf: { fps: 0, min: 999, samples: [] as number[], escala: 1 },
+      /** Contadores do renderer para a auditoria de desempenho (draw calls, geometrias, texturas). */
+      stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length ?? 0, pixelRatio: renderer.getPixelRatio(), lights: (() => { let n = 0; scene.traverse((o) => { if ((o as THREE.Light).isLight) n++; }); return n; })(), pointLights: (() => { let n = 0; scene.traverse((o) => { if ((o as THREE.PointLight).isPointLight) n++; }); return n; })() }),
     };
     ctl.current = api as unknown as typeof ctl.current;
     api.aplicarGraficos(); // a escolha (ou o padrão do aparelho) vale já na primeira imagem
@@ -587,7 +593,6 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         const crown = new THREE.Group();
         crown.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.26, 0.14, 24, 1, true), mat));
         for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2, sp = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 8), mat); sp.position.set(Math.cos(a) * 0.28, 0.17, Math.sin(a) * 0.28); crown.add(sp); }
-        crown.add(new THREE.PointLight("#ffc21a", 8, 5));
         crown.scale.setScalar(0.75); crown.position.set(mv.x, 2.2, mv.z); podiumGroup.add(crown); podiumCrown = crown;
       }
       podiumBuilt = true;
@@ -606,7 +611,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const raw = (now - last) / 1000;
+      const dt = Math.min(0.05, raw); last = now;
+      if (!paused && !ended) { const ne = escalador.quadro(raw); if (ne !== null) { renderer.setPixelRatio(Math.max(0.5, baseRatio * ne)); fit(); api.perf.escala = ne; } }
       if (!paused) t += dt;
       const real = readPad();
       setPad((p) => (p === real.connected ? p : real.connected));
@@ -1020,6 +1027,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       camera.getWorldDirection(sndFwd);
       snd.setListener(camera.position, sndFwd);
       snd.setHealth(player.alive ? player.hp / Math.max(1, player.maxHp) : 1);
+      renderer.info.reset(); // autoReset desligado: o contador soma todas as passadas do quadro (sombra, bloom, cena)
       if (shadowTick++ % gfx.sombraACada === 0) renderer.shadowMap.needsUpdate = true;
       if (bloom) bloom.render(); else renderer.render(scene, camera);
 

@@ -116,7 +116,9 @@ function tuneMaterials(def: HeroDefinition, root: THREE.Object3D, maxAniso: numb
       if (std.map) std.map.anisotropy = maxAniso;
       const t = def.materiais[c.name];
       if (t?.clearcoat !== undefined && std.isMeshStandardMaterial) {
-        const phys = new THREE.MeshPhysicalMaterial(); phys.copy(std as THREE.MeshStandardMaterial); phys.name = std.name;
+        const phys = (std as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial ? (std as THREE.MeshPhysicalMaterial) : new THREE.MeshPhysicalMaterial();
+        // MeshPhysicalMaterial.copy exige uma fonte física (lê sheenColor etc.): copia só a parte padrão
+        if (phys !== std) { THREE.MeshStandardMaterial.prototype.copy.call(phys, std); phys.name = std.name; }
         phys.clearcoat = t.clearcoat; phys.clearcoatRoughness = t.clearcoatRoughness ?? 0.2; std = phys; c = phys; seen.set(m, c);
       }
       if (t && std.isMeshStandardMaterial) {

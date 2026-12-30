@@ -14,7 +14,7 @@ import { buildStage } from "@/lib/arena/render/StageScene";
 
 /** Uma vaga do palco do esquadrão (4 pedestais). hero = null → vaga livre com botão "+". */
 export interface SlotView { key: string; /** id do usuário (para gestos sincronizados) */ uid?: string; hero: HeroId | null; team: "a" | "b" | "ffa" | "coop"; nome: string; host: boolean; ready: boolean; you: boolean; bot: boolean; /** Sem sala: esconde "aguardando". */ offline?: boolean; /** Perfil que abre ao clicar no nome (só jogadores de verdade). */ username?: string }
-interface Props { onGesto?: (g: number) => void; gesto?: { de: string; g: number; n: number } | null; perfil?: boolean; heroId: HeroId; squad?: SlotView[] | null; onSlot?: (i: number) => void; onRemove?: (i: number) => void; onPerfil?: (s: SlotView) => void; onReady?: () => void; onFps?: (fps: number) => void; /** Modo escolhido: o fundo do palco é o mapa dele. */ modo?: GameModeId; /** Nome gigante ao fundo; sem valor, usa o nome do herói. */ titulo?: string }
+interface Props { onGesto?: (g: number) => void; gesto?: { de: string; g: number; n: number } | null; perfil?: boolean; /** Algo (Opções, modos, social) cobre a tela: o palco desenha a 10 quadros por segundo. */ coberto?: boolean; heroId: HeroId; squad?: SlotView[] | null; onSlot?: (i: number) => void; onRemove?: (i: number) => void; onPerfil?: (s: SlotView) => void; onReady?: () => void; onFps?: (fps: number) => void; /** Modo escolhido: o fundo do palco é o mapa dele. */ modo?: GameModeId; /** Nome gigante ao fundo; sem valor, usa o nome do herói. */ titulo?: string }
 /** Coroa dourada do líder da sala (vetor, sem emoji). */
 export function Coroa({ className }: { className?: string }) {
   return (
@@ -43,7 +43,7 @@ interface Current { id: HeroId; inst: HeroInstance; actor: LobbyActor }
 const FOV = 30;
 
 /** Palco cinematográfico em tela cheia: cenário real, herói grande visto de baixo, nome gigante atrás dele. */
-export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot, onRemove, onPerfil, onReady, onFps, titulo, modo }: Props) {
+export function Lobby3D({ onGesto, gesto, perfil = false, coberto = false, heroId, squad, onSlot, onRemove, onPerfil, onReady, onFps, titulo, modo }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ setHero: (id: HeroId) => void; setModo: (m: GameModeId) => void; setTitulo: (t?: string) => void; setSquad: (s: SlotView[] | null) => void; setPerfil: (on: boolean) => void; playFor: (uid: string, g: number) => void } | null>(null);
   const tagRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -57,18 +57,20 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
   useEffect(() => { if (gesto) api.current?.playFor(gesto.de, gesto.g); }, [gesto]);
   const readyRef = useRef(onReady);
   const fpsRef = useRef(onFps);
-  useEffect(() => { readyRef.current = onReady; fpsRef.current = onFps; });
+  const cobertoRef = useRef(coberto);
+  useEffect(() => { readyRef.current = onReady; fpsRef.current = onFps; cobertoRef.current = coberto; });
 
   useEffect(() => {
     const el = host.current;
     if (!el) return;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     renderer.setClearColor(0x000000, 0);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.info.autoReset = false;
     renderer.domElement.className = "ar-canvas";
     el.appendChild(renderer.domElement);
 
@@ -243,8 +245,10 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
     api.current = { setHero, setModo, setTitulo, setSquad, setPerfil, playFor };
 
     let raf = 0, last = performance.now(), t = 0, frames = 0, fpsT = 0;
+    (window as unknown as { __lobbyStats?: () => unknown }).__lobbyStats = () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length ?? 0, pixelRatio: renderer.getPixelRatio() });
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
+      if (cobertoRef.current && now - last < 100) return; // modal por cima: 10 quadros por segundo bastam (dt acumula, nada pula)
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now; t += dt;
       accent.lerp(accentTo, 1 - Math.exp(-6 * dt));
@@ -304,6 +308,7 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
         if (moteP[i * 3 + 1] > 3.4) moteP[i * 3 + 1] = 0;
       }
       moteGeo.attributes.position.needsUpdate = true;
+      renderer.info.reset();
       if (backdrop && !perfilOn) {
         backdrop.update(dt, t);
         bgCam.aspect = camera.aspect; bgCam.updateProjectionMatrix();

@@ -166,7 +166,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
 
   return (
     <div className="ar-lobby" data-tab={tab} data-detalhe={tab === "herois" && detalhe ? "1" : "0"} style={{ ["--cor" as string]: h.cor }}>
-      <Lobby3D onGesto={online.enviarGesto} gesto={online.gesto} perfil={tab === "herois" && detalhe} heroId={hero} modo={mode} titulo={m.nome} squad={tab === "jogar" ? squad : null} onSlot={aoClicarVaga} onPerfil={aoClicarSlot} onReady={onReady} onFps={setFps} />
+      <Lobby3D onGesto={online.enviarGesto} gesto={online.gesto} perfil={tab === "herois" && detalhe} coberto={opcoes || drawer || social} heroId={hero} modo={mode} titulo={m.nome} squad={tab === "jogar" ? squad : null} onSlot={aoClicarVaga} onPerfil={aoClicarSlot} onReady={onReady} onFps={setFps} />
       <div className="ar-vignette" aria-hidden="true" />
 
       <header className="ar-top">
