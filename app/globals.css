@@ -907,19 +907,26 @@ fieldset.ajuste .modos { margin: 0; width: auto; display: inline-flex; }
   .sx *, .sx-fundo, .sx-modal, .sx-avisos p { animation: none !important; transition: none !important; }
 }
 
-/* banner da Arena de Heróis na Home */
-.arena-banner { position: relative; display: flex; align-items: center; gap: 1rem; margin: 0 0 1.4rem; width: 100%; padding: 0.9rem 1.2rem; color: var(--texto); overflow: hidden; background: linear-gradient(100deg, #0d1a33 0%, #162a52 55%, #3a1a2a 100%); border: 1px solid #3a4a72; box-shadow: inset 0 -3px 0 var(--ouro); }
-.arena-banner::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, transparent 0 18px, rgb(255 255 255 / 0.035) 18px 20px); pointer-events: none; }
-.arena-banner:hover, .arena-banner:focus-visible { border-color: var(--ouro); }
-.arena-banner-fotos { position: relative; display: flex; flex: none; }
-.arena-banner-fotos i { width: 3.1rem; height: 3.9rem; margin-left: -0.6rem; overflow: hidden; border: 2px solid #0d1a33; background: color-mix(in srgb, var(--hc) 45%, #0d1a33); display: grid; place-items: center; }
-.arena-banner-fotos i:first-child { margin-left: 0; }
-.arena-banner-fotos img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
-.arena-banner-txt { position: relative; display: grid; gap: 0.1rem; flex: 1; min-width: 0; }
-.arena-banner-txt small { font-family: var(--font-titulo); font-weight: 800; text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.72rem; color: var(--ouro); }
-.arena-banner-txt b { font-family: var(--font-titulo); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: clamp(1.5rem, 4.5vw, 2.3rem); line-height: 1; }
-.arena-banner-txt em { font-style: normal; font-size: 0.85rem; color: #c3cbe0; }
-.arena-banner-jogar { position: relative; flex: none; padding: 0.7rem 1.5rem; font-family: var(--font-titulo); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 1.2rem; color: #14161d; background: #ffc21a; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); transition: transform 0.18s var(--mola); }
-.arena-banner:hover .arena-banner-jogar { transform: translateX(3px); }
-@media (max-width: 39.99rem) { .arena-banner { flex-wrap: wrap; gap: 0.7rem; } .arena-banner-fotos i { width: 2.6rem; height: 3.2rem; } .arena-banner-txt { flex-basis: calc(100% - 12rem); } .arena-banner-jogar { margin-left: auto; padding: 0.55rem 1.2rem; } }
-@media (prefers-reduced-motion: reduce) { .arena-banner-jogar { transition: none; } }
+/* entrada para a Arena de Heróis: cartão no topo do perfil (a Home não tem botão de jogar) */
+.arena-portal { position: relative; display: flex; align-items: center; gap: 1.2rem; margin: 0 0 1.6rem; padding: 1.1rem 1.3rem; overflow: hidden; color: var(--texto); background: #0d1424; border: 1px solid #2fc4ff55; border-left: 4px solid #ffc21a; clip-path: var(--corte); animation: portal-entra 0.55s var(--mola) both; }
+.arena-portal::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, transparent 0 18px, rgb(255 255 255 / 0.035) 18px 20px); pointer-events: none; }
+.arena-portal::after { content: ""; position: absolute; top: 0; bottom: 0; left: -30%; width: 22%; background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.1), transparent); transform: translateX(0) skewX(-18deg); animation: portal-brilho 5.5s 1.2s ease-in-out infinite; pointer-events: none; }
+.arena-portal-fotos { position: relative; display: flex; flex: none; }
+.arena-portal-fotos i { width: 3.4rem; height: 4.3rem; margin-left: -0.7rem; overflow: hidden; border: 2px solid #0d1a33; background: color-mix(in srgb, var(--hc) 38%, #0d1424); animation: portal-flutua 3.6s calc(var(--n) * 0.35s) ease-in-out infinite alternate, portal-foto 0.5s calc(0.15s + var(--n) * 0.08s) var(--mola) both; }
+.arena-portal-fotos i:first-child { margin-left: 0; }
+.arena-portal-fotos img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.arena-portal-txt { position: relative; display: grid; gap: 0.1rem; flex: 1; min-width: 0; }
+.arena-portal-txt small { font-family: var(--font-titulo); font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.74rem; color: #2fc4ff; }
+.arena-portal-txt h2 { margin: 0; font-family: var(--font-titulo); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: clamp(1.6rem, 5vw, 2.4rem); line-height: 1; }
+.arena-portal-txt p { margin: 0.2rem 0 0; font-size: 0.88rem; color: #c3cbe0; }
+.arena-portal-jogar { position: relative; flex: none; display: inline-grid; place-items: center; min-height: 52px; padding: 0 2rem; background: #ffc21a; color: #0b0f19; font-family: var(--font-titulo); font-weight: 900; font-style: italic; font-size: 1.5rem; letter-spacing: 0.08em; text-transform: uppercase; text-decoration: none; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); transition: transform 0.2s var(--mola), filter 0.2s; }
+.arena-portal-jogar::before { content: ""; position: absolute; inset: 0; background: #fff; opacity: 0; transform: scale(0.6); animation: portal-pulso 2.4s 1s ease-out infinite; }
+.arena-portal-jogar:hover, .arena-portal-jogar:focus-visible { transform: translateX(3px) scale(1.04); filter: brightness(1.08); }
+.arena-portal-jogar:active { transform: scale(0.97); }
+@media (max-width: 39.99rem) { .arena-portal { flex-wrap: wrap; gap: 0.8rem; } .arena-portal-fotos i { width: 2.7rem; height: 3.4rem; } .arena-portal-jogar { width: 100%; } }
+@keyframes portal-entra { from { opacity: 0; transform: translateY(14px); } }
+@keyframes portal-foto { from { opacity: 0; transform: translateY(12px) scale(0.92); } }
+@keyframes portal-flutua { to { transform: translateY(-4px); } }
+@keyframes portal-brilho { 0%, 60% { transform: translateX(0) skewX(-18deg); } 100% { transform: translateX(650%) skewX(-18deg); } }
+@keyframes portal-pulso { 0% { opacity: 0.45; transform: scale(0.7); } 70%, 100% { opacity: 0; transform: scale(1.25); } }
+@media (prefers-reduced-motion: reduce) { .arena-portal, .arena-portal::after, .arena-portal-fotos i, .arena-portal-jogar::before { animation: none; } .arena-portal-jogar { transition: none; } }

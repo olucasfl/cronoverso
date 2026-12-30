@@ -79,6 +79,10 @@ export function soundsForEvent(hero: string, kind: string, data: Record<string, 
       if (kind === "bastiao_dashhit" || kind === "bastiao_swing_hit") return [{ slot: "bastiao/shield_bash" }];
       if (kind === "bastiao_slam") return [{ slot: "bastiao/quake_slam", ability: true, p1: true }];
       if (kind === "bastiao_discharge") return [{ slot: "bastiao/discharge", ability: true, p1: true }];
+      if (kind === "bastiao_crack") return [{ slot: "bastiao/shield_block_heavy" }];
+      if (kind === "bastiao_shatter") return [{ slot: "bastiao/quake_slam", ability: true, p1: true }];
+      if (kind === "bastiao_ult_start") return [{ slot: "bastiao/shield_throw", ability: true, p1: true }];
+      if (kind === "bastiao_eternal") return [{ slot: "bastiao/discharge", ability: true, p1: true }];
       if (kind === "bastiao_ult_hit") return [{ slot: "bastiao/shield_block_heavy", ability: true }];
       return [];
     case "estrondo":

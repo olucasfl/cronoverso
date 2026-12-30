@@ -35,35 +35,92 @@ test("dados: HP 375 e velocidade 7,9", () => {
   assert.equal(BASTIAO.velocidade, 7.9);
 });
 
-test("guarda: -80% só de frente, arco de 150°, sem redução por trás e sem guarda", () => {
+test("Muralha: golpes e explosões passam 40%, só de frente e em arco de 150°; sem guarda, 100%", () => {
   const { w, b, dummy, run } = setup();
   const front = dummy("f", v(0, 0, -5)), back = dummy("k", v(0, 0, 5));
   assert.equal(w.damage(b, 100, front, { tag: "t" }), 100); // sem guarda
   b.hp = 375;
   run(30, ["RMB"], {}, ["RMB"]); // passou da janela de Parry
   assert.ok(w.time - (b.kit.guardT0 as number) > 0.35);
-  assert.ok(Math.abs(w.damage(b, 100, front, { tag: "t" }) - 20) < 1e-6);
+  assert.ok(Math.abs(w.damage(b, 100, front, { tag: "t" }) - 40) < 1e-6);
   assert.equal(w.damage(b, 100, back, { tag: "t" }), 100);
   // golpe com origem explícita (`from`) também conta
-  assert.ok(Math.abs(w.damage(b, 100, back, { tag: "t", from: v(0, 1, -4) }) - 20) < 1e-6);
+  assert.ok(Math.abs(w.damage(b, 100, back, { tag: "t", from: v(0, 1, -4) }) - 40) < 1e-6);
   // arco de 150°: 70° do eixo ainda está coberto, 80° não
   const lado70 = dummy("l70", v(Math.sin(1.22) * 5, 0, -Math.cos(1.22) * 5)), lado80 = dummy("l80", v(Math.sin(1.4) * 5, 0, -Math.cos(1.4) * 5));
-  assert.ok(w.damage(b, 100, lado70, { tag: "t" }) < 25);
+  assert.ok(w.damage(b, 100, lado70, { tag: "t" }) < 45);
   assert.equal(w.damage(b, 100, lado80, { tag: "t" }), 100);
 });
 
-test("guarda termina ao soltar e respeita a duração máxima", () => {
-  const { w, b, run } = setup();
+test("Muralha: qualquer projétil passa só 10% do dano e gasta a integridade pelo que barrou", () => {
+  const { w, b, dummy, run } = setup();
+  const att = dummy("a", v(0, 0, -8));
+  run(30, ["RMB"], {}, ["RMB"]);
+  const hp0 = b.hp;
+  w.spawnProjectile({
+    owner: att, tag: "teste", pos: v(0, 1.2, -4), vel: v(0, 0, 20), radius: 0.3, life: 3, data: {},
+    onHit(t, p, ww) { ww.damage(t, 100, p.owner, { tag: "proj", from: p.pos }); return true; },
+  });
+  run(30, [], {}, ["RMB"]);
+  assert.ok(Math.abs(hp0 - b.hp - 10) < 1e-6, `passou ${hp0 - b.hp}`);
+  assert.ok(Math.abs((b.kit.wall as number) - 210) < 1e-6, `integridade ${b.kit.wall}`);
+});
+
+test("Muralha: fica erguida enquanto segurar, sem limite de tempo, e cai ao soltar (recarga curta)", () => {
+  const { b, run } = setup();
   run(10, ["RMB"], {}, ["RMB"]);
   assert.equal(b.kit.guard, true);
-  assert.equal(b.cd.RMB, 0, "a recarga só começa quando a guarda cai");
+  run(60 * 8, [], {}, ["RMB"]);
+  assert.equal(b.kit.guard, true, "8 s depois ainda erguida");
   run(10); // soltou
   assert.equal(b.kit.guard, false);
-  assert.ok(b.cd.RMB > 5);
-  b.cd.RMB = 0;
-  run(60 * 5 + 20, ["RMB"], {}, ["RMB"]);
+  assert.ok(b.cd.RMB > 0 && b.cd.RMB <= 0.3);
+});
+
+test("Muralha: racha em 3 estágios (75%, 50%, 25%) e cada estágio novo emite o efeito", () => {
+  const { w, b, dummy, run } = setup();
+  const att = dummy("a", v(0, 0, -5));
+  run(30, ["RMB"], {}, ["RMB"]);
+  assert.equal(b.kit.wallStage, 0);
+  // 100 de dano de área barra 60: 300 -> 240 (80%, ainda inteira) -> 180 (60%, estágio 1) -> 120 (40%, 2) -> 60 (20%, 3)
+  const estagios: number[] = [];
+  for (let i = 0; i < 4; i++) { w.damage(b, 100, att, { tag: "t" }); estagios.push(b.kit.wallStage as number); }
+  assert.deepEqual(estagios, [0, 1, 2, 3]);
+  assert.equal(w.events.filter((e) => e.kind === "bastiao_crack").length, 3);
+});
+
+test("Muralha: se quebrar, atordoa 0,5 s, fica 6 s sem escudo e volta com metade; o excesso passa", () => {
+  const { w, b, dummy, run } = setup();
+  const att = dummy("a", v(0, 0, -5));
+  run(30, ["RMB"], {}, ["RMB"]);
+  b.kit.wall = 30;
+  const hp0 = b.hp;
+  w.damage(b, 100, att, { tag: "t" }); // barraria 60, só restam 30: 40 + 30 de excesso
+  assert.ok(Math.abs(hp0 - b.hp - 70) < 1e-6, `passou ${hp0 - b.hp}`);
   assert.equal(b.kit.guard, false);
-  assert.ok(w.time > 5);
+  assert.ok(w.hasStatus(b, "stun"));
+  assert.ok(w.events.some((e) => e.kind === "bastiao_shatter"));
+  run(40); // 0,67 s: o atordoamento acabou
+  assert.equal(w.hasStatus(b, "stun"), false);
+  run(1, ["RMB"], {}, ["RMB"]);
+  assert.equal(b.kit.guard, false, "sem escudo por 6 s");
+  run(60 * 6);
+  assert.equal(b.kit.brokenUntil, 0);
+  assert.ok((b.kit.wall as number) >= 150, `voltou com ${b.kit.wall}`);
+  run(1, ["RMB"], {}, ["RMB"]);
+  assert.equal(b.kit.guard, true);
+});
+
+test("Muralha: regenera 35 por segundo depois de 2 s sem apanhar", () => {
+  const { w, b, dummy, run } = setup();
+  const att = dummy("a", v(0, 0, -5));
+  run(30, ["RMB"], {}, ["RMB"]);
+  w.damage(b, 100, att, { tag: "t" }); // -60
+  const w0 = b.kit.wall as number;
+  run(60, [], {}, ["RMB"]); // 1 s: ainda dentro dos 2 s
+  assert.equal(b.kit.wall, w0);
+  run(60 * 2, [], {}, ["RMB"]); // passou dos 2 s: 1 s de regeneração
+  assert.ok((b.kit.wall as number) - w0 > 30 && (b.kit.wall as number) - w0 < 40, `regenerou ${(b.kit.wall as number) - w0}`);
 });
 
 test("Parry Perfeito: nos primeiros 0,35 s o golpe volta ao atacante (75%) e carrega energia", () => {
@@ -201,19 +258,25 @@ test("V Golpe Sísmico: salta, bate no chão e causa 75 em 5,5 m, joga para o al
   assert.equal(b.moveLock, false);
 });
 
-test("Égide: Energia Cinética carrega com o dano barrado e a Descarga solta de 40 a 75 de dano em 6,5 m ao soltar o botão", () => {
+test("Absorção de Vibranium: com a Energia Cinética cheia, o 3º golpe solta onda de 90 em 6 m", () => {
   const { w, b, dummy, run } = setup();
-  const att = dummy("a", v(0, 0, -5)), alvo = dummy("alvo", v(0, 0, -6)), longe = dummy("lg", v(0, 0, -7.5));
-  run(30, ["RMB"], {}, ["RMB"]);
-  w.damage(b, 100, att, { tag: "t" }); // barra 80 -> 72 de energia
-  assert.ok(Math.abs((b.kit.kinetic as number) - 72) < 1e-6);
-  run(2, [], {}, ["RMB"]);
-  run(2); // solta
-  const dano = 1000 - alvo.hp;
-  assert.ok(Math.abs(dano - (40 + 35 * 0.72)) < 1e-6, `descarga ${dano}`);
-  assert.equal(longe.hp, 1000, "fora dos 6,5 m");
+  const perto = dummy("p", v(0, 0, -2.5)), lado = dummy("l", v(5, 0, 0)), longe = dummy("lg", v(0, 0, -9));
+  b.kit.kinetic = 100;
+  run(90, [], { lmb: true }); // combo: três golpes (0,45 s cada)
   assert.equal(b.kit.kinetic, 0);
   assert.ok(w.events.some((e) => e.kind === "bastiao_discharge"));
+  assert.ok(1000 - lado.hp >= 90, "a onda é em volta, não só à frente");
+  assert.equal(longe.hp, 1000, "fora dos 6 m");
+  assert.ok(1000 - perto.hp >= 48 + 52 + 64 + 90 - 1e-6);
+});
+
+test("Absorção de Vibranium: sem energia cheia, o 3º golpe não solta onda", () => {
+  const { w, b, dummy, run } = setup();
+  const lado = dummy("l", v(5, 0, 0));
+  b.kit.kinetic = 60;
+  run(90, [], { lmb: true });
+  assert.equal(lado.hp, 1000);
+  assert.equal(w.events.some((e) => e.kind === "bastiao_discharge"), false);
 });
 
 test("Égide: sem energia suficiente, soltar não descarrega; empurrão e lentidão caem pela metade", () => {
@@ -229,45 +292,61 @@ test("Égide: sem energia suficiente, soltar não descarrega; empurrão e lentid
   assert.equal(alvo.hp, 1000, "energia baixa (7,2): sem descarga");
 });
 
-test("R Justiça de Vibranium: exige 100 de carga e inimigo à vista; salta entre até 3 (185 + stun 2,2 s) e volta", () => {
+test("R Liberdade Inabalável: exige 100 de carga; prepara 0,5 s, investe 16 m imune a controle e empurra (40)", () => {
   const { w, b, dummy, run } = setup();
-  const d1 = dummy("d1", v(0, 0, -10), 2000), d2 = dummy("d2", v(5, 0, -14), 2000), d3 = dummy("d3", v(-5, 0, -17), 2000), d4 = dummy("d4", v(8, 0, -20), 2000);
-  const behind = dummy("bh", v(0, 0, 6), 2000);
+  const d1 = dummy("d1", v(0, 0, -8), 2000);
   b.ult = 99;
   run(5, ["R"]);
-  assert.equal(b.kit.ult, null);
-  assert.equal(d1.hp, 2000);
+  assert.equal(b.kit.ultSeq, null);
   b.ult = 100;
   run(1, ["R"]);
   assert.ok(b.ult < 1);
-  assert.equal(b.kit.thrown, true);
-  run(120);
-  const hit = [d1, d2, d3, d4].filter((d) => d.hp === 1815);
-  assert.equal(hit.length, 3, "três alvos, não quatro");
-  assert.equal(behind.hp, 2000);
-  for (const d of hit) { const left = d.status.stun.until - w.time; assert.ok(left > 0 && left <= 2.2 + 1e-6, `stun ${left}`); }
-  assert.ok(w.events.some((e) => e.kind === "hitstop"));
-  assert.equal(b.kit.thrown, false, "o escudo voltou");
+  assert.equal((b.kit.ultSeq as unknown as { phase: string }).phase, "prep");
+  run(20);
+  assert.equal(d1.hp, 2000, "ainda preparando");
+  run(15);
+  assert.equal((b.kit.ultSeq as unknown as { phase: string }).phase, "charge");
+  w.applyStatus(b, "stun", 2, 1);
+  assert.equal(w.hasStatus(b, "stun"), false, "imune a controle na investida");
+  run(20);
+  assert.ok(d1.hp <= 1960, `empurrão ${2000 - d1.hp}`);
+  assert.ok(b.pos.z < -6, `avançou ${b.pos.z}`);
 });
 
-test("R: com todos fora da tela (atrás) a Ultimate não é gasta", () => {
-  const { b, dummy, run } = setup();
-  dummy("bh", v(0, 0, 8), 2000);
+test("R Liberdade Inabalável: fecha com pancada de 130 em 7 m que lança para o alto, e abre o Escudo Eterno por 8 s", () => {
+  const { w, b, run } = setup();
+  const aliado = w.add(makeCombatant("al", "dummy", "a", 1000, v(4, 0, -12)));
+  const inimigo = w.add(makeCombatant("e", "dummy", "b", 2000, v(0, 0, -19)));
+  const longe = w.add(makeCombatant("lg", "dummy", "b", 2000, v(0, 0, -45)));
   b.ult = 100;
-  run(5, ["R"]);
-  assert.equal(b.ult >= 100, true);
-  assert.equal(b.kit.thrown, false);
+  run(1, ["R"]);
+  run(60 * 2);
+  assert.ok(2000 - inimigo.hp >= 130 - 1e-6, `pancada ${2000 - inimigo.hp}`);
+  assert.equal(longe.hp, 2000);
+  assert.ok(w.events.some((e) => e.kind === "bastiao_slam"));
+  assert.ok(w.events.some((e) => e.kind === "bastiao_eternal"));
+  assert.ok((b.kit.eternalUntil as number) > w.time);
+  assert.equal(w.statusValue(b, "tempHp", 0) >= 100, true, "vida extra de 120");
+  assert.equal(w.statusValue(aliado, "haste"), 1.3);
+  assert.equal(w.statusValue(aliado, "dmgReduce"), 0.25);
+  run(60 * 9);
+  assert.equal(b.kit.eternalUntil, 0);
 });
 
-test("R: parede entre você e o inimigo bloqueia a mira da Ultimate", () => {
-  const w = new SimWorld(3);
-  const b = w.add(makeCombatant("b", "bastiao", "a", BASTIAO.hp, v(0, 0, 0), "bot"), BASTIAO_KIT);
-  w.add(makeCombatant("d", "dummy", "b", 1000, v(0, 0, -10)));
-  w.obstacles.push({ x: 0, z: -5, r: 1.5, h: 6 });
-  b.ult = 100;
-  w.setInput("b", { ...emptyInput(), aim: FWD, pressed: { R: true } });
-  w.step();
-  assert.ok(b.ult >= 100, "sem linha de visão não gasta");
+test("Escudo Eterno: a Muralha não perde integridade nem quebra, e o Q não tem recarga e ricocheteia em 4", () => {
+  const { w, b, dummy, run } = setup();
+  const att = dummy("a", v(0, 0, -5));
+  b.kit.eternalUntil = w.time + 8;
+  run(30, ["RMB"], {}, ["RMB"]);
+  for (let i = 0; i < 5; i++) w.damage(b, 100, att, { tag: "t" }); // 5 x 40 passam: o Capitão segue vivo, o escudo intacto
+  assert.equal(b.kit.wall, 300);
+  assert.equal(b.kit.brokenUntil, 0);
+  run(2);
+  run(1, ["Q"]);
+  assert.ok(b.kit.thrown, "o escudo saiu");
+  assert.equal(b.cd.Q, 0, "sem recarga no Escudo Eterno");
+  const proj = b.kit.proj as unknown as { data: { max: number } };
+  assert.equal(proj.data.max, 4);
 });
 
 test("LMB: combo de 3 golpes (48, 52, 64) em arco de 120° e 5,5 m, a cada 0,45 s, e acerta vários alvos", () => {
@@ -282,14 +361,14 @@ test("LMB: combo de 3 golpes (48, 52, 64) em arco de 120° e 5,5 m, a cada 0,45 
   void b;
 });
 
-test("E: Grito de Liderança dá +25% de velocidade e 75 de escudo por 4 s, e devolve 1,5 s das outras recargas; o escudo absorve antes da vida", () => {
+test("E: Formação dá +25% de velocidade e 75 de escudo por 4 s a você e aos aliados em 12 m; o escudo absorve antes da vida", () => {
   const { w, b, dummy, run } = setup();
   const ally = w.add(makeCombatant("al", "dummy", "a", 1000, v(5, 0, 0)));
   const foe = dummy("f", v(0, 0, -5));
-  b.cd.Q = 5; b.cd.V = 1;
+  b.cd.Q = 5;
   run(1, ["E"]);
-  assert.ok(b.cd.E > 9.5 && b.cd.E <= 10);
-  assert.ok(b.cd.Q < 3.6 && b.cd.Q > 3.4, `Q ${b.cd.Q}`); assert.equal(b.cd.V, 0);
+  assert.ok(b.cd.E > 11.5 && b.cd.E <= 12);
+  assert.ok(b.cd.Q > 4.9, `a Formação não devolve recarga (${b.cd.Q})`);
   assert.equal(w.statusValue(b, "haste"), 1.25);
   assert.equal(w.statusValue(ally, "tempHp"), 75);
   assert.equal(w.damage(b, 40, foe), 0, "o escudo absorve");
@@ -305,8 +384,8 @@ test("passiva: o dano barrado pela guarda carrega a Ultimate", () => {
   const att = dummy("a", v(0, 0, -5));
   run(40, ["RMB"], {}, ["RMB"]);
   const u0 = b.ult;
-  w.damage(b, 100, att, { tag: "t" }); // 100 -> 20 (bloqueou 80)
-  assert.ok(Math.abs(b.ult - u0 - 80 * ULT_CHARGE.perBlocked) < 1e-6);
+  w.damage(b, 100, att, { tag: "t" }); // 100 -> 40 (barrou 60)
+  assert.ok(Math.abs(b.ult - u0 - 60 * ULT_CHARGE.perBlocked) < 1e-6);
 });
 
 test("stun do Bastião bloqueia todas as ações", () => {

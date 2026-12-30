@@ -11,12 +11,12 @@ const ELENCO: { id: HeroId; nome: string; cor: string }[] = [
   { id: "estrondo", nome: "Thor", cor: "#2fc4ff" },
 ];
 
-/** O único lugar para entrar na Arena de Heróis: um cartão no topo da Conta, com o botão Jogar direto para o jogo. Só aparece para quem tem conta. */
+/** O único lugar do site com o botão Jogar: um cartão animado no topo do perfil (Conta), direto para a Arena. Só aparece para quem tem conta; a Home não tem botão de jogar. */
 export function ArenaPortal() {
   return (
     <section className="arena-portal" aria-labelledby="arena-portal-titulo">
       <div className="arena-portal-fotos" aria-hidden="true">
-        {ELENCO.map((h) => <i key={h.id} style={{ ["--hc" as string]: h.cor }}><HeroPhoto hero={h.id} /></i>)}
+        {ELENCO.map((h, n) => <i key={h.id} style={{ ["--hc" as string]: h.cor, ["--n" as string]: n }}><HeroPhoto hero={h.id} /></i>)}
       </div>
       <div className="arena-portal-txt">
         <small>Jogo do Cronoverso</small>

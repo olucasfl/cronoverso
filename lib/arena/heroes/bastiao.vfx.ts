@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { HITSTOP_MS } from "../core/constants.ts";
+import { contarParticulas } from "../vfxBudget.ts";
 import type { Combatant, FxEvent } from "../core/kit";
 import type { HeroVisual, VisualCtx, VisualPose } from "../render/visual";
 import type { BastiaoState } from "./bastiao.ts";
@@ -82,6 +83,63 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
     if (m && "emissive" in m) { const c = m.clone(); (o as THREE.Mesh).material = c; shieldMats.push(c); c.emissive.set(0x7a4dff); c.emissiveIntensity = 0; }
   });
   let glowK = 0;
+
+  // ---- rachaduras: 3 estágios de fitas escuras com brilho, nos dois lados do escudo, reveladas conforme a Muralha perde integridade ----
+  const crackMeshes: THREE.Mesh[] = [];
+  const crackMats: THREE.Material[] = [];
+  const crackGeos: THREE.BufferGeometry[] = [];
+  if (shield) {
+    shield.updateWorldMatrix(true, true);
+    const inv = new THREE.Matrix4().copy(shield.matrixWorld).invert(), box = new THREE.Box3(), tmp = new THREE.Box3(), mm = new THREE.Matrix4();
+    shield.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.geometry) return;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      mm.multiplyMatrices(inv, m.matrixWorld); tmp.copy(m.geometry.boundingBox!).applyMatrix4(mm); box.union(tmp);
+    });
+    const size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+    const dims = [size.x, size.y, size.z], thin = dims.indexOf(Math.min(...dims));
+    const ua = (thin + 1) % 3, va = (thin + 2) % 3;
+    const R = Math.min(dims[ua], dims[va]) * 0.5, half = dims[thin] * 0.5;
+    // caminhos em coordenadas do disco (-1..1); cada estágio acrescenta rachaduras novas partindo do ponto de impacto
+    const STAGES: number[][][][] = [
+      [[[-0.1, 0.9], [0.0, 0.55], [-0.15, 0.25], [0.1, 0.0]], [[0.0, 0.55], [0.3, 0.4], [0.5, 0.45]]],
+      [[[0.1, 0.0], [0.35, -0.3], [0.3, -0.7], [0.55, -0.9]], [[-0.15, 0.25], [-0.5, 0.15], [-0.8, 0.3]], [[0.35, -0.3], [0.7, -0.25]]],
+      [[[0.1, 0.0], [-0.25, -0.35], [-0.2, -0.8]], [[-0.5, 0.15], [-0.55, -0.2], [-0.85, -0.45]], [[0.3, 0.4], [0.45, 0.8]], [[0.5, 0.45], [0.9, 0.2]]],
+    ];
+    const strip = (paths: number[][][], w: number, off: number) => {
+      const pos: number[] = [], idx: number[] = [];
+      for (const path of paths) {
+        for (let i = 0; i < path.length - 1; i++) {
+          const [x0, y0] = path[i], [x1, y1] = path[i + 1];
+          const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = (-dy / l) * w, ny = (dx / l) * w;
+          const b = pos.length / 3;
+          for (const [x, y] of [[x0 + nx, y0 + ny], [x0 - nx, y0 - ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny]]) {
+            const c = [0, 0, 0]; c[thin] = off; c[ua] = x * R; c[va] = y * R; pos.push(c[0], c[1], c[2]);
+          }
+          idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+        }
+      }
+      return { pos, idx };
+    };
+    const matDark = new THREE.MeshBasicMaterial({ color: 0x04070d, side: THREE.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const matGlow = new THREE.MeshBasicMaterial({ color: 0x66d4ff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    crackMats.push(matDark, matGlow);
+    STAGES.forEach((paths, st) => {
+      const g = new THREE.Group(); g.visible = false; g.position.copy(ctr); g.name = `crack${st}`;
+      for (const face of [1, -1]) {
+        const off = face * (half + 0.006);
+        for (const [w, mat, sc] of [[0.028, matDark, 1], [0.07, matGlow, 1]] as const) {
+          const { pos, idx } = strip(paths, w * sc, off);
+          const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+          crackGeos.push(geo);
+          const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 3; g.add(mesh);
+        }
+      }
+      shield.add(g); crackMeshes.push(g as unknown as THREE.Mesh);
+    });
+  }
+  const crackShown = (n: number) => crackMeshes.forEach((m, i) => { m.visible = i < n; });
   // ---- escudo voador (clone leve: compartilha geometria e material com o do braço) ----
   const fly = shield ? shield.clone(true) : null;
   if (fly) { fly.visible = false; fxRoot.add(fly); }
@@ -115,6 +173,7 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
     sp.scale.setScalar(size);
   }
   function burst(x: number, y: number, z: number, n: number, speed: number, big = false) {
+    n = contarParticulas(n); // orçamento por qualidade: o clarão central abaixo é essencial e nunca é cortado
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + i * 0.7, up = 0.3 + ((i * 37) % 10) / 10;
       spark(x, y, z, Math.cos(a) * speed * (0.5 + ((i * 13) % 10) / 14), up * speed * 0.7, Math.sin(a) * speed * (0.5 + ((i * 7) % 10) / 14), 0.35 + ((i * 11) % 5) * 0.05, 0.28, i % 2 ? ICE : BLUE);
@@ -197,10 +256,11 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
     }
     const kk = 1 - Math.exp(-16 * dt);
     guardW += ((s.guard ? 1 : 0) - guardW) * kk;
-    dashW += ((s.dash ? 1 : 0) - dashW) * kk;
-    quakeW += ((s.quake && !s.quake.done ? 1 : 0) - quakeW) * kk;
+    dashW += ((s.dash || s.ultSeq?.phase === "charge" ? 1 : 0) - dashW) * kk;
+    quakeW += (((s.quake && !s.quake.done) || s.ultSeq?.phase === "prep" ? 1 : 0) - quakeW) * kk;
     glowK += (s.kinetic / 100 - glowK) * kk;
-    for (const m of shieldMats) m.emissiveIntensity = glowK * (1.1 + 0.25 * Math.sin(vt * 7));
+    const eternal = s.eternalUntil > now;
+    for (const m of shieldMats) { m.emissive.setHex(eternal ? 0xffc21a : 0x7a4dff); m.emissiveIntensity = eternal ? 1.4 + 0.3 * Math.sin(vt * 9) : glowK * (1.1 + 0.25 * Math.sin(vt * 7)); }
     overlay(GUARD, guardW);
     o.arms = guardW > 0.05 ? 1 : 0; // a guarda precisa dos braços procedurais por cima do clipe, senão o escudo não sobe
     if (s.swing) { const [w0, s0] = SWINGS[s.swing.step]; seq(w0, s0, (now - s.swing.t0) / SWING_DUR[s.swing.step], 0.3, 0.5); }
@@ -237,7 +297,8 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
     if (!shield || !shieldBase || !inst.rig.foreArmL || !inst.rig.handL) return;
     const s = self.kit as unknown as BastiaoState;
     const airborne = !self.grounded && !!s.dash;
-    shield.visible = !s.thrown && !airborne;
+    shield.visible = !s.thrown && !airborne && !s.brokenUntil;
+    crackShown(s.brokenUntil ? 0 : s.wallStage);
     if (!shield.visible) return;
     inst.pivot.getWorldQuaternion(_pq);
     inst.rig.foreArmL.getWorldPosition(_e); inst.rig.handL.getWorldPosition(_h);
@@ -291,11 +352,24 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
       case "bastiao_discharge": {
         if (at) {
           const y = d.yaw as number, r = d.range as number, k = d.k as number;
+          if (d.circle) {
+            ring(GEO.full, VIOLET, at.x, at.y + 0.1, at.z, 0, 0.6, r, 0.45, 0.95); ring(GEO.full, ICE, at.x, at.y + 0.12, at.z, 0, 0.4, r * 0.8, 0.55, 0.9); ring(GEO.wave, BLUE, at.x, at.y + 0.9, at.z, 0, 0.5, r * 0.9, 0.4, 0.8);
+            burst(at.x, at.y + 1.1, at.z, 24, 9, true);
+            break;
+          }
           ring(GEO.slam, ICE, at.x, at.y + 0.1, at.z, y, 0.6, r, 0.4, 0.6 + 0.4 * k); ring(GEO.slam, VIOLET, at.x, at.y + 0.1, at.z, y, 0.4, r * 0.85, 0.5, 0.5 + 0.5 * k);
           burst(at.x, at.y + 1.1, at.z, 10 + Math.round(18 * k), 9, true);
         }
         break;
       }
+      case "bastiao_crack": if (at) { burst(at.x, at.y, at.z, 8, 5, true); ring(GEO.full, ICE, at.x, at.y, at.z, 0, 0.25, 2.2, 0.28, 0.9); } break;
+      case "bastiao_shatter": if (at) {
+        ring(GEO.full, ICE, at.x, at.y, at.z, 0, 0.3, 4.5, 0.4, 1); ring(GEO.full, BLUE, at.x, 0.1, at.z, 0, 0.4, 5.5, 0.55, 0.9);
+        burst(at.x, at.y, at.z, 34, 11, true);
+      } break;
+      case "bastiao_wall_back": burst(self.pos.x, self.pos.y + 1.2, self.pos.z, 10, 5, true); ring(GEO.full, GOLD, self.pos.x, 0.1, self.pos.z, 0, 0.4, 2.6, 0.4, 0.9); break;
+      case "bastiao_ult_start": ring(GEO.full, GOLD, self.pos.x, 0.1, self.pos.z, 0, 0.4, 3.4, 0.5, 1); ring(GEO.full, ICE, self.pos.x, 0.12, self.pos.z, 0, 0.3, 2.2, 0.35, 0.9); burst(self.pos.x, self.pos.y + 0.8, self.pos.z, 16, 6, true); break;
+      case "bastiao_eternal": ring(GEO.full, GOLD, self.pos.x, 0.12, self.pos.z, 0, 0.6, 7, 0.7, 1); burst(self.pos.x, self.pos.y + 1.3, self.pos.z, 22, 8, true); break;
       case "bastiao_ult_hit":
         if (at) {
           ring(GEO.full, ICE, at.x, 0.1, at.z, 0, 0.5, 6, 0.5, 1); ring(GEO.full, GOLD, at.x, 0.12, at.z, 0, 0.3, 4, 0.4, 1);
@@ -414,6 +488,8 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
       if (fly) fxRoot.remove(fly);
       for (const sp of [...trail, ...sparks]) { fxRoot.remove(sp); (sp.material as THREE.Material).dispose(); }
       for (const m of rings) { fxRoot.remove(m); (m.material as THREE.Material).dispose(); }
+      for (const g of crackGeos) g.dispose();
+      for (const m of crackMats) m.dispose();
       for (const m of shieldMats) m.dispose();
       for (const g of geos) g.dispose();
       tex.dispose();

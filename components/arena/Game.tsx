@@ -532,6 +532,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       objMarks: () => objMarks.map((m) => [m.g.visible, m.g.position.x, m.g.position.z, m.fill.scale.x]),
       openOrbs: () => { for (const o of match.orbs) { o.active = true; o.readyAt = 0; } },
       wave: (n: number) => { match.wave = n - 1; match.hs.phase = "break"; match.hs.timer = 0.05; },
+      /** Dano de teste no jogador, vindo do primeiro inimigo (capturas da Muralha do Capitão). */
+      dmg: (n: number) => { const f = world.combatants.find((c) => c.team !== player.team && c.alive); if (f) world.damage(player, n, f, { tag: "dbg" }); },
       hurtBoss: (pct: number) => { for (const c of world.combatants) if (c.boss && c.alive) c.hp = c.maxHp * pct; },
       state: () => ({ phase: match.phase, t: world.time, hp: player.hp, ult: player.ult, pos: { ...player.pos }, scores: { ...match.scores }, wave: match.wave, enemies: world.combatants.filter((c) => c.team !== player.team && c.alive).length }),
       perf: { fps: 0, min: 999, samples: [] as number[], escala: 1 },
@@ -826,7 +828,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           if (e.kind === "hit" && e.owner === player.id) { const amt = e.data.amount as number; if (amt >= 45) snd.play("shared/hit_crit", { own: true, tier: 1 }); else snd.play("shared/hit_normal", { own: true }); vibrar("acerto"); if (amt >= 45) { cam.shake = Math.max(cam.shake, Math.min(0.3, amt / 220)); cam.fovKick = Math.max(cam.fovKick, Math.min(3, amt / 40)); } }
           else if (e.kind === "bastiao_bounce" && e.owner === player.id) { cam.shake = Math.max(cam.shake, 0.12); }
           else if (e.kind === "bastiao_ult_hit" && e.owner === player.id) { cam.shake = Math.max(cam.shake, 0.4); }
-          else if ((e.kind === "bastiao_slam" || e.kind === "bastiao_discharge") && e.owner === player.id) { cam.shake = Math.max(cam.shake, 0.3); }
+          else if ((e.kind === "bastiao_slam" || e.kind === "bastiao_discharge") && e.owner === player.id) { cam.shake = Math.max(cam.shake, e.kind === "bastiao_slam" ? 0.5 : 0.3); }
+          else if (e.kind === "bastiao_shatter" && e.owner === player.id) { cam.shake = Math.max(cam.shake, 0.35); }
           else if (e.kind === "orb" && e.owner === player.id) sfx.orb();
           else if (e.kind === "death") { const by = e.data.by === player.id; if (by) { sfx.kill(); vibrar("abate"); } }
           else if (e.kind === "hitstop") { cam.shake = Math.max(cam.shake, 0.4); sfx.boom(); }

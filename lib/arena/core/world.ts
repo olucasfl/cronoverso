@@ -110,7 +110,7 @@ export class SimWorld implements World {
       final *= 1 - clamp(this.statusValue(target, "dmgReduce", 0), 0, 0.95);
     }
     final = Math.max(0, final);
-    // Vida extra temporária (Grito de Liderança): absorve antes da vida de verdade.
+    // Vida extra temporária (Formação do Capitão, Escudo Eterno): absorve antes da vida de verdade.
     if (final > 0 && !opts.pierce && this.hasStatus(target, "tempHp")) {
       const st = target.status.tempHp, soak = Math.min(st.value, final);
       st.value -= soak; final -= soak;

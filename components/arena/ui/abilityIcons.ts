@@ -23,7 +23,7 @@ export function abilityIcon(hero: HeroId | "dummy", key: AbilityKey): LucideIcon
 const SHORT: Record<HeroId, Partial<Record<AbilityKey, string>>> = {
   armadura: { Q: "Rajada", RMB: "Escudo", E: "Pulso", SHIFT: "Voo", V: "Mísseis", R: "Unibeam" },
   tecelao: { RMB: "Reflexo", Q: "Teia", E: "Estilingue", SHIFT: "Balanço", V: "Armadilha", R: "Rajada" },
-  bastiao: { Q: "Arremesso", RMB: "Defesa", E: "Grito", SHIFT: "Salto", V: "Golpe", R: "Justiça" },
+  bastiao: { Q: "Arremesso", RMB: "Muralha", E: "Formação", SHIFT: "Salto", V: "Golpe", R: "Liberdade" },
   estrondo: { RMB: "Barreira", Q: "Martelo", E: "Campo", SHIFT: "Voo", V: "Trovão", R: "Despertar" },
 };
 export function shortName(hero: HeroId | "dummy", key: AbilityKey): string {
