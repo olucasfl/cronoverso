@@ -149,6 +149,18 @@ const ORB_TIP: Record<string, { nome: string; desc: (n: number) => string } | un
 };
 const tipDir = new THREE.Vector3(), tipV = new THREE.Vector3();
 
+/** Celular com pouca memória ou poucos núcleos começa na qualidade de desempenho; o jogador troca no menu e a escolha fica guardada. */
+function qualidadeInicial(): Qualidade {
+  if (typeof window === "undefined") return "padrao";
+  try {
+    const salva = localStorage.getItem("cronoverso:arena:qualidade");
+    if (salva === "padrao" || salva === "performance") return salva;
+  } catch { /* sem armazenamento: segue o padrão do aparelho */ }
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  const toque = window.matchMedia?.("(pointer: coarse)").matches;
+  return toque && ((nav.deviceMemory ?? 8) <= 4 || (nav.hardwareConcurrency ?? 8) <= 4) ? "performance" : "padrao";
+}
+
 export default function Game({ cfg, onExit, onRematch, net, roster, room, onRound, onBody }: Props) {
   const onRoundRef = useRef(onRound); onRoundRef.current = onRound;
   const onBodyRef = useRef(onBody); onBodyRef.current = onBody;
@@ -170,8 +182,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const [sound, setSound] = useState({ muted: false, volume: 0.5 });
   const [sens, setSens] = useState(1);
   const [showFps, setShowFps] = useState(true);
-  const [qualidade, setQualidade] = useState<Qualidade>("padrao");
-  useEffect(() => { ctl.current?.setQualidade(qualidade); }, [qualidade]);
+  const [qualidade, setQualidade] = useState<Qualidade>(qualidadeInicial);
+  useEffect(() => { ctl.current?.setQualidade(qualidade); try { localStorage.setItem("cronoverso:arena:qualidade", qualidade); } catch { /* ignora */ } }, [qualidade]);
   const [pad, setPad] = useState(false);
   const [lockHint, setLockHint] = useState(false);
   const [touchMode, setTouchMode] = useState(false);
@@ -397,7 +409,12 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       match, world, player,
       resume: () => { if (ended) return; setPausedBoth(false); lock(); },
       pause: () => { if (ended) return; setPausedBoth(true); if (document.pointerLockElement === canvas) document.exitPointerLock?.(); for (const k of down) down.delete(k); lmbDown = false; },
-      setQualidade: (q: Qualidade) => { renderer.setPixelRatio(q === "performance" ? 0.75 : Math.min(window.devicePixelRatio, 1.5)); fit(); },
+      // Qualidade de desempenho: resolução menor e sem sombra projetada (a passada de sombra é o que mais pesa no celular).
+      setQualidade: (q: Qualidade) => {
+        renderer.setPixelRatio(q === "performance" ? 0.75 : Math.min(window.devicePixelRatio, 1.5));
+        scene.traverse((o) => { if ((o as THREE.DirectionalLight).isDirectionalLight) (o as THREE.DirectionalLight).castShadow = q !== "performance"; });
+        fit();
+      },
       setVolume: (v: number) => sfx.setVolume(v), setMuted: (m: boolean) => sfx.setMuted(m),
       press: (k: AbilityKey) => { pressedQ[k] = true; },
       hold: (k: string, on: boolean) => { if (on) down.add(k); else down.delete(k); },
@@ -418,6 +435,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       perf: { fps: 0, min: 999, samples: [] as number[] },
     };
     ctl.current = api as unknown as typeof ctl.current;
+    api.setQualidade(qualidadeInicial()); // a escolha (ou o padrão do aparelho) vale já na primeira imagem
     (window as unknown as { __arenaGame: typeof api }).__arenaGame = api;
 
     // ---------- laço ----------
