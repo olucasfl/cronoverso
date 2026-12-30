@@ -1,8 +1,6 @@
 "use client";
 import { Opcoes, type OpcoesBase } from "./Opcoes";
-import { banner, medalhas, pontuacao } from "@/lib/arena/final";
 import { PORTAL_INFO } from "@/lib/arena/core/maps";
-import { dicaFinal } from "@/lib/arena/dica";
 import { useEffect, useRef, useState } from "react";
 import type { Alert, Banner, HudSnap, KillEntry, MatchConfig, Summary, TableRow } from "@/lib/arena/core/match";
 import { MAPS } from "@/lib/arena/core/maps";
@@ -13,7 +11,7 @@ import { HEROES } from "@/lib/arena/heroes";
 import { codeLabel, type Bindings } from "@/lib/arena/core/keybinds";
 import { ControlsPanel } from "./ControlsPanel";
 import { HeroPhoto } from "./HeroPhoto";
-import { Portrait, heroColor, heroName } from "./ui/Portrait";
+import { Portrait, heroColor } from "./ui/Portrait";
 import { HealthPlate } from "./ui/HealthPlate";
 import { AbilityBar } from "./ui/AbilityBar";
 import { KillFeed } from "./ui/KillFeed";
@@ -23,6 +21,7 @@ import { ResourceArc } from "./ui/ResourceArc";
 import "./ui/ux.css";
 import "./ui/telas.css";
 import { EscShell, type EscItem } from "./ui/EscShell";
+import { FimTela } from "./ui/FimTela";
 import { Keyboard, LogOut, Play, RotateCcw, Settings } from "lucide-react";
 
 export interface Pop { id: number; amount: number; kill: boolean; kind?: "shield" | "back"; x: number; y: number; on: boolean }
@@ -266,83 +265,6 @@ export function PauseMenu({ cfg, binds, onBinds, onResume, onExit, onRematch, op
   );
 }
 
-const TEAM_TITLE: Record<string, string> = { a: "Sua equipe", b: "Rivais", solo: "Todos contra todos" };
-
-export function SummaryView({ summary, view, onView, onRematch, onExit }: { summary: Summary; view: "podium" | "table"; onView(v: "podium" | "table"): void; onRematch(): void; onExit(): void }) {
-  const win = summary.result === "win";
-  const ban = banner(summary);
-  const horda = summary.mode === "horda";
-  const groups = (["a", "b", "solo"] as const).map((t) => ({ t, rows: summary.rows.filter((r) => r.team === t) })).filter((g) => g.rows.length);
-  const dica = dicaFinal(summary);
-  const sorted = (rows: Summary["rows"]) => [...rows].sort((a, b) => pontuacao(b) - pontuacao(a));
-  const meds = medalhas(summary.rows);
-  const mvp = summary.rows.find((r) => r.mvp), svp = summary.rows.find((r) => r.svp);
-  const Selos = ({ r }: { r: Summary["rows"][number] }) => (
-    <>{r.lider && <em data-k="lider">LÍDER</em>}{r.bot && <em data-k="bot">BOT</em>}{r.mvp && <em data-k="mvp">{horda ? "MVP DA HORDA" : "MVP"}</em>}{r.svp && <em data-k="svp">SVP</em>}</>
-  );
-  return (
-    <div className="ar-sum" data-view={view} data-result={summary.result} data-banner={ban.tipo}>
-      <div className="ar-sum-head">
-        <h2 data-result={summary.result} data-banner={ban.tipo}>{ban.titulo}</h2>
-        {horda ? (
-          <ul className="ar-horda-stats" aria-label="Resultado da horda">
-            <li><small>Onda alcançada</small><b>{summary.wave ?? 0}</b></li>
-            <li><small>Tempo sobrevivido</small><b>{mmss(summary.seconds)}</b></li>
-            <li><small>Abates do esquadrão</small><b>{summary.rows.reduce((n, r) => n + r.kills, 0)}</b></li>
-          </ul>
-        ) : (
-          <p>{`${MODES.find((m) => m.id === summary.mode)?.nome ?? ""} · ${MAPS[summary.map].nome} · ${mmss(summary.seconds)}`}</p>
-        )}
-        {view === "podium" && dica && <p className="ar-sum-tip">{dica}</p>}
-        <div className="ar-sum-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={view === "podium"} onClick={() => onView("podium")}>Resumo &amp; Pódio</button>
-          <button type="button" role="tab" aria-selected={view === "table"} onClick={() => onView("table")}>Placar completo</button>
-        </div>
-      </div>
-
-      {summary.record && (
-        <div className="ar-record" data-new={summary.record.newWave || summary.record.newKills ? "1" : "0"}>
-          <b>{summary.record.newWave || summary.record.newKills ? "Novo recorde!" : "Recordes"}</b>
-          <span>Maior onda: {summary.record.bestWave}{summary.record.newWave ? " (nova)" : ""}</span>
-          <span>Mais abates: {summary.record.bestKills}{summary.record.newKills ? " (novo)" : ""}</span>
-        </div>
-      )}
-
-      {view === "podium" && (
-        <div className="ar-podium-info">
-          <ul className="ar-podium-tags" aria-label="Destaques">
-            {mvp && <li data-kind="mvp"><b>{horda ? "MVP da Horda" : "MVP"}</b><span>{mvp.nome} · {heroName(mvp.hero)}</span></li>}
-            {svp && <li data-kind="svp"><b>SVP</b><span>{svp.nome} · {heroName(svp.hero)}</span></li>}
-          </ul>
-          <ul className="ar-medals" aria-label="Medalhas de desempenho">
-            {summary.rows.flatMap((r) => (meds.get(r.id) ?? []).map((m) => <li key={r.id + m.chave} data-you={r.you ? "1" : "0"}><b>{m.nome}</b><span>{r.nome}</span></li>))}
-          </ul>
-        </div>
-      )}
-
-      {view === "table" && (
-        <div className="ar-table-wrap">
-          {groups.map((g) => (
-            <table key={g.t} className="ar-table" data-team={g.t === "b" ? "foe" : "ally"}>
-              <caption>{horda ? "Esquadrão" : TEAM_TITLE[g.t]}</caption>
-              <thead><tr><th>Herói</th><th>K / D / A</th><th>Dano causado</th><th>{horda ? `Pontos · onda ${summary.wave ?? 0}` : "Pontuação"}</th></tr></thead>
-              <tbody>
-                {sorted(g.rows).map((r) => (
-                  <tr key={r.id} data-you={r.you ? "1" : "0"}>
-                    <th scope="row"><Portrait hero={r.hero} size="sm" /><span>{r.nome}<small>{heroName(r.hero)}</small></span><Selos r={r} /></th>
-                    <td>{r.kills} / {r.deaths} / {r.assists}</td><td>{r.damage.toLocaleString("pt-BR")}</td><td>{pontuacao(r).toLocaleString("pt-BR")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ))}
-        </div>
-      )}
-
-      <div className="ar-sum-actions">
-        <button type="button" className="ar-btn" onClick={onExit}><span>Voltar ao lobby</span></button>
-        <button type="button" className="ar-play ar-play-sm" onClick={onRematch} autoFocus><span>{win || horda ? "Jogar novamente" : "Tentar de novo"}</span></button>
-      </div>
-    </div>
-  );
+export function SummaryView(props: { summary: Summary; view: "podium" | "table"; onView(v: "podium" | "table"): void; onRematch(): void; onExit(): void }) {
+  return <FimTela {...props} />;
 }
