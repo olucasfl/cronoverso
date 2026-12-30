@@ -168,13 +168,15 @@ export function tabelaBalanco(partidasPorPar: number, seed0 = 100, limiteSeg = 2
 }
 
 // ------------------------------------------------------------------ texto dos relatórios
+/** Abaixo disso a concentração de mortes não diz nada (poucas mortes cabem em poucas células por qualquer motivo). */
+const POUCAS_MORTES = 200;
 export function relatorioMapasMd(rels: RelatorioMapa[], svgDe: (r: RelatorioMapa) => string): string {
   const l: string[] = ["# Mapas de calor dos bots", "", "Gerado por `npm run analisar:mapas`. Cada mapa é jogado só por bots (dificuldade difícil), amostrando a posição de todos a cada 0,25 s e cada morte.", "",
     "**Como ler:** azul = por onde os bots passaram, vermelho = onde morreram, cinza = parede/prédio. **Limite:** os bots só andam no chão, então torres, lajes e telhados aparecem como vazios mesmo sendo usados por pessoas. Use para achar cantos mortos no chão e lutas concentradas demais, não para julgar os andares.", "",
     "| Modo | Mapa | Partidas | Terminaram | Duração média | Chão sem ninguém | Mortes nos 5% mais quentes |", "|---|---|---|---|---|---|---|"];
-  for (const r of rels) l.push(`| ${r.modo} | ${r.nome} | ${r.partidas} | ${r.terminaram}/${r.partidas} | ${r.segundosMedios} s | ${r.pctVazio}% | ${r.concentracaoMortes}% |`);
+  for (const r of rels) l.push(`| ${r.modo} | ${r.nome} | ${r.partidas} | ${r.terminaram}/${r.partidas} | ${r.segundosMedios} s | ${r.pctVazio}% | ${r.totalMortes < POUCAS_MORTES ? `n/d (${r.totalMortes} mortes)` : r.concentracaoMortes + "%"} |`);
   l.push("");
-  for (const r of rels) l.push(`## ${r.nome} (${r.modo})`, "", `![${r.nome}](${svgDe(r)})`, "", r.pctVazio > 40 ? `Atenção: ${r.pctVazio}% do chão nunca recebeu ninguém.` : `${r.pctVazio}% do chão sem visita.`, r.concentracaoMortes > 60 ? `Atenção: ${r.concentracaoMortes}% das mortes estão em 5% do mapa.` : "", "");
+  for (const r of rels) l.push(`## ${r.nome} (${r.modo})`, "", `![${r.nome}](${svgDe(r)})`, "", r.pctVazio > 40 ? `Atenção: ${r.pctVazio}% do chão nunca recebeu ninguém.` : `${r.pctVazio}% do chão sem visita.`, r.totalMortes >= POUCAS_MORTES && r.concentracaoMortes > 60 ? `Atenção: ${r.concentracaoMortes}% das mortes estão em 5% do mapa.` : "", "");
   return l.join("\n");
 }
 

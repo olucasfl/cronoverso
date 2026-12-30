@@ -6,25 +6,25 @@ Gerado por `npm run analisar:mapas`. Cada mapa é jogado só por bots (dificulda
 
 | Modo | Mapa | Partidas | Terminaram | Duração média | Chão sem ninguém | Mortes nos 5% mais quentes |
 |---|---|---|---|---|---|---|
-| duelo | Palácio Dourado | 20 | 20/20 | 46.1 s | 48.7% | 74% |
-| arena2v2 | Palácio Dourado | 20 | 20/20 | 57.8 s | 48.4% | 66.7% |
+| duelo | Palácio Dourado | 20 | 20/20 | 46.1 s | 48.7% | n/d (50 mortes) |
+| arena2v2 | Palácio Dourado | 20 | 20/20 | 57.8 s | 48.4% | n/d (114 mortes) |
 | dominacao | Cidade Neon | 20 | 15/20 | 160.2 s | 38.2% | 57% |
 | caos | Praça das Cúpulas | 20 | 20/20 | 173.9 s | 29.9% | 48.8% |
-| horda | Praça Velha | 20 | 19/20 | 184.7 s | 8.5% | 100% |
+| horda | Praça Velha | 20 | 19/20 | 184.7 s | 8.5% | n/d (100 mortes) |
 
 ## Palácio Dourado (duelo)
 
 ![Palácio Dourado](calor-duelo.svg)
 
 Atenção: 48.7% do chão nunca recebeu ninguém.
-Atenção: 74% das mortes estão em 5% do mapa.
+
 
 ## Palácio Dourado (arena2v2)
 
 ![Palácio Dourado](calor-arena2v2.svg)
 
 Atenção: 48.4% do chão nunca recebeu ninguém.
-Atenção: 66.7% das mortes estão em 5% do mapa.
+
 
 ## Cidade Neon (dominacao)
 
@@ -45,4 +45,4 @@ Atenção: 66.7% das mortes estão em 5% do mapa.
 ![Praça Velha](calor-horda.svg)
 
 8.5% do chão sem visita.
-Atenção: 100% das mortes estão em 5% do mapa.
+
