@@ -648,3 +648,12 @@ test("dominação na cidade: bots dos dois times cruzam a cidade e brigam", () =
   assert.ok(near > 60, `bots perto da zona: ${near}`);
   assert.ok(bots(m).some((c) => c.hp < c.maxHp), "ninguém tomou dano");
 });
+
+test("cada modo usa o mapa fixo: cfg.map é ignorado sem mapOverride", async () => {
+  const { Match } = await import("./match.ts");
+  const { DEFAULT_MAP, layoutFor } = await import("./maps.ts");
+  for (const modo of Object.keys(DEFAULT_MAP) as (keyof typeof DEFAULT_MAP)[]) {
+    const m = new Match({ mode: modo, hero: "armadura", difficulty: "medio", seed: 1, map: modo === "duelo" ? "bifrost" : "neon" });
+    assert.equal(m.map.nome, layoutFor(modo, DEFAULT_MAP[modo]).nome, modo);
+  }
+});

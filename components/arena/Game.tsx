@@ -247,7 +247,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     renderer.domElement.className = "ar-canvas"; el.appendChild(renderer.domElement);
 
     const urlMap = new URLSearchParams(window.location.search).get("mapa");
-    const match = new Match({ ...cfg, map: (["bifrost", "heliporto", "neon", "santuario", "simulacao"].includes(urlMap ?? "") ? urlMap : cfg.map) as MatchConfig["map"] });
+    // `?mapa=` só existe no desenvolvimento (auditoria de desempenho); em produção o mapa é sempre o fixo do modo
+    const devMap = process.env.NODE_ENV !== "production" && ["bifrost", "heliporto", "neon", "santuario", "simulacao"].includes(urlMap ?? "") ? (urlMap as MatchConfig["map"]) : undefined;
+    const match = new Match({ ...cfg, map: devMap, mapOverride: !!devMap });
     const netBoot = netProp.current;
     const world = match.world, player = match.player;
     const arena: ArenaScene = buildArena(renderer, match.map.id, match.map);

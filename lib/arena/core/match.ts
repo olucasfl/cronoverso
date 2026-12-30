@@ -16,7 +16,7 @@ import { SimWorld, makeCombatant } from "./world.ts";
 
 /** Vaga de uma partida online (além do anfitrião): humano remoto ou bot, com herói e time da sala. */
 export interface OnlineSlot { id: string; name: string; hero: HeroId; team: Team; human: boolean }
-export interface MatchConfig { /** Ferramentas de análise: o jogador local também é conduzido pela IA dos bots (partida só de máquinas). */ auto?: boolean; /** Réplica de cliente: nunca simula, só recebe o estado do servidor. */ replica?: boolean; /** Quem está jogando neste navegador (id da conta); padrão: o anfitrião. */ local?: string; /** Nomes de exibição por id (partida online). */ names?: Record<string, string>; mode: GameModeId; hero: HeroId; difficulty: Difficulty; map?: ArenaMapId; seed?: number; /** Id do anfitrião online (padrão "player"). */ hostId?: string; /** Partida online: substitui os bots padrão por estas vagas. */ online?: OnlineSlot[]; /** Heróis escolhidos no lobby para os bots aliados, na ordem das vagas (o que faltar usa o padrão). */ allies?: HeroId[] }
+export interface MatchConfig { /** Ferramentas de análise: o jogador local também é conduzido pela IA dos bots (partida só de máquinas). */ auto?: boolean; /** Réplica de cliente: nunca simula, só recebe o estado do servidor. */ replica?: boolean; /** Quem está jogando neste navegador (id da conta); padrão: o anfitrião. */ local?: string; /** Nomes de exibição por id (partida online). */ names?: Record<string, string>; mode: GameModeId; hero: HeroId; difficulty: Difficulty; /** Só vale com `mapOverride` (ferramentas internas): o jogo sempre usa o mapa fixo do modo. */ map?: ArenaMapId; mapOverride?: boolean; seed?: number; /** Id do anfitrião online (padrão "player"). */ hostId?: string; /** Partida online: substitui os bots padrão por estas vagas. */ online?: OnlineSlot[]; /** Heróis escolhidos no lobby para os bots aliados, na ordem das vagas (o que faltar usa o padrão). */ allies?: HeroId[] }
 export type Phase = "countdown" | "live" | "roundEnd" | "suddenDeath" | "over";
 
 export interface KillEntry { id: number; t: number; killer: string; killerName: string; killerHero: HeroId | "dummy"; killerTeam: Team; victim: string; victimName: string; victimHero: HeroId | "dummy"; victimTeam: Team; tag: string; mine: boolean; me: boolean }
@@ -175,7 +175,8 @@ export class Match {
   constructor(cfg: MatchConfig) {
     this.cfg = cfg;
     this.hero = cfg.hero;
-    this.map = layoutFor(cfg.mode, cfg.map ?? DEFAULT_MAP[cfg.mode]);
+    // cada modo tem o seu mapa fixo: `cfg.map` só existe para as ferramentas de análise e de desempenho
+    this.map = layoutFor(cfg.mode, cfg.mapOverride ? (cfg.map ?? DEFAULT_MAP[cfg.mode]) : DEFAULT_MAP[cfg.mode]);
     this.world = new SimWorld(cfg.seed ?? 11);
     this.world.obstacles = this.map.obstacles.map((o) => ({ ...o }));
     this.world.terrain = this.map.terrain;

@@ -10,8 +10,6 @@ import { Lobby3D, type SlotView } from "./Lobby3D";
 import { SocialDrawer } from "./SocialDrawer";
 import { SalaChat } from "./SalaChat";
 import { adicionarBot, configurarMembro, configurarSala, criarSala, iniciarSala, meuEstado, promoverLider, quemSao, removerMembro, sairDaSala } from "@/lib/arena/online/salas";
-import { MAPS } from "@/lib/arena/core/maps";
-import type { ArenaMapId } from "@/lib/arena/core/types";
 import { SlotManager, type Alvo } from "./SlotManager";
 import { useAudioDoMotor } from "./AudioPanel";
 import { BotaoOpcoes, Opcoes } from "./Opcoes";
@@ -24,7 +22,7 @@ import type { Atividade } from "@/lib/arena/online/tipos";
 interface Props {
   hero: HeroId; mode: GameModeId; difficulty: Difficulty;
   onHero(id: HeroId): void; onMode(id: GameModeId): void; onDifficulty(d: Difficulty): void;
-  onPlay(allies?: HeroId[], map?: ArenaMapId): void; onReady(): void;
+  onPlay(allies?: HeroId[]): void; onReady(): void;
   online: ReturnType<typeof useSala>; presenca: Record<string, Atividade>; logado: boolean; onAviso(t: string): void;
 }
 
@@ -85,14 +83,12 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
         ...jogadores.filter((x) => x.user_id !== eu).map((x): SlotView => ({ key: x.id, uid: x.user_id ?? undefined, hero: x.hero, team: x.team === "a" || x.team === "b" ? x.team : sala.mode === "caos" ? "ffa" : "coop", nome: nomeM(x), host: x.user_id === sala.host, ready: x.ready, you: false, bot: !!x.bot_name, username: x.user_id ? quem[x.user_id]?.username ?? undefined : undefined })),
       ] as SlotView[]).concat(Array.from({ length: 4 }, (_, i) => vazio(i))).slice(0, 4)
     : [euSlot, ...Array.from({ length: Math.min(3, bots) }, (_, i): SlotView => ({ key: `bot${i}`, hero: botHeroes[i] ?? aliados[i % aliados.length], team: "coop", nome: `Bot ${i + 1}`, host: false, ready: true, you: false, bot: true, offline: true })), ...Array.from({ length: 3 - Math.min(3, bots) }, (_, i) => vazio(i + 1 + bots))];
-  // líder = quem criou a sala (ou você mesmo, jogando sem sala). Só ele mexe em vagas, modo e mapa.
+  // líder = quem criou a sala (ou você mesmo, jogando sem sala). Só ele mexe em vagas e modo.
   const lider = !sala || souHost;
   const [alvo, setAlvo] = useState<{ a: Alvo; key: string } | null>(null);
   const [opcoes, setOpcoes] = useState(false);
   const painelAudio = useAudioDoMotor();
   const [mostrarFps, setMostrarFps] = useState(() => carregarPrefs().mostrarFps);
-  const [mapa, setMapa] = useState<ArenaMapId | undefined>(undefined);
-  const mapaAtual = sala ? ((sala.map || undefined) as ArenaMapId | undefined) : mapa;
   function aoClicarVaga() {
     if (!lider) { onAviso("Só o líder da sala convida amigos ou adiciona bots."); return; }
     setAlvo({ a: { tipo: "vazio" }, key: "" });
@@ -126,7 +122,6 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
     },
     perfil: () => { if (alvo && alvo.a.tipo !== "vazio") setPerfilAberto(alvo.a.s); },
   };
-  async function escolherMapa(id: ArenaMapId | undefined) { setMapa(id); if (sala && souHost) { const r = await configurarSala(null, id ?? "", null); if (!r.ok) onAviso(r.aviso); } }
   const faltam = jogadores.filter((x) => !x.ready).length;
 
   async function criar() {
@@ -179,7 +174,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
         <nav className="ar-tabs" aria-label="Menu da arena">
           <button type="button" aria-current={tab === "jogar" ? "page" : undefined} onClick={() => setTab("jogar")}>Jogar</button>
           <button type="button" aria-current={tab === "herois" ? "page" : undefined} onClick={() => { setTab("herois"); setDetalhe(false); }}>Heróis</button>
-          <button type="button" onClick={() => (lider ? setDrawer(true) : onAviso("Só o líder da sala troca o modo e o mapa."))}>Modos</button>
+          <button type="button" onClick={() => (lider ? setDrawer(true) : onAviso("Só o líder da sala troca o modo."))}>Modos</button>
           <button type="button" className="ar-soc-open" onClick={() => setSocial(true)}>Social</button>
         </nav>
         <span className="ar-fps" aria-label="Quadros por segundo">{fps && mostrarFps ? `${fps} FPS` : ""}</span>
@@ -329,7 +324,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
             {souHost && <button type="button" className="ar-start" onClick={iniciar} disabled={faltam > 0}>{faltam > 0 ? `Aguardando ${faltam} ${faltam === 1 ? "jogador" : "jogadores"}` : "Iniciar partida"}</button>}
           </>
         ) : (
-          <button type="button" className="ar-play" onClick={() => onPlay(botHeroes, mapa)}><span>Jogar</span></button>
+          <button type="button" className="ar-play" onClick={() => onPlay(botHeroes)}><span>Jogar</span></button>
         )}
         <p className="ar-touch-note">No celular, jogue com o aparelho deitado: joystick à esquerda, arraste à direita para mirar.</p>
       </section>
@@ -371,11 +366,6 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
                   </button>
                 );
               })}
-            </div>
-            <h3>Mapa</h3>
-            <div className="ar-map-row" role="radiogroup" aria-label="Mapa">
-              <button type="button" role="radio" aria-checked={!mapaAtual} onClick={() => void escolherMapa(undefined)}>Automático</button>
-              {Object.values(MAPS).map((mp) => <button key={mp.id} type="button" role="radio" aria-checked={mapaAtual === mp.id} title={mp.resumo} onClick={() => void escolherMapa(mp.id)}>{mp.nome}</button>)}
             </div>
             <button type="button" className="ar-drawer-ok" onClick={() => setDrawer(false)}>Confirmar</button>
           </div>

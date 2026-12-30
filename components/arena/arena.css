@@ -939,9 +939,6 @@
 .ar-mgr-row button[aria-checked="true"], .ar-mgr-row button[aria-pressed="true"] { outline: 2px solid #ffc21a; }
 .ar-mgr button { min-height: 2.75rem; }
 .ar-mgr .ar-danger { border-color: #ff4057; color: #ff8a99; }
-.ar-map-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
-.ar-map-row button { min-height: 2.75rem; padding: 0 0.8rem; }
-.ar-map-row button[aria-checked="true"] { outline: 2px solid #ffc21a; }
 
 /* tela final: banners por resultado, horda, medalhas, selos */
 .ar-sum-head h2[data-banner="vitoria"] { background: linear-gradient(90deg, #ffc21a, #ffd95e 55%, #2fc4ff); color: #0b0f18; }

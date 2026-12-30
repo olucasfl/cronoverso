@@ -56,10 +56,10 @@ export default function ArenaShell() {
   if (sala?.status === "lobby" && saiuDaSala) setSaiuDaSala(null);
   if (comCorpo && !partida) setComCorpo(false);
   const cfgOnline = useMemo<MatchConfig | null>(() => (partida && sala && papel ? {
-    mode: sala.mode, hero: partida.hero, difficulty: sala.difficulty, map: (sala.map || undefined) as MatchConfig["map"],
+    mode: sala.mode, hero: partida.hero, difficulty: sala.difficulty,
     hostId: partida.hostId, online: partida.slots, names: partida.names, replica: papel !== "host", local: papel === "guest" ? partida.myId : undefined,
     seed: [...sala.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) || 11,
-  } : null), [partida?.roomId, partida?.hero, papel, sala?.mode, sala?.map, sala?.difficulty]); // eslint-disable-line react-hooks/exhaustive-deps
+  } : null), [partida?.roomId, partida?.hero, papel, sala?.mode, sala?.difficulty]); // eslint-disable-line react-hooks/exhaustive-deps
   const rosterSlots = partida?.slots;
   const clientsKey = partida?.clients.join(",") ?? "";
   const bootClients = useMemo(() => (clientsKey ? clientsKey.split(",") : []), [clientsKey]);
@@ -116,10 +116,10 @@ export default function ArenaShell() {
   }, []);
 
   const hero = HEROES[prefs.hero];
-  const play = useCallback((allies?: HeroId[], map?: MatchConfig["map"]) => {
+  const play = useCallback((allies?: HeroId[]) => {
     transicao(() => {
       setAviso("");
-      setMatch({ mode: prefs.mode, hero: prefs.hero, difficulty: prefs.difficulty, allies, map });
+      setMatch({ mode: prefs.mode, hero: prefs.hero, difficulty: prefs.difficulty, allies });
       setRound((r) => r + 1);
       setScreen("IN_MATCH");
     });
