@@ -26,7 +26,7 @@ export const TECELAO: HeroDefinition = {
     { key: "RMB", nome: "Reflexo Acrobático", texto: "Esquiva direcional instantânea com 0,35 s de intangibilidade; dispara sozinho uma teia de contra-ataque no inimigo que estiver na mira.", recarga: 6, numeros: "0,35 s intangível + teia de 25 de dano" },
     { key: "Q", nome: "Teia Pesada", texto: "Projétil que causa dano e prende o alvo: 65% de lentidão por 2 s, sem tirar a mira nem o escudo. Em alvo no ar, derruba por 1,5 s.", recarga: 6, numeros: "40 de dano + 65% de lentidão por 2 s" },
     { key: "E", nome: "Estilingue Aranha", texto: "Puxa você rápido até o inimigo mirado e, ao chegar, desfere um chute giratório aéreo em área.", recarga: 7, numeros: "55 de dano em área + empurrão" },
-    { key: "SHIFT", nome: "Balanço de Teia", texto: "Lança uma linha elástica até o ponto mirado, a parede ou um inimigo, e puxa você em arco em alta velocidade.", recarga: 5, numeros: "Puxa até inimigo ou parede" },
+    { key: "SHIFT", nome: "Balanço de Teia", texto: "Lança uma linha elástica até o ponto mirado, a parede ou um inimigo, e puxa você em arco em alta velocidade. Guarda até 3 fios: dá para encadear uma teia na outra e cada fio volta em 4 s.", recarga: 4, numeros: "3 fios seguidos; puxa até inimigo ou parede" },
     { key: "V", nome: "Armadilha de Teia", texto: "Núcleo no chão que explode em teia radial ao contato, causa dano e prende quem pisar.", recarga: 8, numeros: "30 de dano + prende por 1,5 s" },
     { key: "R", nome: "Rajada Sísmica de Teia", texto: "Salta girando e solta dezenas de fios em 360°, prendendo inimigos próximos ao chão.", recarga: 0, numeros: "150 de dano em 360° + imobiliza por 2 s" },
   ],
@@ -79,6 +79,8 @@ const COUNTER = { dmg: 25, range: 26 };
 const STING = { dmg: 55, radius: 3.2, push: 9, speedFloor: 1.9 };
 const KILL_CDCUT = 2.5;
 const DODGE_T = 0.35, DODGE_SPEED = 13;
+/** Balanço de Teia em cargas: até 3 teias seguidas (com 0,25 s entre uma e outra); sem cargas, uma volta a cada 4 s. */
+const FIO = { max: 3, regen: 4, chain: 0.25 };
 const SWING = { minLen: 5, maxLen: 24, maxT: 4.5, minHold: 0.22, pump: 9, kick: 7, drag: 0.12, release: 1.18, cdAfter: 0.9, gravity: 0.92, minAnchor: 10, pullMax: 16 };
 const ZIP = { speed: 34, range: 40, maxT: 1.3, hit: 1.9, ground: 1.4, tolerance: 1.4, pull: 7, fov: 15 };
 const TRAP = { radius: 1.7, root: 1.5, arm: 0.35, life: 14, max: 2, ahead: 3, dmg: 30 };
@@ -98,6 +100,8 @@ interface State {
   /** Aderência na parede: grudado agora, há quanto tempo e para que lado fica a parede. */
   cling: boolean; clingT: number; clingDir: V;
   traps: Trap[]; trapSeq: number;
+  /** Cargas do Balanço de Teia: dá para encadear até FIO.max seguidas; cada carga volta depois de FIO.regen s. */
+  webCharges: number; webRegen: number; webChainAt: number;
   senseAt: Record<string, number>; scanAt: number;
   /** Último alerta do Sentido Aranha: o HUD de arcos lê `until`, `dir` (mundo, plano XZ) e `strength`. */
   sense: { until: number; dir: { x: number; z: number }; kind: string; strength: number };
@@ -114,7 +118,7 @@ function freshState(): State {
     airJumps: 1, speedMult: TECELAO.velocidade / BODY.walk, webTarget: null, webStacks: 0, webAt: -9, nextWeb: 0,
     combo: 0, lastAtk: -9, nextAtk: 0, hand: 0,
     dodgeActive: false, dodgeUntil: 0, dodgeDir: v(0, 0, -1),
-    zip: null, zipK: 0, cling: false, clingT: 0, clingDir: v(0, 0, -1), traps: [], trapSeq: 1, senseAt: {}, scanAt: 0,
+    zip: null, zipK: 0, cling: false, clingT: 0, clingDir: v(0, 0, -1), traps: [], trapSeq: 1, webCharges: FIO.max, webRegen: 0, webChainAt: 0, senseAt: {}, scanAt: 0,
     sense: { until: 0, dir: { x: 0, z: -1 }, kind: "", strength: 0 }, aim: v(0, 0, -1), senseLeft: 0,
   };
 }
@@ -179,7 +183,6 @@ function endZip(self: Combatant, s: State, w: World, arrived: boolean) {
     if (sp > 6) { self.vel.x *= SWING.release; self.vel.z *= SWING.release; if (self.vel.y > 0) self.vel.y *= SWING.release; }
     const cap = 30, hh = Math.hypot(self.vel.x, self.vel.z);
     if (hh > cap) { self.vel.x *= cap / hh; self.vel.z *= cap / hh; }
-    self.cd.SHIFT = Math.min(self.cd.SHIFT, SWING.cdAfter);
     w.fx("zipEnd", self, { at: { ...z.target }, swing: true });
     lockRefresh(self, s);
     return;
@@ -430,6 +433,9 @@ export const TECELAO_KIT: HeroKit = {
     scan(self, s, w);
     s.senseLeft = Math.max(0, s.sense.until - now);
     tickTraps(self, s, w);
+    // cargas do Balanço de Teia: uma volta por FIO.regen s; o ícone de recarga mostra o tempo até a próxima (ou a espera entre teias seguidas)
+    if (s.webCharges < FIO.max) { s.webRegen -= w.dt; if (s.webRegen <= 0) { s.webCharges++; s.webRegen = s.webCharges < FIO.max ? FIO.regen : 0; } }
+    self.cd.SHIFT = s.webCharges > 0 ? Math.max(0, s.webChainAt - now) : Math.max(0, s.webRegen);
     s.zipK += ((s.zip?.active ? 1 : 0) - s.zipK) * Math.min(1, w.dt * 9);
 
     // Atordoado: nada funciona (nem o embalo de esquiva e teia).
@@ -488,7 +494,12 @@ export const TECELAO_KIT: HeroKit = {
     // Reflexo Acrobático (botão direito) e Estilingue Aranha (E) são deslocamentos: preso (root) não escapa por eles.
     if (input.pressed.RMB && self.cd.RMB <= 0 && !rooted && !s.dodgeActive) { endZip(self, s, w, false); self.cd.RMB = CD.RMB; startDodge(self, s, input, w); counterWeb(self, s, input, w); }
     if (input.pressed.E && self.cd.E <= 0 && !rooted && !s.dodgeActive) { endZip(self, s, w, false); if (startZip(self, s, input, w, true)) self.cd.E = CD.E; }
-    if (input.pressed.SHIFT && self.cd.SHIFT <= 0 && !rooted && !s.dodgeActive) { self.cd.SHIFT = CD.SHIFT; endZip(self, s, w, false); startZip(self, s, input, w); }
+    if (input.pressed.SHIFT && s.webCharges > 0 && now >= s.webChainAt && !rooted && !s.dodgeActive) {
+      if (s.webCharges === FIO.max) s.webRegen = FIO.regen;
+      s.webCharges--; s.webChainAt = now + FIO.chain;
+      self.cd.SHIFT = s.webCharges > 0 ? FIO.chain : s.webRegen;
+      endZip(self, s, w, false); startZip(self, s, input, w);
+    }
     if (input.pressed.V && self.cd.V <= 0) { self.cd.V = CD.V; placeTrap(self, s, input, w); }
     if (input.pressed.R && self.ult >= 100) ultimate(self, s, w, rooted);
   },
@@ -516,7 +527,7 @@ export const TECELAO_KIT: HeroKit = {
     return {
       resources: [
         { label: "Saltos", value: self.grounded ? 2 : s.airJumps, max: 2 },
-        { label: "Fio de teia", value: Math.round((1 - self.cd.SHIFT / CD.SHIFT) * 100), max: 100 },
+        { label: "Fios de teia", value: s.webCharges, max: FIO.max },
         { label: "Armadilhas", value: s.traps.length, max: TRAP.max },
         { label: "Sentido", value: s.senseLeft / SENSE.hold * s.sense.strength, max: 1 },
       ],
