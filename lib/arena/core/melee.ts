@@ -1,12 +1,18 @@
 import type { HeroId } from "./types";
 
 /** Golpe rápido universal (tecla F): não substitui habilidade nenhuma, só fecha inimigo colado ou corta um tiro/recarga. */
-export interface MeleeSpec { dmg: number; range: number; cd: number; knock: number }
+export interface MeleeSpec {
+  dmg: number; range: number; cd: number; knock: number;
+  /** Multiplicador de dano (e queda leve no alvo) quando o golpe sai com o herói no ar. */
+  airBonus?: number;
+  /** Dano extra garantido em alvo Enredado (a teia estoura). */
+  entangledBonus?: number;
+}
 export const MELEE: Record<HeroId, MeleeSpec> = {
   bastiao: { dmg: 45, range: 3.0, cd: 1.1, knock: 5 },
   estrondo: { dmg: 45, range: 3.0, cd: 1.1, knock: 0 },
   armadura: { dmg: 40, range: 2.8, cd: 1.0, knock: 2 },
-  tecelao: { dmg: 38, range: 3.2, cd: 0.9, knock: 0 },
+  tecelao: { dmg: 38, range: 3.2, cd: 0.9, knock: 0, airBonus: 1.25, entangledBonus: 20 },
 };
 /** O golpe acerta durante estes segundos (cada alvo uma vez só). */
 export const MELEE_WINDOW = 0.15;

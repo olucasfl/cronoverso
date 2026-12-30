@@ -171,7 +171,7 @@ test("armadilha expira sozinha depois de um tempo", () => {
   assert.ok(w.events.some((e) => e.kind === "trapExpire"));
 });
 
-test("R exige 100 de carga e zera; salta e explode em 360° com 240 de dano + root 2,8 s", () => {
+test("R exige 100 de carga e zera; salta e explode em 360° com 150 de dano + root 2 s", () => {
   const { w, me, foe } = setup(v(0, 0, -3));
   const behind = w.add(makeCombatant("b2", "dummy", "b", 1000, v(0, 0, 4)));
   const far = w.add(makeCombatant("b3", "dummy", "b", 1000, v(0, 0, -20)));
@@ -183,8 +183,8 @@ test("R exige 100 de carga e zera; salta e explode em 360° com 240 de dano + ro
   assert.equal(me.ult, 0);
   assert.ok(me.vel.y > 5, "saltou");
   idle(w, me, 40);
-  assert.equal(foe.hp, 760);
-  assert.equal(behind.hp, 760);
+  assert.equal(foe.hp, 850);
+  assert.equal(behind.hp, 850);
   assert.equal(far.hp, 1000);
   assert.equal(w.hasStatus(foe, "root"), true);
   assert.equal(w.hasStatus(behind, "root"), true);
@@ -200,7 +200,7 @@ test("R derruba voadores atingidos com flightLock", () => {
   me.ult = 100;
   run(w, me, press("R")); idle(w, me, 40);
   assert.equal(w.hasStatus(foe, "flightLock"), true);
-  assert.equal(foe.hp, 760);
+  assert.equal(foe.hp, 850);
 });
 
 test("stun bloqueia tudo: golpe, Q, E, Shift, V, R, salto aéreo", () => {
@@ -411,4 +411,83 @@ test("Shift: duas teias coladas respeitam o intervalo de 0,25 s (apertar duas ve
   run(w, me, inp({ aim, pressed: { SHIFT: true } }));
   run(w, me, inp({ aim, pressed: { SHIFT: true } }));
   assert.equal(me.kit.webCharges, 4);
+});
+
+test("Sentido Aranha: inimigo mirando em você (< 28 m) dá +12% de velocidade por 1,5 s", () => {
+  const w = new SimWorld(3);
+  const me = w.add(makeCombatant("me", "tecelao", "a", TECELAO.hp, v(0, 0, 0), "player"), TECELAO_KIT);
+  const foe = w.add(makeCombatant("foe", "dummy", "b", 1000, v(0, 0, -15), "bot"));
+  foe.yaw = yawOf(v(0, 0, 1)); // olhando para o Aranha
+  idle(w, me, 12);
+  assert.equal(w.statusValue(me, "haste"), 1.12);
+  const left = me.status.haste.until - w.time;
+  assert.ok(left > 0 && left <= 1.5 + 1e-6);
+  foe.yaw = yawOf(v(0, 0, -1)); // vira de costas
+  idle(w, me, 120);
+  assert.equal(w.hasStatus(me, "haste"), false);
+});
+
+test("golpe corpo a corpo no ar: +25% (34 -> 42,5) e derruba um pouco; F no ar também", () => {
+  const { w, me, foe } = setup(v(0, 3, -1.5));
+  foe.grounded = false; foe.gravityScale = 0;
+  me.pos.y = 3; me.grounded = false; me.gravityScale = 0;
+  run(w, me, inp({ lmb: true, aim: { x: 0, y: 0, z: -1 } }), 4);
+  assert.ok(Math.abs(1000 - foe.hp - 34 * 1.25) < 1e-6, `dano ${1000 - foe.hp}`);
+  const f = setup(v(0, 3, -2));
+  f.foe.grounded = false; f.foe.gravityScale = 0; f.me.pos.y = 3; f.me.grounded = false; f.me.gravityScale = 0;
+  run(f.w, f.me, inp({ melee: true, aim: { x: 0, y: 0, z: -1 } }), 15);
+  assert.ok(Math.abs(1000 - f.foe.hp - 38 * 1.25) < 1e-6, `F no ar ${1000 - f.foe.hp}`);
+  const g = setup(v(0, 0, -2));
+  run(g.w, g.me, inp({ melee: true, aim: { x: 0, y: 0, z: -1 } }), 15);
+  assert.equal(1000 - g.foe.hp, 38, "no chão sem bônus");
+});
+
+test("Combo de Enredamento: 3 teias enredam; o próximo golpe causa +20 e estoura a teia", () => {
+  const { w, me, foe } = setup(v(0, 0, -10));
+  run(w, me, inp({ lmb: true, aim: { x: 0, y: 0, z: -1 } }), 70);
+  assert.equal(w.hasStatus(foe, "entangled"), true, "enredado após 3 acertos");
+  foe.pos = v(0, 0, -2); // ele chega perto
+  const antes = foe.hp;
+  run(w, me, inp({ lmb: true, aim: { x: 0, y: 0, z: -1 } }), 4);
+  assert.ok(Math.abs(antes - foe.hp - 54) < 1e-6, `34 + 20 = ${antes - foe.hp}`);
+  assert.equal(w.hasStatus(foe, "entangled"), false);
+  assert.equal(w.hasStatus(foe, "slow"), false);
+  assert.ok(w.events.some((e) => e.kind === "webPop"));
+});
+
+test("Balanço: Pulo no meio do balanço solta o fio e lança para a frente e para cima, sem gastar o salto duplo", () => {
+  const { w, me } = setup(v(0, 0, -40));
+  me.pos.y = 8; me.grounded = false;
+  const aim = { x: 0, y: 0.35, z: -0.94 };
+  run(w, me, inp({ aim, pressed: { SHIFT: true }, held: { SHIFT: true } }));
+  run(w, me, inp({ aim, held: { SHIFT: true } }), 30);
+  assert.ok((me.kit.zip as { active: boolean }).active);
+  const vy0 = me.vel.y;
+  run(w, me, inp({ aim, held: { SHIFT: true }, jumpPressed: true, jump: true }));
+  assert.equal((me.kit.zip as { active: boolean } | null)?.active ?? false, false, "soltou");
+  assert.ok(me.vel.y >= Math.max(vy0, 0) + 7, `subiu (vy ${me.vel.y})`);
+  assert.equal(me.kit.airJumps, 1, "o salto duplo continua disponível");
+  assert.ok(w.events.some((e) => e.kind === "swingJump"));
+});
+
+test("V: a armadilha gruda na parede/pilar mirado, dispara a 3,5 m e puxa o inimigo para o centro", () => {
+  const w = new SimWorld(3);
+  const me = w.add(makeCombatant("me", "tecelao", "a", TECELAO.hp, v(0, 0, 0), "player"), TECELAO_KIT);
+  w.obstacles.push({ x: 0, z: -12, r: 1.5, h: 8 });
+  const foe = w.add(makeCombatant("foe", "dummy", "b", 1000, v(3.2, 0, -11)));
+  run(w, me, inp({ aim: { x: 0, y: 0.05, z: -1 }, pressed: { V: true } }));
+  const tr = (me.kit.traps as { pos: { x: number; y: number; z: number } }[])[0];
+  assert.ok(tr.pos.z < -9 && tr.pos.y > 0.5, `gruda no pilar (z=${tr.pos.z}, y=${tr.pos.y})`);
+  idle(w, me, 40);
+  assert.equal(foe.hp, 970);
+  assert.equal(w.hasStatus(foe, "root"), true);
+  assert.ok(w.events.some((e) => e.kind === "trapTrigger"));
+});
+
+test("R: puxa inimigos próximos para dentro do raio antes de prender", () => {
+  const { w, me, foe } = setup(v(0, 0, -10.5), "bot"); // fora dos 7,5 m, dentro de 11
+  me.ult = 100;
+  run(w, me, press("R"));
+  idle(w, me, 6);
+  assert.ok(foe.pos.z > -10.5, `foi puxado (z=${foe.pos.z})`);
 });

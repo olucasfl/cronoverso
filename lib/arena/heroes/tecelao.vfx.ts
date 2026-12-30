@@ -319,6 +319,8 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
         }
         break;
       }
+      case "webPop": { const at = d.at; spawnSplat(t, at.x, at.y, at.z, 1.1, false, 0.5); spawnRing(t, at.x, at.y, at.z, 0.2, 1.4, 0.3, FIBRA); break; }
+      case "swingJump": { spawnRing(t, self.pos.x, self.pos.y + 1, self.pos.z, 0.2, 1.0, 0.25, FIBRA); break; }
       case "sling_kick": { spawnRing(t, d.at.x, d.at.y + 0.9, d.at.z, 0.6, d.radius, 0.4, "#ff3355"); spawnRing(t, d.at.x, d.at.y + 0.9, d.at.z, 0.3, d.radius * 0.7, 0.5, FIBRA); break; }
       case "zipEnd": {
         act.zipEndT = t; act.trailUntil = t + 0.3;
@@ -331,7 +333,7 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
       }
       case "trapSet": {
         const tr = traps.find((q) => !q.on) ?? traps[0];
-        tr.on = true; tr.id = d.id; tr.t0 = t; tr.r = d.radius; tr.dying = -1; tr.group.visible = true; tr.group.position.set(d.at.x, 0, d.at.z);
+        tr.on = true; tr.id = d.id; tr.t0 = t; tr.r = d.radius; tr.dying = -1; tr.group.visible = true; tr.group.position.set(d.at.x, d.at.y, d.at.z);
         break;
       }
       case "trapExpire": { const tr = traps.find((q) => q.on && q.id === d.id); if (tr) tr.dying = t; break; }

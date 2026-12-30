@@ -197,8 +197,11 @@ export class SimWorld implements World {
     for (const t of this.inCone(c, c.pos, m.dir, spec.range, MELEE_HALF)) {
       if (m.hit.includes(t.id)) continue;
       m.hit.push(t.id);
-      const kb = spec.knock > 0 ? scale(norm(sub(t.pos, c.pos)), spec.knock) : undefined;
-      this.damage(t, spec.dmg, c, { tag: "melee", knockback: kb });
+      let kb = spec.knock > 0 ? scale(norm(sub(t.pos, c.pos)), spec.knock) : undefined;
+      let dmg = spec.dmg;
+      if (spec.airBonus && !c.grounded) { dmg *= spec.airBonus; kb = add(kb ?? v(0, 0, 0), v(0, -5, 0)); } // golpe aéreo: mais forte e derruba um pouco
+      if (spec.entangledBonus && this.hasStatus(t, "entangled")) { dmg += spec.entangledBonus; this.clearStatus(t, "entangled"); this.clearStatus(t, "slow"); this.fx("webPop", c, { at: add(t.pos, v(0, t.height * 0.5, 0)) }); }
+      this.damage(t, dmg, c, { tag: "melee", knockback: kb });
       this.fx("meleeHit", c, { target: t.id, at: add(t.pos, v(0, t.height * 0.55, 0)) });
       this.fx("hitstop", c, { ms: MELEE_HITSTOP_MS });
     }

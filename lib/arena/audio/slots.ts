@@ -66,6 +66,8 @@ export function soundsForEvent(hero: string, kind: string, data: Record<string, 
     case "tecelao":
       if (kind === "webshot") return [{ slot: "tecelao/web_shot" }];
       if (kind === "zip") return [{ slot: "tecelao/web_swing", ability: true }];
+      if (kind === "swingJump") return [{ slot: "tecelao/acrobatic_whoosh", ability: true }];
+      if (kind === "webPop") return [{ slot: "shared/melee_hit", p1: true }];
       if (kind === "flip" || kind === "wallJump" || kind === "dodge") return [{ slot: "tecelao/acrobatic_whoosh" }];
       return [];
     case "bastiao":

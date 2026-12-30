@@ -16,19 +16,19 @@ export const TECELAO: HeroDefinition = {
   hp: 235,
   velocidade: 8.6,
   velocidadePct: 115,
-  basico: { nome: "Disparo de Teia Rápida", dano: 26, texto: "Teias rápidas à distância (26 m). Três acertos seguidos no mesmo alvo o enredam. Colado (menos de 2,8 m), vira um golpe acrobático de 34 de dano." },
+  basico: { nome: "Teia Rápida e Combo de Enredamento", dano: 26, texto: "Teias rápidas à distância (26 m). Três acertos seguidos no mesmo alvo o enredam; o próximo golpe corpo a corpo (botão esquerdo colado ou F) ou o Estilingue nele causa +20 de dano garantido e estoura a teia. Colado (menos de 2,8 m), vira um golpe acrobático de 34 de dano." },
   danoIndice: 3,
   passiva: {
-    nome: "Sentido Aranha e Fluxo Letal",
-    texto: "Arcos de alerta na tela sempre que um inimigo mira (até 28 m), ataca pelas costas ou dispara na sua direção. Salto duplo acrobático. Instinto Predador: cada abate reduz em 2,5 s as recargas ativas.",
+    nome: "Sentido Aranha e Momentum Acrobático",
+    texto: "Arcos de alerta na tela sempre que um inimigo mira (até 28 m), ataca pelas costas ou dispara na sua direção, e na hora você ganha +12% de velocidade por 1,5 s. Golpes corpo a corpo (botão esquerdo colado ou F) dados no ar causam +25% de dano e derrubam um pouco o alvo. Salto duplo acrobático. Instinto Predador: cada abate reduz em 2,5 s as recargas ativas.",
   },
   habilidades: [
     { key: "RMB", nome: "Reflexo Acrobático", texto: "Esquiva direcional instantânea com 0,35 s de intangibilidade; dispara sozinho uma teia de contra-ataque no inimigo que estiver na mira.", recarga: 6, numeros: "0,35 s intangível + teia de 25 de dano" },
     { key: "Q", nome: "Teia Pesada", texto: "Projétil que causa dano e prende o alvo: 65% de lentidão por 2 s, sem tirar a mira nem o escudo. Em alvo no ar, derruba por 1,5 s.", recarga: 6, numeros: "40 de dano + 65% de lentidão por 2 s" },
     { key: "E", nome: "Estilingue Aranha", texto: "Puxa você rápido até o inimigo mirado e, ao chegar, desfere um chute giratório aéreo em área.", recarga: 7, numeros: "55 de dano em área + empurrão" },
-    { key: "SHIFT", nome: "Balanço de Teia", texto: "Lança uma linha elástica até o ponto mirado, a parede ou um inimigo, e puxa você em arco em alta velocidade. Guarda até 5 fios: dá para encadear uma teia na outra e cada fio volta em 3 s.", recarga: 3, numeros: "5 fios seguidos; puxa até inimigo ou parede" },
-    { key: "V", nome: "Armadilha de Teia", texto: "Núcleo no chão que explode em teia radial ao contato, causa dano e prende quem pisar.", recarga: 8, numeros: "30 de dano + prende por 1,5 s" },
-    { key: "R", nome: "Rajada Sísmica de Teia", texto: "Salta girando e solta dezenas de fios em 360°, prendendo inimigos próximos ao chão.", recarga: 0, numeros: "150 de dano em 360° + imobiliza por 2 s" },
+    { key: "SHIFT", nome: "Balanço de Teia", texto: "Lança uma linha elástica até o ponto mirado, a parede ou um inimigo, e puxa você em arco em alta velocidade. Guarda até 5 fios: dá para encadear uma teia na outra e cada fio volta em 3 s. Apertar Pulo no meio ou no fim do balanço solta o fio e lança você para a frente e para cima.", recarga: 3, numeros: "5 fios seguidos; Pulo solta com impulso" },
+    { key: "V", nome: "Armadilha de Teia", texto: "Dispare à distância: a teia gruda no chão, numa parede ou num pilar onde a mira acertar. Quando um inimigo passa a menos de 3,5 m, dispara sozinha, puxa o inimigo para o centro e o prende.", recarga: 8, numeros: "30 de dano + puxa e prende por 1,5 s" },
+    { key: "R", nome: "Rajada Sísmica de Teia", texto: "Salta girando e solta dezenas de fios em 360°. Puxa de leve os inimigos próximos para dentro do raio e então os prende ao chão.", recarga: 0, numeros: "150 de dano em 360° + imobiliza por 2 s" },
   ],
   dica: "Ataque de cima e de lado. Quem está preso na teia não escapa do seu próximo golpe.",
   contraJogo: {
@@ -48,8 +48,11 @@ export const TECELAO: HeroDefinition = {
     thighR: "mixamorigrightupleg084", calfR: "mixamorigrightleg085", footR: "mixamorigrightfoot086", toeR: "mixamorigrighttoebase087",
   },
   materiais: {
-    Torso: { metalness: 0.05, roughness: 0.6 }, "Torso.002": { metalness: 0.05, roughness: 0.6 },
-    Legs: { metalness: 0.05, roughness: 0.6 }, Hands: { metalness: 0.05, roughness: 0.6 }, Mask: { metalness: 0.05, roughness: 0.55 },
+    // malha atlética hexagonal fosca; só as teias em relevo (material próprio) têm brilho acetinado, e as lentes são brancas e nítidas
+    Torso: { metalness: 0.08, roughness: 0.72, trama: "hex", tramaForca: 1.3 }, "Torso.002": { metalness: 0.08, roughness: 0.72, trama: "hex", tramaForca: 1.3 },
+    Legs: { metalness: 0.08, roughness: 0.72, trama: "hex", tramaForca: 1.3 }, Hands: { metalness: 0.08, roughness: 0.72, trama: "hex", tramaForca: 1.1 },
+    Mask: { metalness: 0.08, roughness: 0.72, trama: "hex", tramaForca: 1.0 },
+    "Spiderman_Web_D_2.004": { metalness: 0.12, roughness: 0.38 },
     "Spiderman_Lens_D.004": { emissive: "#ffffff", emissiveIntensity: 1.2 },
   },
 };
@@ -84,8 +87,11 @@ const DODGE_T = 0.35, DODGE_SPEED = 13;
 const FIO = { max: 5, regen: 3, chain: 0.25 };
 const SWING = { minLen: 5, maxLen: 24, maxT: 4.5, minHold: 0.22, pump: 9, kick: 7, drag: 0.12, release: 1.18, cdAfter: 0.9, gravity: 0.92, minAnchor: 10, pullMax: 16 };
 const ZIP = { speed: 34, range: 40, maxT: 1.3, hit: 1.9, ground: 1.4, tolerance: 1.4, pull: 7, fov: 10 };
-const TRAP = { radius: 1.7, root: 1.5, arm: 0.35, life: 14, max: 2, ahead: 3, dmg: 30 };
-const R = { damage: 240, root: 2.8, radius: 7.5, delay: 0.45, leap: 10.5 };
+/** Armadilha: gruda onde a mira acerta (chão, parede ou pilar, até `reach` m); ao passar alguém a `radius` m, puxa para o centro. */
+const TRAP = { radius: 3.5, root: 1.5, arm: 0.35, life: 14, max: 2, ahead: 3, dmg: 30, reach: 26, pull: 9 };
+const R = { damage: 150, root: 2, radius: 7.5, delay: 0.45, leap: 10.5, pullRadius: 11, pullSpeed: 8 };
+/** Momentum acrobático: +12% de velocidade por 1,5 s quando um inimigo mira em você; golpe no ar +25% e derruba; teia estourada +20. */
+const MOMENTUM = { haste: 1.12, seconds: 1.5, air: 1.25, entangledBonus: 20, swingJump: { fwd: 7, up: 8.5 } };
 const AIR_JUMP = 7.8;
 const SENSE = { scanEvery: 0.1, aimCos: 0.94, range: 28, hold: 0.9 };
 
@@ -104,6 +110,8 @@ interface State {
   /** Cargas do Balanço de Teia: dá para encadear até FIO.max seguidas; cada carga volta depois de FIO.regen s. */
   webCharges: number; webRegen: number; webChainAt: number;
   senseAt: Record<string, number>; scanAt: number;
+  /** Instante do último pulo que soltou o balanço (o salto duplo do mesmo quadro não vale). */
+  swingJumpAt: number;
   /** Último alerta do Sentido Aranha: o HUD de arcos lê `until`, `dir` (mundo, plano XZ) e `strength`. */
   sense: { until: number; dir: { x: number; z: number }; kind: string; strength: number };
   /** Cópia da mira para a camada visual posar o braço. */
@@ -119,7 +127,7 @@ function freshState(): State {
     airJumps: 1, speedMult: TECELAO.velocidade / BODY.walk, webTarget: null, webStacks: 0, webAt: -9, nextWeb: 0,
     combo: 0, lastAtk: -9, nextAtk: 0, hand: 0,
     dodgeActive: false, dodgeUntil: 0, dodgeDir: v(0, 0, -1),
-    zip: null, zipK: 0, cling: false, clingT: 0, clingDir: v(0, 0, -1), traps: [], trapSeq: 1, webCharges: FIO.max, webRegen: 0, webChainAt: 0, senseAt: {}, scanAt: 0,
+    zip: null, zipK: 0, cling: false, clingT: 0, clingDir: v(0, 0, -1), traps: [], trapSeq: 1, webCharges: FIO.max, webRegen: 0, webChainAt: 0, senseAt: {}, scanAt: 0, swingJumpAt: -9,
     sense: { until: 0, dir: { x: 0, z: -1 }, kind: "", strength: 0 }, aim: v(0, 0, -1), senseLeft: 0,
   };
 }
@@ -151,6 +159,7 @@ function scan(self: Combatant, s: State, w: World) {
     if (dot(yawDir(e.yaw), flat(sub(self.pos, e.pos))) <= SENSE.aimCos) continue;
     const behind = dot(yawDir(self.yaw), flat(sub(e.pos, self.pos))) < -0.3;
     alert(self, s, w, `${e.id}:${behind ? "b" : "a"}`, e.pos, behind ? "back" : "aim", behind ? 1 : 0.6, 1);
+    w.applyStatus(self, "haste", MOMENTUM.seconds, MOMENTUM.haste); // reage mais rápido a quem está mirando
   }
   for (const p of w.projectiles) {
     if (p.dead || !enemies.includes(p.owner)) continue;
@@ -165,10 +174,15 @@ function tickTraps(self: Combatant, s: State, w: World) {
   s.traps = s.traps.filter((tr) => {
     if (w.time >= tr.until) { w.fx("trapExpire", self, { id: tr.id }); return false; }
     if (w.time < tr.armAt) return true;
-    // "Pisar" = estar perto do chão; quem voa por cima não dispara.
-    const hit = w.inCircle(self, tr.pos, TRAP.radius).filter((o) => o.pos.y < 0.9);
+    // passou perto (3D, vale para armadilha de chão, parede ou pilar): dispara sozinha
+    const hit = w.enemiesOf(self).filter((o) => dist(v(o.pos.x, o.pos.y + o.height / 2, o.pos.z), tr.pos) <= TRAP.radius);
     if (!hit.length) return true;
-    for (const o of hit) { w.damage(o, TRAP.dmg, self, { tag: "V" }); w.applyStatus(o, "root", TRAP.root); }
+    for (const o of hit) {
+      // puxa para o centro da teia e prende
+      const to = sub(tr.pos, o.pos), d = Math.hypot(to.x, to.z);
+      if (d > 0.3) { const k = Math.min(d, TRAP.radius) / d * TRAP.pull; o.vel.x += to.x * k; o.vel.z += to.z * k; }
+      w.damage(o, TRAP.dmg, self, { tag: "V" }); w.applyStatus(o, "root", TRAP.root);
+    }
     w.fx("trapTrigger", self, { id: tr.id, at: { ...tr.pos }, targets: hit.map((o) => o.id), radius: TRAP.radius });
     return false;
   });
@@ -198,7 +212,9 @@ function endZip(self: Combatant, s: State, w: World, arrived: boolean) {
     const at = v(self.pos.x, self.pos.y, self.pos.z);
     for (const o of w.inCircle(self, at, STING.radius)) {
       const away = flat(sub(o.pos, self.pos)); const d = Math.hypot(away.x, away.z) || 1;
-      w.damage(o, STING.dmg, self, { tag: "E", from: at, knockback: v((away.x / d) * STING.push, 3, (away.z / d) * STING.push) });
+      let dmg = STING.dmg;
+      if (w.hasStatus(o, "entangled")) { dmg += MOMENTUM.entangledBonus; w.clearStatus(o, "entangled"); w.clearStatus(o, "slow"); w.fx("webPop", self, { at: { x: o.pos.x, y: o.pos.y + o.height / 2, z: o.pos.z } }); }
+      w.damage(o, dmg, self, { tag: "E", from: at, knockback: v((away.x / d) * STING.push, 3, (away.z / d) * STING.push) });
     }
     w.fx("sling_kick", self, { at, radius: STING.radius });
   }
@@ -261,7 +277,19 @@ function startZip(self: Combatant, s: State, input: Input, w: World, kick = fals
 function tickSwing(self: Combatant, s: State, w: World, input: Input) {
   const z = s.zip!, ropeLen = z.swing!;
   const held = !!input.held.SHIFT;
-  if ((!held && z.t > SWING.minHold) || input.jumpPressed || z.t > SWING.maxT || (self.grounded && z.t > 0.35 && self.vel.y <= 0)) { endZip(self, s, w, false); return; }
+  if (input.jumpPressed && z.t > 0.1) {
+    // pulo no meio ou no fim do balanço: solta o fio e lança o corpo para a frente e para cima (encadeia o parkour sem perder embalo)
+    endZip(self, s, w, false);
+    const h = Math.hypot(self.vel.x, self.vel.z), f = h > 1 ? v(self.vel.x / h, 0, self.vel.z / h) : norm(flat(input.aim));
+    self.vel.x += f.x * MOMENTUM.swingJump.fwd; self.vel.z += f.z * MOMENTUM.swingJump.fwd;
+    self.vel.y = Math.max(self.vel.y, 0) + MOMENTUM.swingJump.up;
+    const hh = Math.hypot(self.vel.x, self.vel.z); if (hh > 30) { self.vel.x *= 30 / hh; self.vel.z *= 30 / hh; }
+    s.swingJumpAt = w.time;
+    w.fx("swingJump", self, { dir: { x: f.x, z: f.z } });
+    w.fx("flip", self, { dir: 1, dur: 0.55 });
+    return;
+  }
+  if ((!held && z.t > SWING.minHold) || z.t > SWING.maxT || (self.grounded && z.t > 0.35 && self.vel.y <= 0)) { endZip(self, s, w, false); return; }
   const dt = w.dt, p = v(self.pos.x, self.pos.y + 1.4, self.pos.z);
   const rel = sub(p, z.target), d = len(rel) || 1, n = scale(rel, 1 / d);
   self.vel.y -= GRAVITY * SWING.gravity * dt;                       // moveLock: a gravidade é nossa
@@ -340,7 +368,13 @@ function strike(self: Combatant, s: State, input: Input, w: World) {
   }
   s.lastAtk = w.time; s.nextAtk = w.time + MELEE.gaps[step]; s.combo = (step + 1) % 3;
   w.fx("strike", self, { step, hit: !!best, dir });
-  if (best) w.damage(best, WEB.meleeDmg, self, { tag: "basic", knockback: step === 2 ? scale(dir, MELEE.kick) : undefined });
+  if (best) {
+    const air = !self.grounded;
+    let dmg = WEB.meleeDmg * (air ? MOMENTUM.air : 1), kb = step === 2 ? scale(dir, MELEE.kick) : undefined;
+    if (air) kb = { x: kb?.x ?? 0, y: -5, z: kb?.z ?? 0 }; // golpe aéreo: derruba um pouco o alvo
+    if (w.hasStatus(best, "entangled")) { dmg += MOMENTUM.entangledBonus; w.clearStatus(best, "entangled"); w.clearStatus(best, "slow"); w.fx("webPop", self, { at: { x: best.pos.x, y: best.pos.y + best.height / 2, z: best.pos.z } }); }
+    w.damage(best, dmg, self, { tag: "basic", knockback: kb });
+  }
 }
 
 /** Teia lançada com a cadência do botão esquerdo (ou no contra-ataque do Reflexo): projétil rápido, que some em `range` metros. */
@@ -369,6 +403,7 @@ function fireBasicWeb(self: Combatant, s: State, input: Input, w: World) {
     if (s.webStacks >= WEB.stackAt) {
       s.webStacks = 0; s.webTarget = null;
       ww.applyStatus(t, "slow", WEB.slowT, WEB.slow);
+      ww.applyStatus(t, "entangled", 6, 1); // o próximo golpe corpo a corpo ou o Estilingue estoura a teia: +20 garantido
       ww.fx("webhit", self, { target: t.id, kind: "slow", air: false, at: { ...t.pos } });
     }
   })(w);
@@ -391,8 +426,12 @@ function counterWeb(self: Combatant, s: State, input: Input, w: World) {
 }
 
 function placeTrap(self: Combatant, s: State, input: Input, w: World) {
-  const f = flat(input.aim);
-  const pos = v(self.pos.x + f.x * TRAP.ahead, 0, self.pos.z + f.z * TRAP.ahead);
+  const eye = v(self.pos.x, self.pos.y + 1.4, self.pos.z), aim = norm(input.aim);
+  const ray = w.rayEnd(eye, v(eye.x + aim.x * TRAP.reach, eye.y + aim.y * TRAP.reach, eye.z + aim.z * TRAP.reach));
+  let pos: V;
+  if (ray.blocked) pos = v(ray.end.x - aim.x * 0.15, ray.end.y - aim.y * 0.15, ray.end.z - aim.z * 0.15); // parede ou pilar
+  else if (aim.y < -0.05 && -eye.y / aim.y < TRAP.reach) { const tg = -eye.y / aim.y; pos = v(eye.x + aim.x * tg, 0, eye.z + aim.z * tg); } // chão mirado
+  else { const f = flat(input.aim); pos = v(self.pos.x + f.x * TRAP.ahead, 0, self.pos.z + f.z * TRAP.ahead); }
   const r = Math.hypot(pos.x, pos.z);
   if (r > 30) { pos.x *= 30 / r; pos.z *= 30 / r; }
   const tr: Trap = { id: s.trapSeq++, pos, armAt: w.time + TRAP.arm, until: w.time + TRAP.life };
@@ -405,6 +444,9 @@ function ultimate(self: Combatant, s: State, w: World, rooted: boolean) {
   self.ult = 0;
   endZip(self, s, w, false);
   if (!rooted) { self.vel.y = R.leap; self.grounded = false; } // preso no chão, a explosão sai no lugar
+  // puxa de leve quem está por perto para dentro do raio, antes de prender
+  const pull = (ww: World) => { for (const o of ww.inCircle(self, self.pos, R.pullRadius)) { const to = sub(self.pos, o.pos), d = Math.hypot(to.x, to.z); if (d > R.radius * 0.5) { o.vel.x += (to.x / d) * R.pullSpeed; o.vel.z += (to.z / d) * R.pullSpeed; } } };
+  pull(w); w.schedule(R.delay / 2, pull);
   w.fx("quake", self, { dur: R.delay, leap: !rooted });
   w.schedule(R.delay, (ww) => {
     if (!self.alive) return;
@@ -471,7 +513,7 @@ export const TECELAO_KIT: HeroKit = {
 
     // Salto duplo: um impulso extra no ar; dois toques no mesmo quadro no chão dão um salto alto com mortal.
     if (!rooted && !s.dodgeActive) {
-      if (input.jumpPressed && !self.grounded && s.airJumps > 0) {
+      if (input.jumpPressed && !self.grounded && s.airJumps > 0 && s.swingJumpAt !== now) {
         endZip(self, s, w, false);
         s.airJumps--;
         self.vel.y = AIR_JUMP;
