@@ -291,8 +291,12 @@
 .ar-banner p { position: relative; margin: 0.2rem 0 0; font: 800 1rem "Saira Condensed", sans-serif; letter-spacing: 0.26em; text-transform: uppercase; color: #fff; text-shadow: 0 2px 6px #000; }
 .ar-banner[data-kind="victory"] h2 { color: #ffc21a; } .ar-banner[data-kind="defeat"] h2, .ar-banner[data-kind="sudden"] h2 { color: #ff6a7c; }
 @keyframes ar-banner { 0% { opacity: 0; transform: scaleX(0.3); } 10% { opacity: 1; transform: scaleX(1); } 82% { opacity: 1; } 100% { opacity: 0; transform: translateX(40px); } }
-.ar-count { position: absolute; left: 50%; top: 40%; font: 900 italic 7rem "Saira Condensed", sans-serif; transform: translate(-50%, -50%); text-shadow: 0 0 30px rgba(255, 194, 26, 0.6), 0 4px 0 #0008; animation: ar-count 1s ease-out forwards; }
-@keyframes ar-count { from { opacity: 0; transform: translate(-50%, -50%) scale(1.8); } 25% { opacity: 1; transform: translate(-50%, -50%) scale(1); } to { opacity: 0.2; transform: translate(-50%, -50%) scale(0.9); } }
+.ar-count { position: absolute; left: 50%; top: 7.5vh; z-index: 6; pointer-events: none; font: 900 italic clamp(4.2rem, 13vh, 8rem)/1 "Saira Condensed", sans-serif; color: #fff4c2; -webkit-text-stroke: 0.08em #050a14; paint-order: stroke fill; text-shadow: 0 0 22px rgba(255, 194, 26, 0.9), 0 0 56px rgba(47, 196, 255, 0.6), 0 6px 0 #050a14; transform: translateX(-50%); animation: ar-count 1s cubic-bezier(0.2, 1.3, 0.4, 1) forwards; }
+/* o número entra com escala e fica na tela até o próximo trocá-lo (em aparelho lento o segundo de jogo dura mais que o de relógio: sumir sozinho deixava a tela sem contagem) */
+.ar-count[data-go="1"] { font-size: clamp(3.6rem, 12vh, 7rem); letter-spacing: 0.06em; color: #fff; text-shadow: 0 0 22px rgba(47, 196, 255, 0.95), 0 0 56px rgba(255, 194, 26, 0.7), 0 6px 0 #050a14; animation: ar-go 1.1s ease-out forwards; }
+@keyframes ar-go { from { opacity: 0; transform: translateX(-50%) scale(0.6); } 20% { opacity: 1; transform: translateX(-50%) scale(1.12); } 40% { transform: translateX(-50%) scale(1); } 80% { opacity: 1; } to { opacity: 0; transform: translateX(-50%) scale(1.05); } }
+@keyframes ar-count { from { opacity: 0; transform: translateX(-50%) scale(1.9); } 25% { opacity: 1; transform: translateX(-50%) scale(1); } to { opacity: 1; transform: translateX(-50%) scale(0.96); } }
+.ar-banner[data-kind="start"] h2, .ar-banner[data-kind="round"] h2 { color: #fff4c2; -webkit-text-stroke: 0.06em #050a14; paint-order: stroke fill; text-shadow: 0 0 20px rgba(255, 194, 26, 0.85), 0 0 50px rgba(47, 196, 255, 0.5), 0 5px 0 #050a14; }
 .ar-dead { position: absolute; left: 50%; top: 42%; transform: translateX(-50%); display: grid; gap: 0.2rem; text-align: center; }
 .ar-dead b { font: 900 italic 2.4rem "Saira Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.1em; color: #ff6a7c; text-shadow: 0 3px 10px #000; } .ar-dead span { font: 700 1rem "Saira Condensed", sans-serif; letter-spacing: 0.2em; text-transform: uppercase; }
 .ar-dps { position: absolute; left: max(1.4rem, env(safe-area-inset-left)); top: 7rem; display: grid; gap: 0.15rem; padding: 0.6rem 1rem; min-width: 11rem; background: rgba(8, 12, 20, 0.78); border-left: 4px solid var(--ax-yellow); clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
@@ -898,3 +902,10 @@
 @keyframes ar-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ar-replay { animation: none; } }
 @media (max-height: 460px) { .ar-replay { width: 176px; padding: 0.4rem; gap: 0.25rem; } .ar-replay canvas { width: 160px !important; height: 160px !important; } .ar-replay footer span { display: none; } .ar-replay p { font-size: 0.72rem; } }
+
+/* transições escuras entre lobby, partida e resumo */
+.ar-fade { position: fixed; inset: 0; z-index: 90; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, #0d1424 0%, #04070d 100%); transition: opacity 250ms ease; }
+.ar-fade[data-on="1"] { opacity: 1; pointer-events: auto; }
+.ar-cut { position: absolute; inset: 0; z-index: 40; pointer-events: none; background: radial-gradient(ellipse at center, #0d1424 0%, #04070d 100%); animation: ar-cut 450ms ease-out forwards; }
+@keyframes ar-cut { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ar-fade { transition-duration: 0.01s; } .ar-cut { animation-duration: 0.01s; } }

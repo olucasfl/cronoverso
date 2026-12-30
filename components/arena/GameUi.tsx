@@ -2,7 +2,7 @@
 import { PORTAL_INFO } from "@/lib/arena/core/maps";
 import { dicaFinal } from "@/lib/arena/dica";
 import { Preferencias } from "./Preferencias";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Alert, Banner, HudSnap, KillEntry, MatchConfig, Summary, TableRow } from "@/lib/arena/core/match";
 import { MAPS } from "@/lib/arena/core/maps";
 import { DEFAULT_MAP } from "@/lib/arena/core/maps";
@@ -173,6 +173,17 @@ export function TabBoard({ snap }: { snap: HudSnap }) {
 
 export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab }: { tab?: boolean; binds: Bindings; snap: HudSnap; cfg: MatchConfig; kills: KillEntry[]; banners: Banner[]; alerts: Alert[]; pops: Pop[]; pad: boolean }) {
   const h = HEROES[cfg.hero];
+  // "LUTEM!" ocupa o lugar do contador por ~1 s quando a contagem termina (o banner antigo ficava fora do foco)
+  const [lutem, setLutem] = useState(false);
+  const fase = useRef(snap.phase);
+  useEffect(() => {
+    const veio = fase.current === "countdown" && snap.phase === "live" && cfg.mode !== "treino";
+    fase.current = snap.phase;
+    if (!veio) return;
+    setLutem(true);
+    const id = window.setTimeout(() => setLutem(false), 1100);
+    return () => window.clearTimeout(id);
+  }, [snap.phase, cfg.mode]);
   const ready = snap.ult >= 100;
   const segs = Math.ceil(snap.maxHp / 25);
   const myBeacon = snap.beacons.find((b) => b.mine);
@@ -237,12 +248,13 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab }
       {pops.map((p) => <span key={p.id} className="ar-pop" data-kill={p.kill ? "1" : "0"} data-kind={p.kind ?? ""} style={{ left: p.x, top: p.y }}>{p.kind === "back" && <small>CRÍTICO!</small>}{p.amount}</span>)}
 
       {/* banners cinematográficos */}
-      {banners.slice(-1).map((b) => (
+      {banners.filter((b) => !(b.kind === "start" && b.text === "LUTEM!")).slice(-1).map((b) => (
         <div key={b.id} className="ar-banner" data-kind={b.kind}>
           <div className="ar-beam" /><h2>{b.text}</h2>{b.sub && <p>{b.sub}</p>}
         </div>
       ))}
       {snap.phase === "countdown" && snap.countdown > 0 && <div className="ar-count" key={snap.countdown}>{snap.countdown}</div>}
+      {lutem && <div className="ar-count" data-go="1" key="go">LUTEM!</div>}
       {!snap.alive && snap.phase !== "over" && <div className="ar-dead"><b>Eliminado</b>{snap.respawnIn > 0 && <span>Volta em {Math.ceil(snap.respawnIn)}</span>}</div>}
 
       {/* medidor de DPS no treino */}

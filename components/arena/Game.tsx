@@ -6,7 +6,7 @@ import { Sfx } from "@/lib/arena/audio";
 import { emptyInput, type Combatant, type Input } from "@/lib/arena/core/kit";
 import { EscMenu, type Qualidade, type SalaInfo } from "./EscMenu";
 import { createGameNet, type NetBoot } from "@/lib/arena/online/net/gameNet";
-import { Match, type Orb, type OnlineSlot, type Alert, type Banner, type HudSnap, type KillEntry, type MatchConfig, type Summary } from "@/lib/arena/core/match";
+import { Match, RULES, type Orb, type OnlineSlot, type Alert, type Banner, type HudSnap, type KillEntry, type MatchConfig, type Summary } from "@/lib/arena/core/match";
 import { clamp, flat, yawDir } from "@/lib/arena/core/math";
 import type { AbilityKey, HeroId } from "@/lib/arena/core/types";
 import { readPad, EMPTY_PAD, type PadState } from "@/lib/arena/gamepad";
@@ -36,6 +36,9 @@ import { actionsFor, isHeld, loadBindings, saveBindings, type Bindings } from "@
 import { miniData, type MiniData } from "@/lib/arena/core/minimap";
 
 const ABS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R", "RMB"];
+
+/** Abertura da partida: a câmera orbita o herói por 2,5 s e, dos 2,1 s em diante, encaixa atrás das costas. */
+const INTRO_ORBITA = 2.5, INTRO_ENCAIXE = 2.1;
 
 interface View { loco: LocoState; sil?: THREE.Mesh; aura?: THREE.Group; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
 /** Trajes escuros (Tecelão): um brilho de base azulado para o preto não virar silhueta nos mapas noturnos. */
@@ -184,6 +187,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const [pops, setPops] = useState<Pop[]>([]);
   const [paused, setPaused] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [corte, setCorte] = useState(1); // sobe a cada troca de cena (entrada na partida, pódio): véu escuro que some em 450 ms
   const [view, setView] = useState<"podium" | "table">("podium");
   const [sound, setSound] = useState({ muted: false, volume: 0.5 });
   const [sens, setSens] = useState(1);
@@ -467,7 +471,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     let netWaitOn = !!netBoot && netBoot.role !== "host";
     let semSinalOn = false;
     let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, hudT = 0, fov = 65, shake = 0, fovKick = 0, fovSpd = 0, camY = NaN, stepD = 0, wasGround = true, fallV = 0, camReach = 4.4, podiumT = 0, overT = 0, lastShot = 0;
-    let wasCd: Record<string, number> = {}, prevPhase = match.phase, prevCount = 99, prevHp = player.hp, prevAlive = true, prevBanner = 0;
+    let wasCd: Record<string, number> = {}, prevPhase = match.phase, prevCount = 99, prevHp = player.hp, prevAlive = true, prevBanner = 0, introB = match.phase === "countdown" ? 1 : 0;
     const podiumGroup = new THREE.Group(); scene.add(podiumGroup);
     const zoneRing = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff4057", transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     const zoneOut = new THREE.Mesh(new THREE.RingGeometry(1, 3, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff2040", transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }));
@@ -536,6 +540,10 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       for (const m of dummyMeshes.values()) m.visible = false;
       tags.current?.replaceChildren();
       arena.setPedestalsVisible(false);
+      // luz dramática: refletor quente de cima e contraluz azul atrás do pódio (a luz do dia deixava a foto final chata)
+      const foco = new THREE.SpotLight(0xffe2a8, 320, 40, 0.62, 0.55, 1.2); foco.position.set(spot.x + sn * 2.5, 9, spot.z + cs * 2.5); foco.target.position.set(spot.x, 1, spot.z);
+      const contra = new THREE.SpotLight(0x2f7bff, 200, 40, 0.7, 0.6, 1.2); contra.position.set(spot.x - sn * 6, 5, spot.z - cs * 6); contra.target.position.set(spot.x, 1.2, spot.z);
+      podiumGroup.add(foco, foco.target, contra, contra.target);
       podiumBuilt = true;
     };
 
@@ -652,11 +660,13 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         wasCd = { ...player.cd, ult: player.ult };
         if (player.hp < prevHp - 0.5) { sfx.hurt(); vibrar("dano"); shake = Math.max(shake, Math.min(0.5, (prevHp - player.hp) / 80)); }
         prevHp = player.hp;
-        if (player.alive !== prevAlive) { if (!player.alive) sfx.death(); prevAlive = player.alive; }
+        // quem (re)nasce volta a olhar para o centro: a simulação já vira o corpo, mas o ângulo da câmera é local e ficaria apontando para a parede
+        if (player.alive !== prevAlive) { if (!player.alive) sfx.death(); else if (!specActive) { yaw = player.yaw; pitch = -0.12; } prevAlive = player.alive; }
         const snapPhase = match.phase;
         if (snapPhase === "countdown") { const c = Math.ceil(match.phaseT); if (c !== prevCount) { prevCount = c; if (c > 0) sfx.countdown(false); } }
         if (prevPhase === "countdown" && snapPhase === "live") sfx.countdown(true);
         if (netBoot?.role === "host" && (snapPhase === "live" || snapPhase === "suddenDeath") !== (prevPhase === "live" || prevPhase === "suddenDeath")) onRoundRef.current?.(snapPhase === "live" || snapPhase === "suddenDeath");
+        if (snapPhase === "countdown" && prevPhase !== "countdown") { yaw = player.yaw; pitch = -0.12; introB = 1; }
         prevPhase = snapPhase;
         if (input.lmb && player.alive && match.phase !== "countdown" && performance.now() - lastShot > 260) { lastShot = performance.now(); sfx.shot(match.hero); }
         // passos por piso e pouso (só o jogador local): a cada ~2 m andados; mais curto correndo
@@ -847,7 +857,25 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         camReach = reach < camReach ? reach : camReach + (reach - camReach) * (1 - Math.exp(-6 * dt));
         const kk = camReach / full;
         camera.position.set(pv.x + (want.x - pv.x) * kk + (Math.random() - 0.5) * sh, pv.y + (want.y - pv.y) * kk + (Math.random() - 0.5) * sh, pv.z + (want.z - pv.z) * kk + (Math.random() - 0.5) * sh);
-        camera.lookAt(head.x + fwdA.x * 14 + rt.x * 0.8, head.y + fwdA.y * 14, head.z + fwdA.z * 14 + rt.z * 0.8);
+        const look = { x: head.x + fwdA.x * 14 + rt.x * 0.8, y: head.y + fwdA.y * 14, z: head.z + fwdA.z * 14 + rt.z * 0.8 };
+        // abertura: durante a contagem a câmera orbita o herói (de frente na diagonal até as costas) e encaixa na câmera normal por amortecimento
+        const introOn = prefs.efeitosCamera && !paused && match.phase === "countdown" && viewed === player && !specActive;
+        const el = RULES.countdown - match.phaseT;
+        introB = THREE.MathUtils.damp(introB, introOn && el < INTRO_ENCAIXE ? 1 : 0, 6, dt);
+        if (introB > 0.003) {
+          const o = { x: rpl.x, y: rpl.y + 1.1, z: rpl.z };
+          const u = clamp(el / INTRO_ORBITA, 0, 1), e = u * u * (3 - 2 * u);
+          const ang = 0.55 + e * (Math.PI - 0.55), R = 9 - 4.6 * e, H = 3.8 - 1.8 * e;
+          const fw = flat(yawDir(yaw));
+          const want2 = { x: o.x + (fw.x * Math.cos(ang) - fw.z * Math.sin(ang)) * R, y: o.y + H, z: o.z + (fw.x * Math.sin(ang) + fw.z * Math.cos(ang)) * R };
+          const hit = world.rayEnd(o, want2);
+          const ip = hit.blocked ? { x: o.x + (hit.end.x - o.x) * 0.92, y: o.y + (hit.end.y - o.y) * 0.92, z: o.z + (hit.end.z - o.z) * 0.92 } : want2;
+          const w3 = e * e * e;
+          const il = { x: o.x + (look.x - o.x) * w3, y: o.y + (look.y - o.y) * w3, z: o.z + (look.z - o.z) * w3 };
+          camera.position.x += (ip.x - camera.position.x) * introB; camera.position.y += (ip.y - camera.position.y) * introB; camera.position.z += (ip.z - camera.position.z) * introB;
+          look.x += (il.x - look.x) * introB; look.y += (il.y - look.y) * introB; look.z += (il.z - look.z) * introB;
+        }
+        camera.lookAt(look.x, look.y, look.z);
         if (specActive && isSpecRole && freeCam) {
           // câmera livre aérea: WASD + mouse, Shift acelera
           const B = state.current.binds, sp = (down.has("ShiftLeft") ? 34 : 15) * dt;
@@ -865,7 +893,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           summaryShown = true; const s = match.summary();
           if (cfg.mode !== "treino") { const me = s.rows.find((r) => r.id === match.me.id); if (me) void registrarPartida({ venceu: s.result === "win", abates: me.kills, mortes: me.deaths, onda: s.wave ?? 0 }); } // perfil público; só com conta
           if (cfg.mode === "horda") { const r = nextRecord(loadRecord(), s.wave ?? 0, s.kills ?? 0); saveRecord(r.record); s.record = { ...r.record, newWave: r.newWave, newKills: r.newKills }; }
-          buildPodium(s); setSummary(s);
+          buildPodium(s); setSummary(s); setCorte((k) => k + 1);
         }
       }
       if (podiumBuilt) {
@@ -961,6 +989,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   return (
     <div className="ar-game" style={{ ["--cor" as string]: hero.cor }} data-paused={paused ? "1" : "0"} data-touch={touchMode ? "1" : "0"}>
       <div className="ar-stage" ref={host} />
+      <div key={corte} className="ar-cut" aria-hidden="true" />
       <div className="ar-tags" ref={tags} aria-hidden="true" />
       {snap && !summary && snap.phase !== "over" && !(morte && !morte.fechada && !snap.alive) && <Minimap source={miniSrc} />}
       {snap && !summary && !snap.alive && snap.phase !== "over" && morte && !morte.fechada && !paused && <RepeticaoMorte rep={morte.rep} mapa={morte.mapa} onFechar={() => setMorte((m) => (m ? { ...m, fechada: true } : m))} />}

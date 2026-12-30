@@ -26,6 +26,15 @@ export default function ArenaShell() {
   const [aviso, setAviso] = useState("");
   const [match, setMatch] = useState<MatchConfig | null>(null);
   const [round, setRound] = useState(0);
+  // transição escura de 250 ms entre Lobby, partida e resumo (sem corte seco); com "reduzir movimento" troca na hora
+  const [fade, setFade] = useState(false);
+  const emTransicao = useRef(false);
+  const transicao = useCallback((fn: () => void) => {
+    if (emTransicao.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { fn(); return; }
+    emTransicao.current = true; setFade(true);
+    window.setTimeout(() => { fn(); window.setTimeout(() => { setFade(false); emTransicao.current = false; }, 80); }, 250);
+  }, []);
   const sessao = useSessao();
   const online = useSala();
   const presenca = usePresenca(match || (online.sala?.status === "playing") ? "partida" : online.sala ? "sala" : "lobby", online.eu);
@@ -55,8 +64,8 @@ export default function ArenaShell() {
   const saindo = useCallback(() => {
     if (!sala) return;
     if (partida?.role === "host") void encerrarPartida();
-    setSaiuDaSala(sala.id); setScreen("LOBBY");
-  }, [sala, partida?.role]);
+    transicao(() => { setSaiuDaSala(sala.id); setScreen("LOBBY"); });
+  }, [sala, partida?.role, transicao]);
 
 
   // link de convite: /arena?sala=ABC123 entra direto na sala
@@ -82,12 +91,14 @@ export default function ArenaShell() {
 
   const hero = HEROES[prefs.hero];
   const play = useCallback((allies?: HeroId[]) => {
-    setAviso("");
-    setMatch({ mode: prefs.mode, hero: prefs.hero, difficulty: prefs.difficulty, allies });
-    setRound((r) => r + 1);
-    setScreen("IN_MATCH");
-  }, [prefs]);
-  const leave = useCallback(() => { setMatch(null); setScreen("LOBBY"); }, []);
+    transicao(() => {
+      setAviso("");
+      setMatch({ mode: prefs.mode, hero: prefs.hero, difficulty: prefs.difficulty, allies });
+      setRound((r) => r + 1);
+      setScreen("IN_MATCH");
+    });
+  }, [prefs, transicao]);
+  const leave = useCallback(() => { transicao(() => { setMatch(null); setScreen("LOBBY"); }); }, [transicao]);
   const ready = useCallback(() => setScreen((s) => (s === "LOADING" ? "LOBBY" : s)), []);
 
   return (
@@ -99,7 +110,7 @@ export default function ArenaShell() {
           onBody={partida.role === "spectator" ? () => { setComCorpo(true); setOnlineKey((k) => k + 1); } : undefined}
           room={{ eu: online.eu, sala: sala!, membros: online.membros, quem: online.quem, mutados: online.mutados, mutar: online.mutar, souHost: partida.role === "host", onEncerrar: saindo }} />
       )}
-      {assets && !partida && screen === "IN_MATCH" && match && <Game key={round} cfg={match} onExit={leave} onRematch={() => { setMatch({ ...match }); setRound((r) => r + 1); }} />}
+      {assets && !partida && screen === "IN_MATCH" && match && <Game key={round} cfg={match} onExit={leave} onRematch={() => transicao(() => { setMatch({ ...match }); setRound((r) => r + 1); })} />}
       {assets && !partida && screen !== "IN_MATCH" && (
         <Lobby
           hero={prefs.hero} mode={prefs.mode} difficulty={prefs.difficulty}
@@ -112,6 +123,7 @@ export default function ArenaShell() {
         />
       )}
       {screen === "LOADING" && !(partida && assets) && <LoadingScreen fraction={load.fraction} label={load.label} hero={hero} />}
+      <div className="ar-fade" data-on={fade ? "1" : "0"} aria-hidden="true" />
       <p className="ar-toast" role="status" aria-live="polite" data-on={aviso ? "1" : "0"} onTransitionEnd={() => undefined}>{aviso}</p>
       {aviso && <button type="button" className="ar-toast-x" onClick={() => setAviso("")}>Fechar aviso</button>}
     </main>

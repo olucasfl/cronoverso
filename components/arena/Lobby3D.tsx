@@ -24,6 +24,9 @@ const ANCHOR: Partial<Record<GameModeId, [number, number, number?, number?]>> = 
 // simétrico em torno de x = 0: a fila inteira fica centralizada na tela (antes ia de -2,3 a 4,3 e o primeiro herói saía do quadro)
 const SLOT_X = [-1.15, 1.15, -3.45, 3.45];
 const SLOT_Z = [0.5, 0.5, -0.5, -0.5];
+/** Em retrato (celular em pé) os pedestais ficam mais juntos: a câmera chega perto e cada herói aparece maior. */
+const SLOT_XP = [-0.9, 0.9, -2.7, 2.7];
+const SLOT_ZP = SLOT_Z;
 const TEAM_COLOR: Record<SlotView["team"], number> = { a: 0x2f7bff, b: 0xff4057, ffa: 0x2fe6ff, coop: 0x2fe6ff };
 interface Current { id: HeroId; inst: HeroInstance; actor: LobbyActor }
 
@@ -124,6 +127,7 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
       g.add(base, ring, glow); squadGroup.add(g);
       return { g, ringM, glowM, base, ring, glow };
     });
+    const slotX = [...SLOT_X], slotZ = [...SLOT_Z]; let slotPortrait = false;
     const members: (Squad | null)[] = [null, null, null, null];
     const tokens = [0, 0, 0, 0];
     let squadOn = false;
@@ -141,7 +145,7 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
         void instantiateHero(s.hero, renderer.capabilities.getMaxAnisotropy()).then((inst) => {
           if (my !== tokens[i]) { inst.dispose(); return; }
           const old = members[i]; if (old) { squadGroup.remove(old.inst.pivot); old.inst.dispose(); }
-          inst.pivot.position.set(SLOT_X[i], 0.12, SLOT_Z[i]); inst.pivot.scale.setScalar(0.01);
+          inst.pivot.position.set(slotX[i], 0.12, slotZ[i]); inst.pivot.scale.setScalar(0.01);
           squadGroup.add(inst.pivot);
           members[i] = { key: s.key, hero: s.hero as HeroId, inst, actor: new LobbyActor(inst, s.hero as HeroId) };
         });
@@ -150,11 +154,12 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
     const proj = new THREE.Vector3();
     const place = (i: number, y: number) => {
       const el = tagRefs.current[i]; if (!el) return;
-      proj.set(SLOT_X[i], y, SLOT_Z[i]).project(camera);
+      proj.set(slotX[i], y, slotZ[i]).project(camera);
       const vis = proj.z < 1;
       const W = host.current?.clientWidth ?? 1, H = host.current?.clientHeight ?? 1;
       // a etiqueta nunca sobe para debaixo do menu do topo nem sai dos lados da tela
-      const px = Math.min(Math.max((proj.x * 0.5 + 0.5) * W, 96), Math.max(96, W - 96));
+      const mx = camera.aspect < 1 ? 46 : 96; // em retrato as 4 etiquetas dividem uma tela estreita
+      const px = Math.min(Math.max((proj.x * 0.5 + 0.5) * W, mx), Math.max(mx, W - mx));
       const top = Math.min(140, Math.max(88, H * 0.24)); // em celular deitado o menu do topo é mais baixo
       const py = Math.min(Math.max((-proj.y * 0.5 + 0.5) * H, top), Math.max(top, H - 20));
       el.style.transform = `translate(${px}px, ${py}px) translate(-50%, -100%)`;
@@ -222,19 +227,26 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
       if (squadOn) {
         // câmera recuada para caber os 4 pedestais; pedestais pulsam de leve
         const tt = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-        const d = Math.max(10.6 / (2 * tt * camera.aspect), 4.4);
-        camera.position.set(0, 1.35, d); camera.lookAt(0, 1.0, 0);
+        const portrait = camera.aspect < 1;
+        if (portrait !== slotPortrait) {
+          slotPortrait = portrait;
+          const src = portrait ? SLOT_XP : SLOT_X;
+          const srcZ = portrait ? SLOT_ZP : SLOT_Z;
+          src.forEach((x, i) => { slotX[i] = x; slotZ[i] = srcZ[i]; ped[i].g.position.set(x, 0, srcZ[i]); const m = members[i]; if (m) m.inst.pivot.position.set(x, 0.12, srcZ[i]); });
+        }
+        const d = Math.max((portrait ? 7.4 : 10.6) / (2 * tt * camera.aspect), 4.4);
+        camera.position.set(0, portrait ? 1.7 : 1.35, d); camera.lookAt(0, portrait ? 0.45 : 1.0, 0);
         ped.forEach((p, i) => { p.glowM.opacity = 0.2 + 0.08 * Math.sin(t * 2 + i); });
         members.forEach((m, i) => {
           if (!m) return;
           // entrada com ease; o progresso é guardado à parte (somar dt na própria escala encolhia o herói em telas de 120+ Hz)
           const pp = Math.min(1, ((m.inst.pivot.userData.pop as number | undefined) ?? 0) + dt * 2.4); m.inst.pivot.userData.pop = pp;
           m.inst.pivot.scale.setScalar(Math.max(0.01, (1 - Math.pow(1 - pp, 3)) * 1.08));
-          m.inst.pivot.rotation.y = -SLOT_X[i] * 0.09 + Math.sin(t * 0.6 + i) * 0.05; // todos viram um pouco para o centro
+          m.inst.pivot.rotation.y = -slotX[i] * 0.09 + Math.sin(t * 0.6 + i) * 0.05; // todos viram um pouco para o centro
           m.actor.update(dt, t + i * 3.7);
           placeProps(m.inst);
         });
-        for (let i = 0; i < 4; i++) place(i, squadRef.current?.[i]?.hero ? 2.45 : 1.0);
+        for (let i = 0; i < 4; i++) place(i, squadRef.current?.[i]?.hero ? 2.45 : portrait ? 0.7 : 1.0);
       } else {
         // volta ao enquadramento do perfil (o modo esquadrão afasta a câmera e ela não voltava)
         camera.position.set((1 - es) * 0.9, camera.aspect < 1 ? 0.7 : 0.55, camDist);

@@ -9,6 +9,7 @@ import { semMovimento, usePrefs } from "@/lib/preferencias";
 import { Capa, corDaFase } from "./Capa";
 import { usarPoder } from "./Poderes";
 import { Retrato } from "./Retrato";
+import { ArenaBanner } from "./ArenaBanner";
 import { TMDB } from "@/lib/imagens";
 import { PERSONAGENS } from "@/data/personagens";
 import { resumo } from "./resumo";
@@ -134,6 +135,8 @@ export function Cronoverso({ titulos, pontes }: { titulos: Titulo[]; pontes: Pon
           </p>
         </div>
       </header>
+
+      <ArenaBanner />
 
       <nav className="barra" aria-label="Ordem e filtro">
         <Seletor<Ordem>
