@@ -39,17 +39,18 @@ export const TECELAO: HeroDefinition = {
       "O Disparo de Teia (Q) em alvo no ar interrompe o voo por 1,5 s.",
     ],
   },
+  // Modelo novo (Mixamo com sufixo numérico do Sketchfab): nomes exatos, porque "spine", "spine1" e "spine2" se confundem por prefixo.
   rig: {
-    hips: "rootx", spine: ["spine01x", "spine02x", "spine03x"], head: "headx",
-    upperArmL: "armstretchl", foreArmL: "forearmstretchl", handL: "handl",
-    upperArmR: "armstretchr", foreArmR: "forearmstretchr", handR: "handr",
-    thighL: "thighstretchl", calfL: "legstretchl", footL: "footl", toeL: "toes01l",
-    thighR: "thighstretchr", calfR: "legstretchr", footR: "footr", toeR: "toes01r",
+    hips: "mixamorighips01", spine: ["mixamorigspine02", "mixamorigspine103", "mixamorigspine204"], head: "mixamorighead06",
+    upperArmL: "mixamorigleftarm00", foreArmL: "mixamorigleftforearm011", handL: "mixamoriglefthand012",
+    upperArmR: "mixamorigrightarm044", foreArmR: "mixamorigrightforearm045", handR: "mixamorigrighthand046",
+    thighL: "mixamorigleftupleg077", calfL: "mixamorigleftleg078", footL: "mixamorigleftfoot079", toeL: "mixamoriglefttoebase080",
+    thighR: "mixamorigrightupleg084", calfR: "mixamorigrightleg085", footR: "mixamorigrightfoot086", toeR: "mixamorigrighttoebase087",
   },
   materiais: {
-    S_U_I_T: { metalness: 0.05, roughness: 0.55, emissive: "#3a0610", emissiveIntensity: 1, boost: 1.9 },
-    M_A_S_K: { metalness: 0.05, roughness: 0.55, emissive: "#3a0610", emissiveIntensity: 1, boost: 1.9 },
-    E_Y_E_S: { emissive: "#ffffff", emissiveIntensity: 1.4 },
+    Torso: { metalness: 0.05, roughness: 0.6 }, "Torso.002": { metalness: 0.05, roughness: 0.6 },
+    Legs: { metalness: 0.05, roughness: 0.6 }, Hands: { metalness: 0.05, roughness: 0.6 }, Mask: { metalness: 0.05, roughness: 0.55 },
+    "Spiderman_Lens_D.004": { emissive: "#ffffff", emissiveIntensity: 1.2 },
   },
 };
 

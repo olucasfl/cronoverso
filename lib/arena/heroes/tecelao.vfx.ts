@@ -19,6 +19,8 @@ const WHITE = new THREE.Color("#ffffff");
 const DARK = new THREE.Color("#3a1424");
 const DEEP = new THREE.Color("#e0203f");
 const TAU = Math.PI * 2;
+/** Clipe de balanço embutido no modelo novo (1,75 s): 0–0,85 s agacha e estica pendurado na teia; a partir de 0,95 s é a soltura. */
+const SWING_CLIP = "Object_5Action", SWING_HOLD = 0.85, SWING_REL = 0.95, SWING_END = 1.7;
 const ease = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 
 // ---- poses base (espaço do personagem: +x esquerda, +y cima, +z frente) ----
@@ -107,7 +109,10 @@ const SPOKES: V3[] = Array.from({ length: 12 }, (_, i) => {
 /** Todos os fios finos da cena num InstancedMesh (uma chamada de desenho). */
 class StrandPool {
   readonly mesh: THREE.InstancedMesh;
+  /** Contorno escuro desenhado antes, sem escrever profundidade: o fio claro fica por cima (um cilindro dentro de outro ficaria escondido). */
+  readonly outline: THREE.InstancedMesh;
   private n = 0;
+  private n2 = 0;
   private readonly cap: number;
   constructor(cap: number) {
     this.cap = cap;
@@ -118,16 +123,22 @@ class StrandPool {
     this.mesh.setColorAt(0, WHITE);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
+    const omat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, depthWrite: false });
+    this.outline = new THREE.InstancedMesh(geo, omat, cap);
+    this.outline.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.outline.setColorAt(0, DARK);
+    this.outline.frustumCulled = false; this.outline.renderOrder = -1; this.outline.count = 0;
   }
-  begin() { this.n = 0; }
-  seg(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number, col: THREE.Color) {
-    if (this.n >= this.cap || r <= 0) return;
+  begin() { this.n = 0; this.n2 = 0; }
+  seg(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number, col: THREE.Color, edge = false) {
+    if ((edge ? this.n2 : this.n) >= this.cap || r <= 0) return;
     const dx = bx - ax, dy = by - ay, dz = bz - az, l = Math.hypot(dx, dy, dz);
     if (l < 1e-5) return;
     _v.set(dx / l, dy / l, dz / l);
     _q.setFromUnitVectors(Y, _v);
     _v2.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
     _s.set(r, l, r);
+    if (edge) { this.outline.setMatrixAt(this.n2, _m.compose(_v2, _q, _s)); this.outline.setColorAt(this.n2, col); this.n2++; return; }
     this.mesh.setMatrixAt(this.n, _m.compose(_v2, _q, _s));
     this.mesh.setColorAt(this.n, col);
     this.n++;
@@ -135,10 +146,10 @@ class StrandPool {
   /** Fio elástico entre dois pontos: balança de lado com `amp` e cai um pouco com `sag`. */
   /** Fio com contorno escuro: o piso e o céu do palco são claros e a teia branca some. */
   rope(ax: number, ay: number, az: number, bx: number, by: number, bz: number, segs: number, amp: number, sag: number, phase: number, r: number, col: THREE.Color) {
-    this.ropeRaw(ax, ay, az, bx, by, bz, segs, amp, sag, phase, r * 1.5, DARK);
+    this.ropeRaw(ax, ay, az, bx, by, bz, segs, amp, sag, phase, r * 1.7, DARK, true);
     this.ropeRaw(ax, ay, az, bx, by, bz, segs, amp, sag, phase, r, col);
   }
-  private ropeRaw(ax: number, ay: number, az: number, bx: number, by: number, bz: number, segs: number, amp: number, sag: number, phase: number, r: number, col: THREE.Color) {
+  private ropeRaw(ax: number, ay: number, az: number, bx: number, by: number, bz: number, segs: number, amp: number, sag: number, phase: number, r: number, col: THREE.Color, edge = false) {
     const dx = bx - ax, dy = by - ay, dz = bz - az;
     // lado = dir x cima (se o fio for vertical, usa X)
     let sx = dz, sz = -dx; const sl = Math.hypot(sx, sz);
@@ -148,7 +159,7 @@ class StrandPool {
       const k = i / segs, bell = Math.sin(Math.PI * k);
       const off = amp * bell * Math.sin(phase + k * 7);
       const x = ax + dx * k + sx * off, y = ay + dy * k - sag * bell + amp * 0.4 * bell * Math.cos(phase * 1.3 + k * 9), z = az + dz * k + sz * off;
-      this.seg(px, py, pz, x, y, z, r, col);
+      this.seg(px, py, pz, x, y, z, r, col, edge);
       px = x; py = y; pz = z;
     }
   }
@@ -156,8 +167,11 @@ class StrandPool {
     this.mesh.count = this.n;
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    this.outline.count = this.n2;
+    this.outline.instanceMatrix.needsUpdate = true;
+    if (this.outline.instanceColor) this.outline.instanceColor.needsUpdate = true;
   }
-  dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose(); }
+  dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); (this.outline.material as THREE.Material).dispose(); this.mesh.dispose(); this.outline.dispose(); }
 }
 
 interface Ring { mesh: THREE.Mesh; on: boolean; t0: number; dur: number; x: number; y: number; z: number; r0: number; r1: number }
@@ -180,7 +194,7 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
   const mkGeo = <T extends THREE.BufferGeometry>(g: T) => { geos.push(g); return g; };
 
   const strands = new StrandPool(320);
-  root.add(strands.mesh);
+  root.add(strands.outline, strands.mesh);
 
   // ---- pools ----
   const glow = (color: string, opacity = 1) => mkMat(new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
@@ -234,6 +248,7 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
     quakeT: -9, quakeDur: 0.45, slamT: -9,
     trailUntil: -9,
     zipEndT: -9, zipHand: 0, zipAnchor: new THREE.Vector3(),
+    swing: false, swingT: -9, swingRel: -9,
     rWebT: -9, rx: 0, ry: 0, rz: 0, rRadius: 6.5,
   };
   const trail = new Float32Array(18 * 4);
@@ -292,9 +307,27 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
         break;
       }
       case "flip": { act.flipT = t; act.flipDur = d.dur; act.flipDir = d.dir; spawnRing(t, self.pos.x, self.pos.y, self.pos.z, 0.2, 1.1, 0.3, "#ffffff"); break; }
-      case "zip": { act.zipHand = d.hand; act.zipAnchor.set(d.target.x, d.target.y, d.target.z); act.zipEndT = -9; act.trailUntil = t + 1.6; spawnSplat(t, d.target.x, d.target.y, d.target.z, 0.7, false, 0.5); break; }
+      case "zip": {
+        act.zipHand = d.hand; act.zipAnchor.set(d.target.x, d.target.y, d.target.z); act.zipEndT = -9; act.trailUntil = t + 1.6; spawnSplat(t, d.target.x, d.target.y, d.target.z, 0.7, false, 0.5);
+        if (d.swing && inst.layer.has(SWING_CLIP)) {
+          // balanço: a animação do modelo (agacha, estica e fica pendurado) toca por cima da pose procedural
+          act.swing = true; act.swingT = t; act.swingRel = -9;
+          inst.layer.play(SWING_CLIP, { from: 0, speed: 1.35, fade: 0.08 });
+          spawnRing(t, d.target.x, d.target.y, d.target.z, 0.15, 0.9, 0.35, "#ffffff");
+        }
+        break;
+      }
       case "sling_kick": { spawnRing(t, d.at.x, d.at.y + 0.9, d.at.z, 0.6, d.radius, 0.4, "#ff3355"); spawnRing(t, d.at.x, d.at.y + 0.9, d.at.z, 0.3, d.radius * 0.7, 0.5, "#ffffff"); break; }
-      case "zipEnd": { act.zipEndT = t; act.trailUntil = t + 0.3; break; }
+      case "zipEnd": {
+        act.zipEndT = t; act.trailUntil = t + 0.3;
+        if (act.swing) {
+          // soltou a corda: o resto do clipe (corpo estica, braços abertos) vira o lançamento
+          act.swing = false; act.swingRel = t;
+          inst.layer.resume(SWING_REL, 1.25);
+          spawnRing(t, self.pos.x, self.pos.y + 1, self.pos.z, 0.3, 1.8, 0.4, "#ff3355");
+        }
+        break;
+      }
       case "trapSet": {
         const tr = traps.find((q) => !q.on) ?? traps[0];
         tr.on = true; tr.id = d.id; tr.t0 = t; tr.r = d.radius; tr.dying = -1; tr.group.visible = true; tr.group.position.set(d.at.x, 0, d.at.z);
@@ -341,7 +374,25 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
 
     // fio do web-zip: elástico, balança no começo e estica quando o corpo acelera
     const z = k.zip;
-    if (z?.active) {
+    if (z?.active && act.swing) {
+      // balanço: as duas mãos seguram a mesma linha, esticada; um fio trançado por fora dá a sensação de corda de teia
+      const tw = Math.max(0, 1 - (t - act.swingT) / 0.25);
+      for (let h = 0; h < 2; h++) {
+        wristOf(h, self, wrist);
+        strands.rope(wrist.x, wrist.y, wrist.z, z.target.x, z.target.y, z.target.z, 16, 0.05 + 0.2 * tw, 0.12 * tw, t * 30 + h * 2, h === act.zipHand ? 0.034 : 0.026, WHITE);
+      }
+      // faixas de velocidade: riscos finos no sentido contrário ao movimento
+      const spd = Math.hypot(self.vel.x, self.vel.y, self.vel.z);
+      if (spd > 9) {
+        const f = Math.min(1, (spd - 9) / 14), ux = -self.vel.x / spd, uy = -self.vel.y / spd, uz = -self.vel.z / spd;
+        for (let i = 0; i < 6; i++) {
+          const a = i * 1.047 + t * 2, ox = Math.cos(a) * 0.55, oy = Math.sin(a) * 0.7 + 1, oz = Math.sin(a * 1.7) * 0.4;
+          const l = (0.9 + 1.6 * f) * (0.6 + 0.4 * Math.sin(t * 9 + i * 2));
+          const bx = self.pos.x + ox - ux * 0.5, by = self.pos.y + oy, bz = self.pos.z + oz - uz * 0.5;
+          strands.seg(bx, by, bz, bx + ux * l, by + uy * l, bz + uz * l, 0.012, i % 2 ? WHITE : RED);
+        }
+      }
+    } else if (z?.active) {
       wristOf(act.zipHand, self, wrist);
       const amp = 0.28 * Math.max(0, 1 - z.t / 0.6) + 0.03;
       strands.rope(wrist.x, wrist.y, wrist.z, z.target.x, z.target.y, z.target.z, 14, amp, 0.25 * Math.max(0, 1 - z.t * 2), t * 38, 0.034, WHITE);
@@ -491,7 +542,12 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
 
       // web-zip: um braço aponta para a âncora, o corpo se estica atrás
       const z = k.zip;
-      if (z?.active) {
+      const L = inst.layer;
+      if (z?.active && act.swing && L.playing === SWING_CLIP) {
+        // o clipe manda nos ossos; aqui só inclina o corpo com a velocidade e segura a pose de pêndulo
+        if (L.time >= SWING_HOLD) L.hold(SWING_HOLD + 0.03 * Math.sin(t * 2.6));
+        pitch = -0.3 * Math.max(-1, Math.min(1, self.vel.y / 14)) + 0.1;
+      } else if (z?.active) {
         blend(ZIP_TRAIL, 0.9);
         _v.set(z.target.x - self.pos.x, z.target.y - (self.pos.y + 1.4), z.target.z - self.pos.z);
         toLocal(self.yaw, _v.x, _v.y, _v.z, tmp);
@@ -500,6 +556,13 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
         aimSeg(("upperArm" + other) as Seg, [other === "L" ? 0.6 : -0.6, -0.4, -0.7], 0.9); aimSeg(("foreArm" + other) as Seg, [other === "L" ? 0.4 : -0.4, -0.5, -0.75], 0.9);
         pitch = -0.35 * Math.max(-1, Math.min(1, self.vel.y / 14)) + 0.15;
         roll = (act.zipHand === 0 ? -1 : 1) * 0.18;
+      }
+
+      // fim do clipe de soltura (ou outra ação tomou a vez): volta para a pose procedural
+      if (L.playing === SWING_CLIP && !act.swing) {
+        const other = Math.max(act.flipT, act.dodgeT, act.strikeT, act.quakeT, act.slamT, act.shotT);
+        if (L.time >= SWING_END || t - act.swingRel > 1.1) L.stop(0.28);
+        else if (t - other < 0.3) L.stop(0.08);
       }
 
       // aderência na parede: mãos e pés na parede, corpo encolhido contra ela

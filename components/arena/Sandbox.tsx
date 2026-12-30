@@ -88,6 +88,7 @@ export default function Sandbox() {
     const script: { at: number; fn: () => void }[] = [];
     const api = {
       world, player,
+      get layer() { return inst?.layer; },
       press: (k: AbilityKey) => { pressedQ[k] = true; },
       hold: (k: string, on: boolean) => { if (on) down.add(k); else down.delete(k); },
       lmb: (on: boolean) => { if (on && !lmbDown) lmbPressed = true; lmbDown = on; },

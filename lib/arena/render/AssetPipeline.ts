@@ -4,13 +4,14 @@ import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { BODY } from "../core/constants";
 import type { HeroDefinition, HeroId } from "../core/types";
 import { HEROES, HERO_ORDER } from "../heroes";
+import { ClipLayer } from "./ClipLayer";
 
 const SHIELD_URL = "/models/arena/escudo.glb";
 
 /** Tamanho aproximado de cada arquivo, só para pesar a barra de progresso (os bytes reais vêm do loader). */
 const WEIGHT: Record<string, number> = {
   "/models/arena/armadura.glb": 768_000,
-  "/models/arena/tecelao.glb": 1_125_000,
+  "/models/arena/tecelao.glb": 4_900_000,
   "/models/arena/bastiao.glb": 810_000,
   "/models/arena/estrondo.glb": 820_000,
   [SHIELD_URL]: 80_000,
@@ -75,6 +76,8 @@ export interface HeroInstance {
   /** Escudo do Bastião (nó ShieldMesh) e martelo do Estrondo (nó Mjolnir), soltos do corpo para se esconderem num instante. */
   shield?: THREE.Object3D;
   hammer?: THREE.Object3D;
+  /** Clipes embutidos no GLB (o Homem-Aranha traz o balanço); sem clipes, `layer` fica vazio. */
+  layer: ClipLayer;
   dispose(): void;
 }
 
@@ -174,6 +177,7 @@ export async function instantiateHero(id: HeroId, maxAniso = 4): Promise<HeroIns
 
   return {
     def, pivot, model, scale: k, rig, bones, skinned, shield, hammer,
+    layer: new ClipLayer(model, gltf.animations),
     dispose() {
       pivot.traverse((o) => {
         const m = o as THREE.Mesh;

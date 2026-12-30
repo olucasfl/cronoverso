@@ -40,3 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 !.env.example
+
+# Animações brutas do Mixamo: não vão para o repositório nem para produção (só os clipes convertidos em public/models/arena/anims/)
+/public/models/arena/anims_raw/

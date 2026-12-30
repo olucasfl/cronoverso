@@ -114,5 +114,8 @@ export class HeroPoser {
     this.footOffset += (drop - this.footOffset) * k;
     model.position.y = this.baseY - this.footOffset + this.lift;
     pivot.updateMatrixWorld(true);
+
+    // 4) clipe do AnimationMixer por cima (balanço do Homem-Aranha etc.)
+    if (this.inst.layer.active) { this.inst.layer.apply(dt); pivot.updateMatrixWorld(true); }
   }
 }

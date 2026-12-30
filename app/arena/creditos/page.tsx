@@ -3,7 +3,7 @@ import Link from "next/link";
 export const metadata = { title: "Créditos da Arena · Cronoverso" };
 
 const MODELOS = [
-  { heroi: "Homem-Aranha", modelo: "spiderverse miles", autor: "victoregwuatu731", fonte: "https://sketchfab.com/3d-models/spiderverse-miles-d5b3db27579b431d939737b85ab185c5", licenca: "CC BY 4.0" },
+  { heroi: "Homem-Aranha", modelo: "Swing Animation Spider-Man (Tobey Maguire), com a animação de balanço", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
   { heroi: "Homem de Ferro", modelo: "Iron Man (Fortnite x Marvel)", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
   { heroi: "Capitão América", modelo: "Capitan America (idle)", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
   { heroi: "Capitão América (escudo)", modelo: "Escudo Capitán América", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
