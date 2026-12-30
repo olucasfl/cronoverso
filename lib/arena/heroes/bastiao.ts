@@ -23,10 +23,10 @@ export const BASTIAO: HeroDefinition = {
     texto: "Segurar a guarda (botão direito) reduz o dano frontal. Ativar a guarda até 0,25 s antes de um golpe faz o Parry Perfeito: devolve o projétil teleguiado ao atacante com o dobro da velocidade e uma onda de choque azul e branca.",
   },
   habilidades: [
-    { key: "Q", nome: "Arremesso de Escudo", texto: "Lança o escudo girando, com rastro tricolor e mira magnética, ricocheteando em até 3 alvos. Em alvo no ar, derruba por 1,5 s.", recarga: 5.5, numeros: "65 de dano, ricocheteia em até 3 alvos" },
+    { key: "Q", nome: "Arremesso de Escudo", texto: "Lança o escudo girando, com rastro tricolor e mira magnética, ricocheteando em até 3 alvos. Se errar, o escudo ainda acerta quem estiver no caminho de volta. Em alvo no ar, derruba por 1,5 s.", recarga: 5, numeros: "65 de dano, ricocheteia em até 3 alvos; na volta acerta quem não foi atingido (40)" },
     { key: "RMB", nome: "Guarda de Vibranium", texto: "Segure o botão direito para erguer o escudo (até 3,5 s). Nos primeiros 0,25 s vale como Parry Perfeito. A recarga começa quando a guarda cai.", recarga: 5, numeros: "-70% de dano frontal" },
     { key: "E", nome: "Grito de Liderança", texto: "Um brado que acelera e protege: você e os aliados próximos ganham velocidade e vida extra azul.", recarga: 9, numeros: "+25% de velocidade e +65 de escudo por 3,5 s" },
-    { key: "SHIFT", nome: "Investida de Escudo", texto: "Avança com o escudo à frente, atropela e empurra o primeiro inimigo atingido.", recarga: 6, numeros: "50 de dano + empurrão forte" },
+    { key: "SHIFT", nome: "Investida de Escudo", texto: "Avança com o escudo à frente, atropela e empurra o primeiro inimigo atingido.", recarga: 5, numeros: "50 de dano + empurrão forte" },
     { key: "V", nome: "Impacto Sísmico", texto: "Bate o escudo no chão e abre um cone frontal de energia que levanta os inimigos.", recarga: 8, numeros: "55 de dano + levanta inimigos" },
     { key: "R", nome: "Onda de Choque Vibranium", texto: "Salta e golpeia o solo com força máxima: anel de choque azul e branco de longo alcance.", recarga: 0, numeros: "150 de dano em cone largo + atordoa por 1,8 s" },
   ],
@@ -74,7 +74,7 @@ export const BASTIAO_TUNING = {
   frontCos: 0.34, parryReflect: 0.5, guardSpeed: 0.55,
   swingDur: [0.45, 0.45, 0.45], swingHit: 0.16, swingRange: 5.5, swingHalf: 1.047, comboReset: 0.9,
   cryRadius: 12, cryHaste: 1.25, cryShield: 65, crySeconds: 3.5,
-  qDamage: 65, qSpeed: 30, qOut: 0.9, qBounceRange: 12, qMaxTargets: 3, qLock: 1.5, qAssist: 0.3,
+  qDamage: 65, qReturnDamage: 40, qSpeed: 30, qOut: 1.1, qBounceRange: 12, qMaxTargets: 3, qLock: 1.5, qAssist: 0.42, qRadius: 0.65,
   dashSpeed: 24, dashTime: 0.4, dashWind: 0.15, dashRamp: 0.22, dashDamage: 50, dashKnock: 16,
   slamDamage: 55, slamRange: 7.5, slamHalf: 0.6, slamLift: 9, slamHop: 5.5,
   ultDamage: 240, ultRange: 16, ultHalf: 1.3, ultStun: 2.4, ultLeap: 9,
@@ -126,7 +126,7 @@ function throwShield(self: Combatant, s: BastiaoState, input: Input, w: World) {
   }
   s.thrown = true;
   s.proj = w.spawnProjectile({
-    owner: self, tag: "bastiao_shield", pos: origin, vel: scale(dir, T.qSpeed), radius: 0.5, life: 6,
+    owner: self, tag: "bastiao_shield", pos: origin, vel: scale(dir, T.qSpeed), radius: T.qRadius, life: 6,
     data: { hits: 0, returning: false, out: 0 },
     onUpdate(p, dt, ww) {
       const o = p.owner;
@@ -142,8 +142,13 @@ function throwShield(self: Combatant, s: BastiaoState, input: Input, w: World) {
       }
     },
     onHit(t, p, ww) {
-      if (p.data.returning) return false;
       const o = p.owner;
+      if (p.data.returning) {
+        // quem o escudo não pegou na ida ainda leva um golpe menor na volta: errar a mira não é mais desperdício total
+        ww.damage(t, T.qReturnDamage, o, { tag: "Qback", knockback: v(0, 0, 0), from: p.pos });
+        ww.fx("bastiao_bounce", o, { at: chest(t, t.height / 2), air: false });
+        return false;
+      }
       const airborne = !t.grounded || t.pos.y > 0.4;
       const dirH = flat(p.vel);
       ww.damage(t, T.qDamage, o, { tag: "Q", knockback: v(dirH.x * 3, airborne ? -8 : 0, dirH.z * 3), from: p.pos });

@@ -98,7 +98,7 @@ test("Q: ricocheteia em até 3 alvos (65 cada) e o escudo volta", () => {
   const d1 = dummy("d1", v(0, 0, -8)), d2 = dummy("d2", v(4, 0, -10)), d3 = dummy("d3", v(-3, 0, -12)), d4 = dummy("d4", v(20, 0, -12));
   run(1, ["Q"]);
   assert.equal(b.kit.thrown, true);
-  assert.ok(b.cd.Q > 5.4);
+  assert.ok(b.cd.Q > 4.9);
   run(1, ["Q"]); // não arremessa de novo enquanto o escudo está fora
   run(180);
   assert.equal(d1.hp, 935); assert.equal(d2.hp, 935); assert.equal(d3.hp, 935);
@@ -126,7 +126,7 @@ test("Shift: investida acerta só o primeiro inimigo (50 + empurrão)", () => {
   const { b, dummy, run } = setup();
   const d1 = dummy("d1", v(0, 0, -4)), d2 = dummy("d2", v(0, 0, -5.4));
   run(1, ["SHIFT"]);
-  assert.ok(b.cd.SHIFT > 5.9);
+  assert.ok(b.cd.SHIFT > 4.9);
   run(30);
   assert.equal(d1.hp, 950);
   assert.equal(d2.hp, 1000);
@@ -260,3 +260,23 @@ test("determinismo: mesma semente, mesmo resultado", () => {
 });
 
 export type { Combatant };
+
+test("Q: quem o escudo errou na ida leva 40 na volta; quem já foi atingido não apanha duas vezes", () => {
+  const { w, b, dummy, run } = setup();
+  run(1, ["Q"]);
+  run(70); // passou o tempo de ida (1,1 s): o escudo está voltando
+  const tarde = dummy("tarde", v(0, 0, -6)); // apareceu no caminho de volta
+  run(120);
+  assert.equal(w.damageLog.filter((l) => l.tag === "Qback" && l.target === "tarde").length, 1);
+  assert.equal(tarde.hp, 960);
+  assert.equal(w.damageLog.filter((l) => l.tag === "Q").length, 0);
+  void b;
+});
+
+test("Q: o escudo que já acertou na ida não bate de novo na volta no mesmo alvo", () => {
+  const { w, dummy, run } = setup();
+  const d = dummy("d", v(0, 0, -8));
+  run(1, ["Q"]); run(200);
+  assert.equal(d.hp, 935);
+  assert.equal(w.damageLog.filter((l) => l.target === "d").length, 1);
+});
