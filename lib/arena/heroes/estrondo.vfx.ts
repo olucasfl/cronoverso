@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { prenderMartelo } from "../render/hammerGrip";
+import { prenderMartelo } from "../render/hammerGrip.ts";
 import type { Combatant, FxEvent } from "../core/kit";
 import type { HeroVisual, VisualCtx, VisualFactory, VisualPose } from "../render/visual.ts";
 import type { V3 } from "../render/Rig";

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { prenderMartelo } from "./hammerGrip";
+import { prenderMartelo } from "./hammerGrip.ts";
 import type { HeroId } from "../core/types";
 import type { HeroInstance } from "./AssetPipeline";
 import { mirror, type PoseSpec } from "./Rig";

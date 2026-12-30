@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { HeroInstance } from "./AssetPipeline";
+import type { HeroInstance } from "./AssetPipeline.ts";
 
 /**
  * Pegada do martelo: prende o Mjölnir ao punho de verdade, em qualquer clipe.
