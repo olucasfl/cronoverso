@@ -9,8 +9,8 @@ export const DEFAULT_BINDINGS: Bindings = {
   lmb: "Mouse0", rmb: "Mouse2", melee: "KeyF", Q: "KeyQ", E: "KeyE", SHIFT: "ShiftLeft", V: "KeyV", R: "KeyR",
 };
 
-/** Teclas fixas: pausa e atalhos do Treino não podem ser usadas em ações. */
-export const RESERVED = ["Escape", "KeyP", "KeyH", "KeyU"];
+/** Teclas fixas: pausa, troca de ombro da câmera (C) e atalhos do Treino não podem ser usadas em ações. */
+export const RESERVED = ["Escape", "KeyP", "KeyH", "KeyU", "KeyC"];
 
 export const STORAGE = "cronoverso:arena:keys:v1";
 

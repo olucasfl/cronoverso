@@ -37,6 +37,8 @@ const DICAS: Record<string, { t: string; d: string }> = {
   invertir: { t: "Inverter eixo vertical", d: "Mover o mouse para cima passa a olhar para baixo, como em simuladores de voo." },
   vibracao: { t: "Vibração", d: "O aparelho vibra ao acertar, abater e levar dano. Só existe no celular." },
   conta: { t: "Conta", d: "O usuário com que você aparece para os amigos. Para trocar, abra o seu perfil." },
+  distcam: { t: "Distância da câmera", d: "Quão atrás do herói a câmera fica. Perto deixa a mira e o corpo maiores; longe mostra mais ao redor." },
+  ombro: { t: "Ombro da câmera", d: "Em qual ombro a câmera fica. Durante a partida, a tecla C troca de lado na hora (útil para espiar uma quina)." },
   convites: { t: "Convites", d: "Quem pode mandar convite de sala para você. Em Amigos, só quem está na sua lista de amigos." },
 };
 
@@ -130,6 +132,12 @@ export function Opcoes({ onClose, ...b }: OpcoesBase & { onClose(): void }) {
                   </Linha>
                   <Linha Icone={Eye} titulo="Campo de visão" valor={`${p.campoDeVisao > 0 ? "+" : ""}${p.campoDeVisao}°`} dica="fov">
                     <Barra valor={p.campoDeVisao} min={FOV_LIMITES.min} max={FOV_LIMITES.max} rotulo="Campo de visão" onChange={(n) => set("campoDeVisao", n)} />
+                  </Linha>
+                  <Linha Icone={Camera} titulo="Distância da câmera" dica="distcam" coluna>
+                    <Segmentos valor={p.distanciaCamera} rotulo="Distância da câmera" opcoes={[{ id: "perto", nome: "Perto" }, { id: "media", nome: "Média" }, { id: "longe", nome: "Longe" }]} onChange={(v) => set("distanciaCamera", v)} />
+                  </Linha>
+                  <Linha Icone={Camera} titulo="Ombro da câmera" dica="ombro" coluna>
+                    <Segmentos valor={p.ombro} rotulo="Ombro da câmera" opcoes={[{ id: "direita", nome: "Direito" }, { id: "esquerda", nome: "Esquerdo" }]} onChange={(v) => set("ombro", v)} />
                   </Linha>
                   <Linha Icone={ArrowUpDown} titulo="Inverter eixo vertical" dica="invertir"><Chave ligado={p.invertirY} rotulo="Inverter o eixo vertical da mira" onChange={(v) => set("invertirY", v)} /></Linha>
                   <Linha Icone={Camera} titulo="Efeitos de câmera" dica="camera"><Chave ligado={p.efeitosCamera} rotulo="Efeitos de câmera" onChange={(v) => set("efeitosCamera", v)} /></Linha>

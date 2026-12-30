@@ -26,6 +26,7 @@ import { loadRecord, nextRecord, saveRecord } from "@/lib/arena/records";
 import { Minions } from "@/lib/arena/render/Minions";
 import { Poeira } from "@/lib/arena/render/Poeira";
 import { vibrar, vibrador } from "@/lib/arena/vibrar";
+import { convergedAim } from "@/lib/arena/core/aimRay";
 import { carregarPrefs, definirPref, prefs } from "@/lib/arena/prefs";
 import { manterTelaLigada } from "@/lib/arena/telaLigada";
 import { buildArena, type ArenaScene } from "@/lib/arena/render/ArenaScene";
@@ -324,6 +325,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       if (e.repeat) { if (actionsFor(state.current.binds, e.code).length && !paused) e.preventDefault(); return; }
       if (d) im.down.add(e.code); else im.down.delete(e.code);
       if (route(e.code, d) && !paused) e.preventDefault();
+      if (d && !paused && e.code === "KeyC") definirPref("ombro", prefs.ombro === "direita" ? "esquerda" : "direita");
       if (d && !paused && cfg.mode === "treino") { if (e.code === "KeyH") match.cycleHero(); else if (e.code === "KeyU") match.fillUlt(); }
       if (d && specActive && !paused) {
         if (!freeCam && (e.code === "KeyA" || e.code === "ArrowLeft")) cycleFollow(-1);
@@ -460,6 +462,10 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     let freezeUntil = 0;
     /** Só para teste/depuração: força o eixo de movimento (frente, direita) em vez das teclas, para andar em qualquer ângulo. */
     let axisOv: { f: number; r: number } | null = null;
+    /** Distância (m) suavizada do raio central da câmera, para a convergência da mira não pular. */
+    let aimT = 60;
+    /** Só depuração: desliga a convergência para comparar com o tiro paralelo da câmera. */
+    let convergir = true;
     const api = {
       match, world, player,
       resume: () => { if (ended) return; setPausedBoth(false); lock(); },
@@ -512,6 +518,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       jump: (dbl = false) => { im.jumpPressed = true; if (dbl) im.doubleJump = true; },
       look: (y: number, p: number) => { im.yaw = y; im.pitch = p; },
       fillUlt: () => { player.ult = 100; },
+      foes: () => world.combatants.filter((c) => c.team !== player.team && c.alive).map((c) => ({ id: c.id, x: c.pos.x, y: c.pos.y, z: c.pos.z, hp: c.hp, max: c.maxHp })),
+      camPos: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
+      convergir: (on: boolean) => { convergir = on; },
       bonus: (n: number) => { world.giveBonus(player, n, { seconds: 60, cap: 300 }); },
       resetCd: () => { for (const k of ABS) player.cd[k] = 0; },
       finish: (r: "win" | "lose") => match.finish(r),
@@ -703,6 +712,12 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           input.move.x = (fwd.x * f + right.x * r) / m; input.move.z = (fwd.z * f + right.z * r) / m;
           const cp = Math.cos(im.pitch);
           input.aim = { x: -Math.sin(im.yaw) * cp, y: Math.sin(im.pitch), z: -Math.cos(im.yaw) * cp };
+          // câmera sobre o ombro: o tiro sai da cabeça rumo ao que a mira cobre (cenário ou corpo), não paralelo à câmera
+          if (convergir && !specActive && player.alive && cam.introB < 0.003 && !cam.debugOrbit) {
+            const cr = convergedAim(world, camera.position, input.aim, { x: player.pos.x, y: player.pos.y + 1.5, z: player.pos.z }, player.id, aimT);
+            aimT += (cr.t - aimT) * (1 - Math.exp(-world.dt * 16));
+            input.aim = cr.dir;
+          }
           input.jump = isHeld(B, "jump", im.down) || pd.jump; input.jumpPressed = im.jumpPressed; input.doubleJump = im.doubleJump;
           input.lmb = im.lmbDown || pd.fire; input.lmbPressed = im.lmbPressed; input.melee = im.meleePressed;
           input.pressed = { ...im.pressedQ };
