@@ -436,10 +436,10 @@ test("golpe corpo a corpo no ar: +25% (34 -> 42,5) e derruba um pouco; F no ar t
   const f = setup(v(0, 3, -2));
   f.foe.grounded = false; f.foe.gravityScale = 0; f.me.pos.y = 3; f.me.grounded = false; f.me.gravityScale = 0;
   run(f.w, f.me, inp({ melee: true, aim: { x: 0, y: 0, z: -1 } }), 15);
-  assert.ok(Math.abs(1000 - f.foe.hp - 38 * 1.25) < 1e-6, `F no ar ${1000 - f.foe.hp}`);
+  assert.ok(Math.abs(1000 - f.foe.hp - 14 * 1.25) < 1e-6, `F no ar ${1000 - f.foe.hp}`);
   const g = setup(v(0, 0, -2));
   run(g.w, g.me, inp({ melee: true, aim: { x: 0, y: 0, z: -1 } }), 15);
-  assert.equal(1000 - g.foe.hp, 38, "no chão sem bônus");
+  assert.equal(1000 - g.foe.hp, 14, "no chão sem bônus");
 });
 
 test("Combo de Enredamento: 3 teias enredam; o próximo golpe causa +20 e estoura a teia", () => {

@@ -17,10 +17,10 @@ function setup(hero: HeroId, enemyAt = v(0, 0, -2)) {
 }
 
 test("tabela: dano, alcance e recarga de cada herói", () => {
-  assert.deepEqual([MELEE.bastiao.dmg, MELEE.bastiao.range, MELEE.bastiao.cd], [45, 3.0, 1.1]);
-  assert.deepEqual([MELEE.estrondo.dmg, MELEE.estrondo.range, MELEE.estrondo.cd], [45, 3.0, 1.1]);
-  assert.deepEqual([MELEE.armadura.dmg, MELEE.armadura.range, MELEE.armadura.cd], [40, 2.8, 1.0]);
-  assert.deepEqual([MELEE.tecelao.dmg, MELEE.tecelao.range, MELEE.tecelao.cd], [38, 3.2, 0.9]);
+  assert.deepEqual([MELEE.bastiao.dmg, MELEE.bastiao.range, MELEE.bastiao.cd], [18, 3.0, 0.5]);
+  assert.deepEqual([MELEE.estrondo.dmg, MELEE.estrondo.range, MELEE.estrondo.cd], [18, 3.0, 0.5]);
+  assert.deepEqual([MELEE.armadura.dmg, MELEE.armadura.range, MELEE.armadura.cd], [15, 2.8, 0.45]);
+  assert.deepEqual([MELEE.tecelao.dmg, MELEE.tecelao.range, MELEE.tecelao.cd], [14, 3.2, 0.4]);
 });
 
 test("F acerta inimigo no cone, uma vez por golpe, e dispara o hitstop", () => {
@@ -43,9 +43,9 @@ test("recarga: segundo F antes do fim não bate; depois dela bate de novo", () =
   const { me, foe, run } = setup("tecelao");
   run(20, { melee: true });
   const depois1 = foe.hp;
-  run(30, { melee: true }); // ~0,5 s depois: ainda em recarga (0,9 s)
+  run(30, { melee: true }); // ~0,33 s depois: ainda em recarga (0,4 s)
   assert.equal(foe.hp, depois1);
-  run(Math.ceil(0.9 * 60), {});
+  run(Math.ceil(0.4 * 60), {});
   assert.ok((me.meleeCd ?? 0) <= 0);
   run(20, { melee: true });
   assert.equal(foe.hp, depois1 - MELEE.tecelao.dmg);

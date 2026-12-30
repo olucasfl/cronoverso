@@ -128,7 +128,7 @@ export class LobbyActor {
       const i = idx !== undefined ? ((idx % n) + n) % n : proximoDoSaco(this.bag, n, this.lastGesto);
       this.lastGesto = i;
       an.playOver(pool[i], { mask: "upper", speed: 0.95 + Math.random() * 0.2, fadeIn: 0.15, fadeOut: 0.35 }); // uma vez só; volta à pose calma em 0,35 s
-      this.next = 5 + Math.random() * 5; return i;
+      this.next = 4 + Math.random() * 4; return i;
     }
     const list = GESTURES[this.id];
     const i = idx !== undefined ? ((idx % list.length) + list.length) % list.length : Math.floor(Math.random() * list.length);
