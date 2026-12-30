@@ -3,6 +3,7 @@ import type { HeroId } from "../core/types";
 import type { HeroInstance } from "./AssetPipeline";
 import { HeroPoser, type PoseSpec, type SegKey, type V3 } from "./Rig";
 import { lobbyPose } from "./lobbyPoses";
+import { proximoDoSaco } from "./lobbySorteio";
 
 /**
  * Vida no palco do lobby: respiração, troca de apoio, olhar em volta, gestos de cada herói (aleatórios ou ao clicar)
@@ -78,6 +79,11 @@ const LOBBY_CLIPS: Record<HeroId, string[]> = {
   bastiao: ["attack_shield_bash", "ability_throw", "victory"],
   estrondo: ["attack_hammer", "ability_lightning", "victory"],
 };
+/** Gestos extras de qualquer herói (clipes compartilhados): ampliam o sorteio de 3 para 6 e quebram a sensação de repetição. */
+const EXTRA_CLIPS = ["melee_punch", "melee_kick", "melee_kick2"];
+/** Posturas de espera que se alternam (a base nunca fica parada num único loop). */
+const STANCES = ["lobby_idle", "combat_idle"];
+
 
 export class LobbyActor {
   readonly poser: HeroPoser;
@@ -92,10 +98,11 @@ export class LobbyActor {
   private cape: { bone: THREE.Bone; w: number }[] = [];
   private capeP = 0; private capeV = 0; private capeSide = 0; private capeSideV = 0;
   private last = 0; private t0 = Math.random() * 20;
+  private bag: number[] = []; private lastGesto = -1; private stance = 0; private stanceIn = 6 + Math.random() * 6;
   private intro = -1;
 
   constructor(private inst: HeroInstance, private id: HeroId, slot = 0) {
-    this.next = (9 + Math.random() * 7) * (0.45 + slot * 0.2);
+    this.next = (5 + Math.random() * 5) * (0.45 + slot * 0.2);
     this.poser = new HeroPoser(inst);
     this.base = lobbyPose(id);
     const an = inst.anim;
@@ -116,9 +123,12 @@ export class LobbyActor {
   play(idx?: number): number {
     const an = this.inst.anim, clips = LOBBY_CLIPS[this.id];
     if (an?.has("lobby_idle")) {
-      const i = idx !== undefined ? ((idx % clips.length) + clips.length) % clips.length : Math.floor(Math.random() * clips.length);
-      an.playOver(clips[i], { mask: "upper", speed: 1.05, fadeIn: 0.15, fadeOut: 0.35 }); // uma vez só; volta à pose calma em 0,35 s
-      this.next = 9 + Math.random() * 7; return i;
+      const pool = [...clips, ...EXTRA_CLIPS], n = pool.length;
+      // clique/rede manda o índice (0..2, o mesmo para a sala toda); o sorteio sozinho usa o saco e nunca repete o último
+      const i = idx !== undefined ? ((idx % n) + n) % n : proximoDoSaco(this.bag, n, this.lastGesto);
+      this.lastGesto = i;
+      an.playOver(pool[i], { mask: "upper", speed: 0.95 + Math.random() * 0.2, fadeIn: 0.15, fadeOut: 0.35 }); // uma vez só; volta à pose calma em 0,35 s
+      this.next = 5 + Math.random() * 5; return i;
     }
     const list = GESTURES[this.id];
     const i = idx !== undefined ? ((idx % list.length) + list.length) % list.length : Math.floor(Math.random() * list.length);
@@ -150,6 +160,16 @@ export class LobbyActor {
   update(dt: number, t: number) {
     t += this.t0;
     if (this.intro > 0) { this.intro -= dt; if (this.intro <= 0) this.play(2); } // entrada: comemoração curta ao trocar de herói
+    // a postura de espera alterna de tempos em tempos (com fusão suave), com velocidade um pouco diferente a cada vez
+    const an = this.inst.anim;
+    if (an?.has("lobby_idle") && this.intro <= 0) {
+      this.stanceIn -= dt;
+      if (this.stanceIn <= 0) {
+        this.stanceIn = 7 + Math.random() * 7; this.stance = (this.stance + 1) % STANCES.length;
+        const nome = STANCES[this.stance];
+        if (an.has(nome)) an.setBase(nome, { fade: 0.7, speed: 0.6 + Math.random() * 0.2 });
+      }
+    }
     if (this.g) { this.gt += dt; if (this.gt >= this.g.dur) this.g = null; }
     else { this.next -= dt; if (this.next <= 0) this.play(); }
     const { pose, torso, head } = this.sample();

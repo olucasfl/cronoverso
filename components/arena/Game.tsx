@@ -499,6 +499,19 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       hurtBoss: (pct: number) => { for (const c of world.combatants) if (c.boss && c.alive) c.hp = c.maxHp * pct; },
       state: () => ({ phase: match.phase, t: world.time, hp: player.hp, ult: player.ult, pos: { ...player.pos }, scores: { ...match.scores }, wave: match.wave, enemies: world.combatants.filter((c) => c.team !== player.team && c.alive).length }),
       perf: { fps: 0, min: 999, samples: [] as number[], escala: 1 },
+      /** Auditoria de draw calls: malhas visíveis do cenário agrupadas por tipo de geometria e material (ignora personagens e efeitos). */
+      meshReport: () => {
+        const g = new Map<string, number>(); let inst = 0, total = 0;
+        scene.traverse((o) => {
+          const m = o as THREE.Mesh; if (!m.isMesh || !m.visible) return;
+          let p: THREE.Object3D | null = o, vis = true; while (p) { if (!p.visible) { vis = false; break; } p = p.parent; } if (!vis) return;
+          total++; if ((m as THREE.InstancedMesh).isInstancedMesh) inst++;
+          const mat = Array.isArray(m.material) ? m.material[0] : m.material;
+          const k = `${m.geometry.type}|${mat.type}|${mat.name || mat.uuid.slice(0, 6)}|${(m as THREE.InstancedMesh).isInstancedMesh ? "inst" : "mesh"}|${m.castShadow ? "S" : "-"}`;
+          g.set(k, (g.get(k) ?? 0) + 1);
+        });
+        return { total, instanced: inst, grupos: [...g.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25) };
+      },
       /** Contadores do renderer para a auditoria de desempenho (draw calls, geometrias, texturas). */
       stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length ?? 0, pixelRatio: renderer.getPixelRatio(), lights: (() => { let n = 0; scene.traverse((o) => { if ((o as THREE.Light).isLight) n++; }); return n; })(), pointLights: (() => { let n = 0; scene.traverse((o) => { if ((o as THREE.PointLight).isPointLight) n++; }); return n; })() }),
     };
