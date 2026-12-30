@@ -10,10 +10,11 @@ import { ExitLink } from "./ExitLink";
 import { Lobby3D, type SlotView } from "./Lobby3D";
 import { SocialDrawer } from "./SocialDrawer";
 import { SalaChat } from "./SalaChat";
-import { adicionarBot, configurarMembro, configurarSala, criarSala, iniciarSala, meuEstado, promoverLider, quemSao, removerMembro, sairDaSala } from "@/lib/arena/online/salas";
+import { adicionarBot, configurarMembro, convidarAmigo, configurarSala, criarSala, iniciarSala, meuEstado, promoverLider, quemSao, removerMembro, sairDaSala } from "@/lib/arena/online/salas";
 import { SlotManager, type Alvo } from "./SlotManager";
 import { ModosTela } from "./ui/ModosTela";
 import { SocialTela } from "./ui/SocialTela";
+import { SalaTela, type Ocupante, type SalaCtrl } from "./ui/SalaTela";
 import { useAudioDoMotor } from "./AudioPanel";
 import { BotaoOpcoes, Opcoes } from "./Opcoes";
 import { carregarPrefs } from "@/lib/arena/prefs";
@@ -29,7 +30,7 @@ interface Props {
   online: ReturnType<typeof useSala>; presenca: Record<string, Atividade>; logado: boolean; onAviso(t: string): void;
 }
 
-type Tab = "jogar" | "herois" | "modos" | "social";
+type Tab = "jogar" | "herois" | "modos" | "social" | "sala";
 type AbId = "P" | "LMB" | "RMB" | "Q" | "E" | "SHIFT" | "V" | "R";
 const AB_ORDER: AbId[] = ["P", "LMB", "RMB", "Q", "E", "SHIFT", "V", "R"];
 const AB_LABEL: Record<AbId, string> = { P: "Passiva", LMB: "LMB", RMB: "RMB", Q: "Q", E: "E", SHIFT: "Shift", V: "V", R: "R" };
@@ -152,6 +153,24 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
     setBotHeroes([]); setAlvo(null);
     onAviso("Você saiu da sala. Sala solo limpa.");
   }
+  const timesNoModo = mode === "duelo" || mode === "arena2v2" || mode === "dominacao";
+  const ocupantes: Ocupante[] = sala
+    ? jogadores.map((x): Ocupante => ({ key: x.id, uid: x.user_id ?? undefined, hero: x.user_id === eu ? (meu?.hero ?? hero) : x.hero, nome: x.user_id === eu ? meuNome : nomeM(x), host: x.user_id === sala.host, ready: x.ready, you: x.user_id === eu, bot: !!x.bot_name, team: timesNoModo ? (x.team === "b" ? "b" : "a") : x.team }))
+    : [{ key: "eu", hero, nome: meuNome, host: true, ready: false, you: true, bot: false, team: "a" }, ...botHeroes.map((h, i): Ocupante => ({ key: `bot${i}`, hero: h, nome: `Bot ${i + 1}`, host: false, ready: true, you: false, bot: true, team: "a" }))];
+  const refazer = async (r: { ok: boolean; aviso?: string }) => { if (!r.ok) onAviso(r.aviso ?? "Não deu certo."); else await online.recarregar(); };
+  const salaCtrl: SalaCtrl = {
+    sala, modo: mode, dificuldade: difficulty, lider, eu, codigo: sala?.code ?? null, ocupantes, presenca, membros,
+    onModo: (id) => void escolherModo(id), onDificuldade: (d) => void mudarDificuldade(d),
+    onAddBot: (h, t) => { if (!sala) { setBotHeroes((l) => (l.length >= 3 ? l : [...l, h])); return; } void adicionarBot(h, timesNoModo ? t : null).then(refazer); },
+    onConvidar: () => setSocial(true),
+    onConvidarAmigo: (id) => { void (async () => { if (!sala && !(await criar())) return; const r = await convidarAmigo(id); onAviso(r.ok ? "Convite enviado." : r.aviso); })(); },
+    onHeroi: (o, h) => { if (!sala) { const i = Number(o.key.replace("bot", "")); setBotHeroes((l) => l.map((x, k) => (k === i ? h : x))); return; } void configurarMembro(o.key, h, null).then(refazer); },
+    onTime: (key, t) => { if (sala) void configurarMembro(key, null, t).then(refazer); }, nomeDe: nomeM,
+    onRemover: (o) => { if (!sala) { setBotHeroes((l) => l.filter((_, k) => k !== Number(o.key.replace("bot", "")))); return; } void removerMembro(o.key).then(refazer); },
+    onPromover: (o) => { void promoverLider(o.key).then((r) => { onAviso(r.ok ? "Liderança passada." : r.aviso); void online.recarregar(); }); },
+    onMeuTime: (t) => { void meuEstado(null, t, null).then(refazer); },
+    onSair: () => { void sairDoGrupo(); setTab("jogar"); }, onVoltar: () => setTab("jogar"), onAviso,
+  };
   async function iniciar() { const r = await iniciarSala(); onAviso(r.ok ? "Partida online sincronizada chega na próxima etapa." : r.aviso); }
 
   // entradas, saídas, trocas de time e de modo da sala viram pílulas rápidas no topo (e entram no histórico do Social)
@@ -186,7 +205,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
 
   return (
     <div className="ar-lobby" data-tab={tab} data-detalhe={tab === "herois" && detalhe ? "1" : "0"} style={{ ["--cor" as string]: h.cor }}>
-      <Lobby3D onGesto={online.enviarGesto} gesto={online.gesto} perfil={tab === "herois" && detalhe} coberto={opcoes || drawer || social || tab === "modos" || tab === "social"} heroId={hero} modo={mode} titulo={m.nome} squad={tab === "jogar" ? squad : null} onSlot={aoClicarVaga} onPerfil={aoClicarSlot} onReady={onReady} onFps={setFps} />
+      <Lobby3D onGesto={online.enviarGesto} gesto={online.gesto} perfil={tab === "herois" && detalhe} coberto={opcoes || drawer || social || tab === "modos" || tab === "social" || tab === "sala"} heroId={hero} modo={mode} titulo={tab === "herois" ? undefined : ""} squad={tab === "jogar" ? squad : null} onSlot={aoClicarVaga} onPerfil={aoClicarSlot} onReady={onReady} onFps={setFps} />
       <div className="ar-vignette" aria-hidden="true" />
 
       <header className="ar-top">
@@ -329,6 +348,8 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
           criar={criar} onAviso={onAviso} onVoltar={() => setTab("jogar")} recarregarSala={online.recarregar} />
       )}
 
+      {tab === "sala" && <SalaTela {...salaCtrl} />}
+
       <section className="ar-action">
         <div className="ar-mode-now" style={{ ["--mc" as string]: MODE_THEME[m.id].cor, ["--mc2" as string]: MODE_THEME[m.id].cor2 }}>
           <button type="button" className="ar-mode-card" disabled={!!sala && !souHost} onClick={() => setDrawer(true)} aria-label={`Modo ${m.nome}, dificuldade ${d.nome}. Trocar modo`}>
@@ -341,6 +362,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
             {(MODE_RULES[m.id] ?? []).map((r) => <li key={r}>{r}</li>)}
           </ul>
         </div>
+        <button type="button" className="ar-manage" onClick={() => setTab("sala")}>Gerenciar sala / times</button>
         {temBots && (
           <div className="ar-diff-row" role="radiogroup" aria-label="Dificuldade dos bots" data-lock={!!sala && !souHost ? "1" : undefined}>
             <small>Bots</small>
