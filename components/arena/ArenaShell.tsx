@@ -51,7 +51,7 @@ export default function ArenaShell() {
   }, []);
   const sessao = useSessao();
   const online = useSala();
-  const presenca = usePresenca(match || (online.sala?.status === "playing") ? "partida" : online.sala ? "sala" : "lobby", online.eu);
+  const presenca = usePresenca(match || (online.sala?.status === "playing") ? "partida" : online.sala ? "sala" : "lobby", online.eu, { modo: match?.mode ?? online.sala?.mode, heroi: match?.hero });
   const entrou = useRef(false);
   // partida online: monta sozinha quando a sala entra em "playing" (Host e Convidados); sair não remonta até a sala voltar ao lobby
   const [saiuDaSala, setSaiuDaSala] = useState<string | null>(null);

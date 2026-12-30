@@ -6,14 +6,18 @@ import type { HeroId } from "@/lib/arena/core/types";
 import { responderConvite } from "@/lib/arena/online/salas";
 import { convidarComChecagem } from "@/lib/arena/online/convidar";
 import type { Atividade as Ativ, Convite, Membro, Quem, Sala } from "@/lib/arena/online/tipos";
+import { MODES } from "@/lib/arena/core/modes";
+import { usePresencaDetalhe } from "@/lib/arena/online/useSala";
 import { somAviso } from "@/lib/avisos";
+import { NOMES_HEROIS, textoDaAtividade } from "@/lib/social/atividade";
+import { ESPERA_CONVITE_MS, segundos } from "@/lib/social/cooldown";
+import { useEspera } from "@/lib/social/useEspera";
 import { assinarAtividade, atividades, type TipoAtividade } from "@/lib/arena/atividadeLog";
 import { buscarPessoas, meusVinculos, pedirAmizade, removerAmigo, responderPedido } from "@/lib/social/friends";
 import type { PessoaBusca, Vinculo } from "@/lib/social/types";
 import "./telas.css";
 
 type Aba = "amigos" | "buscar" | "convites" | "atividade";
-const ATIV: Record<Ativ, string> = { lobby: "No Lobby", sala: "Em sala", partida: "Em partida", site: "No Cronoverso" };
 const nomeDe = (p: { username: string | null; display_name: string }) => (p.username ? `@${p.username}` : p.display_name || "Jogador");
 const COR = ["#00d2ff", "#ff4655", "#f5b041", "#6dff9a", "#b36bff", "#ff7a2a"];
 const corDe = (id: string) => COR[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % COR.length];
@@ -36,13 +40,17 @@ export function SocialTela({ logado, eu, sala, membros, hero, presenca, convites
   const [vinc, setVinc] = useState<Vinculo[]>([]);
   const [q, setQ] = useState("");
   const [achados, setAchados] = useState<PessoaBusca[]>([]);
-  const [convidados, setConvidados] = useState<Set<string>>(new Set());
+  const espera = useEspera("convite", ESPERA_CONVITE_MS);
+  const [enviando, setEnviando] = useState<string | null>(null);
+  const [carregou, setCarregou] = useState(false);
+  const detalhes = usePresencaDetalhe();
+  const textoDe = (id: string) => textoDaAtividade(detalhes[id] ?? { atividade: presenca[id] ?? "site" }, { modo: (m) => MODES.find((x) => x.id === m)?.nome, heroi: (h) => NOMES_HEROIS[h] });
   const [remover, setRemover] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
   const log = useSyncExternalStore(assinarAtividade, atividades, atividades);
 
   const recarregar = useCallback(async () => setVinc(await meusVinculos()), []);
-  useEffect(() => { if (!logado) return; let vivo = true; void meusVinculos().then((v) => { if (vivo) setVinc(v); }); return () => { vivo = false; }; }, [logado]);
+  useEffect(() => { if (!logado) return; let vivo = true; void meusVinculos().then((v) => { if (vivo) { setVinc(v); setCarregou(true); } }); return () => { vivo = false; }; }, [logado]);
   useEffect(() => {
     if (q.trim().replace(/^@/, "").length < 2) { const t = setTimeout(() => setAchados([]), 0); return () => clearTimeout(t); }
     let vivo = true; const t = setTimeout(() => { void buscarPessoas(q).then((r) => { if (vivo) setAchados(r); }); }, 250);
@@ -58,10 +66,14 @@ export function SocialTela({ logado, eu, sala, membros, hero, presenca, convites
   const aviso = (t: string, som?: Parameters<typeof somAviso>[0]) => { onAviso(t); if (som) somAviso(som); };
 
   async function convidar(p: Vinculo) {
-    if (!sala && !(await criar())) return;
-    const r = await convidarComChecagem(sala, membros, p.id);
-    if (r.ok) { setConvidados((s) => new Set(s).add(p.id)); somAviso("enviado"); onAviso(`Convite enviado para ${nomeDe(p)}.`); }
-    else { somAviso("erro"); onAviso(r.aviso); }
+    if (enviando || espera.falta(p.id) > 0) return;
+    setEnviando(p.id);
+    try {
+      if (!sala && !(await criar())) return;
+      const r = await convidarComChecagem(sala, membros, p.id);
+      if (r.ok) { espera.iniciar(p.id); somAviso("enviado"); onAviso(`Convite enviado para ${nomeDe(p)}.`); }
+      else { somAviso("erro"); onAviso(r.aviso); }
+    } finally { setEnviando(null); }
   }
   async function tirar(p: PessoaBusca, texto: string, ok: string) {
     const feito = await removerAmigo(p.id);
@@ -118,13 +130,14 @@ export function SocialTela({ logado, eu, sala, membros, hero, presenca, convites
             <h2 className="ux-h">Online agora <em>{online.length}</em></h2>
             <ul className="ux-cards">
               {online.map((a) => (
-                <Card key={a.id} p={a} sub={ATIV[presenca[a.id]]}>
-                  <button type="button" className="ux-btn-main ux-sm" disabled={convidados.has(a.id) || membros.some((m) => m.user_id === a.id)} onClick={() => void convidar(a)}>
-                    {membros.some((m) => m.user_id === a.id) ? "Na sala" : convidados.has(a.id) ? "Convidado" : "Convidar"}</button>
+                <Card key={a.id} p={a} sub={textoDe(a.id)}>
+                  <button type="button" className="ux-btn-main ux-sm" disabled={enviando === a.id || espera.falta(a.id) > 0 || membros.some((m) => m.user_id === a.id)} aria-busy={enviando === a.id} onClick={() => void convidar(a)}>
+                    {membros.some((m) => m.user_id === a.id) ? "Na sala" : enviando === a.id ? "Enviando…" : espera.falta(a.id) > 0 ? `De novo em ${segundos(espera.falta(a.id))}` : "Convidar"}</button>
                   {remover === a.id ? <Confirmar onSim={() => void tirar(a, "Você removeu", "Não deu para remover agora.")} onNao={() => setRemover(null)} /> : <button type="button" className="ux-btn-ghost ux-sm ux-ic" onClick={() => setRemover(a.id)} aria-label={`Remover ${nomeDe(a)}`}><UserMinus size={16} /></button>}
                 </Card>
               ))}
-              {online.length === 0 && <li className="ux-none">Nenhum amigo online agora.</li>}
+              {!carregou && <li className="ux-none">Carregando seus amigos…</li>}
+              {carregou && online.length === 0 && <li className="ux-none">Nenhum amigo online agora.</li>}
             </ul>
             <h2 className="ux-h">Offline <em>{offline.length}</em></h2>
             <ul className="ux-cards">

@@ -13,3 +13,15 @@ test("mapa: amigo só no site aparece online; duas abas usam a mais específica;
   const m = mapaDePresenca({ a: [{ atividade: "site" }], b: [{ atividade: "site" }, { atividade: "sala" }], c: [{}], d: [] });
   assert.deepEqual(m, { a: "site", b: "sala", c: "site" });
 });
+
+test("detalhes: modo e herói acompanham a atividade vencedora; quem não publicou conta como site", async () => {
+  const { detalhesDePresenca } = await import("./presencaCore.ts");
+  const d = detalhesDePresenca({
+    ana: [{ atividade: "site" }, { atividade: "partida", modo: "horda", heroi: "estrondo" }],
+    bia: [{}],
+    caio: [{ atividade: "sala", modo: "duelo" }],
+  });
+  assert.deepEqual(d.ana, { atividade: "partida", modo: "horda", heroi: "estrondo" });
+  assert.deepEqual(d.bia, { atividade: "site", modo: undefined, heroi: undefined });
+  assert.equal(d.caio.modo, "duelo");
+});

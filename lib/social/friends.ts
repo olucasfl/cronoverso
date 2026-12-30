@@ -57,6 +57,13 @@ export async function meusVinculos(): Promise<Vinculo[]> {
   return error ? [] : ((data as Vinculo[]) ?? []);
 }
 
+/** Como `meusVinculos`, mas `null` quando a leitura falhou: a tela mostra "não consegui carregar" em vez de uma lista vazia mentirosa. */
+export async function carregarVinculos(): Promise<Vinculo[] | null> {
+  if (!supabase) return null;
+  const { data, error } = await social().rpc("my_friends");
+  return error ? null : ((data as Vinculo[]) ?? []);
+}
+
 /** Resultado de uma partida da Arena para o perfil público. Sem conta ou sem rede: ignora em silêncio. */
 export async function registrarPartida(r: { venceu: boolean; abates: number; mortes: number; onda: number }): Promise<void> {
   if (!supabase) return;

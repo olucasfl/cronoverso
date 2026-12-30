@@ -1,3 +1,4 @@
+import { detalheEfetivo, type Detalhe } from "../../social/atividade.ts";
 import type { Atividade } from "./tipos";
 
 /** Quanto mais específica a atividade, mais alta: quem está na Arena aparece como "Em partida", não como "No Cronoverso". */
@@ -18,4 +19,14 @@ export function mapaDePresenca(estado: Record<string, { atividade?: Atividade }[
     if (a) mapa[id] = a;
   }
   return mapa;
+}
+
+/** Igual a `mapaDePresenca`, mas com o que a pessoa joga (modo e herói) quando a atividade vencedora publicou isso. */
+export function detalhesDePresenca(estado: Record<string, { atividade?: Atividade; modo?: string; heroi?: string }[]>): Record<string, Detalhe> {
+  const out: Record<string, Detalhe> = {};
+  for (const [id, metas] of Object.entries(estado)) {
+    const d = detalheEfetivo(metas.map((m) => ({ atividade: m.atividade ?? "site", modo: m.modo, heroi: m.heroi })));
+    if (d) out[id] = d;
+  }
+  return out;
 }
