@@ -1,3 +1,4 @@
+import { dirSpeedFactor } from "./dirSpeed.ts";
 import { ABILITY_KEYS } from "./abilityKeys.ts";
 import { MELEE, MELEE_HALF, MELEE_HITSTOP_MS, MELEE_RECOVER, MELEE_WINDOW } from "./melee.ts";
 import { ULT_CHARGE } from "./constants.ts";
@@ -216,7 +217,8 @@ export class SimWorld implements World {
       const speed = BODY.walk * (c.ctrl === "dummy" ? 0 : this.speedMult(c)) * (this.hasStatus(c, "slow") ? 1 - clamp(this.statusValue(c, "slow", 0.5), 0, 1) : 1);
       // a simulação nunca confia no tamanho do vetor: diagonal ou entrada adulterada não passam de velocidade 1 (cliente e servidor concordam)
       const mx = Number.isFinite(input.move.x) ? input.move.x : 0, mz = Number.isFinite(input.move.z) ? input.move.z : 0, mm = Math.hypot(mx, mz), mk = mm > 1 ? 1 / mm : 1;
-      const want = rooted ? { x: 0, z: 0 } : { x: mx * mk * speed, z: mz * mk * speed };
+      const dk = dirSpeedFactor(mx, mz, input.aim.x, input.aim.z); // frente 100%, lado 92%, ré 85%
+      const want = rooted ? { x: 0, z: 0 } : { x: mx * mk * speed * dk, z: mz * mk * speed * dk };
       const acc = c.grounded ? BODY.accel : BODY.accel * 0.35;
       const dvx = want.x - c.vel.x, dvz = want.z - c.vel.z;
       const dl = Math.hypot(dvx, dvz), maxd = (Math.hypot(want.x, want.z) > 0 ? acc : BODY.decel) * this.dt;

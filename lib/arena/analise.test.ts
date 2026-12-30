@@ -39,7 +39,8 @@ test("analise: tabela de equilíbrio soma certo (cada partida decide no máximo 
   assert.equal(b.herois.length, HEROIS.length);
   // fora o espelho, cada partida dá uma vitória e uma derrota: a média das taxas fecha em 50%
   const media = b.herois.reduce((t, h) => t + h.pct, 0) / b.herois.length;
-  assert.ok(media <= 50.01, `média ${media}`);
+  // cada `pct` já vem arredondado a 0,1 (erro de até 0,05 por herói), então a média dos arredondados pode passar de 50 por até 0,05
+  assert.ok(media <= 50.05, `média ${media}`);
   assert.ok(b.vantagemDoLadoA >= 0 && b.vantagemDoLadoA <= 100);
   const md = relatorioBalancoMd(b);
   for (const h of HEROIS) assert.ok(md.includes(h));
