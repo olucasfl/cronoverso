@@ -16,6 +16,7 @@ import { encerrarPartida, entrarPorCodigo, rodadaValendo } from "@/lib/arena/onl
 import { partidaDaSala } from "@/lib/arena/online/partida";
 import { LoadingScreen } from "./LoadingScreen";
 import { ToastStack } from "./ui/Announcer";
+import { registrar, tipoDoAviso } from "@/lib/arena/atividadeLog";
 import "./ui/ux.css";
 import { soundEngine } from "@/lib/arena/audio/SoundEngine";
 
@@ -33,6 +34,7 @@ export default function ArenaShell() {
   const setAviso = useCallback((text: string) => {
     if (!text) return;
     const id = ++avisoSeq.current;
+    registrar(text, tipoDoAviso(text));
     setAvisos((l) => [...l.filter((x) => x.text !== text).slice(-2), { id, text }]);
     window.setTimeout(() => setAvisos((l) => l.filter((x) => x.id !== id)), 2500);
   }, []);
@@ -159,7 +161,7 @@ export default function ArenaShell() {
           onDifficulty={(d: Difficulty) => update({ difficulty: d })}
           onPlay={play}
           onReady={ready}
-          online={online} presenca={presenca} logado={!!sessao} onAviso={setAviso}
+          online={online} presenca={presenca} logado={!!sessao || (process.env.NODE_ENV !== "production" && typeof window !== "undefined" && !!(window as unknown as { __arenaTestUser?: string }).__arenaTestUser)} onAviso={setAviso}
         />
       )}
       {screen === "LOADING" && !(partida && assets) && <LoadingScreen fraction={load.fraction} label={load.label} hero={hero} />}
