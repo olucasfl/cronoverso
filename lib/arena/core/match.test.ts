@@ -711,3 +711,25 @@ test("acerto pesado (45+) marca a mira como pesada; leve não", () => {
   m.world.damage(d, 10, m.player, { tag: "t" }); m.step(emptyInput());
   assert.equal(m.snapshot().hitHeavy, false);
 });
+
+// ---------------------------------------------------------------- TREINO: RECARGA RÁPIDA
+test("treino: a recarga rápida faz as recargas correrem 5× mais depressa, mesmo em combate", () => {
+  const base = (fast: boolean) => {
+    const m = mk("treino"); live(m);
+    if (fast) m.toggleCdFast();
+    m.player.cd.Q = 10;
+    // em combate o tempo todo: sem o reset de 2 s fora de combate
+    run(m, 1, () => { (m as unknown as { lastCombat: Map<string, number> }).lastCombat.set(m.player.id, m.world.time); });
+    return m.player.cd.Q;
+  };
+  const normal = base(false), rapido = base(true);
+  assert.ok(Math.abs(normal - 9) < 0.1, `normal ${normal}`);
+  assert.ok(Math.abs(rapido - 5) < 0.1, `rápido ${rapido}`);
+  const m = mk("duelo"); m.toggleCdFast();
+  assert.equal(m.snapshot().cdFast, false, "só vale no treino");
+});
+
+test("keybinds: T e C são teclas fixas (recarga rápida e troca de ombro)", async () => {
+  const { RESERVED } = await import("./keybinds.ts");
+  assert.ok(RESERVED.includes("KeyT") && RESERVED.includes("KeyC"));
+});

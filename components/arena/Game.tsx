@@ -326,7 +326,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       if (d) im.down.add(e.code); else im.down.delete(e.code);
       if (route(e.code, d) && !paused) e.preventDefault();
       if (d && !paused && e.code === "KeyC") definirPref("ombro", prefs.ombro === "direita" ? "esquerda" : "direita");
-      if (d && !paused && cfg.mode === "treino") { if (e.code === "KeyH") match.cycleHero(); else if (e.code === "KeyU") match.fillUlt(); }
+      if (d && !paused && cfg.mode === "treino") { if (e.code === "KeyH") match.cycleHero(); else if (e.code === "KeyU") match.fillUlt(); else if (e.code === "KeyT") match.toggleCdFast(); }
       if (d && specActive && !paused) {
         if (!freeCam && (e.code === "KeyA" || e.code === "ArrowLeft")) cycleFollow(-1);
         else if (!freeCam && (e.code === "KeyD" || e.code === "ArrowRight")) cycleFollow(1);
@@ -518,6 +518,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       jump: (dbl = false) => { im.jumpPressed = true; if (dbl) im.doubleJump = true; },
       look: (y: number, p: number) => { im.yaw = y; im.pitch = p; },
       fillUlt: () => { player.ult = 100; },
+      toggleCdFast: () => match.toggleCdFast(),
       foes: () => world.combatants.filter((c) => c.team !== player.team && c.alive).map((c) => ({ id: c.id, x: c.pos.x, y: c.pos.y, z: c.pos.z, hp: c.hp, max: c.maxHp })),
       camPos: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
       convergir: (on: boolean) => { convergir = on; },
