@@ -8,16 +8,16 @@ import { DEFAULT_MAP } from "@/lib/arena/core/maps";
 import { MODES, MODE_RULES } from "@/lib/arena/core/modes";
 import type { HeroId } from "@/lib/arena/core/types";
 import { HEROES } from "@/lib/arena/heroes";
-import { codeLabel, shortLabel, type Bindings } from "@/lib/arena/core/keybinds";
+import { codeLabel, type Bindings } from "@/lib/arena/core/keybinds";
 import { ControlsPanel } from "./ControlsPanel";
 import { HeroPhoto } from "./HeroPhoto";
 import { Portrait, heroColor } from "./ui/Portrait";
 import { HealthPlate } from "./ui/HealthPlate";
-import { AbilityBar, ACTION_OF } from "./ui/AbilityBar";
+import { AbilityBar } from "./ui/AbilityBar";
 import { KillFeed } from "./ui/KillFeed";
 import { Announcer, ToastStack } from "./ui/Announcer";
 import { DeathBanner } from "./ui/DeathBanner";
-import { ResourceArc } from "./ui/ResourceArc";
+import { ResourceChip } from "./ui/ResourceChip";
 import "./ui/ux.css";
 import "./ui/telas.css";
 import { EscShell, type EscItem } from "./ui/EscShell";
@@ -208,14 +208,7 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab, 
       <div className="ar-cross" data-kill={snap.killmarker > 0.05 ? "1" : "0"} aria-hidden="true"><i /><i /><i /><i /><u /></div>
 
       <ToastStack className="ux-toasts-hud" items={alerts.slice(-3)} />
-      <ResourceArc resources={snap.resources} />
-      {snap.charges.length > 0 && (
-        <div className="ux-cpips" aria-hidden="true">
-          {snap.charges.map((c) => (
-            <p key={c.key} data-on={c.n < c.max ? "1" : "0"}><small>{shortLabel(binds[ACTION_OF[c.key]])}</small>{Array.from({ length: c.max }, (_, i) => <i key={i} data-on={i < c.n ? "1" : "0"} />)}</p>
-          ))}
-        </div>
-      )}
+      <ResourceChip hero={snap.hero} resources={snap.resources} />
       {myBeacon && <div className="ar-revive"><span>Reviver aliado: fique perto do sinalizador ({myBeacon.left.toFixed(0)}s)</span><i><u style={{ transform: `scaleX(${myBeacon.progress})` }} /></i></div>}
       {snap.shielded && <p className="ar-shield">Proteção de renascimento</p>}
       {snap.mode === "treino" && <p className="ar-chips"><kbd>H</kbd> Trocar herói <kbd>U</kbd> Ultimate 100% <kbd>T</kbd> Recarga rápida</p>}

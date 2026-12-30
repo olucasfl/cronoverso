@@ -54,16 +54,15 @@
 @keyframes ux-ult { from { transform: scale(1); } to { transform: scale(1.06); } }
 
 /* ---------- arco de recursos logo abaixo da mira ---------- */
-.ux-arcs { position: absolute; left: 50%; top: calc(50% + 2.2rem); transform: translateX(-50%); display: grid; gap: 0.2rem; justify-items: center; pointer-events: none; }
-.ux-arc { width: 7.5rem; opacity: 0; transition: opacity 0.25s; }
-.ux-arc[data-on="1"] { opacity: 0.95; }
-.ux-arc svg { display: block; width: 100%; height: auto; overflow: visible; }
-.ux-arc path { fill: none; stroke-width: 3.2; stroke-linecap: round; }
-.ux-arc-track { stroke: rgba(255, 255, 255, 0.16); }
-.ux-arc-fill { stroke: var(--ux-text); filter: drop-shadow(0 0 4px rgba(0, 210, 255, 0.7)); }
-.ux-arc[data-hot="1"] .ux-arc-fill { stroke: var(--ux-foe); filter: drop-shadow(0 0 4px rgba(255, 70, 85, 0.8)); }
-.ux-arc[data-low="1"] .ux-arc-fill { stroke: var(--ux-gold); }
-.ux-arc small { font: 700 0.6rem var(--ux-title); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ux-dim); }
+/* indicador mínimo de recurso: um símbolo e uma barra fina, no canto, sem texto */
+.ux-chip { position: absolute; left: max(1.2rem, env(safe-area-inset-left)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 5.3rem); display: flex; align-items: center; gap: 0.4rem; opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+.ux-chip[data-on="1"] { opacity: 0.9; }
+.ux-chip svg { width: 1rem; height: 1rem; fill: var(--ux-text); filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.7)); }
+.ux-chip i { display: block; width: 3.6rem; height: 0.28rem; border-radius: 0.14rem; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+.ux-chip b { display: block; width: 100%; height: 100%; background: var(--ux-text); transform-origin: left; }
+.ux-chip[data-hot="1"] svg { fill: var(--ux-foe); } .ux-chip[data-hot="1"] b { background: var(--ux-foe); }
+.ux-chip[data-low="1"] svg { fill: var(--ux-gold); } .ux-chip[data-low="1"] b { background: var(--ux-gold); }
+@media (prefers-reduced-motion: reduce) { .ux-chip { transition: none; } }
 
 /* ---------- kill feed (topo direito) ---------- */
 .ux-feed { position: absolute; top: 0.7rem; right: max(1rem, env(safe-area-inset-right)); display: grid; gap: 0.25rem; justify-items: end; margin: 0; padding: 0; list-style: none; pointer-events: none; }
@@ -124,7 +123,6 @@
 .ar-game[data-touch="1"] .ux-dead-keys { display: none; }
 .ar-game[data-touch="1"] .ux-announce { top: 18%; }
 @media (max-height: 460px) { .ux-announce h2 { font-size: 1.6rem; } }
-.ar-game[data-touch="1"] .ux-arc { width: 5.5rem; }
 
 /* ---------- botões do celular: ícone do poder, anel de recarga e legenda curta embaixo ---------- */
 .tc-btn { background: rgba(12, 18, 30, 0.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.22); }
@@ -164,11 +162,4 @@
 .ux-ab-pips { display: flex; gap: 0.18rem; height: 0.32rem; }
 .ux-ab-pips i { width: 0.5rem; height: 0.3rem; border-radius: 0.1rem; background: rgba(255, 255, 255, 0.18); transform: skewX(-18deg); }
 .ux-ab-pips i[data-on="1"] { background: var(--hc, #fff); box-shadow: 0 0 6px var(--hc, #fff); }
-.ux-cpips { position: absolute; left: 50%; top: calc(50% + 1.5rem); transform: translateX(-50%); display: grid; gap: 0.2rem; justify-items: center; pointer-events: none; }
-.ux-cpips p { margin: 0; display: flex; align-items: center; gap: 0.22rem; opacity: 0; transition: opacity 0.18s; }
-.ux-cpips p[data-on="1"] { opacity: 0.95; }
-.ux-cpips small { font: 800 0.58rem var(--ux-title); letter-spacing: 0.08em; color: var(--ux-dim); margin-right: 0.15rem; }
-.ux-cpips i { width: 0.55rem; height: 0.55rem; transform: rotate(45deg); background: rgba(255, 255, 255, 0.2); }
-.ux-cpips i[data-on="1"] { background: var(--ux-text); box-shadow: 0 0 6px rgba(255, 255, 255, 0.6); }
-@media (prefers-reduced-motion: reduce) { .ux-hp-bonus, .ux-cpips p { transition: none; } }
-.ar-game[data-touch="1"] .ux-cpips small { display: none; }
+
