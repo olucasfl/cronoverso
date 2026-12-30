@@ -26,7 +26,7 @@ export const TECELAO: HeroDefinition = {
     { key: "RMB", nome: "Reflexo Acrobático", texto: "Esquiva direcional instantânea com 0,35 s de intangibilidade; dispara sozinho uma teia de contra-ataque no inimigo que estiver na mira.", recarga: 6, numeros: "0,35 s intangível + teia de 25 de dano" },
     { key: "Q", nome: "Teia Pesada", texto: "Projétil que causa dano e prende o alvo: 65% de lentidão por 2 s, sem tirar a mira nem o escudo. Em alvo no ar, derruba por 1,5 s.", recarga: 6, numeros: "40 de dano + 65% de lentidão por 2 s" },
     { key: "E", nome: "Estilingue Aranha", texto: "Puxa você rápido até o inimigo mirado e, ao chegar, desfere um chute giratório aéreo em área.", recarga: 7, numeros: "55 de dano em área + empurrão" },
-    { key: "SHIFT", nome: "Balanço de Teia", texto: "Lança uma linha elástica até o ponto mirado, a parede ou um inimigo, e puxa você em arco em alta velocidade. Guarda até 3 fios: dá para encadear uma teia na outra e cada fio volta em 4 s.", recarga: 4, numeros: "3 fios seguidos; puxa até inimigo ou parede" },
+    { key: "SHIFT", nome: "Balanço de Teia", texto: "Lança uma linha elástica até o ponto mirado, a parede ou um inimigo, e puxa você em arco em alta velocidade. Guarda até 5 fios: dá para encadear uma teia na outra e cada fio volta em 3 s.", recarga: 3, numeros: "5 fios seguidos; puxa até inimigo ou parede" },
     { key: "V", nome: "Armadilha de Teia", texto: "Núcleo no chão que explode em teia radial ao contato, causa dano e prende quem pisar.", recarga: 8, numeros: "30 de dano + prende por 1,5 s" },
     { key: "R", nome: "Rajada Sísmica de Teia", texto: "Salta girando e solta dezenas de fios em 360°, prendendo inimigos próximos ao chão.", recarga: 0, numeros: "150 de dano em 360° + imobiliza por 2 s" },
   ],
@@ -79,8 +79,8 @@ const COUNTER = { dmg: 25, range: 26 };
 const STING = { dmg: 55, radius: 3.2, push: 9, speedFloor: 1.9 };
 const KILL_CDCUT = 2.5;
 const DODGE_T = 0.35, DODGE_SPEED = 13;
-/** Balanço de Teia em cargas: até 3 teias seguidas (com 0,25 s entre uma e outra); sem cargas, uma volta a cada 4 s. */
-const FIO = { max: 3, regen: 4, chain: 0.25 };
+/** Balanço de Teia em cargas: até 5 teias seguidas (com 0,25 s entre uma e outra); cada fio volta em 3 s. */
+const FIO = { max: 5, regen: 3, chain: 0.25 };
 const SWING = { minLen: 5, maxLen: 24, maxT: 4.5, minHold: 0.22, pump: 9, kick: 7, drag: 0.12, release: 1.18, cdAfter: 0.9, gravity: 0.92, minAnchor: 10, pullMax: 16 };
 const ZIP = { speed: 34, range: 40, maxT: 1.3, hit: 1.9, ground: 1.4, tolerance: 1.4, pull: 7, fov: 15 };
 const TRAP = { radius: 1.7, root: 1.5, arm: 0.35, life: 14, max: 2, ahead: 3, dmg: 30 };

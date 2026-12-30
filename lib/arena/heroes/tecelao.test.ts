@@ -100,12 +100,12 @@ test("RMB sem direção vai para trás da mira", () => {
   assert.ok(me.pos.z > 1.5);
 });
 
-test("Shift: web-zip puxa em direção ao ponto mirado, termina e libera o corpo; gasta uma das 3 cargas", () => {
+test("Shift: web-zip puxa em direção ao ponto mirado, termina e libera o corpo; gasta uma das 5 cargas", () => {
   const { w, me } = setup(v(0, 0, -25));
   me.pos = v(0, 0, 10);
   run(w, me, inp({ aim: { x: 0, y: -0.2, z: -0.98 } }));
   run(w, me, inp({ aim: { x: 0, y: -0.2, z: -0.98 }, pressed: { SHIFT: true } }));
-  assert.equal(me.kit.webCharges, 2);
+  assert.equal(me.kit.webCharges, 4);
   assert.equal(me.moveLock, true);
   assert.ok((me.kit.zipK as number) >= 0);
   idle(w, me, 120);
@@ -384,24 +384,24 @@ test("Aderência: no ar contra a parede desliza devagar, pular solta para longe"
   assert.ok(me.vel.z > 4 && me.vel.y > 6, "pulo da parede lança para longe e para cima");
 });
 
-test("Shift: dá para lançar até 3 teias em sequência; a 4ª espera uma carga voltar (4 s) e cada carga volta sozinha", () => {
+test("Shift: dá para lançar até 5 teias em sequência; a 6ª espera uma carga voltar (3 s) e cada carga volta sozinha", () => {
   const { w, me } = setup(v(0, 0, -25));
   me.pos = v(0, 0, 10);
   const aim = { x: 0, y: -0.2, z: -0.98 };
   const usos: number[] = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     const antes = me.kit.webCharges as number;
     run(w, me, inp({ aim, pressed: { SHIFT: true } }));
     usos.push(antes - (me.kit.webCharges as number));
     idle(w, me, 20); // 0,33 s: passa a espera entre teias seguidas
   }
-  assert.deepEqual(usos, [1, 1, 1, 0], "três saem, a quarta não");
+  assert.deepEqual(usos, [1, 1, 1, 1, 1, 0], "cinco saem, a sexta não");
   assert.equal(me.kit.webCharges, 0);
-  assert.ok(me.cd.SHIFT > 2 && me.cd.SHIFT <= 4, `ícone mostra o tempo até a próxima carga (${me.cd.SHIFT})`);
-  idle(w, me, 60 * 4.3);
+  assert.ok(me.cd.SHIFT > 0.5 && me.cd.SHIFT <= 3, `ícone mostra o tempo até a próxima carga (${me.cd.SHIFT})`);
+  idle(w, me, 60 * 3);
   assert.equal(me.kit.webCharges, 1, "voltou uma carga");
-  idle(w, me, 60 * 8.5);
-  assert.equal(me.kit.webCharges, 3, "e depois as outras");
+  idle(w, me, 60 * 13);
+  assert.equal(me.kit.webCharges, 5, "e depois as outras");
 });
 
 test("Shift: duas teias coladas respeitam o intervalo de 0,25 s (apertar duas vezes no mesmo instante gasta uma só)", () => {
@@ -410,5 +410,5 @@ test("Shift: duas teias coladas respeitam o intervalo de 0,25 s (apertar duas ve
   const aim = { x: 0, y: -0.2, z: -0.98 };
   run(w, me, inp({ aim, pressed: { SHIFT: true } }));
   run(w, me, inp({ aim, pressed: { SHIFT: true } }));
-  assert.equal(me.kit.webCharges, 2);
+  assert.equal(me.kit.webCharges, 4);
 });
