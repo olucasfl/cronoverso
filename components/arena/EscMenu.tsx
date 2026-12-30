@@ -1,5 +1,6 @@
 "use client";
 
+import { Preferencias } from "./Preferencias";
 import { useEffect, useState } from "react";
 import type { MatchConfig } from "@/lib/arena/core/match";
 import { MAPS, DEFAULT_MAP } from "@/lib/arena/core/maps";
@@ -22,7 +23,7 @@ interface Props {
   cfg: MatchConfig; room: SalaInfo; heroAtual: HeroId;
   sound: { muted: boolean; volume: number }; sens: number; binds: Bindings; onBinds(b: Bindings): void;
   fps: boolean; onFps(v: boolean): void; qualidade: Qualidade; onQualidade(q: Qualidade): void;
-  onResume(): void; onExit(): void; onMuted(m: boolean): void; onVolume(v: number): void; onSens(s: number): void;
+  onResume(): void; onExit(): void; onMuted(m: boolean): void; onVolume(v: number): void; onSens(s: number): void; onAjustarToque?(): void;
 }
 
 const TIMES: Partial<Record<GameModeId, { id: TimeSala; nome: string }[]>> = {
@@ -173,6 +174,7 @@ export function EscMenu(p: Props) {
               <label>Volume dos efeitos <b>{p.sound.muted ? "Mudo" : `${Math.round(p.sound.volume * 100)}%`}</b><input type="range" min="0" max="1" step="0.05" value={p.sound.volume} onChange={(e) => p.onVolume(Number(e.target.value))} /></label>
               <label className="ar-check"><input type="checkbox" checked={p.sound.muted} onChange={(e) => p.onMuted(e.target.checked)} /> Silenciar áudio</label>
               <label className="ar-check"><input type="checkbox" checked={p.fps} onChange={(e) => p.onFps(e.target.checked)} /> Exibir FPS e ping na tela</label>
+              <Preferencias onAjustarToque={p.onAjustarToque} />
               <div className="ar-esc-q" role="group" aria-label="Qualidade gráfica">
                 <span>Qualidade gráfica</span>
                 <button type="button" aria-pressed={p.qualidade === "padrao"} onClick={() => p.onQualidade("padrao")}>Padrão</button>

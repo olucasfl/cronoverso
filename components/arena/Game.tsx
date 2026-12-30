@@ -17,6 +17,9 @@ import { KITS, VISUALS } from "@/lib/arena/kits";
 import { loadRecord, nextRecord, saveRecord } from "@/lib/arena/records";
 import { Minions } from "@/lib/arena/render/Minions";
 import { Poeira } from "@/lib/arena/render/Poeira";
+import { vibrar, vibrador } from "@/lib/arena/vibrar";
+import { carregarPrefs, prefs } from "@/lib/arena/prefs";
+import { manterTelaLigada } from "@/lib/arena/telaLigada";
 import { buildArena, type ArenaScene } from "@/lib/arena/render/ArenaScene";
 import { instantiateHero, type HeroInstance } from "@/lib/arena/render/AssetPipeline";
 import { locoPose } from "@/lib/arena/render/locoPose";
@@ -189,6 +192,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const [lockHint, setLockHint] = useState(false);
   const [touchMode, setTouchMode] = useState(false);
   useEffect(() => { if (isTouchDevice()) { loadTouchPrefs(); setTouchMode(true); } }, []);
+  // preferências do jogador e tela sempre acesa enquanto a partida está aberta
+  useEffect(() => { carregarPrefs(); vibrador.ligar(prefs.vibracao); return manterTelaLigada(navigator, document); }, []);
+  const [ajustandoToque, setAjustandoToque] = useState(false);
   const [binds, setBinds] = useState<Bindings>(() => loadBindings());
   const state = useRef({ paused: false, sens: 1, binds });
   state.current.sens = sens;
@@ -571,7 +577,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         for (const k of ABS) { const was = wasCd[k] ?? 0; if (was <= 0 && player.cd[k] > 0 && k !== "R") sfx.ability(k); }
         if (player.ult < wasCd.ult && wasCd.ult >= 100) { sfx.ability("R"); shake = Math.max(shake, 0.5); }
         wasCd = { ...player.cd, ult: player.ult };
-        if (player.hp < prevHp - 0.5) { sfx.hurt(); shake = Math.max(shake, Math.min(0.5, (prevHp - player.hp) / 80)); }
+        if (player.hp < prevHp - 0.5) { sfx.hurt(); vibrar("dano"); shake = Math.max(shake, Math.min(0.5, (prevHp - player.hp) / 80)); }
         prevHp = player.hp;
         if (player.alive !== prevAlive) { if (!player.alive) sfx.death(); prevAlive = player.alive; }
         const snapPhase = match.phase;
@@ -592,16 +598,16 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
               sfx.step(nearFountain ? "agua" : player.pos.y > 0.5 ? "madeira" : "pedra", Math.min(3, sp / 4));
             }
           } else if (!player.grounded) { fallV = Math.max(fallV, -player.vel.y); }
-          if (player.grounded && !wasGround && fallV > 5) { sfx.land(fallV); shake = Math.max(shake, Math.min(0.3, fallV / 40)); fovKick = Math.max(fovKick, -2); poeira.spawn(player.pos.x, player.pos.y, player.pos.z, Math.min(1, fallV / 22)); }
-          if (!player.grounded && wasGround && player.vel.y > 3) poeira.spawn(player.pos.x, player.pos.y, player.pos.z, 0.15);
+          if (player.grounded && !wasGround && fallV > 5) { sfx.land(fallV); shake = Math.max(shake, Math.min(0.3, fallV / 40)); fovKick = Math.max(fovKick, -2); if (prefs.efeitosCamera) poeira.spawn(player.pos.x, player.pos.y, player.pos.z, Math.min(1, fallV / 22)); }
+          if (prefs.efeitosCamera && !player.grounded && wasGround && player.vel.y > 3) poeira.spawn(player.pos.x, player.pos.y, player.pos.z, 0.15);
           if (player.grounded) fallV = 0;
           wasGround = player.grounded;
         }
         for (const e of events) {
-          if (e.kind === "hit" && e.owner === player.id) { const amt = e.data.amount as number; sfx.hit(amt >= 45); if (amt >= 45) { shake = Math.max(shake, Math.min(0.3, amt / 220)); fovKick = Math.max(fovKick, Math.min(3, amt / 40)); } }
+          if (e.kind === "hit" && e.owner === player.id) { const amt = e.data.amount as number; sfx.hit(amt >= 45); vibrar("acerto"); if (amt >= 45) { shake = Math.max(shake, Math.min(0.3, amt / 220)); fovKick = Math.max(fovKick, Math.min(3, amt / 40)); } }
           else if (e.kind === "bastiao_bounce" && e.owner === player.id) { sfx.hit(true); sfx.parry(); shake = Math.max(shake, 0.12); }
           else if (e.kind === "orb" && e.owner === player.id) sfx.orb();
-          else if (e.kind === "death") { const by = e.data.by === player.id; if (by) sfx.kill(); }
+          else if (e.kind === "death") { const by = e.data.by === player.id; if (by) { sfx.kill(); vibrar("abate"); } }
           else if (e.kind === "hitstop") { shake = Math.max(shake, 0.4); sfx.boom(); }
           else if (e.kind === "bastiao_parry" && e.owner === player.id) sfx.parry();
           else if (e.kind === "boss_warn") { const c = e.data.center as { x: number; z: number }; addWarn(c.x, c.z, e.data.radius as number, e.data.duration as number); }
@@ -742,7 +748,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       shake = Math.max(0, shake - dt * 1.6);
       poeira.update(dt);
       // o campo de visão abre um pouco com a velocidade (corrida rápida, voo): dá sensação de ganho sem mexer na mira
-      fovSpd += (Math.min(4, Math.max(0, Math.hypot(viewed.vel.x, viewed.vel.z) - 8) * 0.4) - fovSpd) * (1 - Math.exp(-4 * dt));
+      fovSpd += ((prefs.efeitosCamera ? Math.min(4, Math.max(0, Math.hypot(viewed.vel.x, viewed.vel.z) - 8) * 0.4) : 0) - fovSpd) * (1 - Math.exp(-4 * dt));
       if (!ended) {
         if (Math.abs(camera.fov - (fov + fovKick + fovSpd)) > 0.01) { camera.fov = fov + fovKick + fovSpd; camera.updateProjectionMatrix(); }
         if (specActive && viewed !== player) { yaw = viewed.yaw; pitch = -0.12; }
@@ -754,7 +760,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         const rawY = rpl.y + 1.6;
         camY = !viewed.grounded || !Number.isFinite(camY) || Math.abs(rawY - camY) > 0.9 ? rawY : camY + (rawY - camY) * (1 - Math.exp(-16 * dt));
         const head = { x: rpl.x, y: camY, z: rpl.z };
-        const sh = shake * shake * 0.35;
+        const sh = prefs.efeitosCamera ? shake * shake * 0.35 : 0;
         // colisão: o ombro e a câmera nunca passam de parede, laje ou pilar; encurta na hora e volta devagar
         const hv = { x: head.x, y: head.y, z: head.z };
         const sho = world.rayEnd(hv, { x: head.x + rt.x * 0.8, y: head.y, z: head.z + rt.z * 0.8 });
@@ -897,27 +903,28 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       {touchMode && snap && !summary && !spec && snap.phase !== "over" && (
         <TouchControls
           abilities={snap.abilities.map((a) => ({ ...a, nome: hero.habilidades.find((x) => x.key === a.key)?.nome ?? "" }))}
-          ult={snap.ult} onPause={() => ctl.current?.pause()} hidden={paused}
+          ult={snap.ult} onPause={() => ctl.current?.pause()} hidden={paused && !ajustandoToque}
+          editing={ajustandoToque} onDoneEditing={() => setAjustandoToque(false)}
         />
       )}
       {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}
-      {paused && !summary && room && (
+      {paused && !ajustandoToque && !summary && room && (
         <EscMenu
           cfg={cfg} room={room} heroAtual={snap?.hero ?? cfg.hero} sound={sound} sens={sens} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
           fps={showFps} onFps={setShowFps} qualidade={qualidade} onQualidade={setQualidade}
           onResume={resume} onExit={onExit}
           onMuted={(m) => { setSound((s) => ({ ...s, muted: m })); ctl.current?.setMuted(m); }}
           onVolume={(v) => { setSound((s) => ({ ...s, volume: v })); ctl.current?.setVolume(v); }}
-          onSens={setSens}
+          onSens={setSens} onAjustarToque={touchMode ? () => setAjustandoToque(true) : undefined}
         />
       )}
-      {paused && !summary && !room && (
+      {paused && !ajustandoToque && !summary && !room && (
         <PauseMenu
           cfg={cfg} sound={sound} sens={sens} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
           onResume={resume} onExit={onExit} onRematch={onRematch}
           onMuted={(m) => { setSound((s) => ({ ...s, muted: m })); ctl.current?.setMuted(m); }}
           onVolume={(v) => { setSound((s) => ({ ...s, volume: v })); ctl.current?.setVolume(v); }}
-          onSens={setSens}
+          onSens={setSens} onAjustarToque={touchMode ? () => setAjustandoToque(true) : undefined}
         />
       )}
       {summary && <SummaryView summary={summary} view={view} onView={setView} onRematch={onRematch} onExit={onExit} />}

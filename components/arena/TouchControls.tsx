@@ -2,21 +2,36 @@
 
 import { useEffect, useRef, useState } from "react";
 import { saveTouchPrefs, touch, type TouchState } from "@/lib/arena/touch";
+import { carregarLayout, escalar, manterNaTela, mover, mudou, salvarLayout, varsCss, type Ajuste, type BotaoId, type Layout } from "@/lib/arena/toqueLayout";
+import { vibrar } from "@/lib/arena/vibrar";
 
-type BtnKey = "fire" | "jump" | "Q" | "E" | "SHIFT" | "V" | "R" | "RMB";
+type BtnKey = BotaoId;
 export interface TouchAbility { key: string; remaining: number; total: number; nome: string }
-interface Props { abilities: TouchAbility[]; ult: number; onPause(): void; hidden?: boolean }
+interface Props { abilities: TouchAbility[]; ult: number; onPause(): void; hidden?: boolean; editing?: boolean; onDoneEditing?(): void }
 
 const LABEL: Record<string, string> = { SHIFT: "Shift", RMB: "Def", V: "Ult" };
 const R_STICK = 56;
 
 /** Botão que segura enquanto o dedo está nele; o arrasto a partir do botão de tiro também gira a câmera. */
-function Btn({ k, className, children, look }: { k: BtnKey; className: string; children: React.ReactNode; look?: boolean }) {
+function Btn({ k, className, children, look, aj, edit }: { k: BtnKey; className: string; children: React.ReactNode; look?: boolean; aj?: Ajuste; edit?: { selected: boolean; onSelect(): void; onDrag(dx: number, dy: number): void; onDrop(rect: DOMRect): void } }) {
   const id = useRef<number | null>(null), last = useRef({ x: 0, y: 0 });
+  // Editando: o botão não joga, só é escolhido e arrastado.
+  if (edit) {
+    return (
+      <button
+        type="button" className={className} data-k={k} aria-label={`Mover ${k}`} data-sel={edit.selected ? "1" : "0"} data-edit="1" style={varsCss(aj)}
+        onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); id.current = e.pointerId; last.current = { x: e.clientX, y: e.clientY }; edit.onSelect(); }}
+        onPointerMove={(e) => { if (id.current === e.pointerId) { edit.onDrag(e.clientX - last.current.x, e.clientY - last.current.y); last.current = { x: e.clientX, y: e.clientY }; } }}
+        onPointerUp={(e) => { if (id.current === e.pointerId) { id.current = null; edit.onDrop(e.currentTarget.getBoundingClientRect()); } }}
+        onPointerCancel={(e) => { id.current = null; edit.onDrop(e.currentTarget.getBoundingClientRect()); }}
+        onContextMenu={(e) => e.preventDefault()}
+      >{children}</button>
+    );
+  }
   return (
     <button
-      type="button" className={className} data-k={k} aria-label={k}
-      onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); id.current = e.pointerId; last.current = { x: e.clientX, y: e.clientY }; touch[k] = true; navigator.vibrate?.(8); }}
+      type="button" className={className} data-k={k} aria-label={k} style={varsCss(aj)}
+      onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); id.current = e.pointerId; last.current = { x: e.clientX, y: e.clientY }; touch[k] = true; vibrar("botao"); }}
       onPointerMove={(e) => { if (look && id.current === e.pointerId) { touch.lookDX += e.clientX - last.current.x; touch.lookDY += e.clientY - last.current.y; last.current = { x: e.clientX, y: e.clientY }; } }}
       onPointerUp={(e) => { if (id.current === e.pointerId) { id.current = null; touch[k] = false; } }}
       onPointerCancel={() => { id.current = null; touch[k] = false; }}
@@ -25,9 +40,19 @@ function Btn({ k, className, children, look }: { k: BtnKey; className: string; c
   );
 }
 
-export default function TouchControls({ abilities, ult, onPause, hidden }: Props) {
+export default function TouchControls({ abilities, ult, onPause, hidden, editing, onDoneEditing }: Props) {
   const [stick, setStick] = useState<{ bx: number; by: number; tx: number; ty: number } | null>(null);
   const [prefs, setPrefs] = useState({ assist: touch.assist, autoFire: touch.autoFire });
+  const [layout, setLayout] = useState<Layout>(carregarLayout);
+  const [sel, setSel] = useState<BtnKey>("fire");
+  const edit = (k: BtnKey) => editing ? {
+    selected: sel === k, onSelect: () => setSel(k),
+    onDrag: (dx: number, dy: number) => setLayout((l) => ({ ...l, [k]: mover(l[k], dx, dy, window.innerWidth, window.innerHeight) })),
+    // soltou fora da tela: volta para dentro e guarda
+    onDrop: (rect: DOMRect) => setLayout((l) => { const n = { ...l, [k]: manterNaTela(l[k] ?? { dx: 0, dy: 0, s: 1 }, rect, window.innerWidth, window.innerHeight) }; salvarLayout(n); return n; }),
+  } : undefined;
+  const tamanho = (passos: number) => setLayout((l) => { const n = { ...l, [sel]: escalar(l[sel], passos) }; salvarLayout(n); return n; });
+  const restaurar = () => { setLayout({}); salvarLayout({}); };
   const moveId = useRef<number | null>(null), lookId = useRef<number | null>(null), lookLast = useRef({ x: 0, y: 0 }), fsTried = useRef(false);
 
   useEffect(() => {
@@ -50,7 +75,7 @@ export default function TouchControls({ abilities, ult, onPause, hidden }: Props
     const cd = a.total > 0 && a.remaining > 0 ? Math.min(1, a.remaining / a.total) : 0;
     const ready = k === "V" ? ult >= 100 : cd === 0;
     return (
-      <Btn key={k} k={k as BtnKey} className={`tc-btn tc-${cls}`}>
+      <Btn key={k} k={k as BtnKey} className={`tc-btn tc-${cls}`} aj={layout[k as BtnKey]} edit={edit(k as BtnKey)}>
         <i className="tc-cd" style={{ transform: `scaleY(${k === "V" ? 1 - Math.min(1, ult / 100) : cd})` }} />
         <b>{LABEL[k] ?? k}</b><small>{a.nome}</small>
         {ready && k === "V" && <u className="tc-ready" />}
@@ -101,11 +126,22 @@ export default function TouchControls({ abilities, ult, onPause, hidden }: Props
         ) : <div className="tc-stick-hint" aria-hidden="true"><span /></div>}
       </div>
 
-      <Btn k="fire" className="tc-btn tc-fire" look><b>Atirar</b></Btn>
-      <Btn k="jump" className="tc-btn tc-jump"><b>Pular</b></Btn>
+      <Btn k="fire" className="tc-btn tc-fire" look aj={layout.fire} edit={edit("fire")}><b>Atirar</b></Btn>
+      <Btn k="jump" className="tc-btn tc-jump" aj={layout.jump} edit={edit("jump")}><b>Pular</b></Btn>
       {slot("V", "V")}{slot("Q", "Q")}{slot("E", "E")}{slot("SHIFT", "SHIFT")}{slot("R", "R")}{slot("RMB", "RMB")}
 
-      <div className="tc-top">
+      {editing && (
+        <div className="tc-edit" role="dialog" aria-label="Ajustar botões">
+          <p>Toque num botão e arraste. Selecionado: <b>{sel === "fire" ? "Atirar" : sel === "jump" ? "Pular" : sel}</b></p>
+          <div>
+            <button type="button" className="tc-chip" onClick={() => tamanho(-1)} aria-label="Diminuir botão">Menor</button>
+            <button type="button" className="tc-chip" onClick={() => tamanho(1)} aria-label="Aumentar botão">Maior</button>
+            <button type="button" className="tc-chip" onClick={restaurar} disabled={!Object.values(layout).some(mudou)}>Restaurar</button>
+            <button type="button" className="tc-chip" data-on="1" onClick={() => onDoneEditing?.()}>Pronto</button>
+          </div>
+        </div>
+      )}
+      <div className="tc-top" hidden={editing}>
         <button type="button" className="tc-chip" data-on={prefs.autoFire ? "1" : "0"} onClick={() => flip("autoFire")}>Tiro auto</button>
         <button type="button" className="tc-chip" data-on={prefs.assist ? "1" : "0"} onClick={() => flip("assist")}>Mira assistida</button>
         <button type="button" className="tc-pause" aria-label="Pausar" onClick={onPause}><span /><span /></button>
