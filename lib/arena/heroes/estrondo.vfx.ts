@@ -346,7 +346,7 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
   const craterMat = new THREE.MeshBasicMaterial({ map: craterTex, transparent: true, depthWrite: false, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const crater = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), craterMat);
   crater.visible = false; crater.renderOrder = 5; root.add(crater);
-  let craterT = -1, craterDur = 3, craterArc = 0, trailArc = 0;
+  let craterT = -1, craterDur = 3, craterArc = 0;
   const lastTrail = { x: 0, z: 0, has: false };
   /** Antecipação do Golpe Trovão: faíscas e arcos convergem para o círculo durante o aviso. */
   let charge: { c: Pt; r: number; until: number; dur: number } | null = null;

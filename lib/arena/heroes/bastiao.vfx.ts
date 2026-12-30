@@ -332,7 +332,7 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
 
     // escudo voador + rastro
     const pr = s.thrown ? s.proj : null;
-    let fp: { x: number; y: number; z: number } | null = pr && !pr.dead ? pr.pos : null;
+    const fp: { x: number; y: number; z: number } | null = pr && !pr.dead ? pr.pos : null;
     if (fly && fp) {
       fly.visible = true; fly.position.set(fp.x, fp.y, fp.z);
       spinA += dt * 30;
