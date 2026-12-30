@@ -327,7 +327,7 @@ export class BotController {
     switch (self.hero as HeroId) {
       case "armadura": {
         const flying = !!(self.kit as { flying?: boolean }).flying;
-        if (ready("E") && d2 < 5.5) inp.pressed.E = true; // pulso quando alguém encosta
+        if (ready("E") && d2 < 26 && los && roll()) inp.pressed.E = true; // Overdrive quando a luta começa
         else if (ready("Q") && d2 < 28 && los && roll()) inp.pressed.Q = true;
         else if (ready("V") && d2 < 18 && los && roll()) inp.pressed.V = true;
         else if (flying && w.rng() < 0.3) inp.pressed.SHIFT = true; // desce depois de um tempo
