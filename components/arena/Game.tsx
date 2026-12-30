@@ -709,7 +709,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         gravador.amostrar(world.time, corpos, golpes);
         if (estavaVivo && !player.alive && match.phase !== "over") {
           const r = gravador.congelar(player.id, nomes());
-          if (r) { let mapa: Pick<MiniData, "radius" | "terrain" | "point"> | null = null; try { const d = miniData(match); mapa = { radius: d.radius, terrain: d.terrain, point: d.point }; } catch { mapa = null; } setMorte({ rep: r, mapa, fechada: false }); }
+          if (r) { let mapa: Pick<MiniData, "radius" | "terrain" | "point"> | null = null; try { const d = miniData(match); mapa = { radius: d.radius, terrain: d.terrain, point: d.point }; } catch { mapa = null; } setMorte({ rep: r, mapa, fechada: true }); }
         } else if (!estavaVivo && player.alive) setMorte(null);
         estavaVivo = player.alive;
       }
@@ -1086,7 +1086,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       <div className="ar-tags" ref={tags} aria-hidden="true" />
       {snap && !summary && snap.phase !== "over" && !(morte && !morte.fechada && !snap.alive) && <Minimap source={miniSrc} />}
       {snap && !summary && !snap.alive && snap.phase !== "over" && morte && !morte.fechada && !paused && <RepeticaoMorte rep={morte.rep} mapa={morte.mapa} onFechar={() => setMorte((m) => (m ? { ...m, fechada: true } : m))} />}
-      {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} tab={tab} />}
+      {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} tab={tab} onReplay={morte ? () => setMorte((m) => (m ? { ...m, fechada: false } : m)) : undefined} />}
       <div className="ar-orbtip" ref={tipEl} hidden aria-hidden="true" />
       <span className="ar-fps" ref={fpsEl} aria-hidden="true" hidden={!showFps} />
       {netWait && <div className="ar-netwait" role="status">Conectando à partida…</div>}

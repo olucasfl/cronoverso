@@ -13,41 +13,20 @@ import { HEROES } from "@/lib/arena/heroes";
 import { codeLabel, shortLabel, type Action, type Bindings } from "@/lib/arena/core/keybinds";
 import { ControlsPanel } from "./ControlsPanel";
 import { HeroPhoto } from "./HeroPhoto";
+import { Portrait, heroColor, heroName } from "./ui/Portrait";
+import { HealthPlate } from "./ui/HealthPlate";
+import { AbilityBar } from "./ui/AbilityBar";
+import { KillFeed } from "./ui/KillFeed";
+import { Announcer, ToastStack } from "./ui/Announcer";
+import { DeathBanner } from "./ui/DeathBanner";
+import { ResourceArc } from "./ui/ResourceArc";
+import "./ui/ux.css";
 
 export interface Pop { id: number; amount: number; kill: boolean; kind?: "shield" | "back"; x: number; y: number; on: boolean }
 
 const ACTION_OF: Record<AbilityKey, Action> = { Q: "Q", E: "E", SHIFT: "SHIFT", V: "V", R: "R", RMB: "rmb" };
 const STATUS_LABEL: Record<string, string> = { slow: "Lento", root: "Preso", stun: "Atordoado", flightLock: "Voo bloqueado", dmgReduce: "Escudo", intangible: "Esquiva", lifted: "No ar" };
-const heroName = (h: HeroId | "dummy") => (h === "dummy" ? "Boneco" : HEROES[h].nome);
-const heroColor = (h: HeroId | "dummy") => (h === "dummy" ? "#d24a3a" : HEROES[h].cor);
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-
-/** Ícones vetoriais dos heróis: sem dependência de imagem externa. */
-function HeroIcon({ hero }: { hero: HeroId | "dummy" }) {
-  const common = { viewBox: "0 0 48 48", fill: "currentColor", "aria-hidden": true } as const;
-  if (hero === "armadura") return (
-    <svg {...common}><path d="M24 4c-9 0-15 7-15 17v9c0 3 2 6 5 7l6 4h8l6-4c3-1 5-4 5-7v-9C39 11 33 4 24 4Zm-10 18h20v6l-3 2H17l-3-2v-6Z" /><path d="M16 23.5h6.5v3H17l-1-1ZM25.5 23.5H32l-1 2.5-1 .5h-4.5Z" fill="#0b0f18" /><circle cx="24" cy="38" r="2.3" fill="#7fe8ff" /></svg>
-  );
-  if (hero === "tecelao") return (
-    <svg {...common}><path d="M24 4c-9 0-16 8-16 18 0 9 6 18 16 22 10-4 16-13 16-22C40 12 33 4 24 4Z" /><path d="M10.5 19c3-1 7 2 10 5-3 3-7 3-9.5 1-1-2-1-4-.5-6ZM37.5 19c-3-1-7 2-10 5 3 3 7 3 9.5 1 1-2 1-4 .5-6Z" fill="#0b0f18" /><path d="M24 5v36M24 14 13 11M24 14l11-3M24 25 11 30M24 25l13 5" stroke="#0b0f18" strokeWidth="1" fill="none" opacity=".55" /></svg>
-  );
-  if (hero === "bastiao") return (
-    <svg {...common}><path d="M24 3 8 9v13c0 11 7 19 16 23 9-4 16-12 16-23V9L24 3Z" /><circle cx="24" cy="24" r="10.5" fill="#0b0f18" /><circle cx="24" cy="24" r="7.5" /><path d="m24 17.5 1.9 4.2 4.6.5-3.4 3.1 1 4.5-4.1-2.4-4.1 2.4 1-4.5-3.4-3.1 4.6-.5L24 17.5Z" fill="#0b0f18" /></svg>
-  );
-  if (hero === "estrondo") return (
-    <svg {...common}><path d="M10 7h24a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3Z" /><path d="M20 22h4v20a2 2 0 0 1-4 0V22Z" /><path d="m27 9-6 7h4l-3 6 8-8h-4l3-5h-2Z" fill="#0b0f18" /></svg>
-  );
-  return <svg {...common}><circle cx="24" cy="24" r="10" /></svg>;
-}
-
-function Portrait({ hero, size = "md" }: { hero: HeroId | "dummy"; size?: "sm" | "md" }) {
-  const icon = <b className="ar-por-ic"><HeroIcon hero={hero} /></b>;
-  return (
-    <span className="ar-por" data-size={size} style={{ ["--cor" as string]: heroColor(hero) }} aria-hidden="true">
-      {hero === "dummy" ? icon : <HeroPhoto hero={hero} className="ar-foto" fallback={icon} />}
-    </span>
-  );
-}
 
 function Pips({ n, of }: { n: number; of: number }) {
   return <span className="ar-pips" aria-hidden="true">{Array.from({ length: of }, (_, i) => <i key={i} data-on={i < n ? "1" : "0"} />)}</span>;
@@ -172,7 +151,7 @@ export function TabBoard({ snap }: { snap: HudSnap }) {
   );
 }
 
-export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab }: { tab?: boolean; binds: Bindings; snap: HudSnap; cfg: MatchConfig; kills: KillEntry[]; banners: Banner[]; alerts: Alert[]; pops: Pop[]; pad: boolean }) {
+export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab, onReplay }: { onReplay?: () => void; tab?: boolean; binds: Bindings; snap: HudSnap; cfg: MatchConfig; kills: KillEntry[]; banners: Banner[]; alerts: Alert[]; pops: Pop[]; pad: boolean }) {
   const h = HEROES[cfg.hero];
   // "LUTEM!" ocupa o lugar do contador por ~1 s quando a contagem termina (o banner antigo ficava fora do foco)
   const [lutem, setLutem] = useState(false);
@@ -224,22 +203,13 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab }
         ))}
       </ul>
 
-      {/* killfeed */}
-      <ul className="ar-feed" aria-label="Abates">
-        {kills.slice(-5).map((k) => (
-          <li key={k.id} data-mine={k.mine ? "1" : "0"} data-me={k.me ? "1" : "0"} data-side={k.killerTeam === "b" ? "foe" : "ally"}>
-            <Portrait hero={k.killerHero} size="sm" /><em>{k.killerName}</em>
-            <span className="ar-feed-ico" aria-hidden="true">{k.tag || "Golpe"}</span>
-            <em>{k.victimName}</em><Portrait hero={k.victimHero} size="sm" />
-          </li>
-        ))}
-      </ul>
+      <KillFeed kills={kills} />
 
       {/* mira */}
       <div className="ar-cross" data-kill={snap.killmarker > 0.05 ? "1" : "0"} aria-hidden="true"><i /><i /><i /><i /><u /></div>
 
-      {/* avisos de estado */}
-      <ul className="ar-alerts" aria-live="polite">{alerts.slice(-3).map((a) => <li key={a.id} data-tone={a.tone}>{a.text}</li>)}</ul>
+      <ToastStack className="ux-toasts-hud" items={alerts.slice(-3)} />
+      <ResourceArc resources={snap.resources} />
       {myBeacon && <div className="ar-revive"><span>Reviver aliado: fique perto do sinalizador ({myBeacon.left.toFixed(0)}s)</span><i><u style={{ transform: `scaleX(${myBeacon.progress})` }} /></i></div>}
       {snap.shielded && <p className="ar-shield">Proteção de renascimento</p>}
       {snap.mode === "treino" && <p className="ar-chips"><kbd>H</kbd> Trocar herói <kbd>U</kbd> Ultimate 100%</p>}
@@ -248,15 +218,10 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab }
       {/* números de dano flutuantes */}
       {pops.map((p) => <span key={p.id} className="ar-pop" data-kill={p.kill ? "1" : "0"} data-kind={p.kind ?? ""} style={{ left: p.x, top: p.y }}>{p.kind === "back" && <small>CRÍTICO!</small>}{p.amount}</span>)}
 
-      {/* banners cinematográficos */}
-      {banners.filter((b) => !(b.kind === "start" && b.text === "LUTEM!")).slice(-1).map((b) => (
-        <div key={b.id} className="ar-banner" data-kind={b.kind}>
-          <div className="ar-beam" /><h2>{b.text}</h2>{b.sub && <p>{b.sub}</p>}
-        </div>
-      ))}
+      <Announcer banners={banners} />
       {snap.phase === "countdown" && snap.countdown > 0 && <div className="ar-count" key={snap.countdown}>{snap.countdown}</div>}
       {lutem && <div className="ar-count" data-go="1" key="go">LUTEM!</div>}
-      {!snap.alive && snap.phase !== "over" && <div className="ar-dead"><b>Eliminado</b>{snap.respawnIn > 0 && <span>Volta em {Math.ceil(snap.respawnIn)}</span>}</div>}
+      {!snap.alive && snap.phase !== "over" && <DeathBanner kills={kills} respawnIn={snap.respawnIn} onReplay={onReplay} />}
 
       {/* medidor de DPS no treino */}
       {snap.dps && (
@@ -266,42 +231,9 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab }
         </aside>
       )}
 
-      {/* barra inferior */}
-      <div className="ar-dock">
-        <div className="ar-dock-l" style={{ ["--cor" as string]: h.cor }}>
-          <Portrait hero={cfg.hero} />
-          <div><b>{h.nome}</b><small>Passiva · {h.passiva.nome}</small></div>
-        </div>
-        <div className="ar-dock-c">
-          {snap.resources.length > 0 && (
-            <div className="ar-res">{snap.resources.map((r) => <span key={r.label} className={r.label === "Superaquecido" ? "is-hot" : r.label === "Combustível" && r.value / r.max < 0.3 ? "is-low" : undefined}><small>{r.label}</small><i><b style={{ transform: `scaleX(${Math.min(1, r.value / r.max)})` }} /></i></span>)}</div>
-          )}
-          <div className="ar-hp" data-low={hpPct < 0.3 ? "1" : "0"} style={{ ["--segs" as string]: segs }}>
-            <i style={{ transform: `scaleX(${hpPct})` }} />
-            <em />
-          </div>
-          <p className="ar-hp-n"><b>{Math.ceil(snap.hp)}</b> / {snap.maxHp}</p>
-        </div>
-        <div className="ar-dock-r">
-          {snap.abilities.map((a) => {
-            const on = a.remaining <= 0.05;
-            return (
-              <div key={a.key} className="ar-ab" data-ready={on ? "1" : "0"}>
-                <span className="ar-ab-box" data-cd={on ? "0" : "1"}><b>{shortLabel(binds[ACTION_OF[a.key]])}</b>{!on && <i style={{ transform: `scaleY(${Math.min(1, a.remaining / a.total)})` }} />}{!on && <u>{a.remaining >= 10 ? Math.ceil(a.remaining) : a.remaining.toFixed(1)}</u>}</span>
-                <small>{h.habilidades.find((x) => x.key === a.key)?.nome ?? ""}</small>
-              </div>
-            );
-          })}
-          <div className="ar-ab ar-ab-melee" data-ready={snap.melee.remaining <= 0.05 ? "1" : "0"} aria-label="Golpe rápido">
-            <span className="ar-ab-box" data-cd={snap.melee.remaining <= 0.05 ? "0" : "1"}><b>{shortLabel(binds.melee)}</b>{snap.melee.remaining > 0.05 && <i style={{ transform: `scaleY(${Math.min(1, snap.melee.remaining / snap.melee.total)})` }} />}</span>
-            <small>Golpe</small>
-          </div>
-          <div className="ar-ult" data-ready={ready ? "1" : "0"}>
-            <span className="ar-ult-d"><b>{ready ? shortLabel(binds.R) : `${Math.floor(snap.ult)}%`}</b></span>
-            <small>{ready ? "Ultimate pronta" : "Ultimate"}</small>
-          </div>
-        </div>
-      </div>
+      {/* barra inferior: vida à esquerda, poderes à direita; o centro fica livre para a mira */}
+      <HealthPlate hero={cfg.hero} hp={snap.hp} maxHp={snap.maxHp} />
+      <AbilityBar hero={cfg.hero} snap={snap} binds={binds} />
       {pad && <p className="ar-padnote">Controle conectado</p>}
     </div>
   );

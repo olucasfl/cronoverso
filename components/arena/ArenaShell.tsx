@@ -15,6 +15,8 @@ import { useSala, usePresenca } from "@/lib/arena/online/useSala";
 import { encerrarPartida, entrarPorCodigo, rodadaValendo } from "@/lib/arena/online/salas";
 import { partidaDaSala } from "@/lib/arena/online/partida";
 import { LoadingScreen } from "./LoadingScreen";
+import { ToastStack } from "./ui/Announcer";
+import "./ui/ux.css";
 import { soundEngine } from "@/lib/arena/audio/SoundEngine";
 
 const Game = dynamic(() => import("./Game"), { ssr: false });
@@ -25,7 +27,15 @@ export default function ArenaShell() {
   const [prefs, setPrefs] = useState<ArenaPrefs>(() => loadPrefs());
   const [load, setLoad] = useState({ fraction: 0, label: "Carregando armaduras..." });
   const [assets, setAssets] = useState(false);
-  const [aviso, setAviso] = useState("");
+  // avisos de sala: pílulas que somem sozinhas em 2,5 s (nunca pedem clique)
+  const [avisos, setAvisos] = useState<{ id: number; text: string }[]>([]);
+  const avisoSeq = useRef(0);
+  const setAviso = useCallback((text: string) => {
+    if (!text) return;
+    const id = ++avisoSeq.current;
+    setAvisos((l) => [...l.filter((x) => x.text !== text).slice(-2), { id, text }]);
+    window.setTimeout(() => setAvisos((l) => l.filter((x) => x.id !== id)), 2500);
+  }, []);
   const [match, setMatch] = useState<MatchConfig | null>(null);
   const [round, setRound] = useState(0);
   // transição escura de 250 ms entre Lobby, partida e resumo (sem corte seco); com "reduzir movimento" troca na hora
@@ -123,7 +133,6 @@ export default function ArenaShell() {
   const hero = HEROES[prefs.hero];
   const play = useCallback((allies?: HeroId[]) => {
     transicao(() => {
-      setAviso("");
       setMatch({ mode: prefs.mode, hero: prefs.hero, difficulty: prefs.difficulty, allies });
       setRound((r) => r + 1);
       setScreen("IN_MATCH");
@@ -155,8 +164,7 @@ export default function ArenaShell() {
       )}
       {screen === "LOADING" && !(partida && assets) && <LoadingScreen fraction={load.fraction} label={load.label} hero={hero} />}
       <div className="ar-fade" data-on={fade ? "1" : "0"} aria-hidden="true" />
-      <p className="ar-toast" role="status" aria-live="polite" data-on={aviso ? "1" : "0"} onTransitionEnd={() => undefined}>{aviso}</p>
-      {aviso && <button type="button" className="ar-toast-x" onClick={() => setAviso("")}>Fechar aviso</button>}
+      <ToastStack className="ux-toasts-room" items={avisos} />
     </main>
   );
 }

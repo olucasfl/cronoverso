@@ -470,7 +470,8 @@ test("todos os 6 modos montam o elenco certo, saem da contagem e têm placar pr�
   for (const mode of Object.keys(sizes) as GameModeId[]) {
     const m = mk(mode);
     assert.equal(m.world.combatants.filter((c) => c.hero !== "dummy").length, sizes[mode], mode);
-    assert.equal(m.phase, "countdown");
+    // o treino livre não tem contagem: já nasce valendo
+    assert.equal(m.phase, mode === "treino" ? "live" : "countdown", mode);
     run(m, 3.2);
     assert.ok(phase(m) === "live" || phase(m) === "over", mode);
     const s = m.snapshot();
@@ -479,6 +480,13 @@ test("todos os 6 modos montam o elenco certo, saem da contagem e têm placar pr�
     if (mode === "dominacao") assert.ok(s.control);
     if (mode === "treino") assert.ok(s.dps);
   }
+});
+
+test("treino livre nasce ao vivo, sem contagem nem banner de início", () => {
+  const m = mk("treino");
+  assert.equal(m.phase, "live");
+  assert.equal(m.snapshot().countdown, 0);
+  assert.equal(m.drainUi().banners.length, 0);
 });
 
 test("avisos iguais não empilham: Sentido Aranha aparece uma vez por janela de 2 s", () => {

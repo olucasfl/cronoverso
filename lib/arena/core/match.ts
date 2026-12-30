@@ -199,6 +199,11 @@ export class Match {
     this.pickPortals();
     this.buildCovers();
     this.placeAll();
+    if (cfg.mode === "treino") {
+      // treino livre: sem contagem nem aviso de início, o jogador já entra jogando
+      this.phase = "live"; this.phaseT = 0; this.t0 = this.world.time; this.resetOrbs();
+      return;
+    }
     const intro = cfg.mode === "duelo" || cfg.mode === "arena2v2" ? `ROUND ${this.round}` : "PREPARAR";
     this.banner("start", intro, cfg.mode === "horda" ? "Defendam a arena" : undefined);
   }

@@ -137,7 +137,11 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
   // a dificuldade só importa quando há bot na partida: sempre fora da sala (o que faltar é completado com bots, menos no treino) e, na sala, só se alguém adicionou um
   const temBots = sala ? membros.some((x) => !!x.bot_name) : mode !== "treino";
   async function mudarDificuldade(x: Difficulty) { onDifficulty(x); if (sala && souHost) { const r = await configurarSala(null, null, x); if (!r.ok) onAviso(r.aviso); } }
-  async function escolherModo(id: GameModeId) { if (!lider) return; onMode(id); if (sala && souHost) { const r = await configurarSala(id, null, null); if (!r.ok) onAviso(r.aviso); } }
+  async function escolherModo(id: GameModeId) {
+    if (!lider) return;
+    // o Treino livre é solo: com a sala aberta ele não entra (o banco também não aceita esse modo numa sala)
+    if (id === "treino" && sala) { onAviso(membros.length > 1 ? "Tem gente na sua sala: não dá para entrar no Treino livre. Escolha outro modo." : "Você está em uma sala. Saia da sala para treinar sozinho."); return; }
+    onMode(id); if (sala && souHost) { const r = await configurarSala(id, null, null); if (!r.ok) onAviso(r.aviso); } }
   async function alternarPronto() { const r = await meuEstado(null, null, !meu?.ready); if (!r.ok) onAviso(r.aviso); }
   async function sairDoGrupo() {
     if (souHost && membros.some((x) => x.user_id && x.user_id !== eu) && !window.confirm("Sair da sala? Você volta para uma sala solo.")) return;
