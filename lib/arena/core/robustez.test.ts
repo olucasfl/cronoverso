@@ -62,7 +62,7 @@ test("robustez: cada modo termina quando devia, com um resumo coerente", () => {
   for (const modo of ["duelo", "arena2v2", "dominacao", "caos"] as GameModeId[]) {
     const m = new Match({ mode: modo, hero: "bastiao", difficulty: "dificil", seed: 3 });
     const entrada = mexedor(5);
-    for (let i = 0; i < 60 * 330 && m.phase !== "over"; i++) m.step(entrada());
+    for (let i = 0; i < 60 * 420 && m.phase !== "over"; i++) m.step(entrada());
     assert.equal(m.phase, "over", `${modo}: a partida precisa acabar (limite de tempo ou meta)`);
     const s = m.summary();
     assert.ok(["win", "lose", "end"].includes(s.result), `${modo}: resultado ${s.result}`);
@@ -153,4 +153,24 @@ test("online: troca de herói e de time pedida durante a partida só vale no pr�
   assert.equal(c.hero, "tecelao", "ainda não trocou na hora");
   assert.doesNotThrow(() => rodarOnline(m, 30, ["g1"]));
   conferir(m, "troca de time");
+});
+
+test("Dominação: se ninguém entra na zona, a prorrogação acaba e a partida não dura para sempre", () => {
+  const m = new Match({ mode: "dominacao", hero: "bastiao", difficulty: "medio", seed: 8 });
+  for (let i = 0; i < 60 * 420 && m.phase !== "over"; i++) {
+    for (const c of m.world.combatants) { m.world.applyStatus(c, "stun", 5, 1); c.vel = { x: 0, y: 0, z: 0 }; } // ninguém sai do lugar
+    m.step(emptyInput());
+  }
+  assert.equal(m.phase, "over", "sem desempate a partida ficaria presa em 0% x 0%");
+  assert.ok(["win", "lose", "end"].includes(m.summary().result));
+});
+
+test("Caos: sem nenhum abate na prorrogação, o desempate por dano fecha a partida", () => {
+  const m = new Match({ mode: "caos", hero: "bastiao", difficulty: "medio", seed: 8 });
+  for (let i = 0; i < 60 * 330 && m.phase !== "over"; i++) {
+    for (const c of m.world.combatants) { m.world.applyStatus(c, "stun", 5, 1); c.vel = { x: 0, y: 0, z: 0 }; }
+    m.step(emptyInput());
+  }
+  assert.equal(m.phase, "over");
+  assert.equal(m.summary().result, "end", "todos com zero de dano: empate");
 });

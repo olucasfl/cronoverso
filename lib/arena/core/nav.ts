@@ -9,6 +9,10 @@ export interface NavObstacle { x: number; z: number; r: number; h?: number }
 
 const SQRT2 = Math.SQRT2;
 const DIRS: [number, number, number][] = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, SQRT2], [-1, 1, SQRT2], [1, -1, SQRT2], [-1, -1, SQRT2]];
+const DI = new Int8Array([1, -1, 0, 0, 1, -1, 1, -1]), DJ = new Int8Array([0, 0, 1, -1, 1, 1, -1, -1]), DC = new Float32Array([1, 1, 1, 1, SQRT2, SQRT2, SQRT2, SQRT2]);
+/** Fila de prioridade compartilhada: a busca é síncrona, então todas as grades (e as cópias por bot) podem usar a mesma memória. */
+let HK = new Float32Array(1 << 15), HV = new Int32Array(1 << 15);
+function growHeap() { const k = new Float32Array(HK.length * 2), v = new Int32Array(HV.length * 2); k.set(HK); v.set(HV); HK = k; HV = v; }
 /** Um corpo em pé tem ~1,8 m: caixa cujo vão por baixo é menor que isso bloqueia; degrau menor que isto sobe andando. */
 const BODY_H = 1.8, STEP = 0.55;
 
@@ -16,11 +20,10 @@ export class NavGrid {
   readonly cell: number; readonly n: number; readonly half: number;
   private blocked: Uint8Array;
   private dist: Float32Array;
-  private queue: Int32Array;
 
   constructor(terrain: Terrain, obstacles: NavObstacle[], radius: number, bodyRadius = 0.45, cell = 1) {
     this.cell = cell; this.half = radius + cell; this.n = Math.ceil((this.half * 2) / cell);
-    this.blocked = new Uint8Array(this.n * this.n); this.dist = new Float32Array(this.n * this.n); this.queue = new Int32Array(this.n * this.n);
+    this.blocked = new Uint8Array(this.n * this.n); this.dist = new Float32Array(this.n * this.n);
     for (let j = 0; j < this.n; j++) for (let i = 0; i < this.n; i++) {
       const x = this.cx(i), z = this.cz(j);
       let b = Math.hypot(x, z) > radius - 0.5;
@@ -37,7 +40,7 @@ export class NavGrid {
   /** Cópia que divide o mapa de bloqueios mas tem o próprio campo de distâncias: uma por bot, cada uma com o seu destino. */
   fork(): NavGrid {
     const f = Object.create(NavGrid.prototype) as NavGrid;
-    Object.assign(f, { cell: this.cell, n: this.n, half: this.half, blocked: this.blocked, dist: new Float32Array(this.n * this.n), queue: new Int32Array(this.n * this.n) });
+    Object.assign(f, { cell: this.cell, n: this.n, half: this.half, blocked: this.blocked, dist: new Float32Array(this.n * this.n) });
     return f;
   }
 
@@ -58,7 +61,7 @@ export class NavGrid {
   /** Recalcula o campo de distâncias a partir dos alvos. Barato: ~3 mil células. */
   flow(targets: { x: number; z: number }[]) {
     this.dist.fill(Infinity);
-    let head = 0, tail = 0;
+    const starts: number[] = [];
     for (const t of targets) {
       let i = this.ix(t.x), j = this.iz(t.z);
       if (this.blocked[j * this.n + i]) { // alvo em cima de um prédio ou laje: usa a célula livre mais perto
@@ -69,18 +72,40 @@ export class NavGrid {
         }
         if (best < 0) continue; i = best % this.n; j = Math.floor(best / this.n);
       }
-      const k = j * this.n + i; if (this.dist[k] === 0) continue; this.dist[k] = 0; this.queue[tail++] = k;
+      const k = j * this.n + i; if (this.dist[k] === 0) continue; this.dist[k] = 0; starts.push(k);
     }
-    // Dijkstra simplificado: fila FIFO com relaxamento (custos 1 e raiz de 2 convergem em poucas passadas)
-    while (head < tail) {
-      const k = this.queue[head++], i = k % this.n, j = (k - i) / this.n, dk = this.dist[k];
-      for (const [di, dj, c] of DIRS) {
-        const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= this.n || jj >= this.n) continue;
-        const kk = jj * this.n + ii; if (this.blocked[kk]) continue;
-        if (di !== 0 && dj !== 0 && (this.blocked[j * this.n + ii] || this.blocked[jj * this.n + i])) continue; // sem cortar quina
-        const nd = dk + c; if (nd < this.dist[kk]) { this.dist[kk] = nd; if (tail < this.queue.length) this.queue[tail++] = kk; }
+    // Dijkstra de verdade (fila de prioridade): cada célula é fechada uma vez só. A versão antiga (fila FIFO com relaxamento)
+    // reabria células muitas vezes e custava 3 a 9 ms por busca, o suficiente para travar um quadro no celular.
+    const n = this.n, dist = this.dist, blocked = this.blocked;
+    let hs = 0;
+    const push = (k: number, d: number) => {
+      if (hs >= HV.length) growHeap();
+      let c = hs++;
+      while (c > 0) { const p = (c - 1) >> 1; if (HK[p] <= d) break; HK[c] = HK[p]; HV[c] = HV[p]; c = p; }
+      HK[c] = d; HV[c] = k;
+    };
+    for (const k of starts) push(k, 0);
+    while (hs > 0) {
+      const d = HK[0], k = HV[0];
+      hs--;
+      if (hs > 0) { // tira a raiz e reacomoda o último elemento
+        const ld = HK[hs], lv = HV[hs]; let c = 0;
+        for (;;) {
+          let ch = 2 * c + 1; if (ch >= hs) break;
+          if (ch + 1 < hs && HK[ch + 1] < HK[ch]) ch++;
+          if (HK[ch] >= ld) break;
+          HK[c] = HK[ch]; HV[c] = HV[ch]; c = ch;
+        }
+        HK[c] = ld; HV[c] = lv;
       }
-      if (tail >= this.queue.length - 8) { this.queue.copyWithin(0, head, tail); tail -= head; head = 0; }
+      if (d > dist[k]) continue; // entrada velha: a célula já foi fechada por um caminho melhor
+      const i = k % n, j = (k - i) / n;
+      for (let q = 0; q < 8; q++) {
+        const ii = i + DI[q], jj = j + DJ[q]; if (ii < 0 || jj < 0 || ii >= n || jj >= n) continue;
+        const kk = jj * n + ii; if (blocked[kk]) continue;
+        if (q >= 4 && (blocked[j * n + ii] || blocked[jj * n + i])) continue; // sem cortar quina
+        const nd = d + DC[q]; if (nd < dist[kk]) { dist[kk] = nd; push(kk, nd); }
+      }
     }
   }
 

@@ -61,8 +61,8 @@ export const RULES = {
   rounds: { wins: 2, time: { duelo: 90, arena2v2: 120 } as Record<string, number> },
   overtime: { ring: 15, minRadius: 3, dpsStart: 10, dpsEnd: 30, cap: 20 },
   revive: { life: 6, hold: 2.5, hp: 0.5, radius: 3 },
-  dom: { time: 240, rate: 1.5, capture: 3, respawn: 5, shield: 2, goal: 100, hold: 99 },
-  caos: { kills: 12, time: 180, respawn: 3, heal: 60, cdCut: 2, leaderUlt: 15, shield: 1 },
+  dom: { time: 240, rate: 1.5, capture: 3, respawn: 5, shield: 2, goal: 100, hold: 99, otCap: 90 },
+  caos: { kills: 12, time: 180, respawn: 3, heal: 60, cdCut: 2, leaderUlt: 15, shield: 1, otCap: 90 },
   horda: { firstBreak: 5, breakTime: WAVE_BREAK, orbHeal: 100, orbUlt: 25 },
   treino: { regenAfter: 2, regenRate: 160, dummyRespawn: 1.2 },
 } as const;
@@ -122,7 +122,7 @@ export class Match {
   private hitstopMs = 0;
   private control = { team: null as Team | null, capTeam: null as Team | null, cap: 0, contested: false, pctA: 0, pctB: 0 };
   private domOvertime = false;
-  private tieOT = false;
+  private tieOT = false; private tieOTAt = 0;
   private minInputs = new Map<string, Input>();
   /** Portais pelos quais a próxima onda (ou a atual) sai, e por onde cada inimigo entrou. */
   waveSpawn: string[] = [];
@@ -134,14 +134,21 @@ export class Match {
   obj: Objective | null = null;
   private nav: NavGrid | null = null; private navAt = -1;
   /** Mapas sinuosos: cada bot tem o seu campo de caminho até o destino atual, renovado a cada 0,5 s ou quando o destino anda. */
-  private botNavs = new Map<string, { g: NavGrid; at: number; gx: number; gz: number }>();
+  private botNavs = new Map<string, { g: NavGrid; at: number; gx: number; gz: number }[]>();
   private botNavTpl: NavGrid | null = null;
   private botPath = (c: Combatant, goal: { x: number; z: number }): { x: number; z: number } | null => {
     const tpl = (this.botNavTpl ??= new NavGrid(this.map.terrain, this.map.obstacles, this.map.radius));
     if (tpl.clear(c.pos.x, c.pos.z, goal.x, goal.z)) return null;
-    let e = this.botNavs.get(c.id);
-    if (!e) { e = { g: tpl.fork(), at: -9, gx: 1e9, gz: 1e9 }; this.botNavs.set(c.id, e); }
+    // O mesmo bot pede caminho para destinos diferentes no mesmo quadro (perseguir um rival e ir a um pedestal). Com um campo só,
+    // cada pedido invalidava o anterior e a busca refazia a cada passo; por isso cada bot guarda até 3 campos, um por destino.
+    let list = this.botNavs.get(c.id);
+    if (!list) { list = []; this.botNavs.set(c.id, list); }
     const t = this.world.time;
+    let e = list.find((x) => Math.hypot(goal.x - x.gx, goal.z - x.gz) <= 5);
+    if (!e) {
+      if (list.length < 3) { e = { g: tpl.fork(), at: -9, gx: 1e9, gz: 1e9 }; list.push(e); }
+      else e = list.reduce((a, b) => (b.at < a.at ? b : a)); // reaproveita o campo mais antigo
+    }
     if (t - e.at >= 0.5 || Math.hypot(goal.x - e.gx, goal.z - e.gz) > 5) { e.at = t; e.gx = goal.x; e.gz = goal.z; e.g.flow([goal]); }
     return e.g.dir(c.pos.x, c.pos.z);
   };
@@ -755,7 +762,8 @@ export class Match {
     else if (C.pctB >= D.goal - 1e-6) this.finish("lose");
     else if (this.roundTimer <= 0) {
       if (Math.abs(C.pctA - C.pctB) > 0.01) this.finish(C.pctA > C.pctB ? "win" : "lose");
-      else if (!this.tieOT) { this.tieOT = true; this.overtime = true; this.banner("sudden", "PRORROGAÇÃO", "Quem pontuar primeiro vence"); }
+      else if (!this.tieOT) { this.tieOT = true; this.tieOTAt = w.time; this.overtime = true; this.banner("sudden", "PRORROGAÇÃO", "Quem pontuar primeiro vence"); }
+      else if (w.time - this.tieOTAt > D.otCap) this.desempate();
     }
     const p = this.player; if (!p.alive && !this.respawnAt.has(p.id)) this.respawnAt.set(p.id, w.time + D.respawn);
     for (const c of w.combatants) if (!c.alive && (c.ctrl === "bot" || c.ctrl === "remote") && c.hero !== "dummy" && !this.respawnAt.has(c.id)) this.respawnAt.set(c.id, w.time + D.respawn);
@@ -773,7 +781,8 @@ export class Match {
     if (topK >= K.kills) this.finish(sorted[0] === this.player ? "win" : "lose");
     else if (this.roundTimer <= 0) {
       if (tied.length === 1) this.finish(sorted[0] === this.player ? "win" : "lose");
-      else if (!this.tieOT) { this.tieOT = true; this.overtime = true; this.banner("sudden", "PRORROGAÇÃO", "O próximo abate decide"); }
+      else if (!this.tieOT) { this.tieOT = true; this.tieOTAt = w.time; this.overtime = true; this.banner("sudden", "PRORROGAÇÃO", "O próximo abate decide"); }
+      else if (w.time - this.tieOTAt > K.otCap) this.desempate();
     }
     for (const c of all) if (!c.alive && !this.respawnAt.has(c.id)) this.respawnAt.set(c.id, w.time + K.respawn);
   }
@@ -958,6 +967,22 @@ export class Match {
     this.scores.a = this.wave;
   }
 
+  /**
+   * A prorrogação não pode durar para sempre (ninguém pontua na Dominação, ninguém abate no Caos). Passado o limite, decide quem causou
+   * mais dano entre os empatados (Caos) ou entre os times (Dominação); se nem isso separar, termina em empate.
+   */
+  private desempate() {
+    const dano = (cs: Combatant[]) => cs.reduce((t, c) => t + this.world.stat(c).damage, 0);
+    if (this.cfg.mode === "caos") {
+      const all = this.fighters(), top = Math.max(...all.map((c) => this.kc(c)));
+      const rank = all.filter((c) => this.kc(c) === top).sort((a, b) => this.world.stat(b).damage - this.world.stat(a).damage);
+      if (rank.length === 1 || this.world.stat(rank[0]).damage > this.world.stat(rank[1]).damage) return this.finish(rank[0] === this.player ? "win" : "lose");
+      return this.finish("end", "EMPATE");
+    }
+    const a = dano(this.world.combatants.filter((c) => c.team === "a" && c.hero !== "dummy")), b = dano(this.world.combatants.filter((c) => c.team === "b" && c.hero !== "dummy"));
+    if (Math.abs(a - b) > 1) return this.finish((a > b) === (this.teams.player === "a") ? "win" : "lose");
+    this.finish("end", "EMPATE");
+  }
   finish(res: Summary["result"], label?: string) {
     if (this.phase === "over") return;
     this.phase = "over"; this.result = res; this.phaseT = 0;
