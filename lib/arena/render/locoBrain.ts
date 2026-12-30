@@ -20,16 +20,20 @@ export const ANIM = {
 
 /** Sobreposições por herói: evento da simulação -> clipe de tronco/braços (início em s e velocidade) + recuo. */
 interface Over { clip: string; from: number; speed: number; recoil?: number }
+/**
+ * `from` = ponto de soltura do clipe (medido pelo pico de extensão/velocidade da mão: tools/anims, apex) menos 0,05 s do próprio clipe,
+ * para o auge do golpe cair junto com o evento da simulação (o projétil ou o dano sai no mesmo quadro).
+ */
 export const OVERS: Record<string, Record<string, Over>> = {
   armadura: {
-    shot: { clip: "attack_repulsor", from: 0.5, speed: 1.6, recoil: 0.05 }, salvo: { clip: "attack_repulsor", from: 0.5, speed: 1.6, recoil: 0.05 },
-    beamCharge: { clip: "ability_beam", from: 0.4, speed: 1.2 }, beamStart: { clip: "ability_beam", from: 0.8, speed: 1.2 },
+    shot: { clip: "attack_repulsor", from: 0.87, speed: 1.6, recoil: 0.05 }, salvo: { clip: "attack_repulsor", from: 0.87, speed: 1.6, recoil: 0.05 },
+    beamCharge: { clip: "ability_beam", from: 0.5, speed: 1.2 }, beamStart: { clip: "ability_beam", from: 1.09, speed: 1.0 },
   },
-  tecelao: { webshot: { clip: "attack_web", from: 0.5, speed: 1.7, recoil: 0.04 } },
-  bastiao: { bastiao_swing: { clip: "attack_shield_bash", from: 0.1, speed: 1.4 }, bastiao_throw: { clip: "ability_throw", from: 0.25, speed: 1.4 } },
+  tecelao: { webshot: { clip: "attack_web", from: 0.565, speed: 1.7, recoil: 0.04 } },
+  bastiao: { bastiao_swing: { clip: "attack_shield_bash", from: 0.36, speed: 1.4 }, bastiao_throw: { clip: "ability_throw", from: 0.88, speed: 1.4 } },
   estrondo: {
-    swing: { clip: "attack_hammer", from: 0.25, speed: 1.4 }, hammerThrow: { clip: "attack_hammer", from: 0.25, speed: 1.4 },
-    boltShot: { clip: "ability_lightning", from: 0.9, speed: 1.5, recoil: 0.03 }, ultCast: { clip: "ability_lightning", from: 0.9, speed: 1.2 },
+    swing: { clip: "attack_hammer", from: 0.51, speed: 1.4 }, hammerThrow: { clip: "attack_hammer", from: 0.51, speed: 1.4 },
+    boltShot: { clip: "ability_lightning", from: 0.93, speed: 1.5, recoil: 0.03 }, ultCast: { clip: "ability_lightning", from: 0.93, speed: 1.2 },
   },
 };
 /** Eventos que não são ação do herói (sem janela de braços procedurais). */
@@ -50,6 +54,22 @@ export class LocoBrain {
       return;
     }
     if (!NOT_ACTION.test(kind)) this.armsUntil = t + 0.5;
+  }
+
+  private hurtAt = -9;
+  /** Dano recebido: reação leve ou pesada por cima da locomoção. Ataque em andamento não é interrompido (só leve) e há um intervalo mínimo. */
+  onHurt(an: Animator, frac: number, t: number) {
+    if (t - this.hurtAt < 0.5) return;
+    const big = frac >= 0.16;
+    if (!big && an.overActive) return;
+    const clip = big && an.has("hit_react_big") ? "hit_react_big" : "hit_react";
+    if (!an.has(clip)) return;
+    this.hurtAt = t;
+    an.playOver(clip, { mask: "upper", speed: big ? 1.35 : 1.5, from: 0.05, fadeIn: 0.05, fadeOut: 0.2 });
+  }
+  /** Morte: o corpo todo cai com o clipe `death` e fica no chão. */
+  onDeath(an: Animator) {
+    an.stopOver(); an.setMaster(1); an.setArms(0); an.setBase("death", { fade: 0.1, speed: 1.1, restart: true });
   }
 
   update(an: Animator, c: Combatant, st: LocoState, dt: number, t: number, special: boolean, aimY: number) {

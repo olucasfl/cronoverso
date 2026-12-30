@@ -6,14 +6,14 @@ import { Sfx } from "@/lib/arena/audio";
 import { emptyInput, type Combatant, type Input } from "@/lib/arena/core/kit";
 import { EscMenu, type Qualidade, type SalaInfo } from "./EscMenu";
 import { createGameNet, type NetBoot } from "@/lib/arena/online/net/gameNet";
-import { Match, RULES, type Orb, type OnlineSlot, type Alert, type Banner, type HudSnap, type KillEntry, type MatchConfig, type Summary } from "@/lib/arena/core/match";
+import { Match, type Orb, type OnlineSlot, type Alert, type Banner, type HudSnap, type KillEntry, type MatchConfig, type Summary } from "@/lib/arena/core/match";
 import { clamp, flat, yawDir } from "@/lib/arena/core/math";
 import type { AbilityKey, HeroId } from "@/lib/arena/core/types";
 import { readPad, EMPTY_PAD, type PadState } from "@/lib/arena/gamepad";
 import { touch, isTouchDevice, loadTouchPrefs, assistAim } from "@/lib/arena/touch";
 import TouchControls from "./TouchControls";
 import { HEROES } from "@/lib/arena/heroes";
-import { KITS, VISUALS } from "@/lib/arena/kits";
+import { VISUALS } from "@/lib/arena/kits";
 import { loadRecord, nextRecord, saveRecord } from "@/lib/arena/records";
 import { Minions } from "@/lib/arena/render/Minions";
 import { Poeira } from "@/lib/arena/render/Poeira";
@@ -26,6 +26,12 @@ import { locoPose } from "@/lib/arena/render/locoPose";
 import { HeroPoser, type PoseSpec } from "@/lib/arena/render/Rig";
 import { LocoBrain } from "@/lib/arena/render/locoBrain";
 import { SelectiveBloom } from "@/lib/arena/render/SelectiveBloom";
+import { MuzzleFlash } from "@/lib/arena/render/MuzzleFlash";
+import { InputManager } from "@/lib/arena/InputManager";
+import { HudBridge } from "@/lib/arena/HudBridge";
+import { CameraController } from "@/lib/arena/render/CameraController";
+import { applyRim, rimColor } from "@/lib/arena/render/rim";
+import { Ambiente, SpawnPads } from "@/lib/arena/render/Ambiente";
 import { applyLoco, isSpecial, newLoco, stepLoco, type LocoState, type Spec } from "@/lib/arena/render/locomotion";
 import type { HeroVisual } from "@/lib/arena/render/visual";
 import "./arena.css";
@@ -40,9 +46,8 @@ import { miniData, type MiniData } from "@/lib/arena/core/minimap";
 const ABS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R", "RMB"];
 
 /** Abertura da partida: a câmera orbita o herói por 2,5 s e, dos 2,1 s em diante, encaixa atrás das costas. */
-const INTRO_ORBITA = 2.5, INTRO_ENCAIXE = 2.1;
 
-interface View { brain: LocoBrain; loco: LocoState; sil?: THREE.Mesh; aura?: THREE.Group; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
+interface View { dyingT: number; brain: LocoBrain; loco: LocoState; sil?: THREE.Mesh; aura?: THREE.Group; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
 /** Trajes escuros (Tecelão): um brilho de base azulado para o preto não virar silhueta nos mapas noturnos. */
 function liftDark(inst: HeroInstance) {
   inst.model.traverse((o) => {
@@ -243,6 +248,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const netBoot = netProp.current;
     const world = match.world, player = match.player;
     const arena: ArenaScene = buildArena(renderer, match.map.id, match.map);
+    const ambiente = new Ambiente(arena.scene, match.map.id, match.map.radius);
+    const teamMode = cfg.mode === "duelo" || cfg.mode === "arena2v2" || cfg.mode === "dominacao";
+    const pads = teamMode ? new SpawnPads(arena.scene, match.map.spawnsA, match.map.spawnsB, player.team === "b" ? "b" : "a") : null;
     miniSrc.current = () => miniData(match);
     // "como você morreu": grava os últimos segundos e congela quando o corpo do jogador cai
     const gravador = new Gravador();
@@ -250,8 +258,14 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const nomes = () => Object.fromEntries(world.combatants.map((c) => [c.id, match.nameOf(c.id)]));
     const scene = arena.scene;
     const poeira = new Poeira(scene);
+    const flash = new MuzzleFlash(scene);
+    const FLASH_COR: Record<string, string> = { armadura: "#9fe8ff", tecelao: "#ffffff", bastiao: "#9ec8ff", estrondo: "#ffe9a0" };
+    const FLASH_EV = new Set(["shot", "salvo", "webshot", "boltShot", "beamStart"]);
+    const _fp = new THREE.Vector3();
     const minions = new Minions(scene);
     const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 400);
+    const hud = new HudBridge({ setSnap, setBanners, setAlerts, setPops, setKills }, (x, y, z) => toScreen(x, y, z), () => sfx.banner());
+    const cam = new CameraController(camera, world, prefs, match.phase === "countdown");
     const fxRoot = new THREE.Group(); scene.add(fxRoot);
     interface Warn { mesh: THREE.Group; fill: THREE.Mesh; ring: THREE.Mesh; r: number; t: number; dur: number; blast: boolean }
     const warns: Warn[] = [];
@@ -276,9 +290,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     (window as unknown as { __arenaNet?: unknown }).__arenaNet = gnet ? { role: gnet.role, get ping() { return gnet.pingMs; }, get route() { return gnet.route; } } : undefined;
 
     // ---------- entrada ----------
-    let yaw = Math.PI, pitch = -0.12; // começa olhando para o centro
-    yaw = Math.atan2(player.pos.x, player.pos.z) + 0; // aponta para o centro da arena
-    const down = new Set<string>();
+    const im = new InputManager(() => state.current.binds, () => paused);
+    im.yaw = Math.atan2(player.pos.x, player.pos.z); // começa olhando para o centro da arena
     // espectador: quem segue, câmera livre e a lista de quem dá para seguir
     let followId: string | null = null, freeCam = false, specActive = false, specList: Combatant[] = [];
     const fc = { x: 0, y: 14, z: 22 };
@@ -287,26 +300,14 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       const i = specList.findIndex((c) => c.id === followId);
       followId = specList[(i + dir + specList.length * 2) % specList.length].id;
     };
-    const pressedQ: Partial<Record<AbilityKey, boolean>> = {};
-    let lmbDown = false, rmbDown = false, lmbPressed = false, jumpPressed = false, doubleJump = false, lastJump = -9, padPrev = { jump: false, fire: false, pause: false, Q: false, E: false, SHIFT: false, V: false, R: false, RMB: false };
     const input: Input = emptyInput();
     let paused = false, ended = false, summaryShown = false;
     const setPausedBoth = (p: boolean) => { paused = p; state.current.paused = p; setPaused(p); };
 
-    /** Roteia uma tecla ou botão do mouse pelas ações que o jogador configurou. Devolve true se alguma ação usa o código. */
-    const route = (code: string, d: boolean): boolean => {
-      const acts = actionsFor(state.current.binds, code);
-      for (const a of acts) {
-        if (a === "jump") { if (d && !paused) { jumpPressed = true; const n = performance.now(); if (n - lastJump < 280) doubleJump = true; lastJump = n; } }
-        else if (a === "lmb") { if (d) { if (!paused) { lmbDown = true; lmbPressed = true; } } else lmbDown = false; }
-        else if (a === "rmb") { if (d) { if (!paused) { rmbDown = true; pressedQ.RMB = true; } } else rmbDown = false; }
-        else if (a === "Q" || a === "E" || a === "SHIFT" || a === "V" || a === "R") { if (d && !paused) pressedQ[a] = true; }
-      }
-      return acts.length > 0;
-    };
+    const route = (code: string, d: boolean) => im.route(code, d);
     const onKey = (e: KeyboardEvent, d: boolean) => {
       if (e.repeat) { if (actionsFor(state.current.binds, e.code).length && !paused) e.preventDefault(); return; }
-      if (d) down.add(e.code); else down.delete(e.code);
+      if (d) im.down.add(e.code); else im.down.delete(e.code);
       if (route(e.code, d) && !paused) e.preventDefault();
       if (d && !paused && cfg.mode === "treino") { if (e.code === "KeyH") match.cycleHero(); else if (e.code === "KeyU") match.fillUlt(); }
       if (d && specActive && !paused) {
@@ -332,14 +333,14 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       if (document.pointerLockElement !== canvas) lock();
       const code = `Mouse${e.button}`;
       if (specActive && !freeCam && e.button === 0) cycleFollow(1);
-      down.add(code); if (route(code, true) && e.button > 2) e.preventDefault();
+      im.down.add(code); if (route(code, true) && e.button > 2) e.preventDefault();
     };
-    const mu = (e: MouseEvent) => { const code = `Mouse${e.button}`; down.delete(code); route(code, false); };
+    const mu = (e: MouseEvent) => { const code = `Mouse${e.button}`; im.down.delete(code); route(code, false); };
     const noMenu = (e: Event) => e.preventDefault();
     let ignoreMouseUntil = 0;
     // Chrome às vezes entrega um movementX gigante (ao travar o mouse ou num quadro lento): vira giro de câmera sem ninguém mexer.
     const mm = (e: MouseEvent) => { if (document.pointerLockElement === canvas && !paused) {
-      if (performance.now() < ignoreMouseUntil || Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return; const s = 0.0025 * state.current.sens; yaw -= e.movementX * s; pitch = clamp(pitch - e.movementY * s * (prefs.invertirY ? -1 : 1), -1.1, 1.1); } };
+      if (performance.now() < ignoreMouseUntil || Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return; const s = 0.0025 * state.current.sens; im.yaw -= e.movementX * s; im.pitch = clamp(im.pitch - e.movementY * s * (prefs.invertirY ? -1 : 1), -1.1, 1.1); } };
     canvas.addEventListener("contextmenu", noMenu); canvas.addEventListener("mousedown", md); window.addEventListener("mouseup", mu); window.addEventListener("mousemove", mm);
     let hadLock = false;
     const plc = () => {
@@ -390,13 +391,14 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         const poser = new HeroPoser(inst);
         const visual = VISUALS[c.hero as HeroId]({ inst, fxRoot, camera, world, noise });
         if (c.hero === "tecelao" && !c.boss) liftDark(inst);
+        applyRim(inst.model, rimColor(c.team, player.team, c === player), c === player ? 0.5 : 0.6);
         let aura: THREE.Group | undefined;
         if (c.boss || c.elite) { inst.pivot.scale.setScalar(c.scale ?? 1); aura = corruptBoss(inst, c.scale ?? 1); }
         const { tag, fill } = makeTag(c);
         // contorno de aliado atrás de paredes: cápsula azul leve, só aparece quando a linha de visão está bloqueada
         const sil = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, Math.max(0.2, c.height - 0.8), 4, 12), new THREE.MeshBasicMaterial({ color: "#2fc4ff", transparent: true, opacity: 0.34, depthTest: false, depthWrite: false }));
         sil.position.y = c.height / 2; sil.renderOrder = 998; sil.visible = false; inst.pivot.add(sil);
-        views.set(c.id, { brain: new LocoBrain(), loco: newLoco(), id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill, sil, aura });
+        views.set(c.id, { dyingT: -1, brain: new LocoBrain(), loco: newLoco(), id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill, sil, aura });
       }).catch(() => loading.delete(c.id));
     };
 
@@ -439,7 +441,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const api = {
       match, world, player,
       resume: () => { if (ended) return; setPausedBoth(false); lock(); },
-      pause: () => { if (ended) return; setPausedBoth(true); if (document.pointerLockElement === canvas) document.exitPointerLock?.(); for (const k of down) down.delete(k); lmbDown = false; },
+      pause: () => { if (ended) return; setPausedBoth(true); if (document.pointerLockElement === canvas) document.exitPointerLock?.(); for (const k of im.down) im.down.delete(k); im.lmbDown = false; },
       // Qualidade de desempenho: resolução menor e sem sombra projetada (a passada de sombra é o que mais pesa no celular).
       setQualidade: (q: Qualidade) => {
         renderer.setPixelRatio(q === "performance" ? 0.75 : Math.min(window.devicePixelRatio, 1.5));
@@ -449,11 +451,11 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         fit();
       },
       setVolume: (v: number) => sfx.setVolume(v), setMuted: (m: boolean) => sfx.setMuted(m),
-      press: (k: AbilityKey) => { pressedQ[k] = true; },
-      hold: (k: string, on: boolean) => { if (on) down.add(k); else down.delete(k); },
-      lmb: (on: boolean) => { if (on && !lmbDown) lmbPressed = true; lmbDown = on; },
-      jump: (dbl = false) => { jumpPressed = true; if (dbl) doubleJump = true; },
-      look: (y: number, p: number) => { yaw = y; pitch = p; },
+      press: (k: AbilityKey) => { im.pressedQ[k] = true; },
+      hold: (k: string, on: boolean) => { if (on) im.down.add(k); else im.down.delete(k); },
+      lmb: (on: boolean) => { if (on && !im.lmbDown) im.lmbPressed = true; im.lmbDown = on; },
+      jump: (dbl = false) => { im.jumpPressed = true; if (dbl) im.doubleJump = true; },
+      look: (y: number, p: number) => { im.yaw = y; im.pitch = p; },
       fillUlt: () => { player.ult = 100; },
       resetCd: () => { for (const k of ABS) player.cd[k] = 0; },
       finish: (r: "win" | "lose") => match.finish(r),
@@ -475,8 +477,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     let lastSpecKey = "";
     let netWaitOn = !!netBoot && netBoot.role !== "host";
     let semSinalOn = false;
-    let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, hudT = 0, fov = 65, shake = 0, fovKick = 0, fovSpd = 0, camY = NaN, stepD = 0, wasGround = true, fallV = 0, camReach = 4.4, podiumT = 0, overT = 0, lastShot = 0;
-    let wasCd: Record<string, number> = {}, prevPhase = match.phase, prevCount = 99, prevHp = player.hp, prevAlive = true, prevBanner = 0, introB = match.phase === "countdown" ? 1 : 0;
+    let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, stepD = 0, wasGround = true, fallV = 0, podiumT = 0, overT = 0, lastShot = 0;
+    let wasCd: Record<string, number> = {}, prevPhase = match.phase, prevCount = 99, prevHp = player.hp, prevAlive = true;
     const podiumGroup = new THREE.Group(); scene.add(podiumGroup);
     const zoneRing = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff4057", transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     const zoneOut = new THREE.Mesh(new THREE.RingGeometry(1, 3, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff2040", transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }));
@@ -574,48 +576,48 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       let autoFire = false;
       if (touch.active && !paused && !ended && player.alive) {
         const s = 0.0034 * state.current.sens;
-        yaw -= touch.lookDX * s; pitch = clamp(pitch - touch.lookDY * s * (prefs.invertirY ? -1 : 1), -1.1, 1.1); touch.lookDX = touch.lookDY = 0;
+        im.yaw -= touch.lookDX * s; im.pitch = clamp(im.pitch - touch.lookDY * s * (prefs.invertirY ? -1 : 1), -1.1, 1.1); touch.lookDX = touch.lookDY = 0;
         const eye = { x: player.pos.x, y: player.pos.y + 1.55, z: player.pos.z };
         const pts: { x: number; y: number; z: number }[] = [];
         for (const c of world.combatants) if (c.alive && c.team !== player.team) pts.push({ x: c.pos.x, y: c.pos.y + c.height * 0.62, z: c.pos.z });
-        const rate = touch.fire ? 9 : 1.6, a = assistAim(yaw, pitch, eye, pts, touch.assist ? 1 - Math.exp(-dt * rate) : 0, touch.fire ? 0.24 : 0.16, 34);
-        yaw = a.yaw; pitch = clamp(a.pitch, -1.1, 1.1); autoFire = touch.autoFire && a.onTarget;
+        const rate = touch.fire ? 9 : 1.6, a = assistAim(im.yaw, im.pitch, eye, pts, touch.assist ? 1 - Math.exp(-dt * rate) : 0, touch.fire ? 0.24 : 0.16, 34);
+        im.yaw = a.yaw; im.pitch = clamp(a.pitch, -1.1, 1.1); autoFire = touch.autoFire && a.onTarget;
       }
       const pd: PadState = touch.active
         ? { ...EMPTY_PAD, connected: true, moveX: touch.moveX, moveY: touch.moveY, fire: touch.fire || autoFire, jump: touch.jump, Q: touch.Q, E: touch.E, SHIFT: touch.SHIFT, V: touch.V, R: touch.R, RMB: touch.RMB }
         : real;
 
       // pausa pelo controle
-      if (pd.pause && !padPrev.pause && !ended) { if (paused) api.resume(); else api.pause(); }
+      if (pd.pause && !im.padPrev.pause && !ended) { if (paused) api.resume(); else api.pause(); }
       for (const c of world.combatants) if (!views.has(c.id) && !loading.has(c.id) && (!ended || podiumBuilt === false)) ensureView(c);
 
       if ((!paused || online) && !ended) {
         if (pd.connected) {
           const s = 2.6 * state.current.sens * dt;
-          yaw -= pd.lookX * s; pitch = clamp(pitch - pd.lookY * s * 0.8, -1.1, 1.1);
-          if (pd.jump && !padPrev.jump) { jumpPressed = true; const n = performance.now(); if (n - lastJump < 280) doubleJump = true; lastJump = n; }
-          for (const k of ["Q", "E", "SHIFT", "V", "R", "RMB"] as const) if (pd[k] && !padPrev[k]) pressedQ[k] = true;
-          if (pd.fire && !padPrev.fire) lmbPressed = true;
+          im.yaw -= pd.lookX * s; im.pitch = clamp(im.pitch - pd.lookY * s * 0.8, -1.1, 1.1);
+          if (pd.jump && !im.padPrev.jump) { im.jumpPressed = true; const n = performance.now(); if (n - im.lastJump < 280) im.doubleJump = true; im.lastJump = n; }
+          for (const k of ["Q", "E", "SHIFT", "V", "R", "RMB"] as const) if (pd[k] && !im.padPrev[k]) im.pressedQ[k] = true;
+          if (pd.fire && !im.padPrev.fire) im.lmbPressed = true;
         }
-        padPrev = { jump: pd.jump, fire: pd.fire, pause: pd.pause, Q: pd.Q, E: pd.E, SHIFT: pd.SHIFT, V: pd.V, R: pd.R, RMB: pd.RMB };
+        im.padPrev = { jump: pd.jump, fire: pd.fire, pause: pd.pause, Q: pd.Q, E: pd.E, SHIFT: pd.SHIFT, V: pd.V, R: pd.R, RMB: pd.RMB };
         acc += dt;
         while (acc >= world.dt) {
           acc -= world.dt;
           if (performance.now() < freezeUntil) continue; // hitstop global: congela a simulação por alguns milissegundos
           if (!online || gnet!.role === "host") for (const c of world.combatants) { let q = prevPos.get(c.id); if (!q) { q = { x: 0, y: 0, z: 0 }; prevPos.set(c.id, q); } q.x = c.pos.x; q.y = c.pos.y; q.z = c.pos.z; }
-          const fwd = flat(yawDir(yaw)); const right = { x: -fwd.z, y: 0, z: fwd.x };
+          const fwd = flat(yawDir(im.yaw)); const right = { x: -fwd.z, y: 0, z: fwd.x };
           const B = state.current.binds;
-          const f = (isHeld(B, "forward", down) ? 1 : 0) - (isHeld(B, "back", down) ? 1 : 0) - (pd.connected ? pd.moveY : 0);
-          const r = (isHeld(B, "right", down) ? 1 : 0) - (isHeld(B, "left", down) ? 1 : 0) + (pd.connected ? pd.moveX : 0);
+          const f = (isHeld(B, "forward", im.down) ? 1 : 0) - (isHeld(B, "back", im.down) ? 1 : 0) - (pd.connected ? pd.moveY : 0);
+          const r = (isHeld(B, "right", im.down) ? 1 : 0) - (isHeld(B, "left", im.down) ? 1 : 0) + (pd.connected ? pd.moveX : 0);
           const m = Math.max(1, Math.hypot(f, r));
           input.move.x = (fwd.x * f + right.x * r) / m; input.move.z = (fwd.z * f + right.z * r) / m;
-          const cp = Math.cos(pitch);
-          input.aim = { x: -Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp };
-          input.jump = isHeld(B, "jump", down) || pd.jump; input.jumpPressed = jumpPressed; input.doubleJump = doubleJump;
-          input.lmb = lmbDown || pd.fire; input.lmbPressed = lmbPressed;
-          input.pressed = { ...pressedQ };
-          input.held = { Q: isHeld(B, "Q", down) || pd.Q, E: isHeld(B, "E", down) || pd.E, SHIFT: isHeld(B, "SHIFT", down) || pd.SHIFT, V: isHeld(B, "V", down) || pd.V, R: isHeld(B, "R", down) || pd.R, RMB: rmbDown || pd.RMB };
-          jumpPressed = false; doubleJump = false; lmbPressed = false; for (const k of Object.keys(pressedQ)) delete pressedQ[k as AbilityKey];
+          const cp = Math.cos(im.pitch);
+          input.aim = { x: -Math.sin(im.yaw) * cp, y: Math.sin(im.pitch), z: -Math.cos(im.yaw) * cp };
+          input.jump = isHeld(B, "jump", im.down) || pd.jump; input.jumpPressed = im.jumpPressed; input.doubleJump = im.doubleJump;
+          input.lmb = im.lmbDown || pd.fire; input.lmbPressed = im.lmbPressed;
+          input.pressed = { ...im.pressedQ };
+          input.held = { Q: isHeld(B, "Q", im.down) || pd.Q, E: isHeld(B, "E", im.down) || pd.E, SHIFT: isHeld(B, "SHIFT", im.down) || pd.SHIFT, V: isHeld(B, "V", im.down) || pd.V, R: isHeld(B, "R", im.down) || pd.R, RMB: im.rmbDown || pd.RMB };
+          im.jumpPressed = false; im.doubleJump = false; im.lmbPressed = false; for (const k of Object.keys(im.pressedQ)) delete im.pressedQ[k as AbilityKey];
           const frameInput: Input = { ...input, move: { ...input.move }, aim: { ...input.aim }, pressed: { ...input.pressed }, held: { ...input.held } };
           // menu Esc aberto: online a partida não para; o corpo só fica parado
           if (paused) { frameInput.move = { x: 0, z: 0 }; frameInput.jump = frameInput.jumpPressed = frameInput.doubleJump = frameInput.lmb = frameInput.lmbPressed = false; frameInput.pressed = {}; frameInput.held = {}; }
@@ -662,17 +664,17 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       // sons e tremor a partir do estado
       if (!paused) {
         for (const k of ABS) { const was = wasCd[k] ?? 0; if (was <= 0 && player.cd[k] > 0 && k !== "R") sfx.ability(k); }
-        if (player.ult < wasCd.ult && wasCd.ult >= 100) { sfx.ability("R"); shake = Math.max(shake, 0.5); }
+        if (player.ult < wasCd.ult && wasCd.ult >= 100) { sfx.ability("R"); cam.shake = Math.max(cam.shake, 0.5); }
         wasCd = { ...player.cd, ult: player.ult };
-        if (player.hp < prevHp - 0.5) { sfx.hurt(); vibrar("dano"); shake = Math.max(shake, Math.min(0.5, (prevHp - player.hp) / 80)); }
+        if (player.hp < prevHp - 0.5) { sfx.hurt(); vibrar("dano"); cam.shake = Math.max(cam.shake, Math.min(0.5, (prevHp - player.hp) / 80)); }
         prevHp = player.hp;
         // quem (re)nasce volta a olhar para o centro: a simulação já vira o corpo, mas o ângulo da câmera é local e ficaria apontando para a parede
-        if (player.alive !== prevAlive) { if (!player.alive) sfx.death(); else if (!specActive) { yaw = player.yaw; pitch = -0.12; } prevAlive = player.alive; }
+        if (player.alive !== prevAlive) { if (!player.alive) sfx.death(); else if (!specActive) { im.yaw = player.yaw; im.pitch = -0.12; } prevAlive = player.alive; }
         const snapPhase = match.phase;
         if (snapPhase === "countdown") { const c = Math.ceil(match.phaseT); if (c !== prevCount) { prevCount = c; if (c > 0) sfx.countdown(false); } }
         if (prevPhase === "countdown" && snapPhase === "live") sfx.countdown(true);
         if (netBoot?.role === "host" && (snapPhase === "live" || snapPhase === "suddenDeath") !== (prevPhase === "live" || prevPhase === "suddenDeath")) onRoundRef.current?.(snapPhase === "live" || snapPhase === "suddenDeath");
-        if (snapPhase === "countdown" && prevPhase !== "countdown") { yaw = player.yaw; pitch = -0.12; introB = 1; }
+        if (snapPhase === "countdown" && prevPhase !== "countdown") { im.yaw = player.yaw; im.pitch = -0.12; cam.restartIntro(); }
         prevPhase = snapPhase;
         if (input.lmb && player.alive && match.phase !== "countdown" && performance.now() - lastShot > 260) { lastShot = performance.now(); sfx.shot(match.hero); }
         // passos por piso e pouso (só o jogador local): a cada ~2 m andados; mais curto correndo
@@ -687,25 +689,25 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
               sfx.step(nearFountain ? "agua" : player.pos.y > 0.5 ? "madeira" : "pedra", Math.min(3, sp / 4));
             }
           } else if (!player.grounded) { fallV = Math.max(fallV, -player.vel.y); }
-          if (player.grounded && !wasGround && fallV > 5) { sfx.land(fallV); shake = Math.max(shake, Math.min(0.3, fallV / 40)); fovKick = Math.max(fovKick, -2); if (prefs.efeitosCamera) poeira.spawn(player.pos.x, player.pos.y, player.pos.z, Math.min(1, fallV / 22)); }
+          if (player.grounded && !wasGround && fallV > 5) { sfx.land(fallV); cam.shake = Math.max(cam.shake, Math.min(0.3, fallV / 40)); cam.fovKick = Math.max(cam.fovKick, -2); if (prefs.efeitosCamera) poeira.spawn(player.pos.x, player.pos.y, player.pos.z, Math.min(1, fallV / 22)); }
           if (prefs.efeitosCamera && !player.grounded && wasGround && player.vel.y > 3) poeira.spawn(player.pos.x, player.pos.y, player.pos.z, 0.15);
           if (player.grounded) fallV = 0;
           wasGround = player.grounded;
         }
         for (const e of events) {
-          if (e.kind === "hit" && e.owner === player.id) { const amt = e.data.amount as number; sfx.hit(amt >= 45); vibrar("acerto"); if (amt >= 45) { shake = Math.max(shake, Math.min(0.3, amt / 220)); fovKick = Math.max(fovKick, Math.min(3, amt / 40)); } }
-          else if (e.kind === "bastiao_bounce" && e.owner === player.id) { sfx.hit(true); sfx.parry(); shake = Math.max(shake, 0.12); }
+          if (e.kind === "hit" && e.owner === player.id) { const amt = e.data.amount as number; sfx.hit(amt >= 45); vibrar("acerto"); if (amt >= 45) { cam.shake = Math.max(cam.shake, Math.min(0.3, amt / 220)); cam.fovKick = Math.max(cam.fovKick, Math.min(3, amt / 40)); } }
+          else if (e.kind === "bastiao_bounce" && e.owner === player.id) { sfx.hit(true); sfx.parry(); cam.shake = Math.max(cam.shake, 0.12); }
           else if (e.kind === "orb" && e.owner === player.id) sfx.orb();
           else if (e.kind === "death") { const by = e.data.by === player.id; if (by) { sfx.kill(); vibrar("abate"); } }
-          else if (e.kind === "hitstop") { shake = Math.max(shake, 0.4); sfx.boom(); }
+          else if (e.kind === "hitstop") { cam.shake = Math.max(cam.shake, 0.4); sfx.boom(); }
           else if (e.kind === "bastiao_parry" && e.owner === player.id) sfx.parry();
           else if (e.kind === "boss_warn") { const c = e.data.center as { x: number; z: number }; addWarn(c.x, c.z, e.data.radius as number, e.data.duration as number); }
           else if (e.kind === "boss_strike") {
             const c = e.data.center as { x: number; z: number }, r = e.data.radius as number;
             addBlast(c.x, c.z, r);
-            const d = Math.hypot(player.pos.x - c.x, player.pos.z - c.z); if (d < 14) { shake = Math.max(shake, 0.4 * (1 - d / 14)); sfx.boom(); }
+            const d = Math.hypot(player.pos.x - c.x, player.pos.z - c.z); if (d < 14) { cam.shake = Math.max(cam.shake, 0.4 * (1 - d / 14)); sfx.boom(); }
           }
-          else if (e.kind === "boss_fury") { const bv = views.get(e.owner); if (bv && !bv.fury) { bv.fury = furyBoss(bv.inst); shake = Math.max(shake, 0.5); } }
+          else if (e.kind === "boss_fury") { const bv = views.get(e.owner); if (bv && !bv.fury) { bv.fury = furyBoss(bv.inst); cam.shake = Math.max(cam.shake, 0.5); } }
         }
       }
 
@@ -759,8 +761,20 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         }
         if (!v) continue;
         hide.delete(c.id);
-        const showBody = c.alive || ended;
+        // morte: o corpo fica 1,8 s no chão tocando o clipe `death` antes de sumir
+        const dan = v.inst.anim;
+        if (c.alive) v.dyingT = -1;
+        else if (v.dyingT < 0 && dan?.has("death") && !ended) { v.dyingT = 0; v.brain.onDeath(dan); }
+        if (v.dyingT >= 0) v.dyingT += dt;
+        const dying = v.dyingT >= 0 && v.dyingT < 1.8 && !!dan && !ended;
+        const showBody = c.alive || ended || dying;
         v.inst.pivot.visible = showBody;
+        if (dying && !c.alive) {
+          const { pitch: _a, roll: _b, spin: _c, flip: _d, ...sp } = locoPose(c, t); void _a; void _b; void _c; void _d;
+          v.inst.pivot.rotation.set(0, c.yaw + Math.PI, 0);
+          v.poser.pose(sp as PoseSpec, dt, 0);
+          v.tag.style.display = "none"; continue;
+        }
         if (!showBody) { v.tag.style.display = "none"; continue; }
         if (!ended) {
           const rc = rp(c); v.inst.pivot.position.set(rc.x, rc.y, rc.z);
@@ -772,7 +786,14 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           // animações do Mixamo: máquina de estados (base) + sobreposição de ataque (tronco e braços); sem elas vale a pose procedural
           const an = v.inst.anim, special = isSpecial(c);
           if (an) {
-            for (const e of events) if (e.owner === c.id) v.brain.onEvent(an, c.hero, e.kind, t);
+            for (const e of events) {
+              if (e.owner === c.id) {
+                v.brain.onEvent(an, c.hero, e.kind, t);
+                if (FLASH_EV.has(e.kind) && v.inst.rig.handR) { v.inst.rig.handR.getWorldPosition(_fp); flash.fire(_fp, FLASH_COR[c.hero] ?? "#fff", e.kind === "beamStart" ? 1.1 : 0.7); }
+                if (c === player && FLASH_EV.has(e.kind)) cam.recoil();
+              }
+              else if (e.kind === "hit" && e.data.target === c.id && !special) v.brain.onHurt(an, ((e.data.amount as number) ?? 0) / c.maxHp, t);
+            }
             v.brain.update(an, c, v.loco, dt, t, special, world.inputOf(c.id)?.aim.y ?? 0);
           }
           const yawOff = an && !special ? v.brain.yawOffset : c.grounded && !special ? lo.yawOffset : 0;
@@ -839,60 +860,17 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       for (const v of views.values()) if (v.fury) { const k = 1.1 + 0.55 * Math.sin(t * 7); for (const m of v.fury) m.emissiveIntensity = k; }
 
       // câmera
-      const kfov = viewed.alive && viewed.hero !== "dummy" ? (KITS[viewed.hero as HeroId]?.fov?.(viewed) ?? 65) : 65;
-      fov += (kfov + prefs.campoDeVisao - fov) * (1 - Math.exp(-8 * dt)); fovKick -= fovKick * Math.min(1, dt * 9);
-      shake = Math.max(0, shake - dt * 1.6);
-      poeira.update(dt);
-      // o campo de visão abre um pouco com a velocidade (corrida rápida, voo): dá sensação de ganho sem mexer na mira
-      fovSpd += ((prefs.efeitosCamera ? Math.min(4, Math.max(0, Math.hypot(viewed.vel.x, viewed.vel.z) - 8) * 0.4) : 0) - fovSpd) * (1 - Math.exp(-4 * dt));
+      poeira.update(dt); flash.update(dt);
+      cam.tick(dt, viewed);
+      let camAxes: { fwdA: { x: number; y: number; z: number }; rt: { x: number; z: number } } | null = null;
       if (!ended) {
-        if (Math.abs(camera.fov - (fov + fovKick + fovSpd)) > 0.01) { camera.fov = fov + fovKick + fovSpd; camera.updateProjectionMatrix(); }
-        if (specActive && viewed !== player) { yaw = viewed.yaw; pitch = -0.12; }
-        const cp = Math.cos(pitch);
-        const fwdA = { x: -Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp };
-        const fl = flat(yawDir(yaw)); const rt = { x: -fl.z, z: fl.x };
-        const rpl = rp(viewed);
-        // degraus de escada levantam o corpo de 0,49 em 0,49; a câmera sobe suave em vez de dar trancos (queda e pulo seguem direto)
-        const rawY = rpl.y + 1.6;
-        camY = !viewed.grounded || !Number.isFinite(camY) || Math.abs(rawY - camY) > 0.9 ? rawY : camY + (rawY - camY) * (1 - Math.exp(-16 * dt));
-        const head = { x: rpl.x, y: camY, z: rpl.z };
-        const sh = prefs.efeitosCamera ? shake * shake * 0.35 : 0;
-        // colisão: o ombro e a câmera nunca passam de parede, laje ou pilar; encurta na hora e volta devagar
-        const hv = { x: head.x, y: head.y, z: head.z };
-        const sho = world.rayEnd(hv, { x: head.x + rt.x * 0.8, y: head.y, z: head.z + rt.z * 0.8 });
-        const px = sho.blocked ? sho.end.x - rt.x * 0.15 : sho.end.x, pz = sho.blocked ? sho.end.z - rt.z * 0.15 : sho.end.z;
-        const want = { x: head.x - fwdA.x * 4.4 + rt.x * 0.8, y: Math.max(0.4, head.y - fwdA.y * 4.4 + 0.2), z: head.z - fwdA.z * 4.4 + rt.z * 0.8 };
-        const pv = { x: px, y: head.y, z: pz };
-        const arm = world.rayEnd(pv, want);
-        const full = Math.hypot(want.x - pv.x, want.y - pv.y, want.z - pv.z) || 1;
-        let reach = arm.blocked ? Math.max(0.6, Math.hypot(arm.end.x - pv.x, arm.end.y - pv.y, arm.end.z - pv.z) - 0.35) : full;
-        reach = Math.min(reach, full);
-        camReach = reach < camReach ? reach : camReach + (reach - camReach) * (1 - Math.exp(-6 * dt));
-        const kk = camReach / full;
-        camera.position.set(pv.x + (want.x - pv.x) * kk + (Math.random() - 0.5) * sh, pv.y + (want.y - pv.y) * kk + (Math.random() - 0.5) * sh, pv.z + (want.z - pv.z) * kk + (Math.random() - 0.5) * sh);
-        const look = { x: head.x + fwdA.x * 14 + rt.x * 0.8, y: head.y + fwdA.y * 14, z: head.z + fwdA.z * 14 + rt.z * 0.8 };
-        // abertura: durante a contagem a câmera orbita o herói (de frente na diagonal até as costas) e encaixa na câmera normal por amortecimento
-        const introOn = prefs.efeitosCamera && !paused && match.phase === "countdown" && viewed === player && !specActive;
-        const el = RULES.countdown - match.phaseT;
-        introB = THREE.MathUtils.damp(introB, introOn && el < INTRO_ENCAIXE ? 1 : 0, 6, dt);
-        if (introB > 0.003) {
-          const o = { x: rpl.x, y: rpl.y + 1.1, z: rpl.z };
-          const u = clamp(el / INTRO_ORBITA, 0, 1), e = u * u * (3 - 2 * u);
-          const ang = 0.55 + e * (Math.PI - 0.55), R = 9 - 4.6 * e, H = 3.8 - 1.8 * e;
-          const fw = flat(yawDir(yaw));
-          const want2 = { x: o.x + (fw.x * Math.cos(ang) - fw.z * Math.sin(ang)) * R, y: o.y + H, z: o.z + (fw.x * Math.sin(ang) + fw.z * Math.cos(ang)) * R };
-          const hit = world.rayEnd(o, want2);
-          const ip = hit.blocked ? { x: o.x + (hit.end.x - o.x) * 0.92, y: o.y + (hit.end.y - o.y) * 0.92, z: o.z + (hit.end.z - o.z) * 0.92 } : want2;
-          const w3 = e * e * e;
-          const il = { x: o.x + (look.x - o.x) * w3, y: o.y + (look.y - o.y) * w3, z: o.z + (look.z - o.z) * w3 };
-          camera.position.x += (ip.x - camera.position.x) * introB; camera.position.y += (ip.y - camera.position.y) * introB; camera.position.z += (ip.z - camera.position.z) * introB;
-          look.x += (il.x - look.x) * introB; look.y += (il.y - look.y) * introB; look.z += (il.z - look.z) * introB;
-        }
-        camera.lookAt(look.x, look.y, look.z);
-        if (specActive && isSpecRole && freeCam) {
+        if (specActive && viewed !== player) { im.yaw = viewed.yaw; im.pitch = -0.12; }
+        camAxes = cam.place({ dt, viewed, player, pos: rp(viewed), yaw: im.yaw, pitch: im.pitch, paused, specActive, phase: match.phase, phaseT: match.phaseT });
+        if (camAxes && specActive && isSpecRole && freeCam) {
+          const { fwdA, rt } = camAxes;
           // câmera livre aérea: WASD + mouse, Shift acelera
-          const B = state.current.binds, sp = (down.has("ShiftLeft") ? 34 : 15) * dt;
-          const f = (isHeld(B, "forward", down) ? 1 : 0) - (isHeld(B, "back", down) ? 1 : 0), r = (isHeld(B, "right", down) ? 1 : 0) - (isHeld(B, "left", down) ? 1 : 0);
+          const B = state.current.binds, sp = (im.down.has("ShiftLeft") ? 34 : 15) * dt;
+          const f = (isHeld(B, "forward", im.down) ? 1 : 0) - (isHeld(B, "back", im.down) ? 1 : 0), r = (isHeld(B, "right", im.down) ? 1 : 0) - (isHeld(B, "left", im.down) ? 1 : 0);
           fc.x += (fwdA.x * f + rt.x * r) * sp; fc.y = Math.max(1.5, fc.y + fwdA.y * f * sp); fc.z += (fwdA.z * f + rt.z * r) * sp;
           camera.position.set(fc.x, fc.y, fc.z); camera.lookAt(fc.x + fwdA.x * 10, fc.y + fwdA.y * 10, fc.z + fwdA.z * 10);
         }
@@ -934,7 +912,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         }
       }
 
-      arena.update(dt, t);
+      arena.update(dt, t); ambiente.update(dt, t);
+      pads?.setAlpha(podiumBuilt || ended ? 0 : match.phase === "countdown" ? 1 : match.phase === "live" ? Math.max(0, 1 - match.phaseT / 5) : 0);
       const co = (window as unknown as { __arenaCam?: number[] }).__arenaCam; // gancho de inspeção: câmera livre para capturas
       if (co) { camera.position.set(co[0], co[1], co[2]); camera.lookAt(co[3], co[4], co[5]); }
       // rótulo do item sob a mira: só nome e uma linha, direto no DOM (sem estado a cada quadro)
@@ -961,44 +940,27 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       }
       if (bloom) bloom.render(); else renderer.render(scene, camera);
 
-      frames++; fpsT += dt; hudT += dt;
+      frames++; fpsT += dt;
       if (fpsT >= 0.5) {
         const fps = Math.round(frames / fpsT); frames = 0; fpsT = 0;
         api.perf.fps = fps; api.perf.samples.push(fps); if (api.perf.samples.length > 600) api.perf.samples.shift(); api.perf.min = Math.min(api.perf.min, fps);
         if (fpsEl.current) fpsEl.current.textContent = gnet ? `${fps} FPS · ${gnet.label()}` : `${fps} FPS`;
       }
-      // interface a ~15 Hz ou quando há eventos
-      const dirty = ui.banners.length || ui.alerts.length || ui.pops.length;
-      if (hudT >= 1 / 15 || dirty) {
-        hudT = 0;
-        if (!paused) setSnap(match.snapshot());
-        if (ui.banners.length) { setBanners((b) => [...b, ...ui.banners].slice(-3)); sfx.banner(); prevBanner = now; }
-        if (ui.alerts.length) setAlerts((a) => [...a, ...ui.alerts].slice(-4));
-        if (ui.pops.length) {
-          const add: Pop[] = ui.pops.map((p) => { const s = toScreen(p.at.x, p.at.y + 1.7, p.at.z); return { id: p.id, amount: Math.round(p.amount), kill: p.kill, kind: p.kind, x: s.x + (Math.random() - 0.5) * 30, y: s.y - 10, on: s.on }; }).filter((p) => p.on);
-          if (add.length) setPops((a) => [...a, ...add].slice(-14));
-        }
-        setKills((k) => (k.length === match.kills.length && k[k.length - 1]?.id === match.kills[match.kills.length - 1]?.id ? k : match.kills.slice(-5)));
-      }
-      void prevBanner;
+      hud.flush(dt, ui, match, paused); // interface a ~15 Hz ou na hora quando há eventos
     };
     raf = requestAnimationFrame(loop);
 
-    // limpa banners/avisos/pops com o tempo
-    const gc = window.setInterval(() => {
-      setBanners((b) => (b.length ? b.slice(1) : b));
-    }, 2600);
-    const gc2 = window.setInterval(() => { setAlerts((a) => (a.length ? a.slice(1) : a)); setPops((p) => (p.length ? p.slice(-6) : p)); }, 1800);
+    const stopGc = hud.startGc();
 
     return () => {
-      alive = false; ended = true; cancelAnimationFrame(raf); ro.disconnect(); clearInterval(gc); clearInterval(gc2);
+      alive = false; ended = true; cancelAnimationFrame(raf); ro.disconnect(); stopGc();
       window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); window.removeEventListener("blur", tabOff);
       canvas.removeEventListener("contextmenu", noMenu); canvas.removeEventListener("mousedown", md); window.removeEventListener("mouseup", mu); window.removeEventListener("mousemove", mm);
       document.removeEventListener("pointerlockchange", plc); document.removeEventListener("visibilitychange", vis);
       if (document.pointerLockElement === canvas) document.exitPointerLock?.();
       for (const v of views.values()) { v.visual.dispose(); v.inst.dispose(); }
       for (const m of dummyMeshes.values()) m.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) { x.geometry.dispose(); (x.material as THREE.Material).dispose(); } });
-      minions.dispose(); poeira.dispose(scene); arena.dispose(); noise.dispose(); canvas.removeEventListener("webglcontextlost", aoPerderGpu); canvas.removeEventListener("webglcontextrestored", aoVoltarGpu); bloom?.dispose(); bloom = null; renderer.dispose(); canvas.remove();
+      minions.dispose(); ambiente.dispose(); pads?.dispose(); flash.dispose(scene); poeira.dispose(scene); arena.dispose(); noise.dispose(); canvas.removeEventListener("webglcontextlost", aoPerderGpu); canvas.removeEventListener("webglcontextrestored", aoVoltarGpu); bloom?.dispose(); bloom = null; renderer.dispose(); canvas.remove();
       delete (window as unknown as { __arenaGame?: unknown }).__arenaGame;
       delete (window as unknown as { __arenaNet?: unknown }).__arenaNet;
       gnet?.close(); netRef.current = null;

@@ -235,6 +235,8 @@ export class Animator {
   has(name: string) { return this.baseAct.has(name); }
   get base() { return this.cur; }
   get overlay() { return this.ov?.name ?? null; }
+  /** Há um clipe de uma vez só (ataque, reação) tocando por cima da base. */
+  get overActive() { return !!this.ov && this.ov.act.isRunning(); }
   get active() { return this.masterT > 0 || this.masterW > 0.001; }
   /** Velocidade (m/s) que o clipe de base cobre no chão, para casar a passada com a velocidade real. */
   speedOf(name: string) { return this.clipSpeed.get(name) ?? 0; }

@@ -253,7 +253,7 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
           src.forEach((x, i) => { slotX[i] = x; slotZ[i] = srcZ[i]; ped[i].g.position.set(x, 0, srcZ[i]); const m = members[i]; if (m) m.inst.pivot.position.set(x, 0.12, srcZ[i]); });
         }
         const d = Math.max((portrait ? 7.4 : 10.6) / (2 * tt * camera.aspect), 4.4);
-        camera.position.set(0, portrait ? 1.7 : 1.35, d); camera.lookAt(0, portrait ? 0.45 : 1.0, 0);
+        camera.position.set(Math.sin(t * 0.13) * 0.5, (portrait ? 1.7 : 1.35) + Math.sin(t * 0.09) * 0.06, d); camera.lookAt(0, portrait ? 0.45 : 1.0, 0);
         ped.forEach((p, i) => { p.glowM.opacity = 0.2 + 0.08 * Math.sin(t * 2 + i); });
         members.forEach((m, i) => {
           if (!m) return;
@@ -267,7 +267,7 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
         for (let i = 0; i < 4; i++) place(i, squadRef.current?.[i]?.hero ? 2.45 : portrait ? 0.7 : 1.0);
       } else {
         // volta ao enquadramento do perfil (o modo esquadrão afasta a câmera e ela não voltava)
-        camera.position.set((1 - es) * 0.9, camera.aspect < 1 ? 0.7 : 0.55, camDist);
+        camera.position.set((1 - es) * 0.9 + Math.sin(t * 0.13) * 0.45, (camera.aspect < 1 ? 0.7 : 0.55) + Math.sin(t * 0.09) * 0.05, camDist);
         camera.lookAt(0, camera.aspect < 1 ? 0.45 : 1.0, 0);
       }
 

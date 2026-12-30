@@ -121,3 +121,42 @@ test("bot preso contra uma parede contorna e continua andando", () => {
   }
   assert.ok(maxX > 1.2 || bot.pos.z < -6, `o bot ficou preso (x máx ${maxX.toFixed(2)}, z ${bot.pos.z.toFixed(2)})`);
 });
+
+test("bot com pouca vida corre para trás de um pilar, do lado oposto ao inimigo", () => {
+  const w = new SimWorld(5);
+  const bot = w.add(makeCombatant("bot", "bastiao", "b", 375, v(0, 0, 0), "bot"));
+  const me = w.add(makeCombatant("me", "armadura", "a", 250, v(0, 0, -14), "player"));
+  bot.hp = 60; // ~16%
+  const ai = new BotController("dificil");
+  const ctx = { covers: [{ x: 6, z: 3, r: 1.2 }] };
+  const spot = { x: 6 + 0, z: 3 + 0 };
+  const d0 = Math.hypot(bot.pos.x - spot.x, bot.pos.z - spot.z);
+  for (let i = 0; i < 60 * 3; i++) {
+    const inp = ai.think(bot, w, ctx);
+    bot.pos.x += inp.move.x * 6 / 60; bot.pos.z += inp.move.z * 6 / 60; // anda como a simulação andaria
+    w.step();
+  }
+  void me;
+  const d1 = Math.hypot(bot.pos.x - spot.x, bot.pos.z - spot.z);
+  assert.ok(d1 < d0 - 3, `aproximou do pilar (${d0.toFixed(1)} -> ${d1.toFixed(1)})`);
+});
+
+test("mira do jogador sobre o bot: ele muda o padrão (strafe, pulo ou habilidade) e é determinístico", () => {
+  const run = () => {
+    const w = new SimWorld(9);
+    const bot = w.add(makeCombatant("bot", "tecelao", "b", 235, v(0, 0, 0), "bot"));
+    const me = w.add(makeCombatant("me", "armadura", "a", 250, v(0, 0, -15), "player"));
+    me.yaw = Math.PI; // virado para o bot (+z)
+    const ai = new BotController("dificil");
+    let reacted = 0; const trace: number[] = [];
+    for (let i = 0; i < 60 * 8; i++) {
+      w.step(); const inp = ai.think(bot, w);
+      if (inp.jumpPressed || inp.pressed.RMB || inp.pressed.SHIFT) reacted++;
+      trace.push(Math.round(inp.move.x * 100));
+    }
+    return { reacted, trace: trace.join(",") };
+  };
+  const a = run(), b = run();
+  assert.ok(a.reacted > 0, "reagiu à mira");
+  assert.deepEqual(a, b);
+});

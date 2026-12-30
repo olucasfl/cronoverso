@@ -1,5 +1,5 @@
 import { emptyInput, type Combatant, type Input, type World } from "./kit.ts";
-import { add, dist2D, flat, norm, scale, sub, v, type V } from "./math.ts";
+import { add, dist2D, dot, flat, norm, scale, sub, v, yawDir, type V } from "./math.ts";
 import { lineClear, solidAt, type Terrain } from "./terrain.ts";
 import type { AbilityKey, Difficulty, HeroId } from "./types";
 
@@ -39,6 +39,8 @@ interface Brain {
   mode: Mode; modeUntil: number; coverSpot: V | null; guardUntil: number; lastDist: number; nextJump: number; noLosT: number;
   /** anti-travamento: onde estava, há quanto tempo está preso e o desvio lateral em curso */
   lastPos?: V; stuckT?: number; steerUntil?: number; steerDir?: V;
+  /** flanco em curso (lado -1/1) e quando pode tentar outro; última vez que reagiu à mira do jogador */
+  flankUntil?: number; flankSide?: number; nextFlank?: number; reactAt?: number;
 }
 
 export interface BotContext {
@@ -55,6 +57,13 @@ export interface BotContext {
   covers?: { x: number; z: number; r: number }[];
   /** Mapas com ruas sinuosas: direção do caminho até o destino, ou null se a linha reta está livre. */
   path?: (self: Combatant, goal: { x: number; z: number }) => { x: number; z: number } | null;
+}
+
+/** Sorteio determinístico fora do fluxo `w.rng` (os kits e os testes dependem da sequência da simulação; o tático do bot não pode deslocá-la). */
+function jit(self: Combatant, t: number, salt: number): number {
+  let h = Math.imul(Math.round(t * 1000) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(self.id.length * 131 + self.id.charCodeAt(self.id.length - 1) + salt, 0xc2b2ae35);
+  h ^= h >>> 13; h = Math.imul(h, 0x27d4eb2d); h ^= h >>> 15;
+  return (h >>> 0) / 4294967296;
 }
 
 const ang = (a: V, b: V) => Math.acos(Math.max(-1, Math.min(1, a.x * b.x + a.y * b.y + a.z * b.z)));
@@ -138,19 +147,50 @@ export class BotController {
     const hpPct = self.hp / self.maxHp;
     const healSpot = (ctx.heals ?? []).reduce<V | null>((best, p) => (!best || dist2D(p, self.pos) < dist2D(best, self.pos) ? p : best), null);
     if (decide) {
-      if (hpPct < 0.35 && b.mode !== "retreat") { b.mode = "retreat"; b.modeUntil = w.time + 7; }
+      if (hpPct < 0.35 && b.mode !== "retreat") { b.mode = "retreat"; b.modeUntil = w.time + 7; b.coverSpot = this.coverFrom(self, target, ctx, 24); }
       else if (b.mode === "retreat" && (hpPct > 0.6 || w.time > b.modeUntil)) b.mode = "engage";
       else if (b.mode !== "engage" && b.mode !== "retreat" && w.time > b.modeUntil) b.mode = "engage";
       else if (b.mode === "engage" && d2 > 5 && ctx.covers?.length && (["Q", "E", "SHIFT"] as AbilityKey[]).every((k) => self.cd[k] > 1) && w.rng() < 0.35) {
         // sem habilidades: esconde atrás de um pilar até recarregar
-        let best: V | null = null, bd = Infinity;
-        for (const c of ctx.covers) {
-          const away = norm(flat(sub(v(c.x, 0, c.z), target.pos)));
-          const spot = v(c.x + away.x * (c.r + 0.9), 0, c.z + away.z * (c.r + 0.9));
-          const dd = dist2D(spot, self.pos);
-          if (dd < 20 && dd < bd && dist2D(spot, target.pos) > d2 * 0.5) { bd = dd; best = spot; }
-        }
+        const best = this.coverFrom(self, target, ctx, 20);
         if (best) { b.mode = "cover"; b.coverSpot = best; b.modeUntil = w.time + 1.6 + w.rng() * 1.2; }
+      }
+    }
+
+    // ---- flanco: de tempos em tempos corta pelo lado em vez de ir de frente (o Homem-Aranha vive disso; o Thor segura o centro) ----
+    if (decide && b.mode === "engage" && w.time >= (b.nextFlank ?? 0) && d2 > 7) {
+      const chance = self.hero === "tecelao" ? 0.5 : self.hero === "estrondo" ? 0.08 : 0.2;
+      b.nextFlank = w.time + 5 + jit(self, w.time, 1) * 4;
+      if (jit(self, w.time, 2) < chance * (0.5 + tune.strafe)) { b.flankUntil = w.time + 2.2 + jit(self, w.time, 3) * 1.2; b.flankSide = jit(self, w.time, 4) < 0.5 ? -1 : 1; }
+    }
+
+    // ---- reação à mira: o jogador está apontando para mim (com o atraso da reação, nunca instantâneo) ----
+    if (decide && d2 < 40 && los && (target.ctrl === "player" || target.ctrl === "remote") && w.time >= (b.reactAt ?? 0)) {
+      const toMe = norm(flat(sub(self.pos, target.pos)));
+      if (dot(norm(flat(yawDir(target.yaw))), toMe) > Math.cos(0.14)) {
+        b.reactAt = w.time + 0.9 + jit(self, w.time, 5) * 0.8;
+        if (jit(self, w.time, 6) < 0.4 + tune.strafe * 0.5) { b.strafe = -b.strafe; b.nextStrafe = w.time + 0.5 + jit(self, w.time, 7) * 0.6; } // muda o padrão do strafe
+        if (self.grounded && jit(self, w.time, 8) < 0.25 + tune.jump * 2) inp.jumpPressed = true;
+        const ready = (k: AbilityKey) => self.cd[k] <= 0;
+        const act = jit(self, w.time, 9) < 0.3 + tune.guardChance * 0.6;
+        switch (self.hero as HeroId) {
+          case "bastiao": // busca cobertura e levanta o escudo
+            if (act && ready("RMB")) this.guard(b, inp, prof, w.time);
+            if (act && d2 > 5) { const cs = this.coverFrom(self, target, ctx, 12); if (cs) { b.mode = "cover"; b.coverSpot = cs; b.modeUntil = w.time + 1.4 + jit(self, w.time, 10); } }
+            break;
+          case "armadura": // altitude: sobe quando está no chão; senão defende
+            if (act && !(self.kit as { flying?: boolean }).flying && ready("SHIFT") && d2 > 8) inp.pressed.SHIFT = true;
+            else if (act && ready("RMB")) this.guard(b, inp, prof, w.time);
+            break;
+          case "tecelao": // esquiva e sai pela lateral
+            if (act && ready("RMB")) inp.pressed.RMB = true;
+            else if (act && ready("SHIFT") && d2 > prof.shiftMin) inp.pressed.SHIFT = true;
+            b.flankUntil = w.time + 1.6; b.flankSide = b.strafe;
+            break;
+          case "estrondo": // não cede o centro: barreira de tempestade e segue pressionando
+            if (act && ready("RMB")) this.guard(b, inp, prof, w.time);
+            break;
+        }
       }
     }
 
@@ -161,7 +201,9 @@ export class BotController {
     let m = v();
     const retreating = b.mode === "retreat";
     if (retreating) {
-      m = healSpot && dist2D(healSpot, self.pos) > 1 ? goTo(healSpot) : add(scale(dir, -0.8), scale(side, b.strafe * 0.6));
+      if (healSpot && dist2D(healSpot, self.pos) > 1) m = goTo(healSpot);
+      else if (b.coverSpot) m = dist2D(b.coverSpot, self.pos) > 0.8 ? goTo(b.coverSpot) : scale(side, b.strafe * 0.15); // atrás do pilar: quase parado, espiando
+      else m = add(scale(dir, -0.8), scale(side, b.strafe * 0.6));
       // defende enquanto corre para a cura
       if (prof.guardKey && self.cd[prof.guardKey] <= 0 && (tookHit || d2 < 10) && decide) this.guard(b, inp, prof, w.time);
     } else if (b.mode === "cover" && b.coverSpot) {
@@ -186,6 +228,7 @@ export class BotController {
         const toMid = Math.hypot(self.pos.x, self.pos.z);
         if (toMid > 14) { const c = goTo(v(0, 0, 0)); m = add(scale(norm(c), 0.6), scale(side, b.strafe * 0.5)); }
       }
+      if (m.x === 0 && m.z === 0 && w.time < (b.flankUntil ?? 0)) m = add(scale(dir, d2 > lo ? 0.45 : 0), scale(side, (b.flankSide ?? 1) * 1.0));
       if (m.x === 0 && m.z === 0) m = add(scale(dir, fwd), scale(side, sx));
       // sem linha de visão por mais de 1,2 s: contorna pelo lado em vez de insistir na parede
       if (b.noLosT > 1.2) m = add(scale(dir, 0.4), scale(side, b.strafe));
@@ -255,6 +298,19 @@ export class BotController {
     }
     b.lastDist = d2;
     return inp;
+  }
+
+  /** Ponto atrás de um pilar, do lado oposto ao inimigo, que ainda não afasta o bot do combate (null se não há pilar bom). */
+  private coverFrom(self: Combatant, target: Combatant, ctx: BotContext, maxWalk: number): V | null {
+    let best: V | null = null, bd = Infinity;
+    const d2 = dist2D(target.pos, self.pos);
+    for (const c of ctx.covers ?? []) {
+      const away = norm(flat(sub(v(c.x, 0, c.z), target.pos)));
+      const spot = v(c.x + away.x * (c.r + 0.9), 0, c.z + away.z * (c.r + 0.9));
+      const dd = dist2D(spot, self.pos);
+      if (dd < maxWalk && dd < bd && dist2D(spot, target.pos) > Math.min(d2, 8) * 0.6) { bd = dd; best = spot; }
+    }
+    return best;
   }
 
   private guard(b: Brain, inp: Input, prof: { guardKey: AbilityKey | null; guardHold: number }, t: number) {
