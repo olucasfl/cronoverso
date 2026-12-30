@@ -204,6 +204,9 @@ export class Match {
       this.phase = "live"; this.phaseT = 0; this.t0 = this.world.time; this.resetOrbs();
       return;
     }
+    // réplica (convidado ou espectador que acabou de entrar): quem manda no que aparece é o snapshot do anfitrião; um banner local
+    // de abertura faria parecer que a partida recomeçou
+    if (cfg.replica) return;
     const intro = cfg.mode === "duelo" || cfg.mode === "arena2v2" ? `ROUND ${this.round}` : "PREPARAR";
     this.banner("start", intro, cfg.mode === "horda" ? "Defendam a arena" : undefined);
   }
@@ -1100,8 +1103,11 @@ export class Match {
 
   private lastNetEv = 0;
   /** Réplica: aplica o estado e os eventos novos vindos do servidor. `time` é o relógio do servidor no snapshot. */
+  private netPrimed = false;
   applyNet(m: NetMatch, evs: NetEv[], time: number) {
     if (!this.replica) return;
+    // quem entra com a partida rolando recebe o histórico de eventos do anfitrião: banners antigos ("LUTEM!", "ROUND 2") não podem reaparecer
+    const entrouNoMeio = !this.netPrimed && m.ph !== "countdown"; this.netPrimed = true;
     const w = this.world, p = this.player;
     w.time = time;
     this.phase = m.ph; this.phaseT = m.pt; this.scores = { a: m.sc[0], b: m.sc[1] }; this.round = m.rd; this.wave = m.wv; this.roundTimer = m.rt; this.overtime = m.ot; this.zoneRadius = m.zr; this.leaderId = m.ld;
@@ -1123,6 +1129,7 @@ export class Match {
     for (const e of evs) {
       if (e.seq <= this.lastNetEv) continue;
       this.lastNetEv = e.seq;
+      if (entrouNoMeio && e.k === "$banner") continue;
       const d = revive(e.d, (id) => w.combatants.find((c) => c.id === id)) as Record<string, unknown>;
       if (e.k === "$banner") {
         let kind = d.kind as Banner["kind"], text = String(d.text);

@@ -500,6 +500,13 @@ test("finishNow: o líder encerra e vale o placar de agora; no treino não faz n
   assert.equal(phase(d), "over"); assert.equal(d.summary().result, "end");
 });
 
+test("réplica não mostra banner de abertura (quem entra no meio não vê a partida recomeçar)", () => {
+  const r = new Match({ mode: "caos", hero: "bastiao", difficulty: "medio", seed: 5, replica: true });
+  assert.equal(r.drainUi().banners.length, 0);
+  const h = mk("caos");
+  assert.equal(h.drainUi().banners.length, 1, "o anfitrião continua anunciando o início");
+});
+
 test("avisos iguais não empilham: Sentido Aranha aparece uma vez por janela de 2 s", () => {
   const m = mk("duelo"); live(m);
   const alert = (m as unknown as { alert(t: string, tone: string): void }).alert.bind(m);
