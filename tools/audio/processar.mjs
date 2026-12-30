@@ -43,6 +43,10 @@ const SONS = [
   { id: "shared/jump", layers: [{ f: ken("impactSoft_medium_000.ogg") }], src: "Kenney impact: impactSoft_medium_000" },
   { id: "shared/land", layers: [{ f: ken("impactSoft_heavy_000.ogg") }], src: "Kenney impact: impactSoft_heavy_000" },
   { id: "shared/hit_normal", layers: [{ f: ken("impactGeneric_light_000.ogg") }], src: "Kenney impact: impactGeneric_light_000" },
+  // Golpe rápido (F): chiado curto de movimento e impacto seco; o Capitão ganha o estalo metálico do escudo/manopla
+  { id: "shared/melee_swing", layers: [{ f: raw("heavy-whoosh-06"), ss: 0.15, to: 0.4 }], src: "dragon-studio heavy-whoosh-06 0.15–0.4" },
+  { id: "shared/melee_hit", layers: [{ f: ken("impactPunch_medium_001.ogg") }], src: "Kenney impact: impactPunch_medium_001" },
+  { id: "bastiao/melee_hit", layers: [{ f: ken("impactMetal_light_001.ogg") }, { f: ken("impactPunch_medium_000.ogg"), vol: -4 }], src: "Kenney impact: impactMetal_light_001 + impactPunch_medium_000" },
   // Homem de Ferro
   { id: "armadura/repulsor_fire", layers: [{ f: ken("laserSmall_004.ogg") }], src: "Kenney sci-fi: laserSmall_004 (substitui dragon_studio-laser-sfx-570440, não enviado)" },
   { id: "armadura/pulse_blast", layers: [{ f: raw("short-energy-beam-shot-4") }], src: "yodguard short-energy-beam-shot-4" },
@@ -60,6 +64,8 @@ const SONS = [
   { id: "bastiao/shield_block_heavy", layers: [{ f: ken("impactMetal_heavy_001.ogg") }, { f: raw("shield-guard-6963.mp3"), ss: 0, to: 0.6, vol: -6, delay: 0.02 }], src: "Kenney impact: impactMetal_heavy_001 + shield-guard-6963 (-6 dB)" },
   // Thor
   { id: "estrondo/mjolnir_swing", layers: [{ f: raw("heavy-whoosh-06"), ss: 0, to: 1.2 }], src: "dragon-studio heavy-whoosh-06 0–1.2" },
+  // golpe básico repetitivo (botão esquerdo): curto, macio e baixo; o som forte fica para as habilidades
+  { id: "estrondo/mjolnir_basic", layers: [{ f: raw("heavy-whoosh-06"), ss: 0.1, to: 0.65, vol: -8 }], src: "dragon-studio heavy-whoosh-06 0.1–0.65, -8 dB" },
   { id: "estrondo/mjolnir_hit", layers: [{ f: raw("cinematic-impact-hit"), ss: 0, to: 1.5 }], src: "universfield cinematic-impact-hit 0–1.5" },
   { id: "estrondo/lightning_call", layers: [{ f: raw("powerful-thunder-crack"), ss: 0, to: 4 }], src: "zenosounds powerful-thunder-crack 0:00–0:04" },
   { id: "estrondo/thunder_slam", layers: [{ f: ken("lowFrequency_explosion_000.ogg") }, { f: raw("powerful-thunder-crack"), ss: 4, to: 8, vol: -3, delay: 0.1 }], src: "Kenney sci-fi: lowFrequency_explosion_000 + thunder-crack 0:04–0:08 (a faixa de 8 s do pedido não foi enviada)" },

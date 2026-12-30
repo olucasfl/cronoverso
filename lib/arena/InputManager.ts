@@ -10,7 +10,7 @@ export class InputManager {
   yaw = Math.PI; pitch = -0.12;
   readonly down = new Set<string>();
   readonly pressedQ: Partial<Record<AbilityKey, boolean>> = {};
-  lmbDown = false; rmbDown = false; lmbPressed = false; jumpPressed = false; doubleJump = false; lastJump = -9;
+  lmbDown = false; rmbDown = false; lmbPressed = false; meleePressed = false; jumpPressed = false; doubleJump = false; lastJump = -9;
   padPrev = { jump: false, fire: false, pause: false, Q: false, E: false, SHIFT: false, V: false, R: false, RMB: false };
 
   constructor(private binds: () => Bindings, private isPaused: () => boolean) {}
@@ -21,6 +21,7 @@ export class InputManager {
     for (const a of acts) {
       if (a === "jump") { if (d && !paused) { this.jumpPressed = true; const n = performance.now(); if (n - this.lastJump < 280) this.doubleJump = true; this.lastJump = n; } }
       else if (a === "lmb") { if (d) { if (!paused) { this.lmbDown = true; this.lmbPressed = true; } } else this.lmbDown = false; }
+      else if (a === "melee") { if (d && !paused) this.meleePressed = true; }
       else if (a === "rmb") { if (d) { if (!paused) { this.rmbDown = true; this.pressedQ.RMB = true; } } else this.rmbDown = false; }
       else if (a === "Q" || a === "E" || a === "SHIFT" || a === "V" || a === "R") { if (d && !paused) this.pressedQ[a] = true; }
     }

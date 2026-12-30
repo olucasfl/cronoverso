@@ -15,7 +15,9 @@ type Seg = (typeof SEGS)[number];
 type Table = Record<Seg, V3>;
 
 const RED = new THREE.Color("#ff3355");
-const WHITE = new THREE.Color("#ffffff");
+/** Fio de teia: branco-acinzentado fibroso, não branco puro. Branco puro sem tone mapping vira neon e entra no bloom; o brilho forte fica para energia de verdade (repulsor, raios). */
+const FIBRA = "#d8e2ec";
+const WHITE = new THREE.Color(FIBRA);
 const DARK = new THREE.Color("#3a1424");
 const DEEP = new THREE.Color("#e0203f");
 const TAU = Math.PI * 2;
@@ -200,11 +202,11 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
   const glow = (color: string, opacity = 1) => mkMat(new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
   const ringGeo = mkGeo(new THREE.RingGeometry(0.9, 1, 56).rotateX(-Math.PI / 2));
   const rings: Ring[] = Array.from({ length: 6 }, () => {
-    const mesh = new THREE.Mesh(ringGeo, glow("#ffffff", 0)); mesh.visible = false; mesh.frustumCulled = false; root.add(mesh);
+    const mesh = new THREE.Mesh(ringGeo, glow(FIBRA, 0)); mesh.visible = false; mesh.frustumCulled = false; root.add(mesh);
     return { mesh, on: false, t0: 0, dur: 1, x: 0, y: 0, z: 0, r0: 0, r1: 1 };
   });
   const arcGeo = mkGeo(new THREE.TorusGeometry(1, 0.03, 5, 18, 1.1));
-  const arcColors = ["#ffffff", "#ff3355", "#ffffff"];
+  const arcColors = [FIBRA, "#ff3355", FIBRA];
   const arcs: Arc[] = Array.from({ length: 6 }, (_, i) => {
     const m = glow(arcColors[i % 3], 0); m.depthTest = false;
     const mesh = new THREE.Mesh(arcGeo, m); mesh.visible = false; mesh.renderOrder = 20; mesh.frustumCulled = false; root.add(mesh);
@@ -212,7 +214,7 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
   });
   const splats: Splat[] = Array.from({ length: 8 }, () => ({ on: false, t0: 0, dur: 0.4, x: 0, y: 0, z: 0, size: 1, red: false }));
   const bolts: Bolt[] = Array.from({ length: 3 }, () => {
-    const mesh = new THREE.Mesh(mkGeo(new THREE.SphereGeometry(0.11, 8, 6)), mkMat(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })));
+    const mesh = new THREE.Mesh(mkGeo(new THREE.SphereGeometry(0.11, 8, 6)), mkMat(new THREE.MeshBasicMaterial({ color: FIBRA, toneMapped: false })));
     mesh.visible = false; mesh.frustumCulled = false; root.add(mesh);
     return { on: false, id: 0, hand: 0, mesh, t0: 0 };
   });
@@ -306,25 +308,24 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
         spawnRing(t, self.pos.x, self.pos.y, self.pos.z, 0.3, 1.5, 0.35, "#ff3355");
         break;
       }
-      case "flip": { act.flipT = t; act.flipDur = d.dur; act.flipDir = d.dir; spawnRing(t, self.pos.x, self.pos.y, self.pos.z, 0.2, 1.1, 0.3, "#ffffff"); break; }
+      case "flip": { act.flipT = t; act.flipDur = d.dur; act.flipDir = d.dir; spawnRing(t, self.pos.x, self.pos.y, self.pos.z, 0.2, 1.1, 0.3, FIBRA); break; }
       case "zip": {
         act.zipHand = d.hand; act.zipAnchor.set(d.target.x, d.target.y, d.target.z); act.zipEndT = -9; act.trailUntil = t + 1.6; spawnSplat(t, d.target.x, d.target.y, d.target.z, 0.7, false, 0.5);
         if (d.swing && inst.layer.has(SWING_CLIP)) {
           // balanço: a animação do modelo (agacha, estica e fica pendurado) toca por cima da pose procedural
           act.swing = true; act.swingT = t; act.swingRel = -9;
           inst.layer.play(SWING_CLIP, { from: 0, speed: 1.35, fade: 0.08 });
-          spawnRing(t, d.target.x, d.target.y, d.target.z, 0.15, 0.9, 0.35, "#ffffff");
+          // sem anel na âncora: durante o balanço o centro da tela fica limpo, só o fio
         }
         break;
       }
-      case "sling_kick": { spawnRing(t, d.at.x, d.at.y + 0.9, d.at.z, 0.6, d.radius, 0.4, "#ff3355"); spawnRing(t, d.at.x, d.at.y + 0.9, d.at.z, 0.3, d.radius * 0.7, 0.5, "#ffffff"); break; }
+      case "sling_kick": { spawnRing(t, d.at.x, d.at.y + 0.9, d.at.z, 0.6, d.radius, 0.4, "#ff3355"); spawnRing(t, d.at.x, d.at.y + 0.9, d.at.z, 0.3, d.radius * 0.7, 0.5, FIBRA); break; }
       case "zipEnd": {
         act.zipEndT = t; act.trailUntil = t + 0.3;
         if (act.swing) {
           // soltou a corda: o resto do clipe (corpo estica, braços abertos) vira o lançamento
           act.swing = false; act.swingRel = t;
           inst.layer.resume(SWING_REL, 1.25);
-          spawnRing(t, self.pos.x, self.pos.y + 1, self.pos.z, 0.3, 1.8, 0.4, "#ff3355");
         }
         break;
       }
@@ -337,7 +338,7 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
       case "trapTrigger": {
         const tr = traps.find((q) => q.on && q.id === d.id);
         if (tr) tr.dying = t;
-        spawnRing(t, d.at.x, 0, d.at.z, 0.4, d.radius * 1.5, 0.4, "#ffffff");
+        spawnRing(t, d.at.x, 0, d.at.z, 0.4, d.radius * 1.5, 0.4, FIBRA);
         spawnSplat(t, d.at.x, 0.3, d.at.z, d.radius, false, 0.5);
         for (const id of d.targets as string[]) addWeb(id, true, t);
         break;
@@ -345,7 +346,7 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
       case "quake": { act.quakeT = t; act.quakeDur = d.dur; act.slamT = -9; spawnRing(t, self.pos.x, self.pos.y, self.pos.z, 3.2, 0.4, d.dur, "#ff3355"); break; }
       case "quakeBlast": {
         act.slamT = t; act.rWebT = t; act.rx = d.at.x; act.ry = 0; act.rz = d.at.z; act.rRadius = d.radius;
-        spawnRing(t, d.at.x, 0, d.at.z, 0.5, d.radius, 0.5, "#ffffff");
+        spawnRing(t, d.at.x, 0, d.at.z, 0.5, d.radius, 0.5, FIBRA);
         spawnRing(t, d.at.x, 0, d.at.z, 0.3, d.radius * 0.8, 0.5, "#ff3355", 0.08);
         for (const id of d.targets as string[]) addWeb(id, true, t);
         break;
@@ -375,21 +376,19 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
     // fio do web-zip: elástico, balança no começo e estica quando o corpo acelera
     const z = k.zip;
     if (z?.active && act.swing) {
-      // balanço: as duas mãos seguram a mesma linha, esticada; um fio trançado por fora dá a sensação de corda de teia
+      // balanço: UM fio fino e esticado do pulso até a âncora (nada de segundo fio trançado perto da câmera)
       const tw = Math.max(0, 1 - (t - act.swingT) / 0.25);
-      for (let h = 0; h < 2; h++) {
-        wristOf(h, self, wrist);
-        strands.rope(wrist.x, wrist.y, wrist.z, z.target.x, z.target.y, z.target.z, 16, 0.05 + 0.2 * tw, 0.12 * tw, t * 30 + h * 2, h === act.zipHand ? 0.034 : 0.026, WHITE);
-      }
-      // faixas de velocidade: riscos finos no sentido contrário ao movimento
+      wristOf(act.zipHand, self, wrist);
+      strands.rope(wrist.x, wrist.y, wrist.z, z.target.x, z.target.y, z.target.z, 16, 0.02 + 0.08 * tw, 0.05 * tw, t * 30, 0.014, WHITE);
+      // linhas de vento: poucos riscos finos bem afastados do corpo (viram as bordas da tela), no sentido contrário ao movimento
       const spd = Math.hypot(self.vel.x, self.vel.y, self.vel.z);
-      if (spd > 9) {
-        const f = Math.min(1, (spd - 9) / 14), ux = -self.vel.x / spd, uy = -self.vel.y / spd, uz = -self.vel.z / spd;
-        for (let i = 0; i < 6; i++) {
-          const a = i * 1.047 + t * 2, ox = Math.cos(a) * 0.55, oy = Math.sin(a) * 0.7 + 1, oz = Math.sin(a * 1.7) * 0.4;
-          const l = (0.9 + 1.6 * f) * (0.6 + 0.4 * Math.sin(t * 9 + i * 2));
+      if (spd > 11) {
+        const f = Math.min(1, (spd - 11) / 14), ux = -self.vel.x / spd, uy = -self.vel.y / spd, uz = -self.vel.z / spd;
+        for (let i = 0; i < 4; i++) {
+          const a = i * 1.571 + 0.8 + t * 0.6, ox = Math.cos(a) * 2.6, oy = Math.sin(a) * 1.7 + 1.3, oz = Math.sin(a * 1.7) * 1.2;
+          const l = (1.2 + 1.8 * f) * (0.6 + 0.4 * Math.sin(t * 7 + i * 2));
           const bx = self.pos.x + ox - ux * 0.5, by = self.pos.y + oy, bz = self.pos.z + oz - uz * 0.5;
-          strands.seg(bx, by, bz, bx + ux * l, by + uy * l, bz + uz * l, 0.012, i % 2 ? WHITE : RED);
+          strands.seg(bx, by, bz, bx + ux * l, by + uy * l, bz + uz * l, 0.007, WHITE);
         }
       }
     } else if (z?.active) {
@@ -452,7 +451,7 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
       if (p < 0) { r.mesh.visible = false; continue; }
       r.mesh.visible = true; r.mesh.position.set(r.x, r.y, r.z);
       r.mesh.scale.setScalar(Math.max(0.01, r.r0 + (r.r1 - r.r0) * ease(p)));
-      (r.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, (1 - p) * 1.4);
+      (r.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, (1 - p) * 1.4) * 0.55; // pulso suave: aditivo forte demais estoura o bloom
     }
 
     // arcos do Sentido Aranha ao redor da cabeça (HUD 3D; o dado também fica em kit.sense para o HUD de tela)
@@ -470,7 +469,7 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
       _q.setFromAxisAngle(Z, ang - 0.55);
       a.mesh.quaternion.copy(ctx.camera.quaternion).multiply(_q);
       a.mesh.scale.setScalar(a.r * (1 + 0.45 * ease(p)));
-      (a.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - p) * (0.65 + 0.35 * Math.sin(t * 70));
+      (a.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - p) * (0.65 + 0.35 * Math.sin(t * 70)) * 0.6;
     }
 
     // redes de teia nos alvos presos

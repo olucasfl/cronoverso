@@ -130,6 +130,36 @@
   "bytes": 1894
  },
  {
+  "slot": "shared/melee_swing",
+  "origem": "dragon-studio heavy-whoosh-06 0.15–0.4",
+  "duracao_s": 0.29,
+  "pico_antes_db": 0,
+  "ganho_db": -1.5,
+  "pico_depois_db": -1.4,
+  "lufs": -70,
+  "bytes": 3540
+ },
+ {
+  "slot": "shared/melee_hit",
+  "origem": "Kenney impact: impactPunch_medium_001",
+  "duracao_s": 0.44,
+  "pico_antes_db": 0,
+  "ganho_db": -1.5,
+  "pico_depois_db": -1.5,
+  "lufs": -18.2,
+  "bytes": 4162
+ },
+ {
+  "slot": "bastiao/melee_hit",
+  "origem": "Kenney impact: impactMetal_light_001 + impactPunch_medium_000",
+  "duracao_s": 0.47,
+  "pico_antes_db": 0,
+  "ganho_db": -1.5,
+  "pico_depois_db": -1,
+  "lufs": -17.2,
+  "bytes": 4108
+ },
+ {
   "slot": "armadura/repulsor_fire",
   "origem": "Kenney sci-fi: laserSmall_004 (substitui dragon_studio-laser-sfx-570440, não enviado)",
   "duracao_s": 0.44,
@@ -258,6 +288,16 @@
   "pico_depois_db": -1.5,
   "lufs": -12.7,
   "bytes": 11873
+ },
+ {
+  "slot": "estrondo/mjolnir_basic",
+  "origem": "dragon-studio heavy-whoosh-06 0.1–0.65, -8 dB",
+  "duracao_s": 0.6,
+  "pico_antes_db": -5.2,
+  "ganho_db": 3.7,
+  "pico_depois_db": -1.5,
+  "lufs": -13,
+  "bytes": 6225
  },
  {
   "slot": "estrondo/mjolnir_hit",

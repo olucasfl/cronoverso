@@ -1,4 +1,5 @@
 import { ABILITY_KEYS } from "./abilityKeys.ts";
+import { MELEE, MELEE_HALF, MELEE_HITSTOP_MS, MELEE_RECOVER, MELEE_WINDOW } from "./melee.ts";
 import { ULT_CHARGE } from "./constants.ts";
 import { BODY, DT, GRAVITY } from "./constants.ts";
 import { emptyTerrain, groundAt, padAt, pushOut, solidAt, STEP, type Terrain } from "./terrain.ts";
@@ -164,7 +165,7 @@ export class SimWorld implements World {
       if (!c.alive) continue;
       for (const k of ABILITY_KEYS) if (c.cd[k] > 0) c.cd[k] = Math.max(0, c.cd[k] - this.dt);
       if (c.ctrl !== "dummy" && !c.cls) c.ult = clamp(c.ult + ULT_CHARGE.perSecond * this.dt, 0, 100);
-      const input = this.inputs.get(c.id) ?? emptyInput();
+      const input = this.stepMelee(c, this.inputs.get(c.id) ?? emptyInput());
       this.kits.get(c.id)?.update(c, input, this);
       this.physics(c, input);
     }
@@ -174,6 +175,35 @@ export class SimWorld implements World {
     const due = this.timers.filter((t) => t.at <= this.time);
     this.timers = this.timers.filter((t) => t.at > this.time);
     for (const t of due) t.fn(this);
+  }
+
+  /**
+   * Golpe rápido universal (F). Começa na hora, acerta o cone frontal durante `MELEE_WINDOW` (cada alvo uma vez) e, enquanto dura,
+   * esconde o clique do botão esquerdo do kit: o disparo primário não sai e a resposta é imediata. Habilidades continuam livres.
+   */
+  private stepMelee(c: Combatant, input: Input): Input {
+    if ((c.meleeCd ?? 0) > 0) c.meleeCd = Math.max(0, (c.meleeCd ?? 0) - this.dt);
+    if (!c.melee && input.melee && c.hero !== "dummy" && !c.cls && (c.meleeCd ?? 0) <= 0 && !c.moveLock && !this.hasStatus(c, "stun") && !this.hasStatus(c, "intangible")) {
+      const spec = MELEE[c.hero];
+      const f = flat(input.aim), dir = len(f) > 1e-6 ? norm(f) : yawDir(c.yaw);
+      c.meleeCd = spec.cd; c.meleeN = (c.meleeN ?? 0) + 1;
+      c.melee = { until: this.time + MELEE_WINDOW, dir, hit: [], n: c.meleeN };
+      c.yaw = yawOf(dir);
+      this.fx("meleeSwing", c, { dir, n: c.meleeN });
+    }
+    const m = c.melee;
+    if (!m) return (c.meleeFree ?? 0) > this.time ? { ...input, lmb: false, lmbPressed: false } : input;
+    const spec = MELEE[c.hero as HeroId];
+    for (const t of this.inCone(c, c.pos, m.dir, spec.range, MELEE_HALF)) {
+      if (m.hit.includes(t.id)) continue;
+      m.hit.push(t.id);
+      const kb = spec.knock > 0 ? scale(norm(sub(t.pos, c.pos)), spec.knock) : undefined;
+      this.damage(t, spec.dmg, c, { tag: "melee", knockback: kb });
+      this.fx("meleeHit", c, { target: t.id, at: add(t.pos, v(0, t.height * 0.55, 0)) });
+      this.fx("hitstop", c, { ms: MELEE_HITSTOP_MS });
+    }
+    if (this.time >= m.until) { c.melee = undefined; c.meleeFree = this.time + MELEE_RECOVER; }
+    return { ...input, lmb: false, lmbPressed: false };
   }
 
   private physics(c: Combatant, input: Input) {
@@ -251,8 +281,11 @@ export class SimWorld implements World {
   private speedMult(c: Combatant) { return (this.kits.has(c.id) ? (c.kit.speedMult as number | undefined) ?? 1 : 1) * this.statusValue(c, "haste", 1); }
 
   /** Magnetismo de mira: disparo de jogador humano que passa a poucos graus de um inimigo curva um pouco na direção dele (só o ângulo, nunca a velocidade). */
+  /** Preferência local do jogador (Opções > Controles). Só afeta tiros do jogador local; bots e jogadores remotos seguem a regra do mapa. */
+  magnetismoLocal = true;
   private magnetize(p: Projectile) {
     const o = p.owner;
+    if (o.ctrl === "player" && !this.magnetismoLocal) return;
     if ((o.ctrl !== "player" && o.ctrl !== "remote") || p.gravity !== 0 || (p.tag !== "basic" && p.tag !== "Q")) return;
     const sp = len(p.vel); if (sp < 1e-3) return;
     const dir = scale(p.vel, 1 / sp);

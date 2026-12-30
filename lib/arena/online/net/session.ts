@@ -71,7 +71,7 @@ export class HostSession {
       if (next) { c.lastSeq = next.seq; c.last = next.input; }
       // sem comando novo (atraso/perda): repete o último, mas sem "apertou agora" para não disparar duas vezes
       const inp = cloneInput(c.last);
-      if (!next) { inp.jumpPressed = false; inp.lmbPressed = false; inp.doubleJump = false; inp.pressed = {}; }
+      if (!next) { inp.jumpPressed = false; inp.lmbPressed = false; inp.melee = false; inp.doubleJump = false; inp.pressed = {}; }
       inputs.set(c.id, inp);
     }
     this.auth.tick(inputs);

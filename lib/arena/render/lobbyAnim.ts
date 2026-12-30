@@ -84,7 +84,8 @@ export class LobbyActor {
   private base: PoseSpec;
   private spring = new Map<SegKey, { p: THREE.Vector3; v: THREE.Vector3 }>();
   private g: Gesture | null = null; private gt = 0;
-  private next = 4 + Math.random() * 6;
+  /** Segundos até o próximo gesto sozinho. Base calma: um gesto a cada 9–16 s, e cada pedestal começa em um ponto diferente do ciclo. */
+  private next = 0;
   private torso: V3 = [0, 0, 0]; private head: V3 = [0, 0, 0]; private tv: V3 = [0, 0, 0];
   private tTorso: V3 = [0, 0, 0]; private tHead: V3 = [0, 0, 0];
   private lift = 0;
@@ -93,13 +94,14 @@ export class LobbyActor {
   private last = 0; private t0 = Math.random() * 20;
   private intro = -1;
 
-  constructor(private inst: HeroInstance, private id: HeroId) {
+  constructor(private inst: HeroInstance, private id: HeroId, slot = 0) {
+    this.next = (9 + Math.random() * 7) * (0.45 + slot * 0.2);
     this.poser = new HeroPoser(inst);
     this.base = lobbyPose(id);
     const an = inst.anim;
     if (an?.has("lobby_idle")) {
       // pose de vitrine: clipe de espera próprio do herói (nada de A-pose), com a entrada logo depois de aparecer
-      an.setMaster(1); an.setArms(0); an.setBase("lobby_idle", { fade: 0.01 });
+      an.setMaster(1); an.setArms(0); an.setBase("lobby_idle", { fade: 0.01, speed: 0.65 });
       this.intro = 0.35;
     }
     for (const k of SEGS) { const b = this.base[k]; this.spring.set(k, { p: new THREE.Vector3(...(b ?? [0, -1, 0])).normalize(), v: new THREE.Vector3() }); }
@@ -115,12 +117,12 @@ export class LobbyActor {
     const an = this.inst.anim, clips = LOBBY_CLIPS[this.id];
     if (an?.has("lobby_idle")) {
       const i = idx !== undefined ? ((idx % clips.length) + clips.length) % clips.length : Math.floor(Math.random() * clips.length);
-      an.playOver(clips[i], { mask: "upper", speed: 1.05, fadeIn: 0.15, fadeOut: 0.35 });
-      this.next = 7 + Math.random() * 9; return i;
+      an.playOver(clips[i], { mask: "upper", speed: 1.05, fadeIn: 0.15, fadeOut: 0.35 }); // uma vez só; volta à pose calma em 0,35 s
+      this.next = 9 + Math.random() * 7; return i;
     }
     const list = GESTURES[this.id];
     const i = idx !== undefined ? ((idx % list.length) + list.length) % list.length : Math.floor(Math.random() * list.length);
-    this.g = list[i]; this.gt = 0; this.next = 7 + Math.random() * 9; return i;
+    this.g = list[i]; this.gt = 0; this.next = 9 + Math.random() * 7; return i;
   }
 
   private sample(): { pose: PoseSpec; torso: V3; head: V3 } {
@@ -154,8 +156,8 @@ export class LobbyActor {
 
     // vida de fundo: respiração, troca de apoio e olhar que vagueia (nunca para totalmente, mas é discreto)
     const breath = Math.sin(t * 1.9), shift = Math.sin(t * 0.45), look = Math.sin(t * 0.37) * Math.sin(t * 0.91 + 1);
-    const idleTorso: V3 = [shift * 0.04, breath * 0.012, shift * 0.025];
-    const idleHead: V3 = [look * 0.22, Math.sin(t * 0.6) * 0.04 - breath * 0.01, look * 0.03];
+    const idleTorso: V3 = [shift * 0.02, breath * 0.01, shift * 0.012];
+    const idleHead: V3 = [look * 0.09, Math.sin(t * 0.6) * 0.02 - breath * 0.008, look * 0.015];
     this.tTorso = [torso[0] + idleTorso[0], torso[1] + idleTorso[1], torso[2] + idleTorso[2]];
     this.tHead = [head[0] + idleHead[0], head[1] + idleHead[1], head[2] + idleHead[2]];
     // tronco e cabeça também têm inércia: seguem o alvo com mola (cabeça mais rápida que o tronco)

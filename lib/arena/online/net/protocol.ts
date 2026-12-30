@@ -75,7 +75,7 @@ export function sanitizarInput(raw: unknown): Input {
   return {
     move: { x: mx, z: mz }, aim: { x: ax, y: ay, z: az },
     jump: o.jump === true, jumpPressed: o.jumpPressed === true, doubleJump: o.doubleJump === true,
-    lmb: o.lmb === true, lmbPressed: o.lmbPressed === true, pressed: marcas(o.pressed), held: marcas(o.held),
+    lmb: o.lmb === true, lmbPressed: o.lmbPressed === true, melee: o.melee === true, pressed: marcas(o.pressed), held: marcas(o.held),
   };
 }
 

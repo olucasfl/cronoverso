@@ -9,11 +9,13 @@ import { ExitLink } from "./ExitLink";
 import { Lobby3D, type SlotView } from "./Lobby3D";
 import { SocialDrawer } from "./SocialDrawer";
 import { SalaChat } from "./SalaChat";
-import { adicionarBot, configurarMembro, configurarSala, criarSala, iniciarSala, meuEstado, promoverLider, quemSao, removerMembro } from "@/lib/arena/online/salas";
+import { adicionarBot, configurarMembro, configurarSala, criarSala, iniciarSala, meuEstado, promoverLider, quemSao, removerMembro, sairDaSala } from "@/lib/arena/online/salas";
 import { MAPS } from "@/lib/arena/core/maps";
 import type { ArenaMapId } from "@/lib/arena/core/types";
 import { SlotManager, type Alvo } from "./SlotManager";
-import { AudioPanel, useAudioDoMotor } from "./AudioPanel";
+import { useAudioDoMotor } from "./AudioPanel";
+import { BotaoOpcoes, Opcoes } from "./Opcoes";
+import { carregarPrefs } from "@/lib/arena/prefs";
 import { PerfilPopup } from "./PerfilPopup";
 import { MODE_THEME, ModeIcon } from "./ModeTheme";
 import type { useSala } from "@/lib/arena/online/useSala";
@@ -86,8 +88,9 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
   // líder = quem criou a sala (ou você mesmo, jogando sem sala). Só ele mexe em vagas, modo e mapa.
   const lider = !sala || souHost;
   const [alvo, setAlvo] = useState<{ a: Alvo; key: string } | null>(null);
-  const [audioAberto, setAudioAberto] = useState(false);
+  const [opcoes, setOpcoes] = useState(false);
   const painelAudio = useAudioDoMotor();
+  const [mostrarFps, setMostrarFps] = useState(() => carregarPrefs().mostrarFps);
   const [mapa, setMapa] = useState<ArenaMapId | undefined>(undefined);
   const mapaAtual = sala ? ((sala.map || undefined) as ArenaMapId | undefined) : mapa;
   function aoClicarVaga() {
@@ -137,8 +140,21 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
   async function mudarDificuldade(x: Difficulty) { onDifficulty(x); if (sala && souHost) { const r = await configurarSala(null, null, x); if (!r.ok) onAviso(r.aviso); } }
   async function escolherModo(id: GameModeId) { if (!lider) return; onMode(id); if (sala && souHost) { const r = await configurarSala(id, null, null); if (!r.ok) onAviso(r.aviso); } }
   async function alternarPronto() { const r = await meuEstado(null, null, !meu?.ready); if (!r.ok) onAviso(r.aviso); }
+  async function sairDoGrupo() {
+    if (souHost && membros.some((x) => x.user_id && x.user_id !== eu) && !window.confirm("Sair da sala? Você volta para uma sala solo.")) return;
+    await sairDaSala();
+    await online.recarregar();
+    setBotHeroes([]); setAlvo(null);
+    onAviso("Você saiu da sala. Sala solo limpa.");
+  }
   async function iniciar() { const r = await iniciarSala(); onAviso(r.ok ? "Partida online sincronizada chega na próxima etapa." : r.aviso); }
 
+  // ESC abre as Opções, a menos que outro painel esteja aberto (esse usa o ESC para fechar a si mesmo; com as Opções abertas, quem fecha é o próprio modal)
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && !opcoes && !drawer && !social && !alvo && !perfilAberto) setOpcoes(true); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [opcoes, drawer, social, alvo, perfilAberto]);
   useEffect(() => {
     if (!drawer) return;
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawer(false); };
@@ -164,10 +180,10 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
           <button type="button" aria-current={tab === "jogar" ? "page" : undefined} onClick={() => setTab("jogar")}>Jogar</button>
           <button type="button" aria-current={tab === "herois" ? "page" : undefined} onClick={() => { setTab("herois"); setDetalhe(false); }}>Heróis</button>
           <button type="button" onClick={() => (lider ? setDrawer(true) : onAviso("Só o líder da sala troca o modo e o mapa."))}>Modos</button>
-          <button type="button" onClick={() => setAudioAberto(true)}>Áudio</button>
           <button type="button" className="ar-soc-open" onClick={() => setSocial(true)}>Social</button>
         </nav>
-        <span className="ar-fps" aria-label="Quadros por segundo">{fps ? `${fps} FPS` : ""}</span>
+        <span className="ar-fps" aria-label="Quadros por segundo">{fps && mostrarFps ? `${fps} FPS` : ""}</span>
+        <BotaoOpcoes aberto={opcoes} onToggle={() => setOpcoes((v) => !v)} />
       </header>
 
       <section className="ar-left">
@@ -322,14 +338,17 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
         <SlotManager alvo={alvo.a} difficulty={difficulty} onDifficulty={(x) => void mudarDificuldade(x)} podeTime={!!sala && (sala.mode === "duelo" || sala.mode === "arena2v2" || sala.mode === "dominacao")}
           temPerfil={alvo.a.tipo !== "vazio" && !!alvo.a.s.username} padrao={aliados[0]} acoes={acoes} onClose={() => setAlvo(null)} />
       )}
-      {audioAberto && (
-        <div className="ar-drawer-bg" onClick={() => setAudioAberto(false)}>
-          <div className="ar-slot-menu" role="dialog" aria-modal="true" aria-label="Configurações de áudio" onClick={(e) => e.stopPropagation()}>
-            <h2>Áudio</h2>
-            <AudioPanel {...painelAudio} />
-            <button type="button" onClick={() => setAudioAberto(false)}><b>Fechar</b></button>
-          </div>
-        </div>
+      {opcoes && (
+        <Opcoes onClose={() => setOpcoes(false)} audio={painelAudio.audio} onAudio={painelAudio.onAudio} onPreview={painelAudio.onPreview} onResetAudio={painelAudio.onReset}
+          onFps={setMostrarFps} username={meuPerfil?.username ?? null}
+          atalhos={[
+            ...(meuPerfil?.username ? [{ nome: "Meu perfil", onClick: () => setPerfilAberto({ ...euSlot, hero }) }] : []),
+            { nome: "Amigos e convites", onClick: () => setSocial(true) },
+          ]} />
+      )}
+      {/* "Sair da sala" é do grupo: fica junto do chat, longe do "< Sair da arena" do topo (que deixa o jogo) */}
+      {sala && membros.length > 1 && (
+        <button type="button" className="ar-leave ar-leave-sala" onClick={() => void sairDoGrupo()}>Sair da sala</button>
       )}
       {perfilAberto?.hero && perfilAberto.username && <PerfilPopup username={perfilAberto.username} nome={perfilAberto.nome} hero={perfilAberto.hero} onClose={() => setPerfilAberto(null)} />}
       {social && <SocialDrawer logado={logado} eu={eu} sala={sala} membros={membros} hero={hero} souHost={souHost} presenca={presenca} criar={criar} onClose={() => setSocial(false)} onAviso={onAviso} />}

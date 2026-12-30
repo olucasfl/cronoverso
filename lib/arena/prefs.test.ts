@@ -22,3 +22,13 @@ test("prefs: campo de visão e eixo Y ficam dentro do permitido", () => {
   assert.equal(lerPrefs(JSON.stringify({ invertirY: true })).invertirY, true);
   assert.equal(lerPrefs(JSON.stringify({ invertirY: "sim" })).invertirY, false);
 });
+
+test("lerPrefs: opções novas têm padrão e validam o que vem do armazenamento", () => {
+  const p = lerPrefs(JSON.stringify({ bloom: false, escalaRes: 3, sensibilidade: 99, convites: "amigos", numerosDano: false }));
+  assert.equal(p.bloom, false);
+  assert.equal(p.escalaRes, null, "escala fora de 0.75/1/1.25 é ignorada");
+  assert.equal(p.sensibilidade, 2.5);
+  assert.equal(p.convites, "amigos");
+  assert.equal(p.numerosDano, false);
+  assert.equal(lerPrefs(null).magnetismo, true);
+});

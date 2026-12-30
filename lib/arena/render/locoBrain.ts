@@ -1,4 +1,4 @@
-import type { Combatant } from "../core/kit";
+import type { Combatant, Input } from "../core/kit";
 import type { Animator } from "./Animator";
 import type { LocoState } from "./locomotion";
 
@@ -36,10 +36,29 @@ export const OVERS: Record<string, Record<string, Over>> = {
     boltShot: { clip: "ability_lightning", from: 0.93, speed: 1.5, recoil: 0.03 }, ultCast: { clip: "ability_lightning", from: 0.93, speed: 1.2 },
   },
 };
+/** Golpe rápido (F): soco, chute, soco, chute lateral. `from` põe o auge do golpe ~0,1 s depois do evento, junto com a janela de dano. */
+const MELEE_CLIPS = [
+  { clip: "melee_punch", from: 0.45, speed: 2.2 }, { clip: "melee_kick", from: 0.25, speed: 2.0 },
+  { clip: "melee_punch", from: 0.45, speed: 2.2 }, { clip: "melee_kick2", from: 0.05, speed: 1.8 },
+];
 /** Eventos que não são ação do herói (sem janela de braços procedurais). */
 const NOT_ACTION = /hit|stop|bounce|catch|block|parry|expire|end$|projectile|spidersense|predator|telegraph|field|chain|thunder|orb|swap|respawn|death|revive|round|boss|jump|land/i;
 
+/** Algum comando do jogador (andar, pular, atirar, habilidade). Girar a mira não conta. */
+export function inputBusy(i: Input | undefined | null): boolean {
+  if (!i) return false;
+  if (Math.abs(i.move.x) + Math.abs(i.move.z) > 0.01 || i.jump || i.jumpPressed || i.lmb || i.lmbPressed || i.melee) return true;
+  for (const k in i.held) if (i.held[k as keyof typeof i.held]) return true;
+  for (const k in i.pressed) if (i.pressed[k as keyof typeof i.pressed]) return true;
+  return false;
+}
+/** Parado em combate por tanto tempo (s): só então o herói faz um gesto curto de descanso, uma vez. Antes disso fica na guarda calma. */
+const REST_MIN = 14, REST_VAR = 4, REST_MAX_PLAY = 3.5;
+
 export class LocoBrain {
+  /** Golpe rápido (F): alterna soco e chutes; o clipe é cortado logo depois da janela de dano. */
+  private meleeN = 0; private meleeEnd = 0;
+  private quietSince = 0; private restGoal = REST_MIN + Math.random() * REST_VAR; private restAt = -1; private restClip = "";
   private cand = ""; private candT = 0; private th = 0; private prevYaw: number | null = null;
   private bank = 0; private offset = 0; private armsUntil = -9; private axis = 0;
   /** Giro extra do corpo (rad) e inclinação nas curvas (rad), para o chamador aplicar no pivô. */
@@ -47,6 +66,12 @@ export class LocoBrain {
 
   /** Chamar com cada evento da simulação cujo dono é este herói. */
   onEvent(an: Animator, hero: string, kind: string, t: number) {
+    this.quietSince = t; this.cancelRest(an);
+    if (kind === "meleeSwing") {
+      const c = MELEE_CLIPS[this.meleeN++ % MELEE_CLIPS.length];
+      if (an.has(c.clip)) { an.playOver(c.clip, { speed: c.speed, from: c.from, mask: "upper", fadeIn: 0.04, fadeOut: 0.14 }); this.meleeEnd = t + 0.42; this.armsUntil = t + 0.45; }
+      return;
+    }
     const o = OVERS[hero]?.[kind];
     if (o && an.has(o.clip)) {
       an.playOver(o.clip, { speed: o.speed, from: o.from, mask: "upper" });
@@ -59,6 +84,7 @@ export class LocoBrain {
   private hurtAt = -9;
   /** Dano recebido: reação leve ou pesada por cima da locomoção. Ataque em andamento não é interrompido (só leve) e há um intervalo mínimo. */
   onHurt(an: Animator, frac: number, t: number) {
+    this.quietSince = t; this.cancelRest(an);
     if (t - this.hurtAt < 0.5) return;
     const big = frac >= 0.16;
     if (!big && an.overActive) return;
@@ -72,13 +98,35 @@ export class LocoBrain {
     an.stopOver(); an.setMaster(1); an.setArms(0); an.setBase("death", { fade: 0.1, speed: 1.1, restart: true });
   }
 
-  update(an: Animator, c: Combatant, st: LocoState, dt: number, t: number, special: boolean, aimY: number) {
+  private cancelRest(an: Animator) {
+    if (this.restAt < 0) return;
+    if (an.overName === this.restClip) an.cancelOver(0.12);
+    this.restAt = -1; this.quietSince = Number.POSITIVE_INFINITY; // recomeça a contar na próxima parada
+  }
+
+  update(an: Animator, c: Combatant, st: LocoState, dt: number, t: number, special: boolean, aimY: number, busy = false) {
     an.setMaster(special ? 0 : 1);
     an.setArms(t < this.armsUntil ? 1 : 0);
     an.aimPitch = Math.asin(clamp(aimY, -1, 1)) * 0.8;
     if (special) { this.prevYaw = c.yaw; this.yawOffset = 0; this.roll = 0; this.bank = 0; return; }
 
+    if (this.meleeEnd > 0 && t > this.meleeEnd) { this.meleeEnd = 0; if (an.overName?.startsWith("melee_")) an.cancelOver(0.14); }
     const sp = Math.hypot(c.vel.x, c.vel.z);
+    // inatividade longa: parado, sem comando, sem golpe nem dano. Qualquer coisa disso zera a contagem e corta o gesto em 0,12 s.
+    const calm = c.grounded && sp < 0.9 && !busy && c.alive;
+    if (!calm) { this.quietSince = t; this.restGoal = REST_MIN + Math.random() * REST_VAR; this.cancelRest(an); this.quietSince = t; }
+    else if (this.restAt < 0) {
+      if (this.quietSince === Number.POSITIVE_INFINITY) this.quietSince = t;
+      if (t - this.quietSince >= this.restGoal && !an.overActive) {
+        const clip = an.has("lobby_idle") ? "lobby_idle" : an.has("victory") ? "victory" : "";
+        if (clip) { this.restClip = clip; this.restAt = t; an.playOver(clip, { mask: "upper", speed: 1.15, fadeIn: 0.25, fadeOut: 0.35 }); }
+        else this.quietSince = t;
+      }
+    } else if (t - this.restAt > REST_MAX_PLAY || !an.overActive) {
+      // terminou sozinho: volta à guarda e só tenta de novo depois de outro intervalo inteiro
+      if (an.overName === this.restClip) an.cancelOver(0.35);
+      this.restAt = -1; this.quietSince = t; this.restGoal = REST_MIN + Math.random() * REST_VAR;
+    }
     const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
     const fwd = c.vel.x * fx + c.vel.z * fz, lat = c.vel.x * fz - c.vel.z * fx; // lat > 0 = para a esquerda do herói
     const want = sp > 1.1 ? Math.atan2(lat, fwd) : 0;

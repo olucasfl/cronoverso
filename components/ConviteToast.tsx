@@ -7,6 +7,8 @@ import { convitesPendentes, quemSao, responderConvite } from "@/lib/arena/online
 import type { Convite, Quem } from "@/lib/arena/online/tipos";
 import { loadPrefs } from "@/lib/arena/storage";
 import { somAviso } from "@/lib/avisos";
+import { carregarPrefs } from "@/lib/arena/prefs";
+import { meusVinculos } from "@/lib/social/friends";
 
 /** Convite de sala em qualquer página do Cronoverso: aparece na hora, com som, e leva direto para o lobby da sala. */
 export function ConviteToast() {
@@ -21,6 +23,11 @@ export function ConviteToast() {
   const mostrar = useCallback(async (c: Convite) => {
     if (vistos.current.has(c.id)) return;
     vistos.current.add(c.id);
+    // Opções > Conta: "Permitir convites: Amigos" esconde o aviso de quem não é amigo (o convite continua pendente, só não aparece)
+    if (carregarPrefs().convites === "amigos") {
+      const v = await meusVinculos();
+      if (!v.some((x) => x.id === c.from_user && x.relation === "friend")) return;
+    }
     const q = await quemSao([c.from_user]);
     setDe(q[c.from_user] ?? null); setConvite(c); setErro(""); somAviso("convite");
   }, []);

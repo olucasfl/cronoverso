@@ -4,7 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { Sfx } from "@/lib/arena/audio";
 import { emptyInput, type Combatant, type Input } from "@/lib/arena/core/kit";
-import { EscMenu, type Qualidade, type SalaInfo } from "./EscMenu";
+import { EscMenu, type SalaInfo } from "./EscMenu";
+import type { OpcoesBase } from "./Opcoes";
+import { PRESETS, bloomAtivo, pixelRatioDe, type Qualidade } from "@/lib/arena/graficos";
+import { qualidadeSalva } from "./Opcoes";
 import { soundEngine } from "@/lib/arena/audio/SoundEngine";
 import { soundsForEvent } from "@/lib/arena/audio/slots";
 import { trilhaFinal } from "@/lib/arena/final";
@@ -22,13 +25,13 @@ import { loadRecord, nextRecord, saveRecord } from "@/lib/arena/records";
 import { Minions } from "@/lib/arena/render/Minions";
 import { Poeira } from "@/lib/arena/render/Poeira";
 import { vibrar, vibrador } from "@/lib/arena/vibrar";
-import { carregarPrefs, prefs } from "@/lib/arena/prefs";
+import { carregarPrefs, definirPref, prefs } from "@/lib/arena/prefs";
 import { manterTelaLigada } from "@/lib/arena/telaLigada";
 import { buildArena, type ArenaScene } from "@/lib/arena/render/ArenaScene";
 import { instantiateHero, type HeroInstance } from "@/lib/arena/render/AssetPipeline";
 import { locoPose } from "@/lib/arena/render/locoPose";
 import { HeroPoser, type PoseSpec } from "@/lib/arena/render/Rig";
-import { LocoBrain } from "@/lib/arena/render/locoBrain";
+import { LocoBrain, inputBusy } from "@/lib/arena/render/locoBrain";
 import { SelectiveBloom } from "@/lib/arena/render/SelectiveBloom";
 import { MuzzleFlash } from "@/lib/arena/render/MuzzleFlash";
 import { InputManager } from "@/lib/arena/InputManager";
@@ -169,18 +172,6 @@ const ORB_TIP: Record<string, { nome: string; desc: (n: number) => string } | un
 };
 const tipDir = new THREE.Vector3(), tipV = new THREE.Vector3();
 
-/** Celular com pouca memória ou poucos núcleos começa na qualidade de desempenho; o jogador troca no menu e a escolha fica guardada. */
-function qualidadeInicial(): Qualidade {
-  if (typeof window === "undefined") return "padrao";
-  try {
-    const salva = localStorage.getItem("cronoverso:arena:qualidade");
-    if (salva === "padrao" || salva === "performance") return salva;
-  } catch { /* sem armazenamento: segue o padrão do aparelho */ }
-  const nav = navigator as Navigator & { deviceMemory?: number };
-  const toque = window.matchMedia?.("(pointer: coarse)").matches;
-  return toque && ((nav.deviceMemory ?? 8) <= 4 || (nav.hardwareConcurrency ?? 8) <= 4) ? "performance" : "padrao";
-}
-
 export default function Game({ cfg, onExit, onRematch, net, roster, room, onRound, onBody }: Props) {
   const onRoundRef = useRef(onRound); onRoundRef.current = onRound;
   const onBodyRef = useRef(onBody); onBodyRef.current = onBody;
@@ -188,7 +179,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const tags = useRef<HTMLDivElement>(null);
   const fpsEl = useRef<HTMLSpanElement>(null);
   const tipEl = useRef<HTMLDivElement>(null);
-  const ctl = useRef<{ resume(): void; pause(): void; setAudio(p: Partial<AudioPrefs>): void; restaurarAudio(): AudioPrefs; previewAudio(c: Canal): void; setQualidade(q: Qualidade): void } | null>(null);
+  const ctl = useRef<{ resume(): void; pause(): void; setAudio(p: Partial<AudioPrefs>): void; restaurarAudio(): AudioPrefs; previewAudio(c: Canal): void; setQualidade(q: Qualidade): void; aplicarGraficos(): void } | null>(null);
   const [snap, setSnap] = useState<HudSnap | null>(null);
   const [tab, setTab] = useState(false);
   const miniSrc = useRef<(() => MiniData) | null>(null);
@@ -201,10 +192,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const [corte, setCorte] = useState(1); // sobe a cada troca de cena (entrada na partida, pódio): véu escuro que some em 450 ms
   const [view, setView] = useState<"podium" | "table">("podium");
   const [audio, setAudio] = useState<AudioPrefs>(() => loadPrefs(typeof localStorage !== "undefined" ? localStorage : null));
-  const [sens, setSens] = useState(1);
-  const [showFps, setShowFps] = useState(true);
-  const [qualidade, setQualidade] = useState<Qualidade>(qualidadeInicial);
-  useEffect(() => { ctl.current?.setQualidade(qualidade); try { localStorage.setItem("cronoverso:arena:qualidade", qualidade); } catch { /* ignora */ } }, [qualidade]);
+  const [sens, setSens] = useState(() => carregarPrefs().sensibilidade);
+  const [showFps, setShowFps] = useState(() => carregarPrefs().mostrarFps);
   const [pad, setPad] = useState(false);
   const [lockHint, setLockHint] = useState(false);
   const [touchMode, setTouchMode] = useState(false);
@@ -219,6 +208,15 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   state.current.binds = binds;
 
   const resume = useCallback(() => ctl.current?.resume(), []);
+  const opcoes: OpcoesBase = {
+    audio,
+    onAudio: (p) => { setAudio((a) => ({ ...a, ...p })); ctl.current?.setAudio(p); },
+    onPreview: (c) => ctl.current?.previewAudio(c),
+    onResetAudio: () => { const r = ctl.current?.restaurarAudio(); if (r) setAudio(r); },
+    onGraficos: () => ctl.current?.aplicarGraficos(), onSens: setSens, onFps: setShowFps,
+    onAjustarToque: touchMode ? () => setAjustandoToque(true) : undefined,
+    username: room ? room.quem[room.eu ?? ""]?.username ?? null : null,
+  };
   const netProp = useRef(net); netProp.current = net;
   const netRef = useRef<ReturnType<typeof createGameNet> | null>(null);
   const [netWait, setNetWait] = useState(!!net && net.role !== "host");
@@ -242,9 +240,10 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const aoVoltarGpu = () => setGpuPerdida(false);
     renderer.domElement.addEventListener("webglcontextlost", aoPerderGpu);
     renderer.domElement.addEventListener("webglcontextrestored", aoVoltarGpu);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setPixelRatio(1); // o valor de verdade vem de aplicarGraficos (preset + escala das Opções)
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // O mapa de sombra é refeito a cada N quadros (N vem do preset), não em todo quadro: cenário fixo + corpos que mexem pouco por quadro.
+    renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.className = "ar-canvas"; el.appendChild(renderer.domElement);
 
     const urlMap = new URLSearchParams(window.location.search).get("mapa");
@@ -264,7 +263,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const poeira = new Poeira(scene);
     const flash = new MuzzleFlash(scene);
     const FLASH_COR: Record<string, string> = { armadura: "#9fe8ff", tecelao: "#ffffff", bastiao: "#9ec8ff", estrondo: "#ffe9a0" };
-    const FLASH_EV = new Set(["shot", "salvo", "webshot", "boltShot", "beamStart"]);
+    const FLASH_EV = new Set(["shot", "salvo", "webshot", "boltShot", "beamStart", "meleeSwing"]);
     const _fp = new THREE.Vector3();
     const minions = new Minions(scene);
     const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 400);
@@ -414,7 +413,10 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     };
 
     // ---------- tela ----------
-    let bloom: SelectiveBloom | null = null; // bloco do brilho seletivo: só na qualidade padrão
+    let bloom: SelectiveBloom | null = null; // brilho seletivo: só no preset Alto (ou quando o jogador liga nas Opções)
+    let gfx = PRESETS.medio, shadowTick = 0;
+    // Culling de animação: fora da tela o esqueleto anima a 10 Hz; no campo de visão e longe (> 20 m), a 30 Hz. Perto e visível: todo quadro.
+    const frustum = new THREE.Frustum(), projView = new THREE.Matrix4(), cullSph = new THREE.Sphere(), poseAcc = new Map<string, number>();
     const fit = () => { const w = el.clientWidth || 1, h = el.clientHeight || 1; renderer.setSize(w, h, false); bloom?.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const ro = new ResizeObserver(fit); ro.observe(el); fit();
     // marcadores do objetivo da Horda: anel no chão, preenchimento pelo progresso e uma coluna de luz
@@ -454,13 +456,23 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       resume: () => { if (ended) return; setPausedBoth(false); lock(); },
       pause: () => { if (ended) return; setPausedBoth(true); if (document.pointerLockElement === canvas) document.exitPointerLock?.(); for (const k of im.down) im.down.delete(k); im.lmbDown = false; },
       // Qualidade de desempenho: resolução menor e sem sombra projetada (a passada de sombra é o que mais pesa no celular).
-      setQualidade: (q: Qualidade) => {
-        renderer.setPixelRatio(q === "performance" ? 0.75 : Math.min(window.devicePixelRatio, 1.5));
-        scene.traverse((o) => { if ((o as THREE.DirectionalLight).isDirectionalLight) (o as THREE.DirectionalLight).castShadow = q !== "performance"; });
-        if (q === "performance") { bloom?.dispose(); bloom = null; }
+      // Relê o preset salvo e as Opções: escala de resolução, tamanho e ritmo da sombra, e o brilho (bloom).
+      aplicarGraficos: () => {
+        const q: Qualidade = qualidadeSalva();
+        gfx = PRESETS[q];
+        renderer.setPixelRatio(pixelRatioDe(window.devicePixelRatio, q, prefs.escalaRes));
+        scene.traverse((o) => {
+          const l = o as THREE.DirectionalLight;
+          // só o sol projeta sombra (a luz de contorno e a de preenchimento não: cada uma seria mais uma passada de sombra)
+          if (!l.isDirectionalLight || !l.castShadow) return;
+          if (l.shadow.mapSize.x !== gfx.sombra) { l.shadow.mapSize.set(gfx.sombra, gfx.sombra); l.shadow.map?.dispose(); l.shadow.map = null; }
+        });
+        shadowTick = 0;
+        if (!bloomAtivo(q, prefs.bloom)) { bloom?.dispose(); bloom = null; }
         else if (!bloom) { try { bloom = new SelectiveBloom(renderer, scene, camera, el.clientWidth || 1, el.clientHeight || 1); } catch { bloom = null; } }
         fit();
       },
+      setQualidade: (q: Qualidade) => { try { localStorage.setItem("cronoverso:arena:qualidade", q); } catch { /* sem armazenamento */ } definirPref("bloom", null); definirPref("escalaRes", null); api.aplicarGraficos(); },
       setAudio: (p: Partial<AudioPrefs>) => { snd.setPrefs(p); syncLegacy(snd.prefs); },
       restaurarAudio: () => { snd.restaurarPadrao(); syncLegacy(snd.prefs); return snd.prefs; },
       previewAudio: (c: Canal) => snd.preview(c),
@@ -483,7 +495,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       perf: { fps: 0, min: 999, samples: [] as number[] },
     };
     ctl.current = api as unknown as typeof ctl.current;
-    api.setQualidade(qualidadeInicial()); // a escolha (ou o padrão do aparelho) vale já na primeira imagem
+    api.aplicarGraficos(); // a escolha (ou o padrão do aparelho) vale já na primeira imagem
     (window as unknown as { __arenaGame: typeof api }).__arenaGame = api;
 
     // ---------- laço ----------
@@ -638,13 +650,13 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           const cp = Math.cos(im.pitch);
           input.aim = { x: -Math.sin(im.yaw) * cp, y: Math.sin(im.pitch), z: -Math.cos(im.yaw) * cp };
           input.jump = isHeld(B, "jump", im.down) || pd.jump; input.jumpPressed = im.jumpPressed; input.doubleJump = im.doubleJump;
-          input.lmb = im.lmbDown || pd.fire; input.lmbPressed = im.lmbPressed;
+          input.lmb = im.lmbDown || pd.fire; input.lmbPressed = im.lmbPressed; input.melee = im.meleePressed;
           input.pressed = { ...im.pressedQ };
           input.held = { Q: isHeld(B, "Q", im.down) || pd.Q, E: isHeld(B, "E", im.down) || pd.E, SHIFT: isHeld(B, "SHIFT", im.down) || pd.SHIFT, V: isHeld(B, "V", im.down) || pd.V, R: isHeld(B, "R", im.down) || pd.R, RMB: im.rmbDown || pd.RMB };
-          im.jumpPressed = false; im.doubleJump = false; im.lmbPressed = false; for (const k of Object.keys(im.pressedQ)) delete im.pressedQ[k as AbilityKey];
+          im.jumpPressed = false; im.doubleJump = false; im.lmbPressed = false; im.meleePressed = false; for (const k of Object.keys(im.pressedQ)) delete im.pressedQ[k as AbilityKey];
           const frameInput: Input = { ...input, move: { ...input.move }, aim: { ...input.aim }, pressed: { ...input.pressed }, held: { ...input.held } };
           // menu Esc aberto: online a partida não para; o corpo só fica parado
-          if (paused) { frameInput.move = { x: 0, z: 0 }; frameInput.jump = frameInput.jumpPressed = frameInput.doubleJump = frameInput.lmb = frameInput.lmbPressed = false; frameInput.pressed = {}; frameInput.held = {}; }
+          if (paused) { frameInput.move = { x: 0, z: 0 }; frameInput.jump = frameInput.jumpPressed = frameInput.doubleJump = frameInput.lmb = frameInput.lmbPressed = frameInput.melee = false; frameInput.pressed = {}; frameInput.held = {}; }
           if (gnet) gnet.tick(frameInput);
           else {
             match.step(frameInput);
@@ -795,6 +807,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       if (specKey !== lastSpecKey) { lastSpecKey = specKey; setSpec(specActive ? { nome: isSpecRole && freeCam ? "" : match.nameOf(viewed.id), modo: isSpecRole && freeCam ? "livre" : "jogador", papel: isSpecRole ? "espectador" : "morto" } : null); }
 
       // visuais dos combatantes
+      world.magnetismoLocal = prefs.magnetismo;
+      camera.updateMatrixWorld(); projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(projView);
       const hide = new Set(views.keys());
       for (const c of world.combatants) {
         let v = views.get(c.id);
@@ -846,11 +860,19 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
               }
               else if (e.kind === "hit" && e.data.target === c.id && !special) v.brain.onHurt(an, ((e.data.amount as number) ?? 0) / c.maxHp, t);
             }
-            v.brain.update(an, c, v.loco, dt, t, special, world.inputOf(c.id)?.aim.y ?? 0);
+            const inp = world.inputOf(c.id); v.brain.update(an, c, v.loco, dt, t, special, inp?.aim.y ?? 0, inputBusy(inp));
           }
           const yawOff = an && !special ? v.brain.yawOffset : c.grounded && !special ? lo.yawOffset : 0;
           v.inst.pivot.rotation.set(pp + flip, c.yaw + Math.PI + spin + yawOff, roll + (an && !special ? v.brain.roll : 0));
-          v.poser.pose(spec as PoseSpec, dt, Math.sin(t * 1.7));
+          // esqueleto e mixer só no ritmo que o combatente merece (ver `frustum` acima); o jogador e quem a câmera segue animam todo quadro
+          let passo = dt;
+          if (c !== viewed && c !== player) {
+            cullSph.center.set(c.pos.x, c.pos.y + 1, c.pos.z); cullSph.radius = 3;
+            const dx = c.pos.x - camera.position.x, dz = c.pos.z - camera.position.z;
+            const cada = !frustum.intersectsSphere(cullSph) ? 1 / 10 : dx * dx + dz * dz > 400 ? 1 / 30 : 0;
+            if (cada) { const acc = (poseAcc.get(c.id) ?? 0) + dt; if (acc < cada) { poseAcc.set(c.id, acc); passo = 0; } else { poseAcc.set(c.id, 0); passo = acc; } }
+          }
+          if (passo > 0) v.poser.pose(spec as PoseSpec, passo, Math.sin(t * 1.7));
           if (!paused) v.visual.update(c, events, dt, t);
         }
         if (v.aura) pulseAura(v.aura, t);
@@ -994,6 +1016,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       camera.getWorldDirection(sndFwd);
       snd.setListener(camera.position, sndFwd);
       snd.setHealth(player.alive ? player.hp / Math.max(1, player.maxHp) : 1);
+      if (shadowTick++ % gfx.sombraACada === 0) renderer.shadowMap.needsUpdate = true;
       if (bloom) bloom.render(); else renderer.render(scene, camera);
 
       frames++; fpsT += dt;
@@ -1067,21 +1090,14 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}
       {paused && !ajustandoToque && !summary && room && (
         <EscMenu
-          cfg={cfg} room={room} heroAtual={snap?.hero ?? cfg.hero} audio={audio} sens={sens} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
-          fps={showFps} onFps={setShowFps} qualidade={qualidade} onQualidade={setQualidade}
-          onResume={resume} onExit={onExit}
-          onAudio={(p) => { setAudio((a) => ({ ...a, ...p })); ctl.current?.setAudio(p); }}
-          onPreview={(c) => ctl.current?.previewAudio(c)} onResetAudio={() => { const r = ctl.current?.restaurarAudio(); if (r) setAudio(r); }}
-          onSens={setSens} onAjustarToque={touchMode ? () => setAjustandoToque(true) : undefined}
+          cfg={cfg} room={room} heroAtual={snap?.hero ?? cfg.hero} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
+          onResume={resume} onExit={onExit} opcoes={opcoes}
         />
       )}
       {paused && !ajustandoToque && !summary && !room && (
         <PauseMenu
-          cfg={cfg} audio={audio} sens={sens} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
-          onResume={resume} onExit={onExit} onRematch={onRematch}
-          onAudio={(p) => { setAudio((a) => ({ ...a, ...p })); ctl.current?.setAudio(p); }}
-          onPreview={(c) => ctl.current?.previewAudio(c)} onResetAudio={() => { const r = ctl.current?.restaurarAudio(); if (r) setAudio(r); }}
-          onSens={setSens} onAjustarToque={touchMode ? () => setAjustandoToque(true) : undefined}
+          cfg={cfg} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
+          onResume={resume} onExit={onExit} onRematch={onRematch} opcoes={opcoes}
         />
       )}
       {summary && <SummaryView summary={summary} view={view} onView={setView} onRematch={onRematch} onExit={onExit} />}

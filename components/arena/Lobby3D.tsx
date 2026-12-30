@@ -158,12 +158,16 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
     const slotX = [...SLOT_X], slotZ = [...SLOT_Z]; let slotPortrait = false;
     const members: (Squad | null)[] = [null, null, null, null];
     const tokens = [0, 0, 0, 0];
+    const prontoAntes: (boolean | undefined)[] = [];
     let squadOn = false;
     const setSquad = (slots: SlotView[] | null) => {
       squadOn = !!slots;
       squadGroup.visible = squadOn; heroGroup.visible = !squadOn;
       if (!slots) { members.forEach((m, i) => { if (m) { squadGroup.remove(m.inst.pivot); m.inst.dispose(); members[i] = null; } }); return; }
       slots.slice(0, 4).forEach((s, i) => {
+        // clicar em Pronto: o herói reage na hora (gesto único); a troca de herói já faz o seu pelo `intro` do ator
+        if (s.ready && prontoAntes[i] === false) members[i]?.actor.play(2);
+        prontoAntes[i] = !!s.ready;
         const col = TEAM_COLOR[s.team];
         ped[i].ringM.color.setHex(col); ped[i].glowM.color.setHex(col);
         const cur = members[i];
@@ -175,7 +179,7 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
           const old = members[i]; if (old) { squadGroup.remove(old.inst.pivot); old.inst.dispose(); }
           inst.pivot.position.set(slotX[i], 0.12, slotZ[i]); inst.pivot.scale.setScalar(0.01);
           squadGroup.add(inst.pivot);
-          members[i] = { key: s.key, hero: s.hero as HeroId, inst, actor: new LobbyActor(inst, s.hero as HeroId) };
+          members[i] = { key: s.key, hero: s.hero as HeroId, inst, actor: new LobbyActor(inst, s.hero as HeroId, i) };
         });
       });
     };

@@ -81,6 +81,7 @@ const ROWS = (basico: string, ab: (k: AbilityKey) => string | undefined): { grou
   ] },
   { group: "Combate", rows: [
     { action: "lmb", title: "Ataque básico", sub: basico }, { action: "rmb", title: "Defesa", sub: ab("RMB") },
+    { action: "melee", title: "Golpe rápido", sub: "soco/chute curto; corta o tiro e fecha inimigo colado" },
     { action: "Q", title: "Poder Q", sub: ab("Q") }, { action: "E", title: "Poder E", sub: ab("E") },
     { action: "SHIFT", title: "Poder Shift", sub: ab("SHIFT") }, { action: "V", title: "Poder V", sub: ab("V") },
   ] },

@@ -11,6 +11,8 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
  * Custa uma segunda passada de cena, por isso só liga na qualidade padrão.
  */
 const BLOOM_LAYER = 1;
+/** Brilho contido: só energia forte brilha; fios e brancos comuns (a teia) ficam naturais. */
+export const BLOOM = { strength: 0.35, radius: 0.25, threshold: 0.88 } as const;
 const mix = {
   uniforms: { baseTexture: { value: null as THREE.Texture | null }, bloomTexture: { value: null as THREE.Texture | null } },
   vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
@@ -30,7 +32,7 @@ export class SelectiveBloom {
     this.bloomComposer = new EffectComposer(renderer);
     this.bloomComposer.renderToScreen = false;
     this.bloomComposer.addPass(new RenderPass(scene, camera));
-    this.pass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.9, 0.55, 0.0);
+    this.pass = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
     this.bloomComposer.addPass(this.pass);
     this.finalComposer = new EffectComposer(renderer);
     this.finalComposer.addPass(new RenderPass(scene, camera));

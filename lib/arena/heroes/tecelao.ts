@@ -83,7 +83,7 @@ const DODGE_T = 0.35, DODGE_SPEED = 13;
 /** Balanço de Teia em cargas: até 5 teias seguidas (com 0,25 s entre uma e outra); cada fio volta em 3 s. */
 const FIO = { max: 5, regen: 3, chain: 0.25 };
 const SWING = { minLen: 5, maxLen: 24, maxT: 4.5, minHold: 0.22, pump: 9, kick: 7, drag: 0.12, release: 1.18, cdAfter: 0.9, gravity: 0.92, minAnchor: 10, pullMax: 16 };
-const ZIP = { speed: 34, range: 40, maxT: 1.3, hit: 1.9, ground: 1.4, tolerance: 1.4, pull: 7, fov: 15 };
+const ZIP = { speed: 34, range: 40, maxT: 1.3, hit: 1.9, ground: 1.4, tolerance: 1.4, pull: 7, fov: 10 };
 const TRAP = { radius: 1.7, root: 1.5, arm: 0.35, life: 14, max: 2, ahead: 3, dmg: 30 };
 const R = { damage: 240, root: 2.8, radius: 7.5, delay: 0.45, leap: 10.5 };
 const AIR_JUMP = 7.8;

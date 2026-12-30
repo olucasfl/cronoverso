@@ -1,10 +1,8 @@
 "use client";
-import type { AudioPrefs, Canal } from "@/lib/arena/audio/mix";
-import { AudioPanel } from "./AudioPanel";
+import { Opcoes, type OpcoesBase } from "./Opcoes";
 import { banner, medalhas, pontuacao } from "@/lib/arena/final";
 import { PORTAL_INFO } from "@/lib/arena/core/maps";
 import { dicaFinal } from "@/lib/arena/dica";
-import { Preferencias } from "./Preferencias";
 import { useEffect, useRef, useState } from "react";
 import type { Alert, Banner, HudSnap, KillEntry, MatchConfig, Summary, TableRow } from "@/lib/arena/core/match";
 import { MAPS } from "@/lib/arena/core/maps";
@@ -294,6 +292,10 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab }
               </div>
             );
           })}
+          <div className="ar-ab ar-ab-melee" data-ready={snap.melee.remaining <= 0.05 ? "1" : "0"} aria-label="Golpe rápido">
+            <span className="ar-ab-box" data-cd={snap.melee.remaining <= 0.05 ? "0" : "1"}><b>{shortLabel(binds.melee)}</b>{snap.melee.remaining > 0.05 && <i style={{ transform: `scaleY(${Math.min(1, snap.melee.remaining / snap.melee.total)})` }} />}</span>
+            <small>Golpe</small>
+          </div>
           <div className="ar-ult" data-ready={ready ? "1" : "0"}>
             <span className="ar-ult-d"><b>{ready ? shortLabel(binds.R) : `${Math.floor(snap.ult)}%`}</b></span>
             <small>{ready ? "Ultimate pronta" : "Ultimate"}</small>
@@ -305,10 +307,11 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab }
   );
 }
 
-export function PauseMenu({ cfg, audio, sens, binds, onBinds, onResume, onExit, onRematch, onAudio, onPreview, onResetAudio, onSens, onAjustarToque }: {
-  cfg: MatchConfig; audio: AudioPrefs; sens: number; binds: Bindings; onBinds(b: Bindings): void;
-  onResume(): void; onExit(): void; onRematch(): void; onAudio(p: Partial<AudioPrefs>): void; onPreview(c: Canal): void; onResetAudio(): void; onSens(s: number): void; onAjustarToque?(): void;
+export function PauseMenu({ cfg, binds, onBinds, onResume, onExit, onRematch, opcoes }: {
+  cfg: MatchConfig; binds: Bindings; onBinds(b: Bindings): void;
+  onResume(): void; onExit(): void; onRematch(): void; opcoes: OpcoesBase;
 }) {
+  const [abrirOpcoes, setAbrirOpcoes] = useState(false);
   const mode = MODES.find((m) => m.id === cfg.mode);
   const map = MAPS[cfg.map ?? DEFAULT_MAP[cfg.mode]];
   const [view, setView] = useState<"menu" | "controls">("menu");
@@ -326,11 +329,8 @@ export function PauseMenu({ cfg, audio, sens, binds, onBinds, onResume, onExit, 
         <button type="button" className="ar-btn" onClick={() => setView("controls")}><span>Controles</span></button>
         <button type="button" className="ar-btn" onClick={onRematch}><span>Reiniciar partida</span></button>
         <button type="button" className="ar-btn" onClick={onExit}><span>Voltar ao lobby</span></button>
-        <div className="ar-opts">
-          <label>Sensibilidade <b>{sens.toFixed(1)}x</b><input type="range" min="0.3" max="2.5" step="0.1" value={sens} onChange={(e) => onSens(Number(e.target.value))} /></label>
-          <AudioPanel audio={audio} onAudio={onAudio} onPreview={onPreview} onReset={onResetAudio} />
-          <Preferencias onAjustarToque={onAjustarToque} />
-        </div>
+        <button type="button" className="ar-btn" onClick={() => setAbrirOpcoes(true)}><span>Opções</span></button>
+        {abrirOpcoes && <Opcoes {...opcoes} onClose={() => setAbrirOpcoes(false)} />}
         <p className="ar-keys">{codeLabel(binds.forward)}{codeLabel(binds.left)}{codeLabel(binds.back)}{codeLabel(binds.right)} mover · {codeLabel(binds.jump)} pular · {codeLabel(binds.lmb)} atacar · {codeLabel(binds.rmb)} defender · {[binds.Q, binds.E, binds.SHIFT, binds.V].map(codeLabel).join(" ")} poderes · {codeLabel(binds.R)} Ultimate · Esc pausa</p>
       </div>
     </div>

@@ -163,7 +163,7 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, layout
   scene.add(new THREE.HemisphereLight(th.hemiSky, th.hemiGround, th.hemiI));
   const sun = new THREE.DirectionalLight(th.sun, th.sunI);
   sun.position.set(-18, 34, 14);
-  sun.castShadow = true; sun.shadow.mapSize.set(R > 40 ? 2048 : 1024, R > 40 ? 2048 : 1024);
+  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); // 2048 dobrava o custo da passada de sombra; o preset de gráficos ajusta depois
   const sc = sun.shadow.camera; const e = R + 4; sc.left = -e; sc.right = e; sc.top = e; sc.bottom = -e; sc.near = 4; sc.far = Math.max(90, R * 2 + 60);
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
   scene.add(sun);

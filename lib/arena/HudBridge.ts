@@ -1,4 +1,5 @@
 import type { Alert, Banner, HudSnap, KillEntry, Match } from "./core/match";
+import { prefs } from "./prefs";
 import type { Pop } from "@/components/arena/GameUi";
 
 type Set<T> = (f: T | ((p: T) => T)) => void;
@@ -24,7 +25,7 @@ export class HudBridge {
     if (!paused) s.setSnap(match.snapshot());
     if (ui.banners.length) { s.setBanners((b) => [...b, ...ui.banners].slice(-3)); this.onBanner(); }
     if (ui.alerts.length) s.setAlerts((a) => [...a, ...ui.alerts].slice(-4));
-    if (ui.pops.length) {
+    if (ui.pops.length && prefs.numerosDano) {
       const add: Pop[] = ui.pops.map((p) => { const sc = this.toScreen(p.at.x, p.at.y + 1.7, p.at.z); return { id: p.id, amount: Math.round(p.amount), kill: p.kill, kind: p.kind, x: sc.x + (Math.random() - 0.5) * 30, y: sc.y - 10, on: sc.on }; }).filter((p) => p.on);
       if (add.length) s.setPops((a) => [...a, ...add].slice(-14));
     }

@@ -111,7 +111,7 @@ test("Shift: web-zip puxa em direção ao ponto mirado, termina e libera o corpo
   idle(w, me, 120);
   assert.equal(me.moveLock, false);
   assert.ok(me.pos.z < 7, `avançou (z=${me.pos.z})`);
-  assert.equal(TECELAO_KIT.fov?.(me) ?? 65, 65 + 15 * (me.kit.zipK as number));
+  assert.equal(TECELAO_KIT.fov?.(me) ?? 65, 65 + 10 * (me.kit.zipK as number));
 });
 
 test("Shift em inimigo: vai até ele e já pode golpear; fov abre durante o zip", () => {

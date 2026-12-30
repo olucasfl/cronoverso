@@ -1,12 +1,12 @@
 /** Controles personalizáveis da Arena. Cada ação tem uma tecla (ou botão do mouse), guardada no navegador. */
-export type Action = "forward" | "back" | "left" | "right" | "jump" | "lmb" | "rmb" | "Q" | "E" | "SHIFT" | "V" | "R";
+export type Action = "forward" | "back" | "left" | "right" | "jump" | "lmb" | "rmb" | "melee" | "Q" | "E" | "SHIFT" | "V" | "R";
 export type Bindings = Record<Action, string>;
 
-export const ACTIONS: Action[] = ["forward", "back", "left", "right", "jump", "lmb", "rmb", "Q", "E", "SHIFT", "V", "R"];
+export const ACTIONS: Action[] = ["forward", "back", "left", "right", "jump", "lmb", "rmb", "melee", "Q", "E", "SHIFT", "V", "R"];
 
 export const DEFAULT_BINDINGS: Bindings = {
   forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", jump: "Space",
-  lmb: "Mouse0", rmb: "Mouse2", Q: "KeyQ", E: "KeyE", SHIFT: "ShiftLeft", V: "KeyV", R: "KeyR",
+  lmb: "Mouse0", rmb: "Mouse2", melee: "KeyF", Q: "KeyQ", E: "KeyE", SHIFT: "ShiftLeft", V: "KeyV", R: "KeyR",
 };
 
 /** Teclas fixas: pausa e atalhos do Treino não podem ser usadas em ações. */
@@ -69,7 +69,13 @@ function valid(x: unknown): x is Bindings {
 export function loadBindings(storage: Pick<Storage, "getItem"> | null = typeof localStorage !== "undefined" ? localStorage : null): Bindings {
   try {
     const raw = storage?.getItem(STORAGE);
-    if (raw) { const p = JSON.parse(raw); if (valid(p)) return { ...DEFAULT_BINDINGS, ...p }; }
+    if (raw) {
+      const p = JSON.parse(raw) as Partial<Bindings>;
+      let m = { ...DEFAULT_BINDINGS, ...p };
+      // controles salvos antes do golpe rápido não têm `melee`: ele ganha a primeira tecla livre, sem desfazer o que o jogador remapeou
+      if (!p.melee) { const usadas = new Set(Object.values(p)); m = { ...m, melee: ["KeyF", "KeyG", "KeyC", "KeyX", "KeyT", "KeyZ"].find((c) => !usadas.has(c)) ?? "KeyF" }; }
+      if (valid(m)) return m;
+    }
   } catch { /* dados corrompidos: volta ao padrão */ }
   return { ...DEFAULT_BINDINGS };
 }

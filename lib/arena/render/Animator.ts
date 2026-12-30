@@ -76,7 +76,7 @@ for (const s of ["Left", "Right"]) { DIR[s + "Arm"] = s + "ForeArm"; DIR[s + "Fo
 const BASE_ONLY = new Set(["LeftHand", "RightHand", "LeftToeBase", "RightToeBase"]);
 
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();
-const va = new THREE.Vector3(), vb = new THREE.Vector3();
+const va = new THREE.Vector3(), vb = new THREE.Vector3(), qP = new THREE.Quaternion();
 
 interface TNode {
   bone: THREE.Object3D; canon?: string; parent: number;
@@ -280,6 +280,9 @@ export class Animator {
     this.ov = { name, act: a, dur: a.getClip().duration, t0: o.from ?? 0, fi: o.fadeIn ?? 0.07, fo: o.fadeOut ?? 0.22, upper: (o.mask ?? "upper") === "upper" };
   }
   stopOver() { if (this.ov) { this.ov.act.stop(); this.ov = null; } }
+  get overName() { return this.ov?.name ?? null; }
+  /** Encerra a sobreposição atual com um fade curto (só visual: a simulação nem sabe dela). */
+  cancelOver(fade = 0.12) { const o = this.ov; if (!o) return; const t = o.act.time; o.dur = Math.min(o.dur, t + fade); o.fo = fade; }
 
   /** Recuo: empurra a mira para cima e a mola devolve. */
   recoil(power = 0.07) { this.kickV += power * 14; }
@@ -318,7 +321,7 @@ export class Animator {
     this.kickV += (-this.kick * 260 - this.kickV * 22) * dt; this.kick += this.kickV * dt;
     const f = Math.min(1, dt * 10);
     this.aimS += (this.aimPitch - this.aimS) * f; this.lookY += (this.lookYaw - this.lookY) * f; this.lookP += (this.lookPitch - this.lookP) * f;
-    const P = this.inst.pivot.getWorldQuaternion(new THREE.Quaternion());
+    const P = this.inst.pivot.getWorldQuaternion(qP);
     this.inst.pivot.updateMatrixWorld(true);
     const pit = (this.aimS + this.kick) * w;
     if (Math.abs(pit) > 1e-3) for (let i = 0; i < this.tilt.length; i++) this.rot(this.tilt[i], Animator.AX, -pit * this.tiltK[i], P);

@@ -5,9 +5,23 @@ export interface Prefs {
   invertirY: boolean;
   /** Graus somados ao campo de visão de cada herói (negativo fecha, positivo abre). */
   campoDeVisao: number;
+  /** Brilho (bloom): `null` segue o preset gráfico (liga só no Alto). */
+  bloom: boolean | null;
+  /** Escala de resolução: `null` segue o preset. */
+  escalaRes: number | null;
+  mostrarFps: boolean;
+  /** Números de dano flutuando na tela. */
+  numerosDano: boolean;
+  /** Magnetismo de mira nos seus tiros (só vale onde a simulação roda: solo e anfitrião). */
+  magnetismo: boolean;
+  /** Multiplicador da sensibilidade da mira. */
+  sensibilidade: number;
+  /** Quem pode te convidar para uma sala. */
+  convites: "todos" | "amigos";
 }
+export const SENS_LIMITES = { min: 0.3, max: 2.5 } as const;
 export const FOV_LIMITES = { min: -10, max: 20 } as const;
-export const PREFS_PADRAO: Prefs = { vibracao: true, efeitosCamera: true, invertirY: false, campoDeVisao: 0 };
+export const PREFS_PADRAO: Prefs = { vibracao: true, efeitosCamera: true, invertirY: false, campoDeVisao: 0, bloom: null, escalaRes: null, mostrarFps: true, numerosDano: true, magnetismo: true, sensibilidade: 1, convites: "todos" };
 const KEY = "cronoverso.arena.prefs";
 
 export function lerPrefs(raw: string | null): Prefs {
@@ -16,7 +30,11 @@ export function lerPrefs(raw: string | null): Prefs {
   try {
     const o = JSON.parse(raw) as Record<string, unknown> | null;
     if (o && typeof o === "object") {
-      for (const k of ["vibracao", "efeitosCamera", "invertirY"] as const) if (typeof o[k] === "boolean") out[k] = o[k] as boolean;
+      for (const k of ["vibracao", "efeitosCamera", "invertirY", "mostrarFps", "numerosDano", "magnetismo"] as const) if (typeof o[k] === "boolean") out[k] = o[k] as boolean;
+      if (typeof o.bloom === "boolean") out.bloom = o.bloom;
+      if (typeof o.escalaRes === "number" && [0.75, 1, 1.25].includes(o.escalaRes)) out.escalaRes = o.escalaRes;
+      if (typeof o.sensibilidade === "number" && Number.isFinite(o.sensibilidade)) out.sensibilidade = Math.min(SENS_LIMITES.max, Math.max(SENS_LIMITES.min, o.sensibilidade));
+      if (o.convites === "todos" || o.convites === "amigos") out.convites = o.convites;
       const f = o.campoDeVisao;
       if (typeof f === "number" && Number.isFinite(f)) out.campoDeVisao = Math.min(FOV_LIMITES.max, Math.max(FOV_LIMITES.min, Math.round(f)));
     }

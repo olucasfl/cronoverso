@@ -36,6 +36,8 @@ export interface Combatant {
   elite?: boolean;
   /** Escala visual e de hitbox (chefe = 1,15). */
   scale?: number;
+  /** Golpe rápido (F): recarga restante, golpe em andamento e quantos já saíram (alterna soco e chute no visual). */
+  meleeCd?: number; melee?: import("./melee.ts").MeleeState; meleeN?: number; meleeFree?: number;
 }
 
 export interface Input {
@@ -47,6 +49,8 @@ export interface Input {
   /** Dois toques rápidos no pulo no mesmo quadro. */
   doubleJump: boolean;
   lmb: boolean; lmbPressed: boolean;
+  /** Tecla F apertada neste passo. */
+  melee: boolean;
   /** Botão direito (defesa): segurado em `held.RMB`, clique em `pressed.RMB`. */
   pressed: Partial<Record<AbilityKey, boolean>>;
   held: Partial<Record<AbilityKey, boolean>>;
@@ -54,7 +58,7 @@ export interface Input {
 
 export const emptyInput = (): Input => ({
   move: { x: 0, z: 0 }, aim: { x: 0, y: 0, z: -1 }, jump: false, jumpPressed: false, doubleJump: false,
-  lmb: false, lmbPressed: false, pressed: {}, held: {},
+  lmb: false, lmbPressed: false, melee: false, pressed: {}, held: {},
 });
 
 export interface FxEvent { kind: string; t: number; owner: string; data: Record<string, unknown> }

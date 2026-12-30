@@ -1,8 +1,6 @@
 "use client";
 
-import { Preferencias } from "./Preferencias";
-import { AudioPanel } from "./AudioPanel";
-import type { AudioPrefs, Canal } from "@/lib/arena/audio/mix";
+import { Opcoes, type OpcoesBase } from "./Opcoes";
 import { useEffect, useState } from "react";
 import type { MatchConfig } from "@/lib/arena/core/match";
 import { MAPS, DEFAULT_MAP } from "@/lib/arena/core/maps";
@@ -15,7 +13,6 @@ import type { Membro, Quem, Sala, TimeSala } from "@/lib/arena/online/tipos";
 import { ControlsPanel } from "./ControlsPanel";
 import { HeroPhoto } from "./HeroPhoto";
 
-export type Qualidade = "padrao" | "performance";
 /** Dados da sala que o Esc online precisa (vêm do ArenaShell). */
 export interface SalaInfo {
   eu: string | null; sala: Sala; membros: Membro[]; quem: Record<string, Quem>;
@@ -23,9 +20,8 @@ export interface SalaInfo {
 }
 interface Props {
   cfg: MatchConfig; room: SalaInfo; heroAtual: HeroId;
-  audio: AudioPrefs; sens: number; binds: Bindings; onBinds(b: Bindings): void;
-  fps: boolean; onFps(v: boolean): void; qualidade: Qualidade; onQualidade(q: Qualidade): void;
-  onResume(): void; onExit(): void; onAudio(p: Partial<AudioPrefs>): void; onPreview(c: Canal): void; onResetAudio(): void; onSens(s: number): void; onAjustarToque?(): void;
+  binds: Bindings; onBinds(b: Bindings): void; opcoes: OpcoesBase;
+  onResume(): void; onExit(): void;
 }
 
 const TIMES: Partial<Record<GameModeId, { id: TimeSala; nome: string }[]>> = {
@@ -44,6 +40,7 @@ export function EscMenu(p: Props) {
   const map = MAPS[cfg.map ?? DEFAULT_MAP[cfg.mode]];
   const [aba, setAba] = useState<"partida" | "heroi" | "ajustes">("partida");
   const [view, setView] = useState<"menu" | "controls">("menu");
+  const [opcoes, setOpcoes] = useState(false);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [rede, setRede] = useState({ ping: 0, route: "—" });
@@ -93,6 +90,8 @@ export function EscMenu(p: Props) {
   );
 
   return (
+    <>
+    {opcoes && <Opcoes {...p.opcoes} onClose={() => setOpcoes(false)} />}
     <div className="ar-esc" role="dialog" aria-modal="true" aria-label="Menu da partida">
       <div className="ar-esc-card">
         <header className="ar-esc-head">
@@ -170,17 +169,10 @@ export function EscMenu(p: Props) {
 
           {/* coluna 3: ajustes e regras */}
           <section className="ar-esc-col" data-on={aba === "ajustes" ? "1" : "0"} aria-label="Ajustes e regras">
-            <div className="ar-esc-box ar-opts">
-              <h3>Controles rápidos</h3>
-              <label>Sensibilidade <b>{p.sens.toFixed(1)}x</b><input type="range" min="0.3" max="2.5" step="0.1" value={p.sens} onChange={(e) => p.onSens(Number(e.target.value))} /></label>
-              <AudioPanel audio={p.audio} onAudio={p.onAudio} onPreview={p.onPreview} onReset={p.onResetAudio} />
-              <label className="ar-check"><input type="checkbox" checked={p.fps} onChange={(e) => p.onFps(e.target.checked)} /> Exibir FPS e ping na tela</label>
-              <Preferencias onAjustarToque={p.onAjustarToque} />
-              <div className="ar-esc-q" role="group" aria-label="Qualidade gráfica">
-                <span>Qualidade gráfica</span>
-                <button type="button" aria-pressed={p.qualidade === "padrao"} onClick={() => p.onQualidade("padrao")}>Padrão</button>
-                <button type="button" aria-pressed={p.qualidade === "performance"} onClick={() => p.onQualidade("performance")}>Performance máxima</button>
-              </div>
+            <div className="ar-esc-box">
+              <h3>Opções</h3>
+              <p className="ar-esc-note">Áudio, gráficos e FPS, controles e conta num só lugar.</p>
+              <button type="button" className="ar-btn" onClick={() => setOpcoes(true)}><span>Abrir opções</span></button>
             </div>
             <div className="ar-esc-box">
               <h3>Modo atual</h3>
@@ -191,6 +183,7 @@ export function EscMenu(p: Props) {
         </div>
       </div>
     </div>
+    </>
   );
 
   async function virarJogadorEm(t: TimeSala) { await aplicar(null, t, "Você entra como jogador no próximo round."); }

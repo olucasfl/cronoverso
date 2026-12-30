@@ -24,7 +24,9 @@ export const SLOTS: Record<string, SlotDef> = {
   "bastiao/shield_block": { src: f("bastiao/shield_block"), tier: 2 },
   "bastiao/shield_block_heavy": { src: f("bastiao/shield_block_heavy"), tier: 1 },
   "estrondo/mjolnir_swing": { src: f("estrondo/mjolnir_swing"), tier: 2 },
-  "estrondo/mjolnir_hit": { src: f("estrondo/mjolnir_hit"), tier: 2 },
+  "shared/melee_swing": { src: f("shared/melee_swing"), tier: 2, vol: 0.5 }, "shared/melee_hit": { src: f("shared/melee_hit"), tier: 1, vol: 0.85 }, "bastiao/melee_hit": { src: f("bastiao/melee_hit"), tier: 1, vol: 0.9 },
+  "estrondo/mjolnir_basic": { src: f("estrondo/mjolnir_basic"), tier: 2, vol: 0.55 },
+  "estrondo/mjolnir_hit": { src: f("estrondo/mjolnir_hit"), tier: 2, vol: 0.5 },
   "estrondo/lightning_call": { src: f("estrondo/lightning_call"), tier: 1 },
   "estrondo/thunder_slam": { src: f("estrondo/thunder_slam"), tier: 1 },
   // ---- Fase 2: interface e movimento (Kenney, CC0). Volumes relativos: a interface fica discreta; o pouso e o golpe comum, presentes sem cobrir os tiros ----
@@ -45,6 +47,8 @@ export const PHASE2_SLOTS = Object.keys(SLOTS).filter((k) => SLOTS[k].src === nu
 export interface EventSound { slot: string; /** só vale para o jogador/ameaça próxima: força P1 */ p1?: boolean; /** habilidade (não tiro comum) */ ability?: boolean }
 /** Evento da simulação → som(ns). Só os mapeados na Fase 1; o resto fica sem som novo. */
 export function soundsForEvent(hero: string, kind: string, data: Record<string, unknown>): EventSound[] {
+  if (kind === "meleeSwing") return [{ slot: "shared/melee_swing" }];
+  if (kind === "meleeHit") return [{ slot: hero === "bastiao" ? "bastiao/melee_hit" : "shared/melee_hit", p1: true }];
   switch (hero) {
     case "armadura":
       if (kind === "shot") return [data.tag === "Q" ? { slot: "armadura/pulse_blast", ability: true } : { slot: "armadura/repulsor_fire" }];
@@ -65,7 +69,8 @@ export function soundsForEvent(hero: string, kind: string, data: Record<string, 
       if (kind === "bastiao_ult_hit") return [{ slot: "bastiao/shield_block_heavy", ability: true }];
       return [];
     case "estrondo":
-      if (kind === "swing" || kind === "hammerThrow") return [{ slot: "estrondo/mjolnir_swing", ability: kind === "hammerThrow" }];
+      if (kind === "swing") return [{ slot: "estrondo/mjolnir_basic" }];
+      if (kind === "hammerThrow") return [{ slot: "estrondo/mjolnir_swing", ability: true }];
       if (kind === "swingHit") return [{ slot: "estrondo/mjolnir_hit" }];
       if (kind === "thunder" || kind === "boltShot") return [{ slot: "estrondo/lightning_call", ability: true }];
       if (kind === "ultCast") return [{ slot: "estrondo/lightning_call", p1: true, ability: true }];
