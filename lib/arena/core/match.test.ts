@@ -548,7 +548,16 @@ test("Saltador pousa em área em cima do alvo; Franco-atirador demora 1,1 s e er
   const sn = add("sniper", 0, 40);
   p.hp = p.maxHp;
   let first = -1;
-  for (let i = 0; i < 60 * 4 && first < 0; i++) { m.step(emptyInput()); p.pos.x = 8; if (p.hp < p.maxHp) first = i / 60; } // quem sai da linha não leva o tiro
+  // o franco-atirador trava a linha quando começa a mirar (o instante depende do sorteio da partida): só depois disso o jogador sai da linha
+  let locked = false, dodge = 8;
+  for (let i = 0; i < 60 * 5 && first < 0; i++) {
+    m.step(emptyInput());
+    const tg = locked ? null : w.events.find((e) => e.kind === "telegraph" && e.owner === sn.id);
+    if (tg) { locked = true; const dx = (tg.data.dir as { x: number }).x; dodge = sn.pos.x + dx * 40 > 0 ? -10 : 10; } // o atirador anda enquanto mira: sai para o lado oposto ao do disparo
+    if (locked) p.pos.x = dodge; // quem sai da linha não leva o tiro
+    if (p.hp < p.maxHp) first = i / 60;
+  }
+  assert.ok(locked, "o franco-atirador mirou");
   assert.equal(first, -1, "andar para o lado desvia da linha travada");
   assert.ok(sn.alive);
 });
