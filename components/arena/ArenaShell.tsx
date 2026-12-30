@@ -99,6 +99,9 @@ export default function ArenaShell() {
     soundEngine().playMusic(emPartida ? null : "music/lobby", 1.5);
   }, [assets, screen, emPartida]);
 
+  // Sair da Arena (voltar à Trilha, trocar de página): o motor de som é do app inteiro e sobrevive à troca de tela, então a música e os laços param aqui
+  useEffect(() => () => { const e = soundEngine(); e.playMusic(null, 0.6); e.stopAllLoops(); }, []);
+
   // sons de interface em qualquer tela (lobby, menus, pausa): passar o mouse e clicar em botões; escolher herói tem som próprio
   useEffect(() => {
     const alvo = (e: Event) => (e.target as HTMLElement | null)?.closest?.("button, [role=tab], [role=radio], a[href], input[type=checkbox]") as HTMLElement | null;

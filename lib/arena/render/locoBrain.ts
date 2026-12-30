@@ -1,6 +1,7 @@
 import type { Combatant, Input } from "../core/kit";
 import type { Animator } from "./Animator";
 import type { LocoState } from "./locomotion";
+import { proximoDoSaco } from "./lobbySorteio";
 
 const wrap = (a: number) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
@@ -29,7 +30,7 @@ export const OVERS: Record<string, Record<string, Over>> = {
     shot: { clip: "attack_repulsor", from: 0.87, speed: 1.6, recoil: 0.05 }, salvo: { clip: "attack_repulsor", from: 0.87, speed: 1.6, recoil: 0.05 },
     beamCharge: { clip: "ability_beam", from: 0.5, speed: 1.2 }, beamStart: { clip: "ability_beam", from: 1.09, speed: 1.0 },
   },
-  tecelao: { webshot: { clip: "attack_web", from: 0.565, speed: 1.7, recoil: 0.04 } },
+  tecelao: { webshot: { clip: "attack_web", from: 0.565, speed: 1.7, recoil: 0.04 }, trapSet: { clip: "attack_web", from: 0.565, speed: 1.25, recoil: 0.02 } },
   bastiao: { bastiao_swing: { clip: "attack_shield_bash", from: 0.36, speed: 1.4 }, bastiao_throw: { clip: "ability_throw", from: 0.88, speed: 1.4 } },
   estrondo: {
     swing: { clip: "attack_hammer", from: 0.51, speed: 1.4 }, hammerThrow: { clip: "attack_hammer", from: 0.51, speed: 1.4 },
@@ -38,9 +39,10 @@ export const OVERS: Record<string, Record<string, Over>> = {
 };
 /** Golpe rápido (F): soco, chute, soco, chute lateral. `from` põe o auge do golpe ~0,1 s depois do evento, junto com a janela de dano. */
 const MELEE_CLIPS = [
-  { clip: "melee_punch", from: 0.45, speed: 2.2 }, { clip: "melee_kick", from: 0.25, speed: 2.0 },
-  { clip: "melee_punch", from: 0.45, speed: 2.2 }, { clip: "melee_kick2", from: 0.05, speed: 1.8 },
+  { clip: "melee_punch", from: 0.45, speed: 2.2 }, { clip: "melee_kick", from: 0.25, speed: 2.0 }, { clip: "melee_kick2", from: 0.05, speed: 1.8 },
 ];
+/** Variação leve de velocidade (±7%) em cada ataque: o mesmo clipe nunca sai idêntico duas vezes seguidas. */
+const jitter = () => 0.93 + Math.random() * 0.14;
 /** Eventos que não são ação do herói (sem janela de braços procedurais). */
 const NOT_ACTION = /hit|stop|bounce|catch|block|parry|expire|end$|projectile|spidersense|predator|telegraph|field|chain|thunder|orb|swap|respawn|death|revive|round|boss|jump|land/i;
 
@@ -53,11 +55,14 @@ export function inputBusy(i: Input | undefined | null): boolean {
   return false;
 }
 /** Parado em combate por tanto tempo (s): só então o herói faz um gesto curto de descanso, uma vez. Antes disso fica na guarda calma. */
-const REST_MIN = 14, REST_VAR = 4, REST_MAX_PLAY = 3.5;
+const REST_MIN = 9, REST_VAR = 5, REST_MAX_PLAY = 3.5;
+/** Gestos de descanso (parte de cima do corpo); o sorteio nunca repete o último e só usa o que o herói tem. */
+const REST_CLIPS = ["lobby_idle", "victory", "ability_acrobatic", "combat_idle"];
 
 export class LocoBrain {
   /** Golpe rápido (F): alterna soco e chutes; o clipe é cortado logo depois da janela de dano. */
-  private meleeN = 0; private meleeEnd = 0;
+  private meleeBag: number[] = []; private meleeLast = -1; private meleeEnd = 0;
+  private idleName = "combat_idle"; private idleSwitchAt = 0; private restBag: number[] = []; private restLast = -1;
   private quietSince = 0; private restGoal = REST_MIN + Math.random() * REST_VAR; private restAt = -1; private restClip = "";
   private cand = ""; private candT = 0; private th = 0; private prevYaw: number | null = null;
   private bank = 0; private offset = 0; private armsUntil = -9; private axis = 0;
@@ -68,13 +73,14 @@ export class LocoBrain {
   onEvent(an: Animator, hero: string, kind: string, t: number) {
     this.quietSince = t; this.cancelRest(an);
     if (kind === "meleeSwing") {
-      const c = MELEE_CLIPS[this.meleeN++ % MELEE_CLIPS.length];
-      if (an.has(c.clip)) { an.playOver(c.clip, { speed: c.speed, from: c.from, mask: "upper", fadeIn: 0.04, fadeOut: 0.14 }); this.meleeEnd = t + 0.42; this.armsUntil = t + 0.45; }
+      this.meleeLast = proximoDoSaco(this.meleeBag, MELEE_CLIPS.length, this.meleeLast);
+      const c = MELEE_CLIPS[this.meleeLast];
+      if (an.has(c.clip)) { an.playOver(c.clip, { speed: c.speed * jitter(), from: c.from, mask: "upper", fadeIn: 0.04, fadeOut: 0.14 }); this.meleeEnd = t + 0.42; this.armsUntil = t + 0.45; }
       return;
     }
     const o = OVERS[hero]?.[kind];
     if (o && an.has(o.clip)) {
-      an.playOver(o.clip, { speed: o.speed, from: o.from, mask: "upper" });
+      an.playOver(o.clip, { speed: o.speed * jitter(), from: o.from, mask: "upper" });
       if (o.recoil) an.recoil(o.recoil);
       return;
     }
@@ -118,7 +124,11 @@ export class LocoBrain {
     else if (this.restAt < 0) {
       if (this.quietSince === Number.POSITIVE_INFINITY) this.quietSince = t;
       if (t - this.quietSince >= this.restGoal && !an.overActive) {
-        const clip = an.has("lobby_idle") ? "lobby_idle" : an.has("victory") ? "victory" : "";
+        const pool = REST_CLIPS.filter((n) => an.has(n) && n !== an.base);
+        if (this.restBag.some((i) => i >= pool.length)) this.restBag.length = 0; // a lista muda com o clipe-base: descarta índices velhos
+        const pick = pool.length ? proximoDoSaco(this.restBag, pool.length, this.restLast) : -1;
+        const clip = pick >= 0 ? pool[pick] : "";
+        this.restLast = pick;
         if (clip) { this.restClip = clip; this.restAt = t; an.playOver(clip, { mask: "upper", speed: 1.15, fadeIn: 0.25, fadeOut: 0.35 }); }
         else this.quietSince = t;
       }
@@ -135,7 +145,12 @@ export class LocoBrain {
     let name: string, fade: number = ANIM.fade, immediate = false;
     if (!c.grounded) { name = c.vel.y > 0.6 && st.airT < 0.7 ? "jump" : "fall"; immediate = true; fade = name === "jump" ? 0.06 : 0.15; }
     else if (st.landT !== Infinity && st.landPower > 0.5 && sp < 6) { name = "land"; immediate = true; fade = 0.05; }
-    else if (sp < 0.9) name = an.has("combat_idle") ? "combat_idle" : "idle";
+    else if (sp < 0.9) {
+      // parado e calmo há um tempo: alterna a guarda de combate com a postura relaxada, em vez de repetir o mesmo laço
+      if (!calm || !an.has("lobby_idle") || t - this.quietSince < 5) { this.idleName = "combat_idle"; this.idleSwitchAt = t + 6; }
+      else if (t >= this.idleSwitchAt) { this.idleName = this.idleName === "combat_idle" ? "lobby_idle" : "combat_idle"; this.idleSwitchAt = t + 6 + Math.random() * 8; }
+      name = an.has(this.idleName) ? this.idleName : an.has("combat_idle") ? "combat_idle" : "idle";
+    }
     else {
       const a = Math.abs(this.th), left = this.th > 0;
       if (a < 0.75) name = sp < ANIM.walkMax ? "walk" : sp < ANIM.runMax ? "run" : "sprint";
