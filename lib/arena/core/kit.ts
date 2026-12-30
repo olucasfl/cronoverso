@@ -93,6 +93,8 @@ export interface DamageOpts {
   tag?: string;
   /** De onde veio (para checar guarda frontal). Padrão: posição do atacante. */
   from?: V;
+  /** Dano de projétil (o mundo preenche sozinho quando o golpe sai de um projétil); a Muralha do Capitão barra 90% disso e só 60% do resto. */
+  ranged?: boolean;
 }
 
 export interface World {

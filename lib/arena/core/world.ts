@@ -28,6 +28,9 @@ export function makeCombatant(id: string, hero: HeroId | "dummy", team: Team, hp
 interface Timer { at: number; fn: (w: World) => void }
 
 /** Simulação determinística a 60 Hz: física simples, dano, status, projéteis e eventos para a camada visual. */
+/** Estados de controle de grupo: a investida imparável do Capitão os ignora. */
+const CC_STATUS = new Set(["stun", "root", "slow", "flightLock"]);
+
 export class SimWorld implements World {
   time = 0; dt = DT;
   combatants: Combatant[] = [];
@@ -70,6 +73,8 @@ export class SimWorld implements World {
   alliesOf(c: Combatant) { return this.combatants.filter((o) => o.alive && o !== c && c.team !== "solo" && o.team === c.team); }
 
   applyStatus(t: Combatant, name: string, seconds: number, value = 1) {
+    // "unstoppable" (investida da Liberdade Inabalável): imune a controle de grupo
+    if (CC_STATUS.has(name) && this.hasStatus(t, "unstoppable")) return;
     const cur = t.status[name];
     if (cur && cur.until > this.time + seconds && cur.value >= value) return;
     t.status[name] = { until: this.time + seconds, value };
@@ -89,8 +94,11 @@ export class SimWorld implements World {
   }
   bonusOf(t: Combatant) { return this.statusValue(t, "tempHp", 0); }
 
+  /** >0 enquanto um projétil está atualizando ou acertando: todo dano causado aí dentro é "à distância". */
+  private projDepth = 0;
   damage(target: Combatant, amount: number, source: Combatant, opts: DamageOpts = {}) {
     if (!target.alive || amount <= 0) return 0;
+    if (opts.ranged === undefined && this.projDepth > 0) opts = { ...opts, ranged: true };
     if (this.hasStatus(target, "intangible") && !opts.pierce) { this.stat(target).blocked += amount; return 0; }
     let shield = false, back = false;
     let final = amount * (source !== target ? this.statusValue(source, "dmgBoost", 1) : 1);
@@ -115,7 +123,7 @@ export class SimWorld implements World {
     }
     if (final <= 0) return 0;
     target.hp = Math.max(0, target.hp - final);
-    if (opts.knockback) { target.vel = add(target.vel, opts.knockback); target.grounded = false; }
+    if (opts.knockback && !this.hasStatus(target, "unstoppable")) { target.vel = add(target.vel, opts.knockback); target.grounded = false; }
     source.ult = clamp(source.ult + final * this.ultPerDamage, 0, 100);
     if (source !== target) { this.stat(source).damage += final; let m = this.recentHits.get(target.id); if (!m) this.recentHits.set(target.id, (m = new Map())); m.set(source.id, this.time); }
     this.damageLog.push({ source: source.id, target: target.id, amount: final, tag: opts.tag ?? "" });
@@ -329,7 +337,8 @@ export class SimWorld implements World {
 
   private stepProjectile(p: Projectile) {
     this.magnetize(p);
-    p.onUpdate?.(p, this.dt, this);
+    this.projDepth++;
+    try { p.onUpdate?.(p, this.dt, this); } finally { this.projDepth--; }
     p.vel.y -= p.gravity * this.dt;
     p.pos = add(p.pos, scale(p.vel, this.dt));
     p.life -= this.dt;
@@ -338,7 +347,10 @@ export class SimWorld implements World {
       const mid = add(t.pos, v(0, t.height / 2, 0));
       if (dist(mid, p.pos) <= p.radius + t.radius + t.height * 0.3) {
         p.hit.add(t.id);
-        if (p.onHit?.(t, p, this)) { p.dead = true; break; }
+        let stop: boolean | void = false;
+        this.projDepth++;
+        try { stop = p.onHit?.(t, p, this); } finally { this.projDepth--; }
+        if (stop) { p.dead = true; break; }
       }
     }
     if (p.pos.y < 0 && p.gravity > 0) { p.life = 0; }
