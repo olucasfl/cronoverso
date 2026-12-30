@@ -87,6 +87,9 @@ export function soundsForEvent(hero: string, kind: string, data: Record<string, 
       if (kind === "thunder" || kind === "boltShot") return [{ slot: "estrondo/lightning_call", ability: true }];
       if (kind === "ultCast") return [{ slot: "estrondo/lightning_call", p1: true, ability: true }];
       if (kind === "ultImpact") return [{ slot: "estrondo/thunder_slam", p1: true, ability: true }];
+      if (kind === "detonate") return [{ slot: "estrondo/lightning_call", ability: true }];
+      if (kind === "barrierWave") return [{ slot: "estrondo/mjolnir_swing", ability: true }];
+      if (kind === "hammerTurn" && data?.recalled) return [{ slot: "estrondo/mjolnir_swing", ability: true }];
       return [];
     default: return [];
   }

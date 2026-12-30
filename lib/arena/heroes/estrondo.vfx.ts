@@ -257,6 +257,27 @@ function makeRuneTexture() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
+/** Cratera da Ultimate: brilho azul no fundo, anel duplo e runas ao redor (desenhado por código, sem arquivo). */
+function makeCraterTexture() {
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const x = c.getContext("2d")!;
+  const g = x.createRadialGradient(128, 128, 4, 128, 128, 126);
+  g.addColorStop(0, "rgba(180,235,255,0.75)"); g.addColorStop(0.55, "rgba(39,201,255,0.28)"); g.addColorStop(0.9, "rgba(20,90,200,0.12)"); g.addColorStop(1, "rgba(0,0,0,0)");
+  x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  x.lineCap = "round";
+  for (const [lw, col] of [[7, "rgba(6,37,94,0.9)"], [3, "#27c9ff"], [1.2, "#ffffff"]] as const) {
+    x.lineWidth = lw; x.strokeStyle = col;
+    x.beginPath(); x.arc(128, 128, 118, 0, Math.PI * 2); x.stroke();
+    x.beginPath(); x.arc(128, 128, 84, 0, Math.PI * 2); x.stroke();
+    for (let i = 0; i < 12; i++) { // runas entre os dois anéis
+      const a = (i / 12) * Math.PI * 2, r0 = 92, r1 = 110, mx = 128 + Math.cos(a) * ((r0 + r1) / 2), my = 128 + Math.sin(a) * ((r0 + r1) / 2);
+      x.beginPath(); x.moveTo(128 + Math.cos(a) * r0, 128 + Math.sin(a) * r0); x.lineTo(128 + Math.cos(a) * r1, 128 + Math.sin(a) * r1);
+      x.moveTo(mx, my); x.lineTo(mx + Math.cos(a + 1.2) * 7, my + Math.sin(a + 1.2) * 7); x.stroke();
+    }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 function makeCrackTexture() {
   const S = 512, c = document.createElement("canvas"); c.width = c.height = S;
   const x = c.getContext("2d")!;
@@ -320,6 +341,13 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
   const crack = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, depthWrite: false, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   crack.visible = false; crack.renderOrder = 4; root.add(crack);
   let crackT = -1;
+  // cratera: disco rúnico que fica sobre o chão enquanto `k.crater` existe
+  const craterTex = makeCraterTexture();
+  const craterMat = new THREE.MeshBasicMaterial({ map: craterTex, transparent: true, depthWrite: false, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const crater = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), craterMat);
+  crater.visible = false; crater.renderOrder = 5; root.add(crater);
+  let craterT = -1, craterDur = 3, craterArc = 0, trailArc = 0;
+  const lastTrail = { x: 0, z: 0, has: false };
   /** Antecipação do Golpe Trovão: faíscas e arcos convergem para o círculo durante o aviso. */
   let charge: { c: Pt; r: number; until: number; dur: number } | null = null;
   const grab = <T extends { active: boolean }>(pool: T[]) => pool.find((p) => !p.active) ?? null;
@@ -558,10 +586,36 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
         break;
       }
       case "hammerCatch": catchFlash = 0.25; break;
+      case "detonate": {
+        // a carga acumulada estoura em volta do alvo: anel, faíscas e arcos radiais
+        const at = d.at as Pt, r = d.radius as number;
+        grab(shocks)?.start(at, r, 0.4, CYAN); burst(at.x, at.y, at.z, 26, 8);
+        for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.28 + rnd(0, 1); P1.set(at.x, at.y, at.z); P2.set(at.x + Math.cos(a) * r, Math.max(0.2, at.y + rnd(-0.6, 0.6)), at.z + Math.sin(a) * r); arc(P1, P2, 0.06, 0.28, 0.5, CYAN); }
+        break;
+      }
+      case "barrierWave": {
+        const dir = d.dir as Pt, rg = d.range as number;
+        for (let i = 0; i < 6; i++) { const sp = rnd(-0.7, 0.7), c = Math.cos(sp), sn = Math.sin(sp); P1.set(self.pos.x, self.pos.y + 1.1, self.pos.z); P2.set(self.pos.x + (dir.x * c - dir.z * sn) * rg, self.pos.y + rnd(0.2, 1.6), self.pos.z + (dir.x * sn + dir.z * c) * rg); arc(P1, P2, 0.07, 0.3, 0.7, CYAN); }
+        grab(shocks)?.start({ x: self.pos.x + dir.x * rg * 0.5, z: self.pos.z + dir.z * rg * 0.5 }, rg * 0.6, 0.3);
+        burst(self.pos.x + dir.x * 2, self.pos.y + 1, self.pos.z + dir.z * 2, 16, 8);
+        break;
+      }
+      case "trailPoint": {
+        const at = d.at as Pt;
+        burst(at.x, at.y + 0.15, at.z, 3, 3);
+        if (lastTrail.has) { P1.set(lastTrail.x, 0.12, lastTrail.z); P2.set(at.x, 0.12, at.z); arc(P1, P2, 0.05, 0.5, 0.25, CYAN); }
+        lastTrail.x = at.x; lastTrail.z = at.z; lastTrail.has = true;
+        break;
+      }
+      case "crater": {
+        const c = d.center as Pt, r = d.radius as number;
+        crater.position.set(c.x, 0.04, c.z); crater.scale.setScalar(r * 2.3); crater.visible = true; craterT = 0; craterDur = d.duration as number; craterArc = 0;
+        break;
+      }
       case "field": fieldT = d.duration as number; fieldR = d.radius as number; fieldArc = 0; break;
       case "fieldEnd": fieldT = 0; break;
       case "fieldPulse": burst(self.pos.x + rnd(-2, 2), 0.3, self.pos.z + rnd(-2, 2), 3, 4); break;
-      case "flight": flightEndT = 9; trailT = 0; burst(self.pos.x, self.pos.y + 0.9, self.pos.z, 18, 8); break;
+      case "flight": flightEndT = 9; trailT = 0; lastTrail.has = false; burst(self.pos.x, self.pos.y + 0.9, self.pos.z, 18, 8); break;
       case "flightEnd": flightEndT = 0; burst(self.pos.x, self.pos.y + 0.9, self.pos.z, 10, 5); break;
     }
   }
@@ -750,6 +804,20 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
         }
       }
 
+      // barreira: o raio elétrico acompanha o dano absorvido
+      if (k.barrier) fieldR = Math.min(4.5, 2.2 + k.absorbed * 0.025) + 0.2; // espelha EST.rmbRadius/rmbGrow/rmbMaxRadius (sem importar o kit: evita ciclo)
+      // cratera da Ultimate: pulsa e solta arcos enquanto a área está eletrificada
+      if (craterT >= 0) {
+        craterT += dt;
+        const fade = craterT < 0.15 ? craterT / 0.15 : Math.max(0, 1 - (craterT - craterDur) / 0.6);
+        craterMat.opacity = fade * (0.7 + 0.3 * Math.sin(clock * 6));
+        if (craterT < craterDur) {
+          craterArc -= dt;
+          if (craterArc <= 0) { craterArc = 0.11; const a = rnd(0, 6.28), rr = rnd(0.4, 4.2); P1.set(crater.position.x + Math.cos(a) * rr, 0.1, crater.position.z + Math.sin(a) * rr); P2.set(P1.x + rnd(-0.6, 0.6), rnd(0.8, 1.8), P1.z + rnd(-0.6, 0.6)); arc(P1, P2, 0.03, 0.15, 0.3, CYAN); }
+        }
+        if (craterT > craterDur + 0.6) { craterT = -1; crater.visible = false; }
+      }
+
       // ---- campo elétrico
       if (fieldT > 0 || fieldAlpha > 0.01) {
         fieldT -= dt;
@@ -837,6 +905,7 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
       bolts.forEach((b) => b.dispose()); teles.forEach((t) => t.dispose()); shocks.forEach((s) => s.dispose()); columns.forEach((c) => c.dispose());
       sparks.dispose();
       crack.geometry.dispose(); (crack.material as THREE.Material).dispose(); crackTex.dispose();
+      crater.geometry.dispose(); craterMat.dispose(); craterTex.dispose();
       own.forEach((o) => o.dispose());
       root.removeFromParent();
     },

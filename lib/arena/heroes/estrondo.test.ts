@@ -145,7 +145,7 @@ test("V: o círculo avisa 0,6 s antes e só quem continua dentro leva 75", () =>
   assert.ok(leave.w.events.some((e) => e.kind === "thunder"), "o raio cai mesmo sem ninguém");
 });
 
-test("R: exige 100 de carga, avisa 0,6 s, causa 320 no centro e quem sai do círculo escapa", () => {
+test("R: exige 100 de carga, avisa 0,6 s, causa 200 no centro e quem sai do círculo escapa", () => {
   const no = setup([v(0, 0, -10)]);
   no.me.ult = 90;
   act(no.w, (i) => { i.pressed.R = true; i.aim = aimAt(no.me, v(0, 0, -10)); }, 60);
@@ -164,7 +164,7 @@ test("R: exige 100 de carga, avisa 0,6 s, causa 320 no centro e quem sai do cír
   assert.equal(dmg(w, "d0", "R").length, 0);
   ds[1].pos = v(6, 0, -10); // sai do círculo a tempo
   idle(w, 25);
-  assert.equal(dmg(w, "d0", "R")[0].amount, 320);
+  assert.equal(dmg(w, "d0", "R")[0].amount, 200);
   assert.equal(dmg(w, "d1", "R").length, 0);
   assert.equal(dmg(w, "d2", "R").length, 0);
   assert.ok(Math.abs(me.pos.z + 10) < 1.1 && me.pos.y === 0, "caiu no ponto marcado (o corpo do alvo o afasta 0,84 m)");
@@ -309,4 +309,99 @@ test("RMB: a barreira cai sozinha em 2,5 s", () => {
   act(w, (i) => { i.pressed.RMB = true; i.held.RMB = true; }, 60 * 3, true);
   assert.equal((me.kit as unknown as EstrondoState).barrier, false);
   assert.ok(me.cd.RMB > 7);
+});
+
+test("passiva: o arco em cadeia Eletriza os alvos por 3 s", () => {
+  const { w, ds, k } = setup([v(0, 0, -2), v(0, 0, -6)]);
+  k.hits = EST.hitsToCharge; k.charged = true;
+  act(w, (i) => { i.lmbPressed = true; i.lmb = true; });
+  idle(w, 40);
+  assert.equal(w.hasStatus(ds[0], "electrified"), true);
+  assert.equal(w.hasStatus(ds[1], "electrified"), true);
+  idle(w, 200);
+  assert.equal(w.hasStatus(ds[0], "electrified"), false, "expira em 3 s");
+});
+
+test("martelada em Eletrizado detona: +20 em área e +15 de escudo; sem marca, nada", () => {
+  const { w, me, ds } = setup([v(0, 0, -2), v(1.5, 0, -3.5)]);
+  w.applyStatus(ds[0], "electrified", 3);
+  act(w, (i) => { i.lmbPressed = true; i.lmb = true; });
+  idle(w, 40);
+  assert.equal(dmg(w, "d0", "detonate").length, 1);
+  assert.equal(sum(dmg(w, "d0", "detonate")), EST.detonateDmg);
+  assert.equal(dmg(w, "d1", "detonate").length, 1, "a explosão pega quem está em volta");
+  assert.equal(w.hasStatus(ds[0], "electrified"), false, "a marca é consumida");
+  assert.equal(w.statusValue(me, "tempHp", 0), EST.detonateShield);
+  const o = setup([v(0, 0, -2)]);
+  act(o.w, (i) => { i.lmbPressed = true; i.lmb = true; });
+  idle(o.w, 40);
+  assert.equal(dmg(o.w, "d0", "detonate").length, 0);
+});
+
+test("V em Eletrizado também detona", () => {
+  const { w, me, ds } = setup([v(0, 0, -10)]);
+  w.applyStatus(ds[0], "electrified", 5);
+  act(w, (i) => { i.pressed.V = true; i.aim = aimAt(me, v(0, 0, -10)); });
+  idle(w, 60);
+  assert.equal(dmg(w, "d0", "V").length, 1);
+  assert.equal(dmg(w, "d0", "detonate").length, 1);
+});
+
+test("RMB: soltar antes do fim dispara a onda elétrica (35); segurar até o fim, não", () => {
+  const a = setup([v(0, 0, -3)]);
+  act(a.w, (i) => { i.pressed.RMB = true; i.held.RMB = true; i.aim = v(0, 0, -1); }, 1);
+  act(a.w, (i) => { i.held.RMB = true; i.aim = v(0, 0, -1); }, 40, true);
+  act(a.w, (i) => { i.aim = v(0, 0, -1); }, 2);
+  assert.equal(sum(dmg(a.w, "d0", "wave")), EST.waveDmg);
+  const b = setup([v(0, 0, -3)]);
+  act(b.w, (i) => { i.pressed.RMB = true; i.held.RMB = true; i.aim = v(0, 0, -1); }, 1);
+  act(b.w, (i) => { i.held.RMB = true; i.aim = v(0, 0, -1); }, 170, true);
+  idle(b.w, 3);
+  assert.equal(dmg(b.w, "d0", "wave").length, 0);
+});
+
+test("RMB: dano absorvido aumenta o raio elétrico", () => {
+  const { w, me, k } = setup([]);
+  act(w, (i) => { i.pressed.RMB = true; i.held.RMB = true; i.aim = v(0, 0, -1); }, 1);
+  const enemy = w.add(makeCombatant("atk", "dummy", "b", 5000, v(0, 0, -5)));
+  w.damage(me, 100, enemy, { tag: "x", from: enemy.pos });
+  assert.ok(k.absorbed > 60, `absorvido ${k.absorbed}`);
+});
+
+test("Q de novo chama o martelo de volta na hora (fase 'back')", () => {
+  const { w, me, k } = setup([v(0, 0, -30)]);
+  act(w, (i) => { i.pressed.Q = true; i.aim = v(0, 0, -1); });
+  idle(w, 10);
+  assert.equal((k.qProj!.data as { phase: string }).phase, "out");
+  act(w, (i) => { i.pressed.Q = true; i.aim = v(0, 0, -1); });
+  assert.equal((k.qProj!.data as { phase: string }).phase, "back");
+  idle(w, 90);
+  assert.equal(k.hammerOut, false, "voltou à mão");
+  assert.ok(me.cd.Q > 0);
+});
+
+test("Shift: deixa trilha elétrica no chão que Eletriza quem encosta", () => {
+  const { w, me, ds, k } = setup([v(6, 0, -4)]);
+  act(w, (i) => { i.pressed.SHIFT = true; i.aim = v(0, 0, -1); });
+  idle(w, 40);
+  assert.ok(k.trail.length > 3, `pontos ${k.trail.length}`);
+  ds[0].pos = v(k.trail[0].x, 0, k.trail[0].z);
+  idle(w, 3);
+  assert.equal(w.hasStatus(ds[0], "electrified"), true);
+  void me;
+});
+
+test("R: deixa cratera por 3 s que causa dano leve contínuo e Eletriza", () => {
+  const { w, me, ds, k } = setup([v(0, 0, -10)]);
+  me.ult = 100;
+  act(w, (i) => { i.pressed.R = true; i.aim = aimAt(me, v(0, 0, -10)); });
+  idle(w, 45);
+  assert.ok(k.crater, "cratera ativa");
+  const before = ds[0].hp;
+  idle(w, 60);
+  assert.ok(dmg(w, "d0", "crater").length >= 3);
+  assert.ok(ds[0].hp < before);
+  assert.equal(w.hasStatus(ds[0], "electrified"), true);
+  idle(w, 240);
+  assert.equal(k.crater, null, "some depois de 3 s");
 });
