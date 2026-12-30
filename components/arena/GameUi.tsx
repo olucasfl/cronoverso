@@ -8,9 +8,9 @@ import type { Alert, Banner, HudSnap, KillEntry, MatchConfig, Summary, TableRow 
 import { MAPS } from "@/lib/arena/core/maps";
 import { DEFAULT_MAP } from "@/lib/arena/core/maps";
 import { MODES, MODE_RULES } from "@/lib/arena/core/modes";
-import type { AbilityKey, HeroId } from "@/lib/arena/core/types";
+import type { HeroId } from "@/lib/arena/core/types";
 import { HEROES } from "@/lib/arena/heroes";
-import { codeLabel, shortLabel, type Action, type Bindings } from "@/lib/arena/core/keybinds";
+import { codeLabel, type Bindings } from "@/lib/arena/core/keybinds";
 import { ControlsPanel } from "./ControlsPanel";
 import { HeroPhoto } from "./HeroPhoto";
 import { Portrait, heroColor, heroName } from "./ui/Portrait";
@@ -21,12 +21,12 @@ import { Announcer, ToastStack } from "./ui/Announcer";
 import { DeathBanner } from "./ui/DeathBanner";
 import { ResourceArc } from "./ui/ResourceArc";
 import "./ui/ux.css";
+import "./ui/telas.css";
 import { EscShell, type EscItem } from "./ui/EscShell";
 import { Keyboard, LogOut, Play, RotateCcw, Settings } from "lucide-react";
 
 export interface Pop { id: number; amount: number; kill: boolean; kind?: "shield" | "back"; x: number; y: number; on: boolean }
 
-const ACTION_OF: Record<AbilityKey, Action> = { Q: "Q", E: "E", SHIFT: "SHIFT", V: "V", R: "R", RMB: "rmb" };
 const STATUS_LABEL: Record<string, string> = { slow: "Lento", root: "Preso", stun: "Atordoado", flightLock: "Voo bloqueado", dmgReduce: "Escudo", intangible: "Esquiva", lifted: "No ar" };
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -154,7 +154,6 @@ export function TabBoard({ snap }: { snap: HudSnap }) {
 }
 
 export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab, onReplay }: { onReplay?: () => void; tab?: boolean; binds: Bindings; snap: HudSnap; cfg: MatchConfig; kills: KillEntry[]; banners: Banner[]; alerts: Alert[]; pops: Pop[]; pad: boolean }) {
-  const h = HEROES[cfg.hero];
   // "LUTEM!" ocupa o lugar do contador por ~1 s quando a contagem termina (o banner antigo ficava fora do foco)
   const [lutem, setLutem] = useState(false);
   const fase = useRef(snap.phase);
@@ -166,8 +165,6 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab, 
     const id = window.setTimeout(() => setLutem(false), 1100);
     return () => window.clearTimeout(id);
   }, [snap.phase, cfg.mode]);
-  const ready = snap.ult >= 100;
-  const segs = Math.ceil(snap.maxHp / 25);
   const myBeacon = snap.beacons.find((b) => b.mine);
   const active = Object.keys(snap.statuses ?? []).length ? snap.statuses : [];
   const hpPct = Math.max(0, snap.hp / snap.maxHp);

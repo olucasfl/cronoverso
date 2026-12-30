@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { Sfx } from "@/lib/arena/audio";
 import { emptyInput, type Combatant, type Input } from "@/lib/arena/core/kit";
 import { EscMenu, type SalaInfo } from "./EscMenu";
+import { Eye, Users } from "lucide-react";
 import type { OpcoesBase } from "./Opcoes";
 import { PRESETS, bloomAtivo, criarEscalador, pixelRatioDe, type Qualidade } from "@/lib/arena/graficos";
 import { qualidadeSalva } from "./Opcoes";
@@ -154,7 +155,7 @@ interface Props {
   /** Vagas atuais da sala (muda durante a partida: troca de herói, time, espectador). */
   roster?: OnlineSlot[];
   /** Dados da sala para o menu Esc online. */
-  room?: SalaInfo;
+  room?: Omit<SalaInfo, "onFinalizar">;
   /** Anfitrião: um round começou/terminou (a sala bloqueia a troca de time só durante ele). */
   onRound?(live: boolean): void;
   /** Espectador: o anfitrião já criou o meu corpo (entrei como jogador). */
@@ -179,7 +180,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const tags = useRef<HTMLDivElement>(null);
   const fpsEl = useRef<HTMLSpanElement>(null);
   const tipEl = useRef<HTMLDivElement>(null);
-  const ctl = useRef<{ resume(): void; pause(): void; setAudio(p: Partial<AudioPrefs>): void; restaurarAudio(): AudioPrefs; previewAudio(c: Canal): void; setQualidade(q: Qualidade): void; aplicarGraficos(): void } | null>(null);
+  const ctl = useRef<{ resume(): void; pause(): void; setAudio(p: Partial<AudioPrefs>): void; restaurarAudio(): AudioPrefs; previewAudio(c: Canal): void; setQualidade(q: Qualidade): void; aplicarGraficos(): void; finalizar(): void } | null>(null);
   const [snap, setSnap] = useState<HudSnap | null>(null);
   const [tab, setTab] = useState(false);
   const miniSrc = useRef<(() => MiniData) | null>(null);
@@ -459,6 +460,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const api = {
       match, world, player,
       resume: () => { if (ended) return; setPausedBoth(false); lock(); },
+      // líder: termina agora, valendo o placar de agora (a tela final sobe para todos pelo estado da partida)
+      finalizar: () => { match.finishNow(); if (!ended) { setPausedBoth(false); lock(); } },
       pause: () => { if (ended) return; setPausedBoth(true); if (document.pointerLockElement === canvas) document.exitPointerLock?.(); for (const k of im.down) im.down.delete(k); im.lmbDown = false; },
       // Qualidade de desempenho: resolução menor e sem sombra projetada (a passada de sombra é o que mais pesa no celular).
       // Relê o preset salvo e as Opções: escala de resolução, tamanho e ritmo da sombra, e o brilho (bloom).
@@ -1106,9 +1109,14 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         </div>
       )}
       {spec && !summary && (
-        <div className="ar-spec" role="status">
-          <b>{spec.modo === "livre" ? "CÂMERA LIVRE" : `ESPECTANDO: ${spec.nome}`}</b>
-          <small>{spec.modo === "livre" ? "WASD + mouse · Shift acelera · C volta para os jogadores" : `A / D ou clique para trocar${spec.papel === "espectador" ? " · C câmera livre" : ""}`}</small>
+        <div className="ux-spec" role="status">
+          <Eye size={20} aria-hidden="true" />
+          <div>
+            <small>{spec.papel === "espectador" ? "Você está assistindo" : "Você caiu"}</small>
+            <b>{spec.modo === "livre" ? "Câmera livre" : spec.nome}</b>
+            <small>{spec.modo === "livre" ? "WASD + mouse · Shift acelera · C volta aos jogadores" : `A / D ou clique para trocar${spec.papel === "espectador" ? " · C câmera livre" : ""}`}</small>
+          </div>
+          {spec.papel === "espectador" && room && <button type="button" onClick={() => ctl.current?.pause()}><Users size={16} aria-hidden="true" /> Entrar em um time</button>}
         </div>
       )}
       {touchMode && snap && !summary && !spec && snap.phase !== "over" && (
@@ -1122,8 +1130,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}
       {paused && !ajustandoToque && !summary && room && (
         <EscMenu
-          cfg={cfg} room={room} heroAtual={snap?.hero ?? cfg.hero} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
-          onResume={resume} onExit={onExit} opcoes={opcoes}
+          cfg={cfg} room={{ ...room, onFinalizar: () => ctl.current?.finalizar() }} heroAtual={snap?.hero ?? cfg.hero} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
+          onResume={resume} onExit={room?.onSair ?? onExit} opcoes={opcoes}
         />
       )}
       {paused && !ajustandoToque && !summary && !room && (

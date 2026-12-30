@@ -12,11 +12,11 @@ import type { MatchConfig } from "@/lib/arena/core/match";
 import { Lobby } from "./Lobby";
 import { useSessao } from "@/lib/conta";
 import { useSala, usePresenca } from "@/lib/arena/online/useSala";
-import { encerrarPartida, entrarPorCodigo, rodadaValendo } from "@/lib/arena/online/salas";
+import { encerrarPartida, entrarPorCodigo, removerMembro, rodadaValendo, sairDaSala } from "@/lib/arena/online/salas";
 import { partidaDaSala } from "@/lib/arena/online/partida";
 import { LoadingScreen } from "./LoadingScreen";
 import { ToastStack } from "./ui/Announcer";
-import { registrar, tipoDoAviso } from "@/lib/arena/atividadeLog";
+import { registrar, tipoDoAviso, tomDoAviso } from "@/lib/arena/atividadeLog";
 import "./ui/ux.css";
 import { soundEngine } from "@/lib/arena/audio/SoundEngine";
 
@@ -29,13 +29,13 @@ export default function ArenaShell() {
   const [load, setLoad] = useState({ fraction: 0, label: "Carregando armaduras..." });
   const [assets, setAssets] = useState(false);
   // avisos de sala: pílulas que somem sozinhas em 2,5 s (nunca pedem clique)
-  const [avisos, setAvisos] = useState<{ id: number; text: string }[]>([]);
+  const [avisos, setAvisos] = useState<{ id: number; text: string; tone: "good" | "bad" | "info" }[]>([]);
   const avisoSeq = useRef(0);
   const setAviso = useCallback((text: string) => {
     if (!text) return;
     const id = ++avisoSeq.current;
     registrar(text, tipoDoAviso(text));
-    setAvisos((l) => [...l.filter((x) => x.text !== text).slice(-2), { id, text }]);
+    setAvisos((l) => [...l.filter((x) => x.text !== text).slice(-2), { id, text, tone: tomDoAviso(text) }]);
     window.setTimeout(() => setAvisos((l) => l.filter((x) => x.id !== id)), 2500);
   }, []);
   const [match, setMatch] = useState<MatchConfig | null>(null);
@@ -83,6 +83,34 @@ export default function ArenaShell() {
     transicao(() => { setSaiuDaSala(sala.id); setScreen("LOBBY"); });
   }, [sala, partida?.role, transicao]);
 
+  // Sair da partida: deixa a sala de verdade (o banco passa o comando e, se era o líder, encerra a partida para os outros)
+  const saiuPorMim = useRef(false);
+  const sairDaPartida = useCallback(async () => {
+    if (!sala) return;
+    saiuPorMim.current = true;
+    const id = sala.id;
+    const r = await sairDaSala();
+    if (!r.ok) { saiuPorMim.current = false; setAviso(r.aviso); return; }
+    await online.recarregar();
+    transicao(() => { setSaiuDaSala(id); setScreen("LOBBY"); });
+  }, [sala, online, transicao, setAviso]);
+  const expulsar = useCallback(async (m: { id: string }, nome: string) => {
+    const r = await removerMembro(m.id);
+    if (r.ok) { setAviso(`${nome} foi removido da sala.`); void online.recarregar(); } else setAviso(r.aviso);
+  }, [online, setAviso]);
+
+  // avisos de quem está de fora do que aconteceu: removido pelo líder, ou partida encerrada por ele
+  const salaAntes = useRef<typeof sala>(null);
+  useEffect(() => {
+    const antes = salaAntes.current; salaAntes.current = sala;
+    if (antes && !sala) {
+      if (!saiuPorMim.current) setAviso("O líder removeu você da sala.");
+      saiuPorMim.current = false;
+    } else if (antes?.status === "playing" && sala?.status === "lobby" && sala.host !== online.eu && saiuDaSala !== sala.id) {
+      setAviso("A partida foi encerrada. Voltando para o lobby.");
+    }
+  }, [sala, online.eu, saiuDaSala, setAviso]);
+
 
   // link de convite: /arena?sala=ABC123 entra direto na sala
   useEffect(() => {
@@ -91,7 +119,7 @@ export default function ArenaShell() {
     if (!code) return;
     entrou.current = true;
     void entrarPorCodigo(code, prefs.hero).then((r) => { setAviso(r.ok ? "Você entrou na sala." : r.aviso); window.history.replaceState(null, "", "/arena"); if (r.ok) void online.recarregar(); });
-  }, [online, prefs.hero]);
+  }, [online, prefs.hero, setAviso]);
 
   useEffect(() => {
     let vivo = true;
@@ -150,7 +178,7 @@ export default function ArenaShell() {
           net={{ role: papel, myId: partida.myId, roomId: partida.roomId, clients: bootClients }}
           onRound={partida.role === "host" ? (live) => void rodadaValendo(live) : undefined}
           onBody={partida.role === "spectator" ? () => { setComCorpo(true); setOnlineKey((k) => k + 1); } : undefined}
-          room={{ eu: online.eu, sala: sala!, membros: online.membros, quem: online.quem, mutados: online.mutados, mutar: online.mutar, souHost: partida.role === "host", onEncerrar: saindo }} />
+          room={{ eu: online.eu, sala: sala!, membros: online.membros, quem: online.quem, mutados: online.mutados, mutar: online.mutar, souHost: partida.role === "host", presenca, onEncerrar: saindo, onSair: () => void sairDaPartida(), onExpulsar: (m, nome) => void expulsar(m, nome), onAviso: setAviso }} />
       )}
       {assets && !partida && screen === "IN_MATCH" && match && <Game key={round} cfg={match} onExit={leave} onRematch={() => transicao(() => { setMatch({ ...match }); setRound((r) => r + 1); })} />}
       {assets && !partida && screen !== "IN_MATCH" && (

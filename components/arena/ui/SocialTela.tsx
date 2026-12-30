@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Bell, Check, Copy, Search, UserMinus, UserPlus, Users, X, Clock, DoorOpen } from "lucide-react";
 import type { HeroId } from "@/lib/arena/core/types";
-import { convidarAmigo, responderConvite } from "@/lib/arena/online/salas";
+import { responderConvite } from "@/lib/arena/online/salas";
+import { convidarComChecagem } from "@/lib/arena/online/convidar";
 import type { Atividade as Ativ, Convite, Membro, Quem, Sala } from "@/lib/arena/online/tipos";
 import { somAviso } from "@/lib/avisos";
 import { assinarAtividade, atividades, type TipoAtividade } from "@/lib/arena/atividadeLog";
@@ -58,7 +59,7 @@ export function SocialTela({ logado, eu, sala, membros, hero, presenca, convites
 
   async function convidar(p: Vinculo) {
     if (!sala && !(await criar())) return;
-    const r = await convidarAmigo(p.id);
+    const r = await convidarComChecagem(sala, membros, p.id);
     if (r.ok) { setConvidados((s) => new Set(s).add(p.id)); somAviso("enviado"); onAviso(`Convite enviado para ${nomeDe(p)}.`); }
     else { somAviso("erro"); onAviso(r.aviso); }
   }

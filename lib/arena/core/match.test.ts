@@ -489,6 +489,17 @@ test("treino livre nasce ao vivo, sem contagem nem banner de início", () => {
   assert.equal(m.drainUi().banners.length, 0);
 });
 
+test("finishNow: o líder encerra e vale o placar de agora; no treino não faz nada", () => {
+  const t = mk("treino"); t.finishNow(); assert.notEqual(phase(t), "over");
+  const m = mk("caos"); live(m);
+  const alvo = bots(m)[0]; kill(m, alvo); // o jogador abate um: lidera sozinho
+  m.finishNow();
+  assert.equal(phase(m), "over");
+  assert.equal(m.summary().result, "win");
+  const d = mk("duelo"); live(d); d.finishNow(); // 0 x 0: desempata por dano, sem dano = empate
+  assert.equal(phase(d), "over"); assert.equal(d.summary().result, "end");
+});
+
 test("avisos iguais não empilham: Sentido Aranha aparece uma vez por janela de 2 s", () => {
   const m = mk("duelo"); live(m);
   const alert = (m as unknown as { alert(t: string, tone: string): void }).alert.bind(m);

@@ -14,6 +14,13 @@ export function registrar(texto: string, tipo: TipoAtividade = "sistema") {
 export const assinarAtividade = (f: () => void) => { ouvintes.add(f); return () => { ouvintes.delete(f); }; };
 export const atividades = () => lista;
 
+/** Cor do aviso: vermelho para recusa e perda, azul para o que deu certo, neutro no resto. */
+export function tomDoAviso(t: string): "good" | "bad" | "info" {
+  if (/cheio|cheia|não|nao|removeu|removido|expuls|recusad|encerrad|saiu|erro|falh|espere/i.test(t)) return "bad";
+  if (/entrou|enviado|aceit|agora você|amigos|copiado|promov|pronto/i.test(t)) return "good";
+  return "info";
+}
+
 /** Classifica o texto de um aviso para o histórico. */
 export function tipoDoAviso(t: string): TipoAtividade {
   if (/convit/i.test(t)) return "convite";

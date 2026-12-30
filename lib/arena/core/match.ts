@@ -1026,6 +1026,24 @@ export class Match {
     if (Math.abs(a - b) > 1) return this.finish((a > b) === (this.teams.player === "a") ? "win" : "lose");
     this.finish("end", "EMPATE");
   }
+  /**
+   * O líder encerra a partida agora e vale o placar de agora (a tela final aparece para todos, como se o tempo tivesse acabado).
+   * Placar igual desempata por dano; sem diferença nenhuma, termina em empate. Não existe no Treino (ele nunca acaba).
+   */
+  finishNow() {
+    if (this.phase === "over" || this.cfg.mode === "treino") return;
+    const mode = this.cfg.mode;
+    if (mode === "horda") { this.finish("end", `Onda ${this.wave}`); return; }
+    if (mode === "caos") {
+      const all = this.fighters(), top = Math.max(...all.map((c) => this.kc(c)));
+      const lideres = all.filter((c) => this.kc(c) === top);
+      if (lideres.length === 1) { this.finish(lideres[0] === this.player ? "win" : "lose"); return; }
+      this.desempate(); return;
+    }
+    const { a, b } = this.scores;
+    if (a !== b) { this.finish((a > b) === (this.teams.player === "a") ? "win" : "lose"); return; }
+    this.desempate();
+  }
   finish(res: Summary["result"], label?: string) {
     if (this.phase === "over") return;
     this.phase = "over"; this.result = res; this.phaseT = 0;

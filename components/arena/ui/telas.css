@@ -182,3 +182,65 @@
   .ux-opc-r { padding: 0.6rem; min-height: 0; } .ux-opc-r h3 { font-size: 1rem; } .ux-opc-r p { font-size: 0.8rem; }
 }
 @media (max-width: 480px) and (min-height: 461px) { .ux-opc-body { grid-template-columns: 1fr; } .ux-opc-r { position: static; order: -1; } }
+
+/* ---------- Painel de sala dentro da partida ---------- */
+.ux-pl-sec { display: grid; gap: 0.5rem; }
+.ux-pl-sec > h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; margin: 0; font: 800 0.78rem var(--ux-title, sans-serif); letter-spacing: 0.2em; text-transform: uppercase; color: #00d2ff; } .ux-pl-sec > h3 em { font-style: normal; letter-spacing: 0.08em; color: rgba(248, 250, 252, 0.6); }
+.ux-pl-linha { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; } .ux-pl-net { display: inline-flex; align-items: center; gap: 0.4rem; font: 700 0.8rem var(--ux-title, sans-serif); letter-spacing: 0.06em; color: rgba(248, 250, 252, 0.7); } .ux-pl-net i { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: #ff4655; } .ux-pl-net i[data-ok="1"] { background: #6dff9a; }
+.ux-pl-nota { margin: 0; font-size: 0.8rem; color: rgba(248, 250, 252, 0.6); }
+.ux-crown-t { margin-right: 0.4rem; padding: 0 0.35rem; font: 800 0.62rem var(--ux-title, sans-serif); letter-spacing: 0.14em; color: #1a1100; background: #f5b041; }
+.ux-esc-panel .ux-slot-a button { width: 38px; height: 38px; } .ux-esc-panel .ux-slot-a .ux-conf button { width: auto; height: 34px; padding: 0 0.7rem; }
+.ux-esc-panel .ux-slot-a button[aria-pressed="true"] { color: #ff8a93; }
+.ux-confirma { display: grid; gap: 0.7rem; padding: 0.4rem; } .ux-confirma h3 { margin: 0; font: 900 italic 1.5rem var(--ux-title, sans-serif); text-transform: uppercase; color: #f8fafc; } .ux-confirma p { margin: 0; color: rgba(248, 250, 252, 0.78); line-height: 1.45; } .ux-confirma > div { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.ux-esc-panel .ux-btn-main, .ux-esc-panel .ux-btn-ghost { min-height: 44px; padding: 0 1rem; }
+
+/* ---------- Espectador: faixa no topo, nunca sobre a mira ---------- */
+.ux-spec { position: absolute; left: 50%; top: 4.6rem; z-index: 12; transform: translateX(-50%); display: flex; align-items: center; gap: 0.8rem; max-width: min(92vw, 40rem); padding: 0.5rem 0.9rem; background: rgba(12, 18, 30, 0.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.14); border-top: 3px solid #f5b041; color: #f5b041; }
+.ux-spec > div { display: grid; min-width: 0; } .ux-spec b { font: 900 italic 1.25rem var(--ux-title, sans-serif); text-transform: uppercase; letter-spacing: 0.04em; color: #f8fafc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ux-spec small { font: 700 0.72rem var(--ux-title, sans-serif); letter-spacing: 0.1em; text-transform: uppercase; color: rgba(248, 250, 252, 0.65); }
+.ux-spec button { pointer-events: auto; display: inline-flex; align-items: center; gap: 0.35rem; min-height: 40px; padding: 0 0.8rem; background: #f5b041; color: #1a1100; border: 0; font: 800 italic 0.85rem var(--ux-title, sans-serif); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
+@media (max-height: 460px) { .ux-spec { top: 3.2rem; padding: 0.3rem 0.6rem; } .ux-spec b { font-size: 1rem; } .ux-spec > div > small:last-child { display: none; } }
+
+/* ---------- Avisos da sala: sempre no topo e por cima de qualquer tela ---------- */
+.ar-root .ux-toasts-room { position: fixed; z-index: 6000; top: max(4.4rem, calc(env(safe-area-inset-top) + 3.6rem)); left: 50%; right: auto; transform: translateX(-50%); justify-items: center; max-width: min(92vw, 30rem); }
+.ar-root .ux-toasts-room li { padding: 0.55rem 1.1rem; font-size: 0.95rem; text-align: center; border-left: 4px solid rgba(248, 250, 252, 0.5); border-radius: 6px; background: rgba(8, 12, 22, 0.94); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+.ar-root .ux-toasts-room li[data-tone="good"] { border-left-color: #00d2ff; } .ar-root .ux-toasts-room li[data-tone="bad"] { border-left-color: #ff4655; }
+/* na partida o centro de cima é do placar: os avisos descem para a coluna da direita, abaixo do kill feed */
+.ar-root:has(.ar-game) .ux-toasts-room { left: auto; right: max(1rem, env(safe-area-inset-right)); transform: none; justify-items: end; top: 13rem; }
+.ar-root:has(.ar-game[data-touch="1"]) .ux-toasts-room { top: 10.5rem; }
+/* o convite do site ocupa o canto de cima à direita: desce os avisos da sala quando ele está aberto */
+@media (max-width: 760px) { .ar-root .ux-toasts-room { max-width: 88vw; } }
+
+/* ---------- Controles padrão das Opções ---------- */
+.ux-sc { display: grid; gap: 0.4rem; margin-bottom: 1rem; }
+.ux-sc > h3 { margin: 0; font: 800 0.74rem var(--ux-title, sans-serif); letter-spacing: 0.22em; text-transform: uppercase; color: #00d2ff; }
+.ux-sc-in { display: grid; gap: 0.35rem; }
+.ux-ln { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.2rem 0.8rem; min-height: 56px; padding: 0.4rem 0.8rem; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.09); border-left: 3px solid transparent; }
+.ux-ln:hover, .ux-ln:focus-within { border-left-color: #00d2ff; background: rgba(0, 210, 255, 0.07); }
+.ux-ln-ic { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; background: rgba(255, 255, 255, 0.07); color: #f5b041; }
+.ux-ln-t { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; min-width: 0; font: 800 italic 1rem var(--ux-title, sans-serif); letter-spacing: 0.04em; text-transform: uppercase; color: #f8fafc; }
+.ux-ln-t b { font-style: normal; font-size: 0.9rem; color: #f5b041; letter-spacing: 0.06em; white-space: nowrap; }
+.ux-ln-c { display: flex; align-items: center; justify-content: flex-end; min-width: 0; }
+.ux-ln[data-col="1"] { grid-template-columns: auto 1fr; } .ux-ln[data-col="1"] .ux-ln-c { grid-column: 1 / -1; justify-content: stretch; }
+/* barra: ocupa a linha de baixo, de ponta a ponta */
+.ux-ln:has(.ux-rg) { grid-template-columns: auto 1fr; } .ux-ln:has(.ux-rg) .ux-ln-c { grid-column: 1 / -1; padding: 0.1rem 0 0.2rem; }
+.ux-sw { position: relative; width: 4.4rem; height: 2.1rem; padding: 0; border: 1px solid rgba(255, 255, 255, 0.25); background: #1a2338; cursor: pointer; overflow: hidden; border-radius: 999px; }
+.ux-sw-on { position: absolute; inset: 0; background: #00d2ff; opacity: 0; transition: opacity 0.16s; }
+.ux-sw-knob { position: absolute; left: 0.2rem; top: 0.2rem; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: #f8fafc; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); transition: transform 0.16s; }
+.ux-sw-txt { position: absolute; top: 0; bottom: 0; right: 0.55rem; display: grid; place-items: center; font: 800 0.72rem var(--ux-title, sans-serif); letter-spacing: 0.1em; text-transform: uppercase; color: rgba(248, 250, 252, 0.7); }
+.ux-sw[aria-checked="true"] .ux-sw-on { opacity: 1; } .ux-sw[aria-checked="true"] .ux-sw-knob { transform: translateX(2.3rem); }
+.ux-sw[aria-checked="true"] .ux-sw-txt { right: auto; left: 0.6rem; color: #04121a; }
+.ux-sw:focus-visible, .ux-rg:focus-visible, .ux-sg button:focus-visible, .ux-ac:focus-visible { outline: 2px solid #f5b041; outline-offset: 2px; }
+.ux-rg { -webkit-appearance: none; appearance: none; width: 100%; height: 1.6rem; margin: 0; background: transparent; cursor: pointer; }
+.ux-rg::-webkit-slider-runnable-track { height: 0.5rem; border-radius: 999px; background: linear-gradient(90deg, #00d2ff var(--p), rgba(255, 255, 255, 0.16) var(--p)); }
+.ux-rg::-moz-range-track { height: 0.5rem; border-radius: 999px; background: rgba(255, 255, 255, 0.16); } .ux-rg::-moz-range-progress { height: 0.5rem; border-radius: 999px; background: #00d2ff; }
+.ux-rg::-webkit-slider-thumb { -webkit-appearance: none; width: 1.4rem; height: 1.4rem; margin-top: -0.45rem; border-radius: 50%; background: #f8fafc; border: 3px solid #00d2ff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
+.ux-rg::-moz-range-thumb { width: 1.1rem; height: 1.1rem; border-radius: 50%; background: #f8fafc; border: 3px solid #00d2ff; }
+.ux-rg:disabled { opacity: 0.45; cursor: not-allowed; }
+.ux-sg { display: flex; flex-wrap: wrap; gap: 0.3rem; justify-content: flex-end; }
+.ar-root .ux-sg button { min-height: 40px; min-width: 3.2rem; padding: 0 0.8rem; color: rgba(248, 250, 252, 0.75); background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); font: 800 italic 0.88rem var(--ux-title, sans-serif); letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; }
+.ar-root .ux-sg button[aria-checked="true"] { color: #1a1100; background: #f5b041; border-color: #f5b041; }
+.ar-root .ux-ac { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 44px; padding: 0 1rem; color: #f8fafc; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.2); font: 800 italic 0.9rem var(--ux-title, sans-serif); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+.ar-root .ux-ac:hover { background: rgba(0, 210, 255, 0.16); border-color: #00d2ff; }
+@media (prefers-reduced-motion: reduce) { .ux-sw-on, .ux-sw-knob { transition: none; } }
+@media (max-width: 480px) { .ux-ln { padding: 0.35rem 0.6rem; } .ux-ln-t { font-size: 0.9rem; } .ux-sw { width: 3.9rem; } .ux-sw[aria-checked="true"] .ux-sw-knob { transform: translateX(1.8rem); } }

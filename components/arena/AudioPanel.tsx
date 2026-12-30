@@ -2,39 +2,30 @@
 import { useState } from "react";
 import { CANAIS, prefsPadrao, type AudioPrefs, type Canal } from "@/lib/arena/audio/mix";
 import { soundEngine } from "@/lib/arena/audio/SoundEngine";
+import { Music, MousePointerClick, RotateCcw, Swords, Volume2, VolumeX, type LucideIcon } from "lucide-react";
+import { Acao, Barra, Chave, Linha, Secao } from "./ui/Controles";
 
-const NOMES: Record<Canal, string> = { geral: "Volume geral", musica: "Música (lobby e pódio)", efeitos: "Efeitos de combate", ui: "Interface" };
+const NOMES: Record<Canal, string> = { geral: "Volume geral", musica: "Música", efeitos: "Efeitos de combate", ui: "Interface" };
 
-function Alto({ mudo }: { mudo: boolean }) {
+const ICONE_CANAL: Record<Canal, LucideIcon> = { geral: Volume2, musica: Music, efeitos: Swords, ui: MousePointerClick };
+
+/** Um ajuste por canal: barra com porcentagem, chave de mudo e tique ao soltar (efeitos/interface). Usa os controles padrão das Opções. */
+export function AudioLinhas({ audio, onAudio, onPreview, onReset }: { audio: AudioPrefs; onAudio(p: Partial<AudioPrefs>): void; onPreview(c: Canal): void; onReset(): void }) {
   return (
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" />
-      {mudo ? <path d="M17 9l5 6M22 9l-5 6" /> : <><path d="M16.5 8.5a5 5 0 010 7" /><path d="M19 6a8.5 8.5 0 010 12" /></>}
-    </svg>
-  );
-}
-
-/** Painel de áudio: um slider por canal com porcentagem, mudo individual, restaurar padrão e tique ao soltar (efeitos/interface). */
-export function AudioPanel({ audio, onAudio, onPreview, onReset }: { audio: AudioPrefs; onAudio(p: Partial<AudioPrefs>): void; onPreview(c: Canal): void; onReset(): void }) {
-  return (
-    <div className="ar-audio" role="group" aria-label="Configurações de áudio">
+    <Secao titulo="Volume">
       {CANAIS.map((c) => {
         const mudo = audio.mudo[c];
         return (
-          <div className="ar-audio-row" key={c} data-mudo={mudo ? "1" : "0"}>
-            <button type="button" className="ar-audio-mute" aria-pressed={mudo} aria-label={`${mudo ? "Ativar" : "Silenciar"} ${NOMES[c].toLowerCase()}`} onClick={() => onAudio({ mudo: { ...audio.mudo, [c]: !mudo } })}><Alto mudo={mudo} /></button>
-            <label>
-              <span>{NOMES[c]} <b>{mudo ? "Mudo" : `${Math.round(audio[c] * 100)}%`}</b></span>
-              <input type="range" min="0" max="100" step="1" value={Math.round(audio[c] * 100)} aria-label={NOMES[c]}
-                onChange={(e) => onAudio({ [c]: Number(e.target.value) / 100 })}
-                onPointerUp={() => { if (c === "efeitos" || c === "ui") onPreview(c); }}
-                onKeyUp={(e) => { if ((c === "efeitos" || c === "ui") && e.key.startsWith("Arrow")) onPreview(c); }} />
-            </label>
-          </div>
+          <Linha key={c} Icone={mudo ? VolumeX : ICONE_CANAL[c]} titulo={NOMES[c]} valor={mudo ? "Mudo" : `${Math.round(audio[c] * 100)}%`} dica={`audio_${c}`}>
+            <Barra valor={Math.round(audio[c] * 100)} min={0} max={100} rotulo={NOMES[c]} bloqueada={mudo}
+              onChange={(v) => onAudio({ [c]: v / 100 })}
+              onSoltar={() => { if (c === "efeitos" || c === "ui") onPreview(c); }} />
+            <Chave ligado={!mudo} rotulo={`${NOMES[c]}: ${mudo ? "ativar" : "silenciar"}`} onChange={(v) => onAudio({ mudo: { ...audio.mudo, [c]: !v } })} />
+          </Linha>
         );
       })}
-      <button type="button" className="ar-audio-reset" onClick={onReset}>Restaurar padrão</button>
-    </div>
+      <Acao Icone={RotateCcw} onClick={onReset}>Restaurar padrão</Acao>
+    </Secao>
   );
 }
 

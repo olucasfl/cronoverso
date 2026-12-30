@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AudioPanel } from "./AudioPanel";
-import { Preferencias } from "./Preferencias";
+import { AudioLinhas } from "./AudioPanel";
+import { Acao, Barra, Chave, FocoCtx, Linha, Secao, Segmentos } from "./ui/Controles";
+import { Activity, ArrowUpDown, Camera, Crosshair, Eye, Gauge, Hand, Hash, MailPlus, Magnet, Monitor, Sparkles, User, Vibrate } from "lucide-react";
+import { vibrador } from "@/lib/arena/vibrar";
 import "./ui/telas.css";
 import type { AudioPrefs, Canal } from "@/lib/arena/audio/mix";
 import { ESCALAS, PRESETS, QUALIDADES, bloomAtivo, lerQualidade, type Qualidade } from "@/lib/arena/graficos";
-import { carregarPrefs, definirPref, prefs, SENS_LIMITES, type Prefs } from "@/lib/arena/prefs";
+import { carregarPrefs, definirPref, FOV_LIMITES, prefs, SENS_LIMITES, type Prefs } from "@/lib/arena/prefs";
 
 const KEY_Q = "cronoverso:arena:qualidade";
 const KEY_ABA = "cronoverso.arena.opcoes.aba";
@@ -27,6 +29,14 @@ const DICAS: Record<string, { t: string; d: string }> = {
   camera: { t: "Câmera e mira", d: "Campo de visão, eixo vertical invertido, vibração e efeitos de câmera (tremor ao tomar dano ou usar Ultimate)." },
   magnetismo: { t: "Magnetismo de mira", d: "Puxa levemente a mira para o inimigo mais próximo do centro quando você atira. Só afeta os seus tiros." },
   numeros: { t: "Números de dano", d: "Mostra o dano causado em cima do alvo. Desligue para uma tela mais limpa." },
+  audio_geral: { t: "Volume geral", d: "Controla tudo de uma vez. Os outros canais são proporcionais a ele." },
+  audio_musica: { t: "Música", d: "Trilha do lobby e do pódio. Durante a partida a música fica em silêncio de propósito." },
+  audio_efeitos: { t: "Efeitos de combate", d: "Tiros, habilidades, golpes e dano. Ao soltar a barra você ouve um tique para calibrar." },
+  audio_ui: { t: "Interface", d: "Cliques, passar o mouse em botões e avisos. Ao soltar a barra você ouve um tique." },
+  fov: { t: "Campo de visão", d: "Abre ou fecha o ângulo da câmera. Mais aberto mostra mais do cenário, mas deixa os alvos menores." },
+  invertir: { t: "Inverter eixo vertical", d: "Mover o mouse para cima passa a olhar para baixo, como em simuladores de voo." },
+  vibracao: { t: "Vibração", d: "O aparelho vibra ao acertar, abater e levar dano. Só existe no celular." },
+  conta: { t: "Conta", d: "O usuário com que você aparece para os amigos. Para trocar, abra o seu perfil." },
   convites: { t: "Convites", d: "Quem pode mandar convite de sala para você. Em Amigos, só quem está na sua lista de amigos." },
 };
 
@@ -76,7 +86,6 @@ export function Opcoes({ onClose, ...b }: OpcoesBase & { onClose(): void }) {
   const brilho = bloomAtivo(q, p.bloom), escala = p.escalaRes ?? PRESETS[q].escala;
 
   const [dica, setDica] = useState<string | null>(null);
-  const foco = (k: string) => ({ onMouseEnter: () => setDica(k), onFocusCapture: () => setDica(k) });
   const d = dica ? DICAS[dica] : null;
   const atual = ABAS.find((x) => x.id === aba)!;
   const pr = PRESETS[q];
@@ -92,54 +101,70 @@ export function Opcoes({ onClose, ...b }: OpcoesBase & { onClose(): void }) {
           {ABAS.map((a) => <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => { escolherAba(a.id); setDica(null); }}>{a.nome}</button>)}
         </div>
         <div className="ar-opc-body ux-opc-body" role="tabpanel">
+          <FocoCtx.Provider value={setDica}>
           <div className="ux-opc-l">
-            {aba === "audio" && <div {...foco("audio")}><AudioPanel audio={b.audio} onAudio={b.onAudio} onPreview={b.onPreview} onReset={b.onResetAudio} /></div>}
+            {aba === "audio" && <AudioLinhas audio={b.audio} onAudio={b.onAudio} onPreview={b.onPreview} onReset={b.onResetAudio} />}
 
             {aba === "video" && (
-              <div className="ar-opc-sec">
-                <div className="ar-opc-group" role="radiogroup" aria-label="Preset gráfico" {...foco("preset")}>
-                  <span className="ar-opc-lab">Preset</span>
-                  {QUALIDADES.map((x) => <button key={x.id} type="button" role="radio" aria-checked={q === x.id} onClick={() => mudarQualidade(x.id)}>{x.nome}</button>)}
-                </div>
-                <label className="ar-check" {...foco("brilho")}><input type="checkbox" checked={brilho} onChange={(e) => { set("bloom", e.target.checked); b.onGraficos?.(); }} /> Brilho (bloom) em efeitos de energia</label>
-                <div className="ar-opc-group" role="radiogroup" aria-label="Escala de resolução" {...foco("resolucao")}>
-                  <span className="ar-opc-lab">Resolução</span>
-                  {ESCALAS.map((x) => <button key={x} type="button" role="radio" aria-checked={escala === x} onClick={() => { set("escalaRes", x); b.onGraficos?.(); }}>{x.toFixed(2).replace(/0$/, "")}x</button>)}
-                </div>
-                <label className="ar-check" {...foco("fps")}><input type="checkbox" checked={p.mostrarFps} onChange={(e) => { set("mostrarFps", e.target.checked); b.onFps?.(e.target.checked); }} /> Mostrar FPS</label>
-              </div>
+              <>
+                <Secao titulo="Qualidade">
+                  <Linha Icone={Gauge} titulo="Preset gráfico" dica="preset" coluna>
+                    <Segmentos valor={q} rotulo="Preset gráfico" opcoes={QUALIDADES.map((x) => ({ id: x.id, nome: x.nome }))} onChange={mudarQualidade} />
+                  </Linha>
+                  <Linha Icone={Sparkles} titulo="Brilho (bloom)" dica="brilho"><Chave ligado={brilho} rotulo="Brilho em efeitos de energia" onChange={(v) => { set("bloom", v); b.onGraficos?.(); }} /></Linha>
+                  <Linha Icone={Monitor} titulo="Resolução" valor={`${escala.toFixed(2).replace(/0$/, "")}x`} dica="resolucao" coluna>
+                    <Segmentos valor={escala} rotulo="Escala de resolução" opcoes={ESCALAS.map((x) => ({ id: x, nome: `${x.toFixed(2).replace(/0$/, "")}x` }))} onChange={(x) => { set("escalaRes", x); b.onGraficos?.(); }} />
+                  </Linha>
+                </Secao>
+                <Secao titulo="Tela">
+                  <Linha Icone={Activity} titulo="Mostrar FPS" dica="fps"><Chave ligado={p.mostrarFps} rotulo="Mostrar FPS" onChange={(v) => { set("mostrarFps", v); b.onFps?.(v); }} /></Linha>
+                </Secao>
+              </>
             )}
 
             {aba === "controles" && (
-              <div className="ar-opc-sec ar-opts">
-                <label {...foco("sens")}>Sensibilidade da mira <b>{p.sensibilidade.toFixed(1)}x</b>
-                  <input type="range" min={SENS_LIMITES.min} max={SENS_LIMITES.max} step="0.1" value={p.sensibilidade} onChange={(e) => { const n = Number(e.target.value); set("sensibilidade", n); b.onSens?.(n); }} />
-                </label>
-                <div className="ux-opc-grp" {...foco("camera")}><Preferencias onAjustarToque={b.onAjustarToque} /></div>
-              </div>
+              <>
+                <Secao titulo="Mira e câmera">
+                  <Linha Icone={Crosshair} titulo="Sensibilidade da mira" valor={`${p.sensibilidade.toFixed(1)}x`} dica="sens">
+                    <Barra valor={p.sensibilidade} min={SENS_LIMITES.min} max={SENS_LIMITES.max} passo={0.1} rotulo="Sensibilidade da mira" onChange={(n) => { set("sensibilidade", n); b.onSens?.(n); }} />
+                  </Linha>
+                  <Linha Icone={Eye} titulo="Campo de visão" valor={`${p.campoDeVisao > 0 ? "+" : ""}${p.campoDeVisao}°`} dica="fov">
+                    <Barra valor={p.campoDeVisao} min={FOV_LIMITES.min} max={FOV_LIMITES.max} rotulo="Campo de visão" onChange={(n) => set("campoDeVisao", n)} />
+                  </Linha>
+                  <Linha Icone={ArrowUpDown} titulo="Inverter eixo vertical" dica="invertir"><Chave ligado={p.invertirY} rotulo="Inverter o eixo vertical da mira" onChange={(v) => set("invertirY", v)} /></Linha>
+                  <Linha Icone={Camera} titulo="Efeitos de câmera" dica="camera"><Chave ligado={p.efeitosCamera} rotulo="Efeitos de câmera" onChange={(v) => set("efeitosCamera", v)} /></Linha>
+                </Secao>
+                {b.onAjustarToque && (
+                  <Secao titulo="Toque">
+                    <Linha Icone={Vibrate} titulo="Vibração" dica="vibracao"><Chave ligado={p.vibracao} rotulo="Vibração em acerto, abate e dano" onChange={(v) => { set("vibracao", v); vibrador.ligar(v); }} /></Linha>
+                    <Acao Icone={Hand} onClick={b.onAjustarToque}>Ajustar botões de toque</Acao>
+                  </Secao>
+                )}
+              </>
             )}
 
             {aba === "jogabilidade" && (
-              <div className="ar-opc-sec ar-opts">
-                <label className="ar-check" {...foco("magnetismo")}><input type="checkbox" checked={p.magnetismo} onChange={(e) => set("magnetismo", e.target.checked)} /> Magnetismo de mira nos seus tiros</label>
-                <label className="ar-check" {...foco("numeros")}><input type="checkbox" checked={p.numerosDano} onChange={(e) => set("numerosDano", e.target.checked)} /> Números de dano na tela</label>
-              </div>
+              <Secao titulo="Ajudas">
+                <Linha Icone={Magnet} titulo="Magnetismo de mira" dica="magnetismo"><Chave ligado={p.magnetismo} rotulo="Magnetismo de mira nos seus tiros" onChange={(v) => set("magnetismo", v)} /></Linha>
+                <Linha Icone={Hash} titulo="Números de dano" dica="numeros"><Chave ligado={p.numerosDano} rotulo="Números de dano na tela" onChange={(v) => set("numerosDano", v)} /></Linha>
+              </Secao>
             )}
 
             {aba === "conta" && (
-              <div className="ar-opc-sec">
-                <p className="ar-opc-user"><span className="ar-opc-lab">Conta</span><b>{b.username ? `@${b.username}` : "Sem login"}</b></p>
-                <div className="ar-opc-group" role="radiogroup" aria-label="Permitir convites" {...foco("convites")}>
-                  <span className="ar-opc-lab">Permitir convites de</span>
-                  <button type="button" role="radio" aria-checked={p.convites === "todos"} onClick={() => set("convites", "todos")}>Todos</button>
-                  <button type="button" role="radio" aria-checked={p.convites === "amigos"} onClick={() => set("convites", "amigos")}>Amigos</button>
-                </div>
+              <>
+                <Secao titulo="Perfil">
+                  <Linha Icone={User} titulo="Conta" valor={b.username ? `@${b.username}` : "Sem login"} dica="conta"><span /></Linha>
+                  <Linha Icone={MailPlus} titulo="Aceitar convites de" dica="convites" coluna>
+                    <Segmentos valor={p.convites} rotulo="Permitir convites de" opcoes={[{ id: "todos", nome: "Todos" }, { id: "amigos", nome: "Amigos" }]} onChange={(v) => set("convites", v)} />
+                  </Linha>
+                </Secao>
                 {(b.atalhos ?? []).length > 0 && (
-                  <div className="ar-opc-links">{b.atalhos!.map((a) => <button key={a.nome} type="button" onClick={() => { onClose(); a.onClick(); }}>{a.nome}</button>)}</div>
+                  <Secao titulo="Atalhos">{b.atalhos!.map((a) => <Acao key={a.nome} onClick={() => { onClose(); a.onClick(); }}>{a.nome}</Acao>)}</Secao>
                 )}
-              </div>
+              </>
             )}
           </div>
+          </FocoCtx.Provider>
 
           <aside className="ux-opc-r" aria-live="polite">
             <h3>{d?.t ?? atual.nome}</h3>

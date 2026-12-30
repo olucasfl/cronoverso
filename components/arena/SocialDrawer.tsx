@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { HeroId } from "@/lib/arena/core/types";
 import { HEROES, HERO_ORDER } from "@/lib/arena/heroes";
-import { adicionarBot, convidarAmigo, meuEstado, removerMembro, sairDaSala } from "@/lib/arena/online/salas";
+import { convidarComChecagem } from "@/lib/arena/online/convidar";
+import { adicionarBot, meuEstado, removerMembro, sairDaSala } from "@/lib/arena/online/salas";
 import type { Atividade, Membro, Sala, TimeSala } from "@/lib/arena/online/tipos";
 import { somAviso } from "@/lib/avisos";
 import { buscarPessoas, meusVinculos, pedirAmizade, responderPedido } from "@/lib/social/friends";
@@ -67,7 +68,7 @@ export function SocialDrawer({ logado, eu, sala, membros, souHost, presenca, cri
 
   async function convidar(id: string) {
     if (!sala && !(await criar())) return; // convidar já cria a sala online; se falhar, o aviso já foi mostrado
-    const r = await convidarAmigo(id);
+    const r = await convidarComChecagem(sala, membros, id);
     const quem = vinculos.find((v) => v.id === id);
     if (r.ok) { setConvidados((s) => new Set(s).add(id)); somAviso("enviado"); onAviso(`Convite enviado para ${quem ? nomeDe(quem) : "seu amigo"}. Ele recebe um aviso com som.`); }
     else { somAviso("erro"); onAviso(r.aviso); }

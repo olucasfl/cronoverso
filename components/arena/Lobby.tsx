@@ -10,10 +10,11 @@ import { ExitLink } from "./ExitLink";
 import { Lobby3D, type SlotView } from "./Lobby3D";
 import { SocialDrawer } from "./SocialDrawer";
 import { SalaChat } from "./SalaChat";
-import { adicionarBot, configurarMembro, convidarAmigo, configurarSala, criarSala, iniciarSala, meuEstado, promoverLider, quemSao, removerMembro, sairDaSala } from "@/lib/arena/online/salas";
+import { adicionarBot, configurarMembro, configurarSala, criarSala, iniciarSala, meuEstado, promoverLider, quemSao, removerMembro, sairDaSala } from "@/lib/arena/online/salas";
 import { SlotManager, type Alvo } from "./SlotManager";
 import { ModosTela } from "./ui/ModosTela";
 import { SocialTela } from "./ui/SocialTela";
+import { convidarComChecagem } from "@/lib/arena/online/convidar";
 import { SalaTela, type Ocupante, type SalaCtrl } from "./ui/SalaTela";
 import { useAudioDoMotor } from "./AudioPanel";
 import { BotaoOpcoes, Opcoes } from "./Opcoes";
@@ -163,7 +164,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
     onModo: (id) => void escolherModo(id), onDificuldade: (d) => void mudarDificuldade(d),
     onAddBot: (h, t) => { if (!sala) { setBotHeroes((l) => (l.length >= 3 ? l : [...l, h])); return; } void adicionarBot(h, timesNoModo ? t : null).then(refazer); },
     onConvidar: () => setSocial(true),
-    onConvidarAmigo: (id) => { void (async () => { if (!sala && !(await criar())) return; const r = await convidarAmigo(id); onAviso(r.ok ? "Convite enviado." : r.aviso); })(); },
+    onConvidarAmigo: (id) => { void (async () => { if (!sala && !(await criar())) return; const r = await convidarComChecagem(sala, membros, id); onAviso(r.ok ? "Convite enviado." : r.aviso); })(); },
     onHeroi: (o, h) => { if (!sala) { const i = Number(o.key.replace("bot", "")); setBotHeroes((l) => l.map((x, k) => (k === i ? h : x))); return; } void configurarMembro(o.key, h, null).then(refazer); },
     onTime: (key, t) => { if (sala) void configurarMembro(key, null, t).then(refazer); }, nomeDe: nomeM,
     onRemover: (o) => { if (!sala) { setBotHeroes((l) => l.filter((_, k) => k !== Number(o.key.replace("bot", "")))); return; } void removerMembro(o.key).then(refazer); },
