@@ -76,6 +76,8 @@ const SONS = [
   { id: "estrondo/mjolnir_swing", layers: [{ f: raw("heavy-whoosh-06"), ss: 0, to: 1.2 }], src: "dragon-studio heavy-whoosh-06 0–1.2" },
   // golpe básico repetitivo (botão esquerdo): curto, macio e baixo; o som forte fica para as habilidades
   { id: "estrondo/mjolnir_basic", layers: [{ f: raw("heavy-whoosh-06"), ss: 0.1, to: 0.65, vol: -8 }], src: "dragon-studio heavy-whoosh-06 0.1–0.65, -8 dB" },
+  // tiro de longe (botão esquerdo, a cada 0,38 s): estalo elétrico curto; o trovão de 4 s fica só para o Golpe Trovão e a Ultimate
+  { id: "estrondo/bolt_zap", layers: [{ f: ken("laserRetro_003.ogg"), to: 0.3, vol: -7 }, { f: raw("powerful-thunder-crack"), ss: 0, to: 0.22, vol: -13 }], src: "Kenney sci-fi laserRetro_003 + zenosounds powerful-thunder-crack 0–0.22 s, -13 dB" },
   { id: "estrondo/mjolnir_hit", layers: [{ f: raw("cinematic-impact-hit"), ss: 0, to: 1.5 }], src: "universfield cinematic-impact-hit 0–1.5" },
   { id: "estrondo/lightning_call", layers: [{ f: raw("powerful-thunder-crack"), ss: 0, to: 4 }], src: "zenosounds powerful-thunder-crack 0:00–0:04" },
   { id: "estrondo/thunder_slam", layers: [{ f: ken("lowFrequency_explosion_000.ogg") }, { f: raw("powerful-thunder-crack"), ss: 4, to: 8, vol: -3, delay: 0.1 }], src: "Kenney sci-fi: lowFrequency_explosion_000 + thunder-crack 0:04–0:08 (a faixa de 8 s do pedido não foi enviada)" },
