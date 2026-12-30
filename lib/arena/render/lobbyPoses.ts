@@ -44,6 +44,7 @@ const _n = new THREE.Vector3();
 const _e = new THREE.Vector3();
 const _h = new THREE.Vector3();
 const _pq = new THREE.Quaternion();
+const _f = new THREE.Vector3();
 const Y = new THREE.Vector3(0, 1, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 const ZERO = new THREE.Vector3();
@@ -56,6 +57,11 @@ export function placeProps(inst: HeroInstance, shieldFace: [number, number, numb
     inst.rig.handL.getWorldPosition(_h);
     _p.copy(_e).add(_h).multiplyScalar(0.5);
     _n.set(...shieldFace).normalize().applyQuaternion(_pq);
+    // preso ao antebraço (o plano do escudo contém o eixo do braço): acompanha o clipe em vez de flutuar ao lado
+    _f.copy(_h).sub(_e).normalize();
+    _n.addScaledVector(_f, -_n.dot(_f));
+    if (_n.lengthSq() < 1e-4) _n.set(0, 0, 1).applyQuaternion(_pq);
+    _n.normalize();
     _p.addScaledVector(_n, 0.13);
     _m.lookAt(_n, ZERO, UP);
     _q.setFromRotationMatrix(_m);

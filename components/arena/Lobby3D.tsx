@@ -66,6 +66,24 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
     const heroGroup = new THREE.Group();
     stage.scene.add(heroGroup);
 
+    // poeira em suspensão: partículas aditivas que sobem devagar, com a cor de destaque do herói
+    const MOTES = 120;
+    const moteGeo = new THREE.BufferGeometry();
+    const moteP = new Float32Array(MOTES * 3), moteS = new Float32Array(MOTES * 3);
+    for (let i = 0; i < MOTES; i++) {
+      moteS[i * 3] = Math.random() * 6.28; moteS[i * 3 + 1] = 0.1 + Math.random() * 0.25; moteS[i * 3 + 2] = Math.random();
+      moteP[i * 3] = (Math.random() - 0.5) * 6; moteP[i * 3 + 1] = Math.random() * 3.2; moteP[i * 3 + 2] = (Math.random() - 0.5) * 4 - 0.5;
+    }
+    moteGeo.setAttribute("position", new THREE.BufferAttribute(moteP, 3));
+    const moteTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 32; const x = c.getContext("2d")!; const g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
+    const moteMat = new THREE.PointsMaterial({ size: 0.07, map: moteTex, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffffff, toneMapped: false });
+    const motes = new THREE.Points(moteGeo, moteMat); motes.frustumCulled = false; stage.scene.add(motes);
+
+    // cursor: a cabeça do herói acompanha (relativo ao centro da tela)
+    let curX = 0, curY = 0;
+    const onCursor = (e: PointerEvent) => { const r = el.getBoundingClientRect(); curX = Math.max(-1, Math.min(1, ((e.clientX - r.left) / (r.width || 1)) * 2 - 1)); curY = Math.max(-1, Math.min(1, ((e.clientY - r.top) / (r.height || 1)) * 2 - 1)); };
+    window.addEventListener("pointermove", onCursor);
+
     const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 300);
     const accent = new THREE.Color("#e5b654");
     const accentTo = new THREE.Color("#e5b654");
@@ -243,7 +261,7 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
           const pp = Math.min(1, ((m.inst.pivot.userData.pop as number | undefined) ?? 0) + dt * 2.4); m.inst.pivot.userData.pop = pp;
           m.inst.pivot.scale.setScalar(Math.max(0.01, (1 - Math.pow(1 - pp, 3)) * 1.08));
           m.inst.pivot.rotation.y = -slotX[i] * 0.09 + Math.sin(t * 0.6 + i) * 0.05; // todos viram um pouco para o centro
-          m.actor.update(dt, t + i * 3.7);
+          m.actor.lookAt(curX, curY); m.actor.update(dt, t + i * 3.7);
           placeProps(m.inst);
         });
         for (let i = 0; i < 4; i++) place(i, squadRef.current?.[i]?.hero ? 2.45 : portrait ? 0.7 : 1.0);
@@ -260,9 +278,18 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
         if (!drag) { idle += dt; yawOff += yawVel; yawVel *= 0.92; if (idle > 2.5) yawOff *= 1 - Math.min(1, dt * 1.2); }
         inst.pivot.rotation.y = 0.3 + Math.sin(t * 0.5) * 0.1 + yawOff;
         inst.pivot.scale.setScalar(0.92 + 0.08 * e);
-        actor.update(dt, t);
+        actor.lookAt(curX, curY); actor.update(dt, t);
         placeProps(inst);
       }
+
+      // luz de contorno com a cor do herói e poeira subindo
+      for (const r of stage.rims) r.color.set(0xffffff).lerp(accent, 0.55);
+      moteMat.color.copy(accent).lerp(tmp.set(0xffffff), 0.35);
+      for (let i = 0; i < MOTES; i++) {
+        moteS[i * 3] += dt * 0.4; moteP[i * 3 + 1] += moteS[i * 3 + 1] * dt; moteP[i * 3] += Math.sin(moteS[i * 3]) * dt * 0.08;
+        if (moteP[i * 3 + 1] > 3.4) moteP[i * 3 + 1] = 0;
+      }
+      moteGeo.attributes.position.needsUpdate = true;
       if (backdrop && !perfilOn) {
         backdrop.update(dt, t);
         bgCam.aspect = camera.aspect; bgCam.updateProjectionMatrix();
@@ -286,6 +313,7 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
       token++;
       document.removeEventListener("visibilitychange", onVis);
       ro.disconnect();
+      window.removeEventListener("pointermove", onCursor); moteGeo.dispose(); moteMat.dispose(); moteTex.dispose();
       renderer.domElement.removeEventListener("pointerdown", down);
       renderer.domElement.removeEventListener("pointermove", move);
       renderer.domElement.removeEventListener("pointerup", up);

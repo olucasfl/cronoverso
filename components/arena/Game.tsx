@@ -24,6 +24,8 @@ import { buildArena, type ArenaScene } from "@/lib/arena/render/ArenaScene";
 import { instantiateHero, type HeroInstance } from "@/lib/arena/render/AssetPipeline";
 import { locoPose } from "@/lib/arena/render/locoPose";
 import { HeroPoser, type PoseSpec } from "@/lib/arena/render/Rig";
+import { LocoBrain } from "@/lib/arena/render/locoBrain";
+import { SelectiveBloom } from "@/lib/arena/render/SelectiveBloom";
 import { applyLoco, isSpecial, newLoco, stepLoco, type LocoState, type Spec } from "@/lib/arena/render/locomotion";
 import type { HeroVisual } from "@/lib/arena/render/visual";
 import "./arena.css";
@@ -40,7 +42,7 @@ const ABS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R", "RMB"];
 /** Abertura da partida: a câmera orbita o herói por 2,5 s e, dos 2,1 s em diante, encaixa atrás das costas. */
 const INTRO_ORBITA = 2.5, INTRO_ENCAIXE = 2.1;
 
-interface View { loco: LocoState; sil?: THREE.Mesh; aura?: THREE.Group; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
+interface View { brain: LocoBrain; loco: LocoState; sil?: THREE.Mesh; aura?: THREE.Group; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
 /** Trajes escuros (Tecelão): um brilho de base azulado para o preto não virar silhueta nos mapas noturnos. */
 function liftDark(inst: HeroInstance) {
   inst.model.traverse((o) => {
@@ -394,12 +396,13 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         // contorno de aliado atrás de paredes: cápsula azul leve, só aparece quando a linha de visão está bloqueada
         const sil = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, Math.max(0.2, c.height - 0.8), 4, 12), new THREE.MeshBasicMaterial({ color: "#2fc4ff", transparent: true, opacity: 0.34, depthTest: false, depthWrite: false }));
         sil.position.y = c.height / 2; sil.renderOrder = 998; sil.visible = false; inst.pivot.add(sil);
-        views.set(c.id, { loco: newLoco(), id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill, sil, aura });
+        views.set(c.id, { brain: new LocoBrain(), loco: newLoco(), id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill, sil, aura });
       }).catch(() => loading.delete(c.id));
     };
 
     // ---------- tela ----------
-    const fit = () => { const w = el.clientWidth || 1, h = el.clientHeight || 1; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+    let bloom: SelectiveBloom | null = null; // bloco do brilho seletivo: só na qualidade padrão
+    const fit = () => { const w = el.clientWidth || 1, h = el.clientHeight || 1; renderer.setSize(w, h, false); bloom?.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const ro = new ResizeObserver(fit); ro.observe(el); fit();
     // marcadores do objetivo da Horda: anel no chão, preenchimento pelo progresso e uma coluna de luz
     const objMarks = [0, 1].map(() => {
@@ -441,6 +444,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       setQualidade: (q: Qualidade) => {
         renderer.setPixelRatio(q === "performance" ? 0.75 : Math.min(window.devicePixelRatio, 1.5));
         scene.traverse((o) => { if ((o as THREE.DirectionalLight).isDirectionalLight) (o as THREE.DirectionalLight).castShadow = q !== "performance"; });
+        if (q === "performance") { bloom?.dispose(); bloom = null; }
+        else if (!bloom) { try { bloom = new SelectiveBloom(renderer, scene, camera, el.clientWidth || 1, el.clientHeight || 1); } catch { bloom = null; } }
         fit();
       },
       setVolume: (v: number) => sfx.setVolume(v), setMuted: (m: boolean) => sfx.setMuted(m),
@@ -492,7 +497,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       tags.current?.appendChild(el); return { el, name, fill };
     });
     let podiumBuilt = false;
-    const podiumSlots: { id: string; x: number; z: number; lx: number; rows: Summary["rows"][number] }[] = [];
+    const podiumSlots: { id: string; x: number; z: number; lx: number; rows: Summary["rows"][number]; won: boolean; nextAt: number }[] = [];
     /** Onde o pódio fica: centro, giro e largura. A câmera e a plataforma seguem isto (antes era fixo e caía dentro de paredes em alguns mapas). */
     const podiumSpot = { x: 0, z: 0, yaw: 0 };
     /** Procura um canto da arena com céu aberto em cima e visão livre da câmera até cada lugar do pódio (testa raios contra o cenário). */
@@ -529,13 +534,14 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       const rows = [...s.rows].sort((a, b) => (b.mvp ? 1 : 0) - (a.mvp ? 1 : 0) || b.kills - a.kills || b.damage - a.damage).slice(0, 6);
       const mvp = rows.findIndex((r) => r.mvp);
       if (mvp > 0) { const [m] = rows.splice(mvp, 1); rows.splice(Math.floor(rows.length / 2), 0, m); }
+      const myTeam = s.rows.find((r) => r.you)?.team;
       const spot = findPodiumSpot(rows.length); Object.assign(podiumSpot, { x: spot.x, z: spot.z, yaw: spot.yaw });
       const sn = Math.sin(spot.yaw), cs = Math.cos(spot.yaw);
       const plat = new THREE.Mesh(new THREE.BoxGeometry(rows.length * 2.2 + 1, 0.4, 3.6), new THREE.MeshStandardMaterial({ color: "#10131c", metalness: 0.6, roughness: 0.4 }));
       plat.position.set(spot.x, 0.2, spot.z); plat.rotation.y = spot.yaw; plat.receiveShadow = true; podiumGroup.add(plat);
       const edge = new THREE.Mesh(new THREE.BoxGeometry(rows.length * 2.2 + 1, 0.06, 0.1), new THREE.MeshBasicMaterial({ color: "#ffc21a" })); edge.position.set(spot.x + 1.8 * sn, 0.43, spot.z + 1.8 * cs); edge.rotation.y = spot.yaw; podiumGroup.add(edge);
       // x, z de cada lugar já em coordenadas do mundo (giradas pelo ângulo do pódio)
-      rows.forEach((r, i) => { const lx = (i - (rows.length - 1) / 2) * 2.2, lz = r.mvp ? 0.5 : 0; podiumSlots.push({ id: r.id, x: spot.x + lx * cs + lz * sn, z: spot.z - lx * sn + lz * cs, lx, rows: r }); });
+      rows.forEach((r, i) => { const lx = (i - (rows.length - 1) / 2) * 2.2, lz = r.mvp ? 0.5 : 0; podiumSlots.push({ id: r.id, x: spot.x + lx * cs + lz * sn, z: spot.z - lx * sn + lz * cs, lx, rows: r, won: r.mvp || (s.result === "win" ? r.team === myTeam : s.result === "lose" ? r.team !== myTeam : false), nextAt: 0 }); });
       for (const c of world.combatants) { const v = views.get(c.id); if (v && !podiumSlots.some((p) => p.id === c.id)) v.inst.pivot.visible = false; }
       for (const m of dummyMeshes.values()) m.visible = false;
       tags.current?.replaceChildren();
@@ -763,7 +769,14 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           const { pitch: pp = 0, roll = 0, spin = 0, flip = 0, ...spec } = base;
           const lo = stepLoco(v.loco, c, dt); // diagonal, pulo e pouso (só visual)
           applyLoco(spec as Spec, v.loco, c);
-          v.inst.pivot.rotation.set(pp + flip, c.yaw + Math.PI + spin + (c.grounded && !isSpecial(c) ? lo.yawOffset : 0), roll);
+          // animações do Mixamo: máquina de estados (base) + sobreposição de ataque (tronco e braços); sem elas vale a pose procedural
+          const an = v.inst.anim, special = isSpecial(c);
+          if (an) {
+            for (const e of events) if (e.owner === c.id) v.brain.onEvent(an, c.hero, e.kind, t);
+            v.brain.update(an, c, v.loco, dt, t, special, world.inputOf(c.id)?.aim.y ?? 0);
+          }
+          const yawOff = an && !special ? v.brain.yawOffset : c.grounded && !special ? lo.yawOffset : 0;
+          v.inst.pivot.rotation.set(pp + flip, c.yaw + Math.PI + spin + yawOff, roll + (an && !special ? v.brain.roll : 0));
           v.poser.pose(spec as PoseSpec, dt, Math.sin(t * 1.7));
           if (!paused) v.visual.update(c, events, dt, t);
         }
@@ -909,6 +922,13 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           const base = locoPose(c, t); const { pitch: pp = 0, roll = 0, spin = 0, flip = 0, ...spec } = base;
           v.inst.pivot.rotation.set(0, py + (-slot.lx * 0.06), 0);
           void pp; void roll; void spin; void flip;
+          // vencedores comemoram com o clipe de vitória do herói (repete de tempos em tempos); quem perdeu fica de cabeça baixa
+          const pan = v.inst.anim;
+          if (pan) {
+            pan.setMaster(1); pan.setArms(0);
+            if (slot.nextAt === 0) { pan.setBase(slot.won ? "combat_idle" : pan.has("defeat") ? "defeat" : "idle", { fade: 0.2 }); }
+            if (t >= slot.nextAt) { if (slot.won) pan.playOver("victory", { mask: "all", fadeIn: 0.25, fadeOut: 0.4 }); slot.nextAt = t + (slot.won ? 4.5 + (slot.lx + 5) * 0.3 : 99); }
+          }
           v.poser.pose(spec as PoseSpec, dt, Math.sin(t * 1.7));
           v.inst.pivot.rotation.y = py - slot.lx * 0.05;
         }
@@ -939,7 +959,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           if (t) tipEl.current.innerHTML = `<b>${t.nome}</b><span>${t.desc(hit!.amount)}</span>`;
         }
       }
-      renderer.render(scene, camera);
+      if (bloom) bloom.render(); else renderer.render(scene, camera);
 
       frames++; fpsT += dt; hudT += dt;
       if (fpsT >= 0.5) {
@@ -978,7 +998,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       if (document.pointerLockElement === canvas) document.exitPointerLock?.();
       for (const v of views.values()) { v.visual.dispose(); v.inst.dispose(); }
       for (const m of dummyMeshes.values()) m.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) { x.geometry.dispose(); (x.material as THREE.Material).dispose(); } });
-      minions.dispose(); poeira.dispose(scene); arena.dispose(); noise.dispose(); canvas.removeEventListener("webglcontextlost", aoPerderGpu); canvas.removeEventListener("webglcontextrestored", aoVoltarGpu); renderer.dispose(); canvas.remove();
+      minions.dispose(); poeira.dispose(scene); arena.dispose(); noise.dispose(); canvas.removeEventListener("webglcontextlost", aoPerderGpu); canvas.removeEventListener("webglcontextrestored", aoVoltarGpu); bloom?.dispose(); bloom = null; renderer.dispose(); canvas.remove();
       delete (window as unknown as { __arenaGame?: unknown }).__arenaGame;
       delete (window as unknown as { __arenaNet?: unknown }).__arenaNet;
       gnet?.close(); netRef.current = null;

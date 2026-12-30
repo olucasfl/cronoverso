@@ -8,6 +8,8 @@ import { add, clamp, dist, dist2D, distToSegment, dot, flat, len, makeRng, norm,
 import type { HeroId } from "./types";
 
 export const ARENA_RADIUS = 32;
+/** Magnetismo sutil: cone de ~4°, alcance e quanto o disparo pode virar por segundo (rad/s). */
+export const MAGNET = { cone: Math.cos((4 * Math.PI) / 180), range: 45, rate: 0.5 } as const;
 
 export interface Stat { kills: number; deaths: number; damage: number; blocked: number; heal: number }
 export interface Obstacle { x: number; z: number; r: number; h?: number }
@@ -54,6 +56,8 @@ export class SimWorld implements World {
     return c;
   }
   setInput(id: string, input: Input) { this.inputs.set(id, input); }
+  /** Última entrada do combatente (só leitura; a camada visual usa a mira para inclinar o tronco). */
+  inputOf(id: string): Input | undefined { return this.inputs.get(id); }
   kitOf(c: Combatant) { return this.kits.get(c.id); }
   setKit(c: Combatant, kit: HeroKit) { this.kits.set(c.id, kit); kit.init(c); }
   remove(id: string) { this.combatants = this.combatants.filter((c) => c.id !== id); this.kits.delete(id); this.inputs.delete(id); }
@@ -239,7 +243,31 @@ export class SimWorld implements World {
   }
   private speedMult(c: Combatant) { return (this.kits.has(c.id) ? (c.kit.speedMult as number | undefined) ?? 1 : 1) * this.statusValue(c, "haste", 1); }
 
+  /** Magnetismo de mira: disparo de jogador humano que passa a poucos graus de um inimigo curva um pouco na direção dele (só o ângulo, nunca a velocidade). */
+  private magnetize(p: Projectile) {
+    const o = p.owner;
+    if ((o.ctrl !== "player" && o.ctrl !== "remote") || p.gravity !== 0 || (p.tag !== "basic" && p.tag !== "Q")) return;
+    const sp = len(p.vel); if (sp < 1e-3) return;
+    const dir = scale(p.vel, 1 / sp);
+    let best: V | null = null, bestCos = MAGNET.cone;
+    for (const t of this.enemiesOf(o)) {
+      if (p.hit.has(t.id) || this.hasStatus(t, "intangible")) continue;
+      const to = sub(add(t.pos, v(0, t.height * 0.55, 0)), p.pos), d = len(to);
+      if (d < 1.5 || d > MAGNET.range) continue;
+      const u = scale(to, 1 / d), c = dot(u, dir);
+      if (c > bestCos) { bestCos = c; best = u; }
+    }
+    if (!best) return;
+    const ang = Math.acos(Math.min(1, bestCos));
+    const step = Math.min(ang, MAGNET.rate * this.dt);
+    if (ang < 1e-4 || step <= 0) return;
+    const perp = norm(sub(best, scale(dir, bestCos)));
+    const nd = add(scale(dir, Math.cos(step)), scale(perp, Math.sin(step)));
+    p.vel = scale(nd, sp);
+  }
+
   private stepProjectile(p: Projectile) {
+    this.magnetize(p);
     p.onUpdate?.(p, this.dt, this);
     p.vel.y -= p.gravity * this.dt;
     p.pos = add(p.pos, scale(p.vel, this.dt));

@@ -107,6 +107,9 @@ export class HeroPoser {
       s.bone.updateMatrixWorld(true);
     }
 
+    // 2b) animações do Mixamo por cima (pernas, tronco, cabeça; braços quando a habilidade não manda neles)
+    this.inst.anim?.apply(dt);
+
     // 3) pés no chão: o corpo desce o quanto as pernas dobraram
     const want = (spec.lift ?? 0) + breath * 0.006;
     this.lift += (want - this.lift) * k;

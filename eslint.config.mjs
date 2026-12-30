@@ -6,7 +6,7 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   // Override default ignores of eslint-config-next.
-  globalIgnores([
+  globalIgnores(["tools/anims/FBXLoaderTolerante.js", 
     // Default ignores of eslint-config-next:
     ".next/**",
     "_refs/**",

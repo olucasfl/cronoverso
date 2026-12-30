@@ -5,6 +5,7 @@ import { BODY } from "../core/constants";
 import type { HeroDefinition, HeroId } from "../core/types";
 import { HEROES, HERO_ORDER } from "../heroes";
 import { ClipLayer } from "./ClipLayer";
+import { attachAnimator, loadClipLib, type Animator } from "./Animator";
 
 const SHIELD_URL = "/models/arena/escudo.glb";
 
@@ -43,6 +44,7 @@ export async function preloadAll(onProgress: (p: LoadProgress) => void): Promise
     const got = urls.reduce((s, u) => s + Math.min(loaded.get(u) ?? 0, WEIGHT[u] ?? 1), 0);
     onProgress({ fraction: got / total, label: heroesDone < HERO_ORDER.length ? "Carregando armaduras..." : "Preparando arena..." });
   };
+  loadClipLib().catch(() => undefined);
   await Promise.all(urls.map((u) => loadGlb(u, tick).then(() => { if (u !== SHIELD_URL) heroesDone++; tick(); })));
 }
 
@@ -78,6 +80,8 @@ export interface HeroInstance {
   hammer?: THREE.Object3D;
   /** Clipes embutidos no GLB (o Homem-Aranha traz o balanço); sem clipes, `layer` fica vazio. */
   layer: ClipLayer;
+  /** Animações do Mixamo religadas a este esqueleto (ausente se `clips.json` não carregou: aí vale a pose procedural). */
+  anim?: Animator;
   dispose(): void;
 }
 
@@ -125,6 +129,7 @@ function tuneMaterials(def: HeroDefinition, root: THREE.Object3D, maxAniso: numb
 
 export async function instantiateHero(id: HeroId, maxAniso = 4): Promise<HeroInstance> {
   const def = HEROES[id];
+  await loadClipLib().catch(() => undefined);
   const gltf = await loadGlb(def.glb, () => {});
   const model = cloneSkinned(gltf.scene);
   const pivot = new THREE.Group();
@@ -175,7 +180,7 @@ export async function instantiateHero(id: HeroId, maxAniso = 4): Promise<HeroIns
     }
   }
 
-  return {
+  const result: HeroInstance = {
     def, pivot, model, scale: k, rig, bones, skinned, shield, hammer,
     layer: new ClipLayer(model, gltf.animations),
     dispose() {
@@ -185,6 +190,9 @@ export async function instantiateHero(id: HeroId, maxAniso = 4): Promise<HeroIns
         const mats = Array.isArray(m.material) ? m.material : [m.material];
         mats.forEach((x) => x.dispose());
       });
+      result.anim?.dispose();
     },
   };
+  attachAnimator(result); // com os ossos ainda na pose de repouso (é dela que sai o retarget)
+  return result;
 }

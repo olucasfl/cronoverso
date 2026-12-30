@@ -71,6 +71,14 @@ function twist(bone: THREE.Object3D, pivot: THREE.Object3D, yaw: number, pitch: 
   bone.quaternion.premultiply(_w); bone.updateMatrixWorld(true);
 }
 
+/** Gestos com clipes do Mixamo (mesmos índices que o gesto procedural, para a sala toda ver o mesmo). */
+const LOBBY_CLIPS: Record<HeroId, string[]> = {
+  armadura: ["attack_repulsor", "ability_beam", "victory"],
+  tecelao: ["attack_web", "ability_acrobatic", "victory"],
+  bastiao: ["attack_shield_bash", "ability_throw", "victory"],
+  estrondo: ["attack_hammer", "ability_lightning", "victory"],
+};
+
 export class LobbyActor {
   readonly poser: HeroPoser;
   private base: PoseSpec;
@@ -83,10 +91,17 @@ export class LobbyActor {
   private cape: { bone: THREE.Bone; w: number }[] = [];
   private capeP = 0; private capeV = 0; private capeSide = 0; private capeSideV = 0;
   private last = 0; private t0 = Math.random() * 20;
+  private intro = -1;
 
   constructor(private inst: HeroInstance, private id: HeroId) {
     this.poser = new HeroPoser(inst);
     this.base = lobbyPose(id);
+    const an = inst.anim;
+    if (an?.has("lobby_idle")) {
+      // pose de vitrine: clipe de espera próprio do herói (nada de A-pose), com a entrada logo depois de aparecer
+      an.setMaster(1); an.setArms(0); an.setBase("lobby_idle", { fade: 0.01 });
+      this.intro = 0.35;
+    }
     for (const k of SEGS) { const b = this.base[k]; this.spring.set(k, { p: new THREE.Vector3(...(b ?? [0, -1, 0])).normalize(), v: new THREE.Vector3() }); }
     if (id === "estrondo") {
       // correntes de ossos "BoneNNN" presas aos ombros: a capa
@@ -97,6 +112,12 @@ export class LobbyActor {
   get gesturing() { return this.g !== null; }
   /** Dispara um gesto (índice dado, ou sorteado). Devolve o índice usado. */
   play(idx?: number): number {
+    const an = this.inst.anim, clips = LOBBY_CLIPS[this.id];
+    if (an?.has("lobby_idle")) {
+      const i = idx !== undefined ? ((idx % clips.length) + clips.length) % clips.length : Math.floor(Math.random() * clips.length);
+      an.playOver(clips[i], { mask: "upper", speed: 1.05, fadeIn: 0.15, fadeOut: 0.35 });
+      this.next = 7 + Math.random() * 9; return i;
+    }
     const list = GESTURES[this.id];
     const i = idx !== undefined ? ((idx % list.length) + list.length) % list.length : Math.floor(Math.random() * list.length);
     this.g = list[i]; this.gt = 0; this.next = 7 + Math.random() * 9; return i;
@@ -121,8 +142,12 @@ export class LobbyActor {
     return { pose: out, torso, head };
   }
 
+  /** Cabeça acompanha o cursor (x e y de -1 a 1; x + = direita da tela). */
+  lookAt(x: number, y: number) { this.inst.anim?.look(x * 0.7, -y * 0.35); }
+
   update(dt: number, t: number) {
     t += this.t0;
+    if (this.intro > 0) { this.intro -= dt; if (this.intro <= 0) this.play(2); } // entrada: comemoração curta ao trocar de herói
     if (this.g) { this.gt += dt; if (this.gt >= this.g.dur) this.g = null; }
     else { this.next -= dt; if (this.next <= 0) this.play(); }
     const { pose, torso, head } = this.sample();

@@ -1,0 +1,50 @@
+{
+  "_nota": "Cada entrada: pacote/arquivo (em public/models/arena/anims_raw), recorte opcional [de, até] em segundos, fps de saída e se repete. Troque aqui e rode: node tools/anims/converter.mjs",
+  "shared": {
+    "idle":         { "f": "locomotion/idle.fbx", "fps": 15, "loop": true },
+    "walk":         { "f": "locomotion/walking.fbx", "loop": true },
+    "run":          { "f": "locomotion/running.fbx", "loop": true },
+    "sprint":       { "f": "magic/Standing Sprint Forward.fbx", "loop": true },
+    "strafe_left":  { "f": "locomotion/left strafe.fbx", "loop": true },
+    "strafe_right": { "f": "locomotion/right strafe.fbx", "loop": true },
+    "strafe_left_walk":  { "f": "locomotion/left strafe walking.fbx", "loop": true },
+    "strafe_right_walk": { "f": "locomotion/right strafe walking.fbx", "loop": true },
+    "run_back":     { "f": "magic/Standing Run Back.fbx", "loop": true },
+    "walk_back":    { "f": "magic/Standing Walk Back.fbx", "loop": true },
+    "jump":         { "f": "magic/Standing Jump Running.fbx" },
+    "fall":         { "f": "magic/Standing Jump Running.fbx", "cut": [0.8, 1.07] },
+    "land":         { "f": "magic/Standing Jump Running Landing.fbx", "cut": [0.16, 1.1] },
+    "hit_react":    { "f": "magic/Standing React Small From Front.fbx" },
+    "hit_react_big":{ "f": "magic/Standing React Large From Front.fbx" },
+    "death":        { "f": "magic/Standing React Death Backward.fbx", "fps": 20 },
+    "defeat":       { "f": "magic/Crouch Idle.fbx", "fps": 15, "loop": true }
+  },
+  "armadura": {
+    "lobby_idle":     { "f": "magic/Standing Idle 04.fbx", "fps": 15, "loop": true },
+    "combat_idle":    { "f": "magic/standing idle 02.fbx", "fps": 15, "loop": true },
+    "attack_repulsor":{ "f": "magic/Standing 1H Magic Attack 01.fbx" },
+    "ability_beam":   { "f": "magic/Standing 2H Magic Attack 01.fbx" },
+    "victory":        { "f": "magic/Standing 2H Cast Spell 01.fbx" }
+  },
+  "tecelao": {
+    "lobby_idle":       { "f": "capoeira/ginga variation 2.fbx", "fps": 20, "loop": true },
+    "combat_idle":      { "f": "capoeira/capoeira.fbx", "fps": 20, "loop": true },
+    "attack_web":       { "f": "magic/standing 1H cast spell 01.fbx" },
+    "ability_acrobatic":{ "f": "capoeira/esquiva 5.fbx" },
+    "victory":          { "f": "capoeira/bencao.fbx" }
+  },
+  "bastiao": {
+    "lobby_idle":          { "f": "sword_shield/sword and shield idle (3).fbx", "fps": 15, "loop": true },
+    "combat_idle":         { "f": "sword_shield/sword and shield block idle.fbx", "fps": 20, "loop": true },
+    "attack_shield_bash":  { "f": "sword_shield/sword and shield attack (4).fbx" },
+    "ability_throw":       { "f": "sword_shield/sword and shield slash (3).fbx" },
+    "victory":             { "f": "sword_shield/sword and shield power up.fbx" }
+  },
+  "estrondo": {
+    "lobby_idle":       { "f": "sword_shield/sword and shield idle.fbx", "fps": 15, "loop": true },
+    "combat_idle":      { "f": "sword_shield/sword and shield idle (2).fbx", "fps": 15, "loop": true },
+    "attack_hammer":    { "f": "sword_shield/sword and shield slash (5).fbx" },
+    "ability_lightning":{ "f": "magic/Standing 2H Magic Attack 03.fbx" },
+    "victory":          { "f": "sword_shield/sword and shield power up.fbx" }
+  }
+}
