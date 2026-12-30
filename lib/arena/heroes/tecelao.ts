@@ -1,3 +1,4 @@
+import { canSpend, iconCooldown, newCharges, spendCharge, stepCharges, type ChargePool } from "../core/charges.ts";
 import { BODY, FOV, GRAVITY } from "../core/constants.ts";
 import type { Combatant, HeroKit, Input, World } from "../core/kit.ts";
 import { clamp, dist, dist2D, dot, flat, len, norm, scale, sub, v, yawDir, type V } from "../core/math.ts";
@@ -108,7 +109,7 @@ interface State {
   cling: boolean; clingT: number; clingDir: V;
   traps: Trap[]; trapSeq: number;
   /** Cargas do Balanço de Teia: dá para encadear até FIO.max seguidas; cada carga volta depois de FIO.regen s. */
-  webCharges: number; webRegen: number; webChainAt: number;
+  fio: ChargePool;
   senseAt: Record<string, number>; scanAt: number;
   /** Instante do último pulo que soltou o balanço (o salto duplo do mesmo quadro não vale). */
   swingJumpAt: number;
@@ -127,7 +128,7 @@ function freshState(): State {
     airJumps: 1, speedMult: TECELAO.velocidade / BODY.walk, webTarget: null, webStacks: 0, webAt: -9, nextWeb: 0,
     combo: 0, lastAtk: -9, nextAtk: 0, hand: 0,
     dodgeActive: false, dodgeUntil: 0, dodgeDir: v(0, 0, -1),
-    zip: null, zipK: 0, cling: false, clingT: 0, clingDir: v(0, 0, -1), traps: [], trapSeq: 1, webCharges: FIO.max, webRegen: 0, webChainAt: 0, senseAt: {}, scanAt: 0, swingJumpAt: -9,
+    zip: null, zipK: 0, cling: false, clingT: 0, clingDir: v(0, 0, -1), traps: [], trapSeq: 1, fio: newCharges(FIO.max, FIO.regen, FIO.chain), senseAt: {}, scanAt: 0, swingJumpAt: -9,
     sense: { until: 0, dir: { x: 0, z: -1 }, kind: "", strength: 0 }, aim: v(0, 0, -1), senseLeft: 0,
   };
 }
@@ -477,8 +478,8 @@ export const TECELAO_KIT: HeroKit = {
     s.senseLeft = Math.max(0, s.sense.until - now);
     tickTraps(self, s, w);
     // cargas do Balanço de Teia: uma volta por FIO.regen s; o ícone de recarga mostra o tempo até a próxima (ou a espera entre teias seguidas)
-    if (s.webCharges < FIO.max) { s.webRegen -= w.dt; if (s.webRegen <= 0) { s.webCharges++; s.webRegen = s.webCharges < FIO.max ? FIO.regen : 0; } }
-    self.cd.SHIFT = s.webCharges > 0 ? Math.max(0, s.webChainAt - now) : Math.max(0, s.webRegen);
+    stepCharges(s.fio, w.dt);
+    self.cd.SHIFT = iconCooldown(s.fio, now);
     s.zipK += ((s.zip?.active ? 1 : 0) - s.zipK) * Math.min(1, w.dt * 9);
 
     // Atordoado: nada funciona (nem o embalo de esquiva e teia).
@@ -537,10 +538,9 @@ export const TECELAO_KIT: HeroKit = {
     // Reflexo Acrobático (botão direito) e Estilingue Aranha (E) são deslocamentos: preso (root) não escapa por eles.
     if (input.pressed.RMB && self.cd.RMB <= 0 && !rooted && !s.dodgeActive) { endZip(self, s, w, false); self.cd.RMB = CD.RMB; startDodge(self, s, input, w); counterWeb(self, s, input, w); }
     if (input.pressed.E && self.cd.E <= 0 && !rooted && !s.dodgeActive) { endZip(self, s, w, false); if (startZip(self, s, input, w, true)) self.cd.E = CD.E; }
-    if (input.pressed.SHIFT && s.webCharges > 0 && now >= s.webChainAt && !rooted && !s.dodgeActive) {
-      if (s.webCharges === FIO.max) s.webRegen = FIO.regen;
-      s.webCharges--; s.webChainAt = now + FIO.chain;
-      self.cd.SHIFT = s.webCharges > 0 ? FIO.chain : s.webRegen;
+    if (input.pressed.SHIFT && canSpend(s.fio, now) && !rooted && !s.dodgeActive) {
+      spendCharge(s.fio, now);
+      self.cd.SHIFT = iconCooldown(s.fio, now);
       endZip(self, s, w, false); startZip(self, s, input, w);
     }
     if (input.pressed.V && self.cd.V <= 0) { self.cd.V = CD.V; placeTrap(self, s, input, w); }
@@ -570,10 +570,11 @@ export const TECELAO_KIT: HeroKit = {
     return {
       resources: [
         { label: "Saltos", value: self.grounded ? 2 : s.airJumps, max: 2 },
-        { label: "Fios de teia", value: s.webCharges, max: FIO.max },
+        { label: "Fios de teia", value: s.fio.n, max: FIO.max },
         { label: "Armadilhas", value: s.traps.length, max: TRAP.max },
         { label: "Sentido", value: s.senseLeft / SENSE.hold * s.sense.strength, max: 1 },
       ],
+      charges: [{ key: "SHIFT", n: s.fio.n, max: s.fio.max, t: s.fio.t }],
     };
   },
 };

@@ -126,6 +126,8 @@ export interface World {
 export interface HudInfo {
   /** Barras extras do herói (combustível, cargas, passiva). */
   resources: { label: string; value: number; max: number }[];
+  /** Habilidades com cargas (ver charges.ts): a HUD mostra os pontos de carga perto da mira e no ícone. `t` = segundos até a próxima. */
+  charges?: { key: AbilityKey; n: number; max: number; t: number }[];
 }
 
 export interface HeroKit {

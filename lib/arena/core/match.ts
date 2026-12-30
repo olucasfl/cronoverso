@@ -41,6 +41,7 @@ export interface HudSnap {
   /** Golpe rápido (F): recarga restante e total. */
   melee: { remaining: number; total: number };
   resources: { label: string; value: number; max: number }[];
+  charges: { key: AbilityKey; n: number; max: number; t: number }[];
   statuses: string[];
   round: number; scoreA: number; scoreB: number; scoreLabel: string; target: number;
   overtime: boolean; zone: number | null;
@@ -1176,7 +1177,7 @@ export class Match {
     return {
       phase: this.phase, mode: M, hero: this.hero, time: w.time, timer, countdown: Math.max(0, Math.ceil(this.phaseT)),
       hp: p.hp, maxHp: p.maxHp, ult: p.ult, alive: p.alive, respawnIn: Math.max(0, (this.respawnAt.get(p.id) ?? 0) - w.time), shielded: w.hasStatus(p, "intangible") && M !== "treino",
-      abilities, melee: { remaining: p.meleeCd ?? 0, total: MELEE[this.hero].cd }, resources: KITS[this.hero].hud?.(p).resources ?? [], statuses: Object.keys(p.status).filter((s) => w.hasStatus(p, s)),
+      abilities, melee: { remaining: p.meleeCd ?? 0, total: MELEE[this.hero].cd }, resources: KITS[this.hero].hud?.(p).resources ?? [], charges: KITS[this.hero].hud?.(p).charges ?? [], statuses: Object.keys(p.status).filter((s) => w.hasStatus(p, s)),
       round: this.round, scoreA: this.scores.a, scoreB: this.scores.b, scoreLabel: M === "horda" ? `ONDA ${Math.max(1, this.wave)}` : M === "treino" ? "TREINO LIVRE" : "", target,
       overtime: this.overtime, zone: this.zoneRadius,
       strip: fighters.slice(0, 12).map((c) => ({ id: c.id, hero: c.hero, hpPct: c.alive ? c.hp / c.maxHp : 0, alive: c.alive, team: c.team, you: c === p })),

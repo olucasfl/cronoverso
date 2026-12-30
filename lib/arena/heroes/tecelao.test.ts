@@ -105,7 +105,7 @@ test("Shift: web-zip puxa em direção ao ponto mirado, termina e libera o corpo
   me.pos = v(0, 0, 10);
   run(w, me, inp({ aim: { x: 0, y: -0.2, z: -0.98 } }));
   run(w, me, inp({ aim: { x: 0, y: -0.2, z: -0.98 }, pressed: { SHIFT: true } }));
-  assert.equal(me.kit.webCharges, 4);
+  assert.equal((me.kit.fio as { n: number }).n, 4);
   assert.equal(me.moveLock, true);
   assert.ok((me.kit.zipK as number) >= 0);
   idle(w, me, 120);
@@ -390,18 +390,18 @@ test("Shift: dá para lançar até 5 teias em sequência; a 6ª espera uma carga
   const aim = { x: 0, y: -0.2, z: -0.98 };
   const usos: number[] = [];
   for (let i = 0; i < 6; i++) {
-    const antes = me.kit.webCharges as number;
+    const antes = (me.kit.fio as { n: number }).n;
     run(w, me, inp({ aim, pressed: { SHIFT: true } }));
-    usos.push(antes - (me.kit.webCharges as number));
+    usos.push(antes - ((me.kit.fio as { n: number }).n));
     idle(w, me, 20); // 0,33 s: passa a espera entre teias seguidas
   }
   assert.deepEqual(usos, [1, 1, 1, 1, 1, 0], "cinco saem, a sexta não");
-  assert.equal(me.kit.webCharges, 0);
+  assert.equal((me.kit.fio as { n: number }).n, 0);
   assert.ok(me.cd.SHIFT > 0.5 && me.cd.SHIFT <= 3, `ícone mostra o tempo até a próxima carga (${me.cd.SHIFT})`);
   idle(w, me, 60 * 3);
-  assert.equal(me.kit.webCharges, 1, "voltou uma carga");
+  assert.equal((me.kit.fio as { n: number }).n, 1, "voltou uma carga");
   idle(w, me, 60 * 13);
-  assert.equal(me.kit.webCharges, 5, "e depois as outras");
+  assert.equal((me.kit.fio as { n: number }).n, 5, "e depois as outras");
 });
 
 test("Shift: duas teias coladas respeitam o intervalo de 0,25 s (apertar duas vezes no mesmo instante gasta uma só)", () => {
@@ -410,7 +410,7 @@ test("Shift: duas teias coladas respeitam o intervalo de 0,25 s (apertar duas ve
   const aim = { x: 0, y: -0.2, z: -0.98 };
   run(w, me, inp({ aim, pressed: { SHIFT: true } }));
   run(w, me, inp({ aim, pressed: { SHIFT: true } }));
-  assert.equal(me.kit.webCharges, 4);
+  assert.equal((me.kit.fio as { n: number }).n, 4);
 });
 
 test("Sentido Aranha: inimigo mirando em você (< 28 m) dá +12% de velocidade por 1,5 s", () => {
