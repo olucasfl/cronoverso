@@ -59,7 +59,9 @@ export default function ArenaShell() {
     mode: sala.mode, hero: partida.hero, difficulty: sala.difficulty,
     hostId: partida.hostId, online: partida.slots, names: partida.names, replica: papel !== "host", local: papel === "guest" ? partida.myId : undefined,
     seed: [...sala.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) || 11,
-  } : null), [partida?.roomId, partida?.hero, papel, sala?.mode, sala?.difficulty]); // eslint-disable-line react-hooks/exhaustive-deps
+  } : null), [partida?.roomId, papel, sala?.mode, sala?.difficulty]); // eslint-disable-line react-hooks/exhaustive-deps
+  // O herói NÃO entra nas dependências: ele só vale na montagem. Trocar de herói no meio da partida muda o membro da sala, e uma config nova
+  // desmontaria o Game inteiro (relógio zerado, corpos refeitos, reconexão). A troca chega por `roster` e vale no próximo renascimento.
   const rosterSlots = partida?.slots;
   const clientsKey = partida?.clients.join(",") ?? "";
   const bootClients = useMemo(() => (clientsKey ? clientsKey.split(",") : []), [clientsKey]);

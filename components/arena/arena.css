@@ -530,6 +530,8 @@
 @media (prefers-reduced-motion: reduce) { .ar-soc { animation: none; } .ar-plus { transition: none; } }
 @media (max-width: 760px) { .ar-tag-name { max-width: 8rem; font-size: 0.8rem; } .ar-soc { width: 100vw; } }
 @media (min-width: 1000px) { .ar-chat { right: 27rem; } }
+/* telas estreitas: o canto direito é do botão de jogar; o chat fica ao lado do "Sair da sala", no canto esquerdo */
+@media (max-width: 999.98px) { .ar-chat { right: auto; left: calc(max(1rem, env(safe-area-inset-left)) + 9.9rem); justify-items: start; } }
 
 /* seletor de herói recolhido: só o herói atual, com seta */
 .ar-pick { position: relative; display: grid; gap: 0.3rem; }
@@ -988,4 +990,4 @@
 @media (max-width: 720px) { .ar-opc-btn span { display: none; } .ar-opc-btn { padding: 0 0.6rem; } }
 .ar-leave { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0 1rem; font: 900 0.9rem "Saira Condensed", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #ffd9de; background: #3a0f18d9; border: 1px solid #ff4057aa; cursor: pointer; }
 .ar-leave:hover { background: #55121f; color: #fff; }
-.ar-leave-sala { position: absolute; z-index: 30; right: calc(max(1rem, env(safe-area-inset-right)) + 7.2rem); bottom: max(1rem, env(safe-area-inset-bottom)); }
+.ar-leave-sala { position: absolute; z-index: 30; left: max(1rem, env(safe-area-inset-left)); bottom: max(1rem, env(safe-area-inset-bottom)); }

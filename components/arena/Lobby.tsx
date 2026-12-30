@@ -345,7 +345,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
             { nome: "Amigos e convites", onClick: () => setSocial(true) },
           ]} />
       )}
-      {/* "Sair da sala" é do grupo: fica junto do chat, longe do "< Sair da arena" do topo (que deixa o jogo) */}
+      {/* "Sair da sala" é do grupo: canto inferior esquerdo, longe do botão de jogar (direita) e do "< Sair da arena" do topo (que deixa o jogo) */}
       {sala && membros.length > 1 && (
         <button type="button" className="ar-leave ar-leave-sala" onClick={() => void sairDoGrupo()}>Sair da sala</button>
       )}

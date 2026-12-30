@@ -500,6 +500,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       state: () => ({ phase: match.phase, t: world.time, hp: player.hp, ult: player.ult, pos: { ...player.pos }, scores: { ...match.scores }, wave: match.wave, enemies: world.combatants.filter((c) => c.team !== player.team && c.alive).length }),
       perf: { fps: 0, min: 999, samples: [] as number[], escala: 1 },
       /** Auditoria de draw calls: malhas visíveis do cenário agrupadas por tipo de geometria e material (ignora personagens e efeitos). */
+      /** Heróis com visual na cena e quantos corpos com esqueleto existem de fato (se for maior que os heróis, há clone). */
+      viewsInfo: () => { let skinned = 0; scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned++; }); return { views: [...views.values()].map((x) => x.hero), loading: [...loading], skinned, elapsed: match.snapshot().elapsed, phase: match.snapshot().phase }; },
       meshReport: () => {
         const g = new Map<string, number>(); let inst = 0, total = 0;
         scene.traverse((o) => {
