@@ -73,8 +73,17 @@ export function buildIlha(scene: THREE.Scene, map: MapLayout, keep: Keep) {
   mergeTo(trim, white); mergeTo(domes, blue); mergeTo(caps, blue); mergeTo(blades, gold); mergeTo(stalls, awn);
   void wood;
 
+  // colunas brancas de capitel azul (obstáculos altos e finos)
+  const colsG: THREE.BufferGeometry[] = [], capsG: THREE.BufferGeometry[] = [];
+  for (const o of map.obstacles.filter((q) => q.r < 1.5 && (q.h ?? 0) >= 3 && q.r !== 1.3)) {
+    const h = o.h ?? 5;
+    colsG.push(new THREE.CylinderGeometry(o.r * 0.8, o.r, h, 14).translate(o.x, h / 2, o.z), new THREE.CylinderGeometry(o.r * 1.35, o.r * 1.35, 0.4, 14).translate(o.x, 0.2, o.z));
+    capsG.push(new THREE.CylinderGeometry(o.r * 1.4, o.r * 1.0, 0.6, 14).translate(o.x, h + 0.3, o.z));
+  }
+  mergeTo(colsG, white); mergeTo(capsG, blue);
+
   // poço da praça
-  const well = map.obstacles[0];
+  const well = map.obstacles.find((o) => o.r > 2 && (o.h ?? 0) < 1.5);
   if (well) {
     const basin = new THREE.Mesh(keep(new THREE.CylinderGeometry(well.r, well.r + 0.2, 1.1, 28)), keep(new THREE.MeshStandardMaterial({ color: "#c9c2b2", roughness: 0.9 })));
     basin.position.set(well.x, 0.55, well.z); basin.castShadow = basin.receiveShadow = true;

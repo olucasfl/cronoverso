@@ -1,7 +1,7 @@
 import type { V } from "./math.ts";
 import { GRAVITY } from "./constants.ts";
 import { emptyTerrain, type Terrain } from "./terrain.ts";
-import { cellX, cellZ, frontages, makePlan, rect, rot180, rot90, rotXZ, solidRects, type Rect } from "./plan.ts";
+import { cellX, cellZ, frontages, makePlan, rect, rot180, rotXZ, solidRects, type Rect } from "./plan.ts";
 import type { ArenaMapId, GameModeId } from "./types";
 
 export type PedestalKind = "health" | "ult" | "cdr" | "haste" | "supreme" | "supply";
@@ -229,44 +229,46 @@ function dominationStructure(): Partial<MapLayout> {
 
 /** Caos: 85 m, 4 jump-pads nos cantos levam a decks de 6 m ligados por passarelas cruzadas. */
 function chaosStructure(): Partial<MapLayout> {
-  // Vila grega em planta sinuosa, 4 vezes a mesma (giro de 90 graus): bolsões de nascimento nos cantos, vielas com chicanes,
-  // casas com duas portas que ligam vielas, e a praça central com uma plataforma, rampas e quatro torres-moinho (pads).
-  const n = 24, cell = 4, R = 66, T = 4.4, W = 15;
-  const nw: Rect[] = [
-    rect(1, 1, 4, 4), rect(5, 2, 9, 3), rect(8, 4, 9, 8), rect(2, 5, 3, 9), rect(2, 10, 8, 11),   // bolsão, viela leste, descida, viela sul, volta
-    rect(5, 5, 6, 7), rect(4, 6, 4, 6), rect(7, 6, 7, 6),                                           // casa com portas para as duas vielas
-  ];
-  const plugsNW: Rect[] = [rect(6, 3, 6, 3), rect(8, 2, 8, 2), rect(2, 7, 2, 7), rect(4, 10, 4, 10), rect(6, 11, 6, 11), rect(3, 3, 3, 3)];
-  const open: Rect[] = [rect(9, 9, 14, 14)], plugs: Rect[] = [];
-  let a = nw, p = plugsNW;
-  for (let k = 0; k < 4; k++) { open.push(...a); plugs.push(...p); a = a.map((r) => rot90(r, n)); p = p.map((r) => rot90(r, n)); }
-  const plan = makePlan(n, n, cell, open, plugs);
+  // Praça das Cúpulas: terreno aberto e compacto (todo mundo a poucos passos de todo mundo), sem paredões. No meio, uma plataforma
+  // com rampa nos quatro lados; nas diagonais, quatro torres-moinho isoladas (pad até o topo); nos eixos, quatro casas pequenas.
+  // Entre elas, muretas, colunas e pódios baixos fazem cobertura. Tudo é o mesmo quarto girado 4 vezes (nenhum canto é pior).
+  const R = 46, T = 4.4, W = 15, H = 8;
   const sbox = (x: number, z: number, hx: number, hz: number, top: number, style: number, y0 = 0) => ({ ...box(x, z, hx, hz, top, y0), style });
   const boxes: ReturnType<typeof sbox>[] = [];
-  for (const b of solidRects(plan, R)) { const k = (b.c0 * 5 + b.r0 * 11 + b.c1) % 4; boxes.push(sbox(b.x, b.z, b.hx, b.hz, 8 + k * 1.5, [0, 1, 0, 3][k])); }
   const ramps: Terrain["ramps"] = [];
   const pads: Terrain["pads"] = [];
   const pedestals: PedestalDef[] = [];
   const highSpots: V[] = [];
   const decor: NonNullable<MapLayout["decor"]> = [];
-  boxes.push(sbox(0, 0, 5, 5, T, 2)); highSpots.push({ x: 0, y: T, z: 0 });
+  const obstacles: MapLayout["obstacles"] = [];
+  boxes.push(sbox(0, 0, 6, 6, T, 2)); highSpots.push({ x: 0, y: T, z: 0 });
   pedestals.push({ kind: "haste", x: 0, y: T, z: 0, amount: 20, respawn: 24 });
   for (let k = 0; k < 4; k++) {
-    const P = (x: number, z: number) => rotXZ(x, z, k);
-    const [rx, rz] = P(9, 0);                                     // rampa até a plataforma (sobe no sentido da plataforma)
-    ramps.push({ x: rx, z: rz, hx: k % 2 ? 2.5 : 4, hz: k % 2 ? 4 : 2.5, axis: k % 2 ? "z" : "x", dir: ([-1, -1, 1, 1] as const)[k], top: T });
-    const [tx, tz] = P(-9.5, -9.5), [px, pz] = P(3, -3);           // torre-moinho (15 m) e pad da plataforma
-    boxes.push(sbox(tx, tz, 2.5, 2.5, W, 0)); pads.push({ x: px, z: pz, r: 1.8, ...padTo(px, pz, tx, tz, W - T) }); highSpots.push({ x: tx, y: W, z: tz });
-    if (k % 2 === 0) pedestals.push({ kind: "ult", x: tx, y: W, z: tz, amount: 30, respawn: 30 });
-    const [hx, hz] = P(-24, -22); pedestals.push({ kind: "health", x: hx, y: 0, z: hz, amount: 80, respawn: 16 }); // dentro da casa
-    const [ax, az] = P(-36, -24); boxes.push(sbox(ax, az, 4, 4, 7.4, 5, 7));                                         // viela coberta
-    const [cx, cz] = P(-24, -22); boxes.push(sbox(cx, cz, k % 2 ? 6 : 4, k % 2 ? 4 : 6, 7.4, 5, 7));                                         // telhado da casa
-    for (const [x, z] of [[-6, -6], [-30, -34]]) { const [dx, dz] = P(x, z); decor.push({ kind: "tree", x: dx, z: dz }); }
+    const P = (x: number, z: number) => rotXZ(x, z, k), odd = k % 2 === 1;
+    // rampa até a plataforma central (sobe em direção ao centro)
+    const [rx, rz] = P(10.5, 0);
+    ramps.push({ x: rx, z: rz, hx: odd ? 2.5 : 4.5, hz: odd ? 4.5 : 2.5, axis: odd ? "z" : "x", dir: ([-1, -1, 1, 1] as const)[k], top: T });
+    // torre-moinho isolada na diagonal, com pad a 8 m do centro dela
+    const [tx, tz] = P(19, -19), [px, pz] = P(13.3, -13.3);
+    boxes.push(sbox(tx, tz, 2.5, 2.5, W, 0)); pads.push({ x: px, z: pz, r: 1.8, ...padTo(px, pz, tx, tz, W) }); highSpots.push({ x: tx, y: W, z: tz });
+    pedestals.push({ kind: k % 2 === 0 ? "ult" : "cdr", x: tx, y: W, z: tz, amount: k % 2 === 0 ? 30 : 3, respawn: 30 });
+    // casa pequena (cúpula azul) no eixo
+    const [hx, hz] = P(31, 0); boxes.push(sbox(hx, hz, 4, 4, H, k % 2 ? 1 : 0));
+    // pódio baixo com rampa por trás
+    const [qx, qz] = P(27, -14); boxes.push(sbox(qx, qz, 3, 3, T, 2));
+    const [qrx, qrz] = P(27, -6.5); ramps.push({ x: qrx, z: qrz, hx: odd ? 4.5 : 2, hz: odd ? 2 : 4.5, axis: odd ? "x" : "z", dir: ([-1, 1, 1, -1] as const)[k], top: T });
+    highSpots.push({ x: qx, y: T, z: qz });
+    // muretas de cobertura (formam arcos em volta da plataforma) e colunas
+    const [wx, wz] = P(18, 7); boxes.push(sbox(wx, wz, odd ? 0.6 : 3, odd ? 3 : 0.6, WALL, 2));
+    const [w2x, w2z] = P(7, -20); boxes.push(sbox(w2x, w2z, odd ? 0.6 : 3, odd ? 3 : 0.6, WALL, 2));
+    for (const [x, z] of [[12, -27], [26, 20], [-6, 24]]) { const [cx, cz] = P(x, z); obstacles.push({ x: cx, z: cz, r: 1.1, h: 5 }); }
+    const [fx, fz] = P(17, -5); pedestals.push({ kind: "health", x: fx, y: 0, z: fz, amount: 80, respawn: 16 });
+    for (const [x, z] of [[24, -3], [10, 14]]) { const [dx, dz] = P(x, z); decor.push({ kind: "tree", x: dx, z: dz }); }
   }
   return {
-    radius: R, scenery: "ilha", winding: true, decor, spawnsA: ring(4, 40, 0.4), spawnsB: ring(4, 40, 0.4),
-    ffa: [at(-42, -42), at(42, -42), at(42, 42), at(-42, 42), at(0, -14), at(14, 0), at(0, 14), at(-14, 0)],
-    obstacles: [], terrain: { boxes, ramps, pads }, pedestals, highSpots,
+    radius: R, scenery: "ilha", winding: true, decor, spawnsA: ring(4, 36, 0.4), spawnsB: ring(4, 36, 0.4),
+    ffa: Array.from({ length: 8 }, (_, i) => at(Math.cos(Math.PI / 8 + (i * Math.PI) / 4) * 36, Math.sin(Math.PI / 8 + (i * Math.PI) / 4) * 36)),
+    obstacles, terrain: { boxes, ramps, pads }, pedestals, highSpots,
   };
 }
 
@@ -276,33 +278,30 @@ function chaosStructure(): Partial<MapLayout> {
  * SW Torre (telhados em degraus). Prédios com pátio interno, rotas cruzadas e telhados para quem sobe.
  */
 export function hordeStructure(): Partial<MapLayout> {
-  // Praça Velha em cruz: quatro portões (N, L, S, O) a 50 m do centro; cada braço é uma avenida que vira duas vezes e se bifurca
-  // em dois caminhos (direto e pela volta do beco) até a praça da fonte, onde os heróis começam. O mesmo braço, girado 4 vezes.
-  const n = 28, cell = 4, R = 72;
-  const arm: Rect[] = [rect(11, 0, 16, 2), rect(10, 3, 11, 6), rect(10, 6, 15, 7), rect(14, 8, 15, 9), rect(6, 6, 9, 7), rect(5, 8, 7, 10), rect(8, 10, 9, 11)];
-  const armPlugs: Rect[] = [rect(12, 1, 12, 1), rect(11, 4, 11, 4), rect(12, 7, 12, 7), rect(7, 6, 7, 6)];
-  const open: Rect[] = [rect(10, 10, 17, 17)], plugs: Rect[] = [];
-  let a = arm, p = armPlugs;
-  for (let k = 0; k < 4; k++) { open.push(...a); plugs.push(...p); a = a.map((r) => rot90(r, n)); p = p.map((r) => rot90(r, n)); }
-  const plan = makePlan(n, n, cell, open, plugs);
+  // Praça Velha aberta: quatro avenidas largas ligam os portões (N, L, S, O, a 50 m) à praça da fonte, onde os heróis começam. Quatro
+  // quadras grandes nas diagonais fecham a praça; os heróis podem subir nos terraços junto delas (alvo fácil de proteger) e as ondas
+  // vêm de frente pelas avenidas. Poucas paredes: o resto é cobertura baixa e colunas. O mesmo quarto girado 4 vezes.
+  const R = 64, T = 4.4;
   const bx = (x: number, z: number, hx: number, hz: number, top: number, style = 0, y0 = 0) => ({ ...box(x, z, hx, hz, top, y0), style });
   const boxes: ReturnType<typeof bx>[] = [];
-  for (const b of solidRects(plan, R)) { const k = (b.c0 * 7 + b.r0 * 13 + b.c1 * 3) % 5; boxes.push(bx(b.x, b.z, b.hx, b.hz, 9 + k * 1.8, [0, 1, 2, 3, 0][k])); }
   const ramps: Terrain["ramps"] = [];
   const obstacles: MapLayout["obstacles"] = [{ x: 0, z: 0, r: 2.6, h: 1.1 }, { x: 0, z: 0, r: 0.6, h: 6 }];
   const decor: NonNullable<MapLayout["decor"]> = [];
   const supply: PedestalDef[] = [], health: PedestalDef[] = [];
   const highSpots: V[] = [];
   for (let k = 0; k < 4; k++) {
-    const P = (x: number, z: number) => rotXZ(x, z, k);
+    const P = (x: number, z: number) => rotXZ(x, z, k), odd = k % 2 === 1;
+    const [qx, qz] = P(-32, -32); boxes.push(bx(qx, qz, 10, 10, 11 + (k % 2) * 2, [0, 1, 2, 3][k]));                 // quadra da diagonal
+    const [tx, tz] = P(-17, -17); boxes.push(bx(tx, tz, 5, 5, T, 2)); highSpots.push({ x: tx, y: T, z: tz });          // terraço junto da praça
+    const [rx, rz] = P(-7.5, -17); ramps.push({ x: rx, z: rz, hx: odd ? 2.5 : 4.5, hz: odd ? 4.5 : 2.5, axis: odd ? "z" : "x", dir: ([-1, -1, 1, 1] as const)[k], top: T });
+    const [hx, hz] = P(-17, -17); health.push({ kind: "health", x: hx, y: T, z: hz, amount: 100, respawn: 40 });
     const [sx, sz] = P(8, -5); supply.push({ kind: "supply", x: sx, y: 0, z: sz, amount: 100, respawn: Infinity });
-    const [hx, hz] = P(-30, -22); health.push({ kind: "health", x: hx, y: 0, z: hz, amount: 100, respawn: 40 });
-    const odd = k % 2 === 1, [ax, az] = P(-24, -28); boxes.push(bx(ax, az, odd ? 4 : 8, odd ? 8 : 4, 7.4, 1, 7));                                   // alameda coberta do beco
-    const [tx, tz] = P(-12, -12); boxes.push(bx(tx, tz, odd ? 2.4 : 4, odd ? 4 : 2.4, 4.6, 2)); highSpots.push({ x: tx, y: 4.6, z: tz }); // terraço do canto da praça
-    const [rx, rz] = P(-4, -12); ramps.push({ x: rx, z: rz, hx: odd ? 2.4 : 4, hz: odd ? 4 : 2.4, axis: odd ? "z" : "x", dir: ([-1, -1, 1, 1] as const)[k], top: 4.6 });
-    const [fx, fz] = P(-10, 10); boxes.push(bx(fx, fz, odd ? 0.8 : 1.2, odd ? 1.2 : 0.8, 1.1, 4));                                    // barracas de cobertura
-    for (const [x, z] of [[-14, -6], [-6, -14]]) { const [dx, dz] = P(x, z); decor.push({ kind: "tree", x: dx, z: dz }); }
-    for (const [x, z] of [[-4, -4], [-13, -2]]) { const [dx, dz] = P(x, z); decor.push({ kind: "lamp", x: dx, z: dz }); }
+    for (const [x, z] of [[-5, -30], [6, -36]]) { const [cx, cz] = P(x, z); boxes.push(bx(cx, cz, odd ? 0.8 : 1.4, odd ? 1.4 : 0.8, 1.2, 4)); }  // barracas na avenida
+    for (const [x, z] of [[-10, -42], [10, -26], [-24, -10]]) { const [cx, cz] = P(x, z); obstacles.push({ x: cx, z: cz, r: 1, h: 5 }); }      // colunas
+    const [ax, az] = P(-9.5, -9.5); obstacles.push({ x: ax, z: az, r: 1.2, h: 5 });                                                         // arcada da praça
+    const [bx2, bz2] = P(0, -9); obstacles.push({ x: bx2, z: bz2, r: 1.2, h: 5 });
+    for (const [x, z] of [[-12, -22], [-22, -28]]) { const [dx, dz] = P(x, z); decor.push({ kind: "tree", x: dx, z: dz }); }
+    for (const [x, z] of [[-4, -4], [-20, -9]]) { const [dx, dz] = P(x, z); decor.push({ kind: "lamp", x: dx, z: dz }); }
   }
   return {
     radius: R, scenery: "praca", winding: true, decor, obstacles,
