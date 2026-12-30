@@ -1,0 +1,197 @@
+{
+  "modo": "duelo",
+  "partidasPorPar": 40,
+  "confrontos": [
+    {
+      "a": "armadura",
+      "b": "armadura",
+      "partidas": 40,
+      "vitoriasA": 17,
+      "vitoriasB": 23,
+      "empates": 0,
+      "segundosMedios": 41.2
+    },
+    {
+      "a": "armadura",
+      "b": "tecelao",
+      "partidas": 40,
+      "vitoriasA": 16,
+      "vitoriasB": 24,
+      "empates": 0,
+      "segundosMedios": 42
+    },
+    {
+      "a": "armadura",
+      "b": "bastiao",
+      "partidas": 40,
+      "vitoriasA": 30,
+      "vitoriasB": 10,
+      "empates": 0,
+      "segundosMedios": 54.4
+    },
+    {
+      "a": "armadura",
+      "b": "estrondo",
+      "partidas": 40,
+      "vitoriasA": 21,
+      "vitoriasB": 19,
+      "empates": 0,
+      "segundosMedios": 41.8
+    },
+    {
+      "a": "tecelao",
+      "b": "armadura",
+      "partidas": 40,
+      "vitoriasA": 23,
+      "vitoriasB": 17,
+      "empates": 0,
+      "segundosMedios": 40.5
+    },
+    {
+      "a": "tecelao",
+      "b": "tecelao",
+      "partidas": 40,
+      "vitoriasA": 26,
+      "vitoriasB": 14,
+      "empates": 0,
+      "segundosMedios": 45
+    },
+    {
+      "a": "tecelao",
+      "b": "bastiao",
+      "partidas": 40,
+      "vitoriasA": 22,
+      "vitoriasB": 18,
+      "empates": 0,
+      "segundosMedios": 42.7
+    },
+    {
+      "a": "tecelao",
+      "b": "estrondo",
+      "partidas": 40,
+      "vitoriasA": 17,
+      "vitoriasB": 23,
+      "empates": 0,
+      "segundosMedios": 41.3
+    },
+    {
+      "a": "bastiao",
+      "b": "armadura",
+      "partidas": 40,
+      "vitoriasA": 16,
+      "vitoriasB": 24,
+      "empates": 0,
+      "segundosMedios": 53
+    },
+    {
+      "a": "bastiao",
+      "b": "tecelao",
+      "partidas": 40,
+      "vitoriasA": 16,
+      "vitoriasB": 24,
+      "empates": 0,
+      "segundosMedios": 44.5
+    },
+    {
+      "a": "bastiao",
+      "b": "bastiao",
+      "partidas": 40,
+      "vitoriasA": 24,
+      "vitoriasB": 16,
+      "empates": 0,
+      "segundosMedios": 84.3
+    },
+    {
+      "a": "bastiao",
+      "b": "estrondo",
+      "partidas": 40,
+      "vitoriasA": 17,
+      "vitoriasB": 23,
+      "empates": 0,
+      "segundosMedios": 64.1
+    },
+    {
+      "a": "estrondo",
+      "b": "armadura",
+      "partidas": 40,
+      "vitoriasA": 20,
+      "vitoriasB": 20,
+      "empates": 0,
+      "segundosMedios": 42.6
+    },
+    {
+      "a": "estrondo",
+      "b": "tecelao",
+      "partidas": 40,
+      "vitoriasA": 22,
+      "vitoriasB": 18,
+      "empates": 0,
+      "segundosMedios": 46
+    },
+    {
+      "a": "estrondo",
+      "b": "bastiao",
+      "partidas": 40,
+      "vitoriasA": 13,
+      "vitoriasB": 27,
+      "empates": 0,
+      "segundosMedios": 66.4
+    },
+    {
+      "a": "estrondo",
+      "b": "estrondo",
+      "partidas": 40,
+      "vitoriasA": 28,
+      "vitoriasB": 12,
+      "empates": 0,
+      "segundosMedios": 42.1
+    }
+  ],
+  "herois": [
+    {
+      "hero": "armadura",
+      "jogos": 240,
+      "vitorias": 128,
+      "pct": 53.3,
+      "margem": 6.3,
+      "danoPorMin": 908,
+      "abatesPorMin": 1.79,
+      "curaPorMin": 47,
+      "veredito": "equilibrado"
+    },
+    {
+      "hero": "tecelao",
+      "jogos": 240,
+      "vitorias": 128,
+      "pct": 53.3,
+      "margem": 6.3,
+      "danoPorMin": 988,
+      "abatesPorMin": 1.88,
+      "curaPorMin": 49,
+      "veredito": "equilibrado"
+    },
+    {
+      "hero": "bastiao",
+      "jogos": 240,
+      "vitorias": 104,
+      "pct": 43.3,
+      "margem": 6.3,
+      "danoPorMin": 675,
+      "abatesPorMin": 1.2,
+      "curaPorMin": 99,
+      "veredito": "fraco demais"
+    },
+    {
+      "hero": "estrondo",
+      "jogos": 240,
+      "vitorias": 120,
+      "pct": 50,
+      "margem": 6.3,
+      "danoPorMin": 785,
+      "abatesPorMin": 1.4,
+      "curaPorMin": 74,
+      "veredito": "equilibrado"
+    }
+  ],
+  "vantagemDoLadoA": 51.3
+}

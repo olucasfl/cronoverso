@@ -29,6 +29,8 @@ import type { HeroVisual } from "@/lib/arena/render/visual";
 import "./arena.css";
 import { Hud, PauseMenu, SummaryView, type Pop } from "./GameUi";
 import { Minimap } from "./Minimap";
+import { RepeticaoMorte } from "./Repeticao";
+import { Gravador, type Corpo, type Golpe, type Repeticao } from "@/lib/arena/replay";
 import { registrarPartida } from "@/lib/social/friends";
 import { actionsFor, isHeld, loadBindings, saveBindings, type Bindings } from "@/lib/arena/core/keybinds";
 import { miniData, type MiniData } from "@/lib/arena/core/minimap";
@@ -195,6 +197,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   // preferências do jogador e tela sempre acesa enquanto a partida está aberta
   useEffect(() => { carregarPrefs(); vibrador.ligar(prefs.vibracao); return manterTelaLigada(navigator, document); }, []);
   const [ajustandoToque, setAjustandoToque] = useState(false);
+  const [morte, setMorte] = useState<{ rep: Repeticao; mapa: Pick<MiniData, "radius" | "terrain" | "point"> | null; fechada: boolean } | null>(null);
   const [binds, setBinds] = useState<Bindings>(() => loadBindings());
   const state = useRef({ paused: false, sens: 1, binds });
   state.current.sens = sens;
@@ -235,6 +238,10 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const world = match.world, player = match.player;
     const arena: ArenaScene = buildArena(renderer, match.map.id, match.map);
     miniSrc.current = () => miniData(match);
+    // "como você morreu": grava os últimos segundos e congela quando o corpo do jogador cai
+    const gravador = new Gravador();
+    let estavaVivo = true, hpAntes = player.hp;
+    const nomes = () => Object.fromEntries(world.combatants.map((c) => [c.id, match.nameOf(c.id)]));
     const scene = arena.scene;
     const poeira = new Poeira(scene);
     const minions = new Minions(scene);
@@ -573,6 +580,25 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         }
         alpha = clamp(acc / world.dt, 0, 1);
       }
+      if (!paused) {
+        const corpos: Corpo[] = [];
+        for (const c of world.combatants) if (!c.cls && c.hero !== "dummy") corpos.push({ id: c.id, hero: c.hero, team: c.team, x: c.pos.x, z: c.pos.z, hp: c.hp, maxHp: c.maxHp, alive: c.alive });
+        // o registro de dano só existe onde a simulação roda (solo e anfitrião); no convidado a repetição mostra posições e vida, sem atribuir golpes
+        let golpes: Golpe[] | undefined;
+        if (world.damageLog.length) {
+          // o último golpe pode ter sido bem maior que a vida que restava: conta só o que de fato tirou
+          let resta = hpAntes;
+          golpes = world.damageLog.filter((d) => d.target === player.id && d.amount > 0).map((d) => { const dano = Math.min(d.amount, Math.max(0, resta)); resta -= dano; return { t: world.time, de: d.source, dano }; }).filter((g) => g.dano > 0);
+          world.damageLog.length = 0;
+        }
+        hpAntes = player.hp;
+        gravador.amostrar(world.time, corpos, golpes);
+        if (estavaVivo && !player.alive && match.phase !== "over") {
+          const r = gravador.congelar(player.id, nomes());
+          if (r) { let mapa: Pick<MiniData, "radius" | "terrain" | "point"> | null = null; try { const d = miniData(match); mapa = { radius: d.radius, terrain: d.terrain, point: d.point }; } catch { mapa = null; } setMorte({ rep: r, mapa, fechada: false }); }
+        } else if (!estavaVivo && player.alive) setMorte(null);
+        estavaVivo = player.alive;
+      }
 
       if (gnet) {
         gnet.frame(now / 1000, dt);
@@ -902,7 +928,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     <div className="ar-game" style={{ ["--cor" as string]: hero.cor }} data-paused={paused ? "1" : "0"} data-touch={touchMode ? "1" : "0"}>
       <div className="ar-stage" ref={host} />
       <div className="ar-tags" ref={tags} aria-hidden="true" />
-      {snap && !summary && snap.phase !== "over" && <Minimap source={miniSrc} />}
+      {snap && !summary && snap.phase !== "over" && !(morte && !morte.fechada && !snap.alive) && <Minimap source={miniSrc} />}
+      {snap && !summary && !snap.alive && snap.phase !== "over" && morte && !morte.fechada && !paused && <RepeticaoMorte rep={morte.rep} mapa={morte.mapa} onFechar={() => setMorte((m) => (m ? { ...m, fechada: true } : m))} />}
       {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} tab={tab} />}
       <div className="ar-orbtip" ref={tipEl} hidden aria-hidden="true" />
       <span className="ar-fps" ref={fpsEl} aria-hidden="true" hidden={!showFps} />

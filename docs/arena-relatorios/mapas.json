@@ -1,0 +1,47 @@
+[
+  {
+    "modo": "duelo",
+    "mapa": "santuario",
+    "partidas": 20,
+    "terminaram": 20,
+    "pctVazio": 48.7,
+    "concentracaoMortes": 74,
+    "totalMortes": 50
+  },
+  {
+    "modo": "arena2v2",
+    "mapa": "heliporto",
+    "partidas": 20,
+    "terminaram": 20,
+    "pctVazio": 48.4,
+    "concentracaoMortes": 66.7,
+    "totalMortes": 114
+  },
+  {
+    "modo": "dominacao",
+    "mapa": "neon",
+    "partidas": 20,
+    "terminaram": 15,
+    "pctVazio": 38.2,
+    "concentracaoMortes": 57,
+    "totalMortes": 802
+  },
+  {
+    "modo": "caos",
+    "mapa": "bifrost",
+    "partidas": 20,
+    "terminaram": 20,
+    "pctVazio": 29.9,
+    "concentracaoMortes": 48.8,
+    "totalMortes": 576
+  },
+  {
+    "modo": "horda",
+    "mapa": "santuario",
+    "partidas": 20,
+    "terminaram": 19,
+    "pctVazio": 8.5,
+    "concentracaoMortes": 100,
+    "totalMortes": 100
+  }
+]

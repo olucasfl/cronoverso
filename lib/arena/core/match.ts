@@ -15,7 +15,7 @@ import { SimWorld, makeCombatant } from "./world.ts";
 
 /** Vaga de uma partida online (além do anfitrião): humano remoto ou bot, com herói e time da sala. */
 export interface OnlineSlot { id: string; name: string; hero: HeroId; team: Team; human: boolean }
-export interface MatchConfig { /** Réplica de cliente: nunca simula, só recebe o estado do servidor. */ replica?: boolean; /** Quem está jogando neste navegador (id da conta); padrão: o anfitrião. */ local?: string; /** Nomes de exibição por id (partida online). */ names?: Record<string, string>; mode: GameModeId; hero: HeroId; difficulty: Difficulty; map?: ArenaMapId; seed?: number; /** Id do anfitrião online (padrão "player"). */ hostId?: string; /** Partida online: substitui os bots padrão por estas vagas. */ online?: OnlineSlot[]; /** Heróis escolhidos no lobby para os bots aliados, na ordem das vagas (o que faltar usa o padrão). */ allies?: HeroId[] }
+export interface MatchConfig { /** Ferramentas de análise: o jogador local também é conduzido pela IA dos bots (partida só de máquinas). */ auto?: boolean; /** Réplica de cliente: nunca simula, só recebe o estado do servidor. */ replica?: boolean; /** Quem está jogando neste navegador (id da conta); padrão: o anfitrião. */ local?: string; /** Nomes de exibição por id (partida online). */ names?: Record<string, string>; mode: GameModeId; hero: HeroId; difficulty: Difficulty; map?: ArenaMapId; seed?: number; /** Id do anfitrião online (padrão "player"). */ hostId?: string; /** Partida online: substitui os bots padrão por estas vagas. */ online?: OnlineSlot[]; /** Heróis escolhidos no lobby para os bots aliados, na ordem das vagas (o que faltar usa o padrão). */ allies?: HeroId[] }
 export type Phase = "countdown" | "live" | "roundEnd" | "suddenDeath" | "over";
 
 export interface KillEntry { id: number; t: number; killer: string; killerName: string; killerHero: HeroId | "dummy"; killerTeam: Team; victim: string; victimName: string; victimHero: HeroId | "dummy"; victimTeam: Team; tag: string; mine: boolean; me: boolean }
@@ -393,10 +393,10 @@ export class Match {
     const acting = this.phase === "live" || this.phase === "suddenDeath";
     const myTeamBeacon = (team: Team) => this.beacons.find((b) => b.team === team);
     for (const c of w.combatants) {
-      if (c === this.player) w.setInput(c.id, acting && c.alive ? playerInput : emptyInput());
+      if (c === this.player && !this.cfg.auto) w.setInput(c.id, acting && c.alive ? playerInput : emptyInput());
       else if (c.cls) w.setInput(c.id, acting && c.alive ? this.minionInput(c) : emptyInput());
       else if (c.ctrl === "remote") w.setInput(c.id, acting && c.alive ? (this.remoteInputs.get(c.id) ?? emptyInput()) : emptyInput());
-      else if (c.ctrl === "bot") {
+      else if (c.ctrl === "bot" || (this.cfg.auto && c === this.player)) {
         const bc = myTeamBeacon(c.team);
         w.setInput(c.id, acting && c.alive ? this.ai.think(c, w, { point: this.cfg.mode === "dominacao" ? this.map.point : undefined, chasePlayerId: undefined, terrain: this.map.terrain, pillars: this.map.obstacles, heals: this.healSpots(), covers: this.coverPoints, path: this.map.winding ? this.botPath : undefined, revive: bc ? { x: bc.pos.x, z: bc.pos.z } : undefined }) : emptyInput());
       }
