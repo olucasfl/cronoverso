@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { prenderMartelo } from "../render/hammerGrip";
 import type { Combatant, FxEvent } from "../core/kit";
 import type { HeroVisual, VisualCtx, VisualFactory, VisualPose } from "../render/visual.ts";
 import type { V3 } from "../render/Rig";
@@ -727,7 +728,10 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
         hd.x += (tgt[0] - hd.x) * kk; hd.y += (tgt[1] - hd.y) * kk; hd.z += (tgt[2] - hd.z) * kk;
         hd.normalize();
         hammer.visible = !k.hammerOut;
-        if (inst.rig.handR) {
+        if (carry && prenderMartelo(inst)) {
+          // parado, andando ou correndo: o martelo está preso ao punho, acompanha o braço do clipe
+          hammer.updateWorldMatrix(true, true);
+        } else if (inst.rig.handR) {
           piv.getWorldQuaternion(_pq);
           if (carry && inst.rig.foreArmR) {
             _pi.copy(_pq).invert();

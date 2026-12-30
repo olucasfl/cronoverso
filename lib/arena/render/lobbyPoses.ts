@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { prenderMartelo } from "./hammerGrip";
 import type { HeroId } from "../core/types";
 import type { HeroInstance } from "./AssetPipeline";
 import { mirror, type PoseSpec } from "./Rig";
@@ -69,7 +70,7 @@ export function placeProps(inst: HeroInstance, shieldFace: [number, number, numb
     inst.shield.position.copy(_p);
     inst.shield.quaternion.copy(_pq.clone().invert()).multiply(_q);
   }
-  if (inst.hammer && inst.rig.handR) {
+  if (inst.hammer && inst.rig.handR && !prenderMartelo(inst)) {
     inst.rig.handR.getWorldPosition(_p);
     _n.set(...hammerDir).normalize().applyQuaternion(_pq);
     _q.setFromUnitVectors(Y, _n);

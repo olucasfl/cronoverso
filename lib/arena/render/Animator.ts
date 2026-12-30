@@ -255,6 +255,8 @@ export class Animator {
   setMaster(w: number) { this.masterT = w; if (w > 0 && this.masterW === 0) this.masterW = Math.min(1, this.masterW); }
   /** 1 = braços seguem a pose procedural do herói (habilidade em andamento); 0 = braços do clipe. */
   setArms(w: number) { this.armsOvT = w; }
+  /** Quanto dos braços está vindo da pose procedural agora (0 = tudo do clipe, 1 = tudo procedural). */
+  get armsBlend() { return this.armsOv; }
 
   /** Máquina de estados da base: `crossFadeTo` com casamento de fase entre ciclos de passada. */
   setBase(name: string, o: { fade?: number; speed?: number; sync?: boolean; restart?: boolean } = {}) {

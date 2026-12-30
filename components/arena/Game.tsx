@@ -501,7 +501,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       perf: { fps: 0, min: 999, samples: [] as number[], escala: 1 },
       /** Auditoria de draw calls: malhas visíveis do cenário agrupadas por tipo de geometria e material (ignora personagens e efeitos). */
       /** Heróis com visual na cena e quantos corpos com esqueleto existem de fato (se for maior que os heróis, há clone). */
-      viewsInfo: () => { let skinned = 0; scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned++; }); return { views: [...views.values()].map((x) => x.hero), loading: [...loading], skinned, elapsed: match.snapshot().elapsed, phase: match.snapshot().phase }; },
+      viewsInfo: () => { let skinned = 0; scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned++; }); return { views: [...views.values()].map((x) => x.hero), loading: [...loading], skinned, elapsed: match.snapshot().elapsed, phase: match.snapshot().phase, guard: !!(player.kit as { guard?: boolean } | undefined)?.guard }; },
       meshReport: () => {
         const g = new Map<string, number>(); let inst = 0, total = 0;
         scene.traverse((o) => {
@@ -890,7 +890,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
               }
               else if (e.kind === "hit" && e.data.target === c.id && !special) v.brain.onHurt(an, ((e.data.amount as number) ?? 0) / c.maxHp, t);
             }
-            const inp = world.inputOf(c.id); v.brain.update(an, c, v.loco, dt, t, special, inp?.aim.y ?? 0, inputBusy(inp));
+            const inp = world.inputOf(c.id); v.brain.update(an, c, v.loco, dt, t, special, inp?.aim.y ?? 0, inputBusy(inp), p?.arms ?? 0);
           }
           const yawOff = an && !special ? v.brain.yawOffset : c.grounded && !special ? lo.yawOffset : 0;
           v.inst.pivot.rotation.set(pp + flip, c.yaw + Math.PI + spin + yawOff, roll + (an && !special ? v.brain.roll : 0));

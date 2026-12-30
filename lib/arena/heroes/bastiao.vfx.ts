@@ -18,7 +18,7 @@ type V3 = [number, number, number];
 interface KF { uAL: V3; fAL: V3; uAR: V3; fAR: V3; face: V3; off: number; pitch: number; spin: number }
 
 const READY: KF = { uAL: [0.3, -0.92, 0.12], fAL: [0.1, -0.4, 0.91], uAR: [-0.22, -0.95, 0.06], fAR: [-0.1, -0.6, 0.79], face: [0.45, 0.1, 0.89], off: 0.13, pitch: 0, spin: 0 };
-const GUARD: KF = { uAL: [0.05, -0.4, 0.92], fAL: [-0.75, 0.25, 0.6], uAR: [-0.3, -0.7, 0.65], fAR: [-0.1, 0.65, 0.75], face: [0, 0.05, 1], off: 0.36, pitch: 0.05, spin: 0 };
+const GUARD: KF = { uAL: [0.05, -0.4, 0.92], fAL: [-0.75, 0.25, 0.6], uAR: [-0.3, -0.7, 0.65], fAR: [-0.1, 0.65, 0.75], face: [0, 0.08, 1], off: 0.5, pitch: 0.12, spin: 0 };
 const SW0_W: KF = { uAL: [0.25, -0.5, 0.82], fAL: [-0.2, 0.15, 0.97], uAR: [-0.4, -0.85, -0.35], fAR: [-0.1, 0.2, 0.97], face: [0.2, 0.05, 1], off: 0.2, pitch: 0, spin: 0.3 };
 const SW0_S: KF = { uAL: [0.25, -0.5, 0.82], fAL: [-0.2, 0.15, 0.97], uAR: [-0.2, -0.2, 0.96], fAR: [-0.06, 0, 1], face: [0.2, 0.05, 1], off: 0.2, pitch: 0.1, spin: -0.3 };
 const SW1_W: KF = { uAL: [0.85, -0.45, -0.3], fAL: [0.3, 0.1, 0.95], uAR: [-0.3, -0.7, 0.4], fAR: [-0.1, 0.6, 0.8], face: [0.5, 0, 0.87], off: 0.15, pitch: 0, spin: -0.25 };
@@ -64,7 +64,7 @@ const WHITE = new THREE.Color(0xf4faff), BLUE = new THREE.Color(0x1f5bff), GOLD 
 
 // temporários de módulo (reaproveitados)
 const _pq = new THREE.Quaternion(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _n = new THREE.Vector3();
-const _e = new THREE.Vector3(), _h = new THREE.Vector3(), _p = new THREE.Vector3(), _f = new THREE.Vector3();
+const _e = new THREE.Vector3(), _h = new THREE.Vector3(), _p = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0), ZERO = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
 const FLAT_Q = new THREE.Quaternion().setFromUnitVectors(Z, UP);
 
@@ -85,6 +85,9 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
   if (fly) { fly.visible = false; fxRoot.add(fly); }
   const spinQ = new THREE.Quaternion();
   let spinA = 0;
+  const shieldBase = shield ? shield.scale.clone() : null;
+  const sQ = new THREE.Quaternion(), sQb = new THREE.Quaternion(), sP = new THREE.Vector3(), sPb = new THREE.Vector3(), sOut = new THREE.Vector3(), sSmooth = new THREE.Quaternion();
+  let sInit = false, blockVt = -9;
 
   // ---- rastro do escudo: sprites aditivos em tricolor (branco, azul, vermelho) ----
   const trail: THREE.Sprite[] = [];
@@ -197,6 +200,7 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
     glowK += (s.kinetic / 100 - glowK) * kk;
     for (const m of shieldMats) m.emissiveIntensity = glowK * (1.1 + 0.25 * Math.sin(vt * 7));
     overlay(GUARD, guardW);
+    o.arms = guardW > 0.05 ? 1 : 0; // a guarda precisa dos braços procedurais por cima do clipe, senão o escudo não sobe
     if (s.swing) { const [w0, s0] = SWINGS[s.swing.step]; seq(w0, s0, (now - s.swing.t0) / SWING_DUR[s.swing.step], 0.3, 0.5); }
     const ts = vt - throwVt; if (ts < 0.45) seq(THROW_W, THROW_S, ts / 0.45, 0.25, 0.5);
     if (dashW > 0.01) {
@@ -222,8 +226,12 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
     return o;
   }
 
-  function placeShield(self: Combatant) {
-    if (!shield || !inst.rig.foreArmL || !inst.rig.handL) return;
+  /**
+   * O escudo acompanha o braço de verdade. Com o braço vindo do clipe (andar, correr, parado), ele fica no lado de FORA do antebraço,
+   * longe do tronco, então nunca atravessa o corpo; com a guarda procedural, ele sobe à frente do peito. A transição é suave.
+   */
+  function placeShield(self: Combatant, dt: number) {
+    if (!shield || !shieldBase || !inst.rig.foreArmL || !inst.rig.handL) return;
     const s = self.kit as unknown as BastiaoState;
     const airborne = !self.grounded && !!s.dash;
     shield.visible = !s.thrown && !airborne;
@@ -231,17 +239,41 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
     inst.pivot.getWorldQuaternion(_pq);
     inst.rig.foreArmL.getWorldPosition(_e); inst.rig.handL.getWorldPosition(_h);
     _p.copy(_e).add(_h).multiplyScalar(0.5);
-    _n.set(faceAcc[0], faceAcc[1], faceAcc[2]).normalize().applyQuaternion(_pq);
-    // o escudo fica preso ao antebraço: o plano dele contém o eixo do braço, então acompanha cada movimento em vez de flutuar
     _f.copy(_h).sub(_e).normalize();
+
+    // --- pose procedural (guarda, golpes, arremesso): direção e afastamento vindos dos keyframes ---
+    _n.set(faceAcc[0], faceAcc[1], faceAcc[2]).normalize().applyQuaternion(_pq);
     _n.addScaledVector(_f, -_n.dot(_f));
     if (_n.lengthSq() < 1e-4) _n.set(0, 0, 1).applyQuaternion(_pq);
     _n.normalize();
-    _p.addScaledVector(_n, offAcc);
-    _m.lookAt(_n, ZERO, UP); _q.setFromRotationMatrix(_m);
-    inst.pivot.worldToLocal(_p);
-    shield.position.copy(_p);
-    shield.quaternion.copy(_pq).invert().multiply(_q);
+    sPb.copy(_p).addScaledVector(_n, offAcc);
+    _m.lookAt(_n, ZERO, UP); sQb.setFromRotationMatrix(_m);
+
+    // --- pose do clipe: lado de fora do antebraço, com leve inclinação para a frente (aparece de trás sem ficar de perfil) ---
+    inst.pivot.getWorldPosition(_g);
+    sOut.set(_p.x - _g.x, 0, _p.z - _g.z);
+    if (sOut.lengthSq() < 1e-4) sOut.set(1, 0, 0).applyQuaternion(_pq);
+    sOut.normalize();
+    _n.set(0, 0, 1).applyQuaternion(_pq); // frente do herói
+    sOut.addScaledVector(_n, 0.45).normalize();
+    sOut.addScaledVector(_f, -sOut.dot(_f));
+    if (sOut.lengthSq() < 1e-4) sOut.set(1, 0, 0).applyQuaternion(_pq);
+    sOut.normalize();
+    sP.copy(_p).addScaledVector(sOut, 0.17);
+    _m.lookAt(sOut, ZERO, UP); sQ.setFromRotationMatrix(_m);
+
+    // mistura: w = quanto do braço está procedural agora
+    const w = inst.anim ? inst.anim.armsBlend : 1;
+    sP.lerp(sPb, w); sQ.slerp(sQb, w);
+    // movimento secundário: o escudo segue com um pequeno atraso (mola amortecida) em vez de colar duro no osso
+    if (!sInit) { sSmooth.copy(sQ); sInit = true; } else sSmooth.slerp(sQ, 1 - Math.exp(-dt * 22));
+    // impacto de bloqueio: aperta o escudo para trás e dá um pulso de escala
+    const bs = vt - blockVt, punch = bs < 0.25 ? Math.exp(-bs * 16) : 0;
+    if (punch > 0.01) { _n.set(0, 0, 1).applyQuaternion(sSmooth); sP.addScaledVector(_n, -0.07 * punch); }
+    shield.scale.copy(shieldBase).multiplyScalar(1 + 0.07 * punch + 0.16 * guardW); // maior na defesa: lê como escudo erguido
+    inst.pivot.worldToLocal(sP);
+    shield.position.copy(sP);
+    shield.quaternion.copy(_pq).invert().multiply(sSmooth);
   }
 
   function handle(self: Combatant, e: FxEvent) {
@@ -254,7 +286,7 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
       case "bastiao_catch": if (at) burst(at.x, at.y, at.z, 6, 3); break;
       case "bastiao_dash": burst(self.pos.x, self.pos.y + 0.9, self.pos.z, 8, 4); break;
       case "bastiao_dashhit": if (at) { burst(at.x, at.y, at.z, 12, 7, true); ring(GEO.full, ICE, at.x, 0, at.z, 0, 0.5, 3.2, 0.35, 0.8); } break;
-      case "bastiao_block": if (at) { burst(at.x, at.y, at.z, 10, 5, true); ring(GEO.full, ICE, at.x, at.y, at.z, 0, 0.2, 1.6, 0.22, 0.8); } break;
+      case "bastiao_block": blockVt = vt; if (at) { burst(at.x, at.y, at.z, 10, 5, true); ring(GEO.full, ICE, at.x, at.y, at.z, 0, 0.2, 1.6, 0.22, 0.8); } break;
       case "bastiao_parry":
         if (at) { burst(at.x, at.y, at.z, 16, 7, true); ring(GEO.full, ICE, at.x, 0, at.z, 0, 0.6, 6, 0.45, 1); ring(GEO.full, BLUE, at.x, 0, at.z, 0, 0.4, 8, 0.6, 0.9); }
         break;
@@ -327,7 +359,7 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
         for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28; spark(self.pos.x + Math.cos(a) * 0.9, self.pos.y + 0.2, self.pos.z + Math.sin(a) * 0.9, 0, 2.6 + Math.random(), 0, 0.7, 0.22, i % 2 ? GOLD : ICE); }
       }
     }
-    placeShield(self);
+    placeShield(self, dt);
     const s = self.kit as unknown as BastiaoState;
 
     // escudo voador + rastro

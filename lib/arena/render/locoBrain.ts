@@ -57,6 +57,8 @@ export function inputBusy(i: Input | undefined | null): boolean {
 /** Parado em combate por tanto tempo (s): só então o herói faz um gesto curto de descanso, uma vez. Antes disso fica na guarda calma. */
 const REST_MIN = 9, REST_VAR = 5, REST_MAX_PLAY = 3.5;
 /** Gestos de descanso (parte de cima do corpo); o sorteio nunca repete o último e só usa o que o herói tem. */
+/** Heróis que ficam na postura relaxada quando parados (o clipe `combat_idle` deles é uma guarda armada). */
+const REST_IDLE = new Set(["bastiao"]);
 const REST_CLIPS = ["lobby_idle", "victory", "ability_acrobatic", "combat_idle"];
 
 export class LocoBrain {
@@ -110,9 +112,9 @@ export class LocoBrain {
     this.restAt = -1; this.quietSince = Number.POSITIVE_INFINITY; // recomeça a contar na próxima parada
   }
 
-  update(an: Animator, c: Combatant, st: LocoState, dt: number, t: number, special: boolean, aimY: number, busy = false) {
+  update(an: Animator, c: Combatant, st: LocoState, dt: number, t: number, special: boolean, aimY: number, busy = false, forceArms = 0) {
     an.setMaster(special ? 0 : 1);
-    an.setArms(t < this.armsUntil ? 1 : 0);
+    an.setArms(t < this.armsUntil || forceArms > 0.01 ? 1 : 0);
     an.aimPitch = Math.asin(clamp(aimY, -1, 1)) * 0.8;
     if (special) { this.prevYaw = c.yaw; this.yawOffset = 0; this.roll = 0; this.bank = 0; return; }
 
@@ -124,7 +126,7 @@ export class LocoBrain {
     else if (this.restAt < 0) {
       if (this.quietSince === Number.POSITIVE_INFINITY) this.quietSince = t;
       if (t - this.quietSince >= this.restGoal && !an.overActive) {
-        const pool = REST_CLIPS.filter((n) => an.has(n) && n !== an.base);
+        const pool = REST_CLIPS.filter((n) => an.has(n) && n !== an.base && !(n === "combat_idle" && REST_IDLE.has(c.hero)));
         if (this.restBag.some((i) => i >= pool.length)) this.restBag.length = 0; // a lista muda com o clipe-base: descarta índices velhos
         const pick = pool.length ? proximoDoSaco(this.restBag, pool.length, this.restLast) : -1;
         const clip = pick >= 0 ? pool[pick] : "";
@@ -145,6 +147,7 @@ export class LocoBrain {
     let name: string, fade: number = ANIM.fade, immediate = false;
     if (!c.grounded) { name = c.vel.y > 0.6 && st.airT < 0.7 ? "jump" : "fall"; immediate = true; fade = name === "jump" ? 0.06 : 0.15; }
     else if (st.landT !== Infinity && st.landPower > 0.5 && sp < 6) { name = "land"; immediate = true; fade = 0.05; }
+    else if (sp < 0.9 && REST_IDLE.has(c.hero) && an.has("lobby_idle")) name = "lobby_idle"; // a guarda de boxe do clipe de combate não é pose de descanso
     else if (sp < 0.9) {
       // parado e calmo há um tempo: alterna a guarda de combate com a postura relaxada, em vez de repetir o mesmo laço
       if (!calm || !an.has("lobby_idle") || t - this.quietSince < 5) { this.idleName = "combat_idle"; this.idleSwitchAt = t + 6; }

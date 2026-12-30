@@ -13,6 +13,8 @@ export type VisualPose = PoseSpec & {
   spin?: number;
   /** Mortal para a frente (rad acumulados, aplicado em torno do centro do corpo). */
   flip?: number;
+  /** Peso (0 a 1) dos braços procedurais por cima da animação: >0 força a pose dos braços, ex.: a guarda do escudo. */
+  arms?: number;
 };
 
 export interface VisualCtx {
