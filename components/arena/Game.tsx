@@ -488,16 +488,50 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       tags.current?.appendChild(el); return { el, name, fill };
     });
     let podiumBuilt = false;
-    const podiumSlots: { id: string; x: number; z: number; rows: Summary["rows"][number] }[] = [];
+    const podiumSlots: { id: string; x: number; z: number; lx: number; rows: Summary["rows"][number] }[] = [];
+    /** Onde o pódio fica: centro, giro e largura. A câmera e a plataforma seguem isto (antes era fixo e caía dentro de paredes em alguns mapas). */
+    const podiumSpot = { x: 0, z: 0, yaw: 0 };
+    /** Procura um canto da arena com céu aberto em cima e visão livre da câmera até cada lugar do pódio (testa raios contra o cenário). */
+    const findPodiumSpot = (n: number) => {
+      const R = match.map.radius, half = (n * 2.2 + 1) / 2;
+      const open = (x: number, y: number, z: number) => !world.rayEnd({ x, y: y + 9, z }, { x, y, z }).blocked;
+      const score = (cx: number, cz: number, yaw: number) => {
+        const sn = Math.sin(yaw), cs = Math.cos(yaw);
+        const at = (lx: number, ly: number, lz: number) => ({ x: cx + lx * cs + lz * sn, y: ly, z: cz - lx * sn + lz * cs });
+        if (!open(cx, 0.6, cz)) return -1;
+        let ok = 0, tot = 0;
+        for (const camX of [-1.2, 0, 1.2]) {
+          const cam = at(camX, 1.7, 8.5);
+          if (!open(cam.x, 1.7, cam.z)) return -1;
+          for (let k = 0; k <= 4; k++) {
+            const lx = -half + (2 * half * k) / 4;
+            for (const ly of [0.6, 1.5]) { tot++; if (!world.rayEnd(cam, at(lx, ly, 0)).blocked) ok++; }
+          }
+        }
+        for (const lx of [-half, half]) for (const lz of [-1.8, 1.8]) if (!open(at(lx, 0.5, lz).x, 0.5, at(lx, 0.5, lz).z)) return -1;
+        return ok / tot;
+      };
+      let best = { x: 0, z: R * 0.5, yaw: 0, sc: score(0, R * 0.5, 0) };
+      if (best.sc >= 1) return best;
+      for (const f of [0.5, 0.3, 0.7, 0.15, 0.85]) for (let a = 0; a < 12; a++) for (let d = 0; d < 8; d++) {
+        const ang = (a / 12) * Math.PI * 2, yaw = (d / 8) * Math.PI * 2;
+        const cx = Math.sin(ang) * R * f, cz = Math.cos(ang) * R * f, sc = score(cx, cz, yaw);
+        if (sc > best.sc) best = { x: cx, z: cz, yaw, sc };
+        if (best.sc >= 1) return best;
+      }
+      return best;
+    };
     const buildPodium = (s: Summary) => {
       const rows = [...s.rows].sort((a, b) => (b.mvp ? 1 : 0) - (a.mvp ? 1 : 0) || b.kills - a.kills || b.damage - a.damage).slice(0, 6);
       const mvp = rows.findIndex((r) => r.mvp);
       if (mvp > 0) { const [m] = rows.splice(mvp, 1); rows.splice(Math.floor(rows.length / 2), 0, m); }
-      const cz = match.map.radius * 0.5;
+      const spot = findPodiumSpot(rows.length); Object.assign(podiumSpot, { x: spot.x, z: spot.z, yaw: spot.yaw });
+      const sn = Math.sin(spot.yaw), cs = Math.cos(spot.yaw);
       const plat = new THREE.Mesh(new THREE.BoxGeometry(rows.length * 2.2 + 1, 0.4, 3.6), new THREE.MeshStandardMaterial({ color: "#10131c", metalness: 0.6, roughness: 0.4 }));
-      plat.position.set(0, 0.2, cz); plat.receiveShadow = true; podiumGroup.add(plat);
-      const edge = new THREE.Mesh(new THREE.BoxGeometry(rows.length * 2.2 + 1, 0.06, 0.1), new THREE.MeshBasicMaterial({ color: "#ffc21a" })); edge.position.set(0, 0.43, cz + 1.8); podiumGroup.add(edge);
-      rows.forEach((r, i) => { const x = (i - (rows.length - 1) / 2) * 2.2; podiumSlots.push({ id: r.id, x, z: cz + (r.mvp ? 0.5 : 0), rows: r }); });
+      plat.position.set(spot.x, 0.2, spot.z); plat.rotation.y = spot.yaw; plat.receiveShadow = true; podiumGroup.add(plat);
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(rows.length * 2.2 + 1, 0.06, 0.1), new THREE.MeshBasicMaterial({ color: "#ffc21a" })); edge.position.set(spot.x + 1.8 * sn, 0.43, spot.z + 1.8 * cs); edge.rotation.y = spot.yaw; podiumGroup.add(edge);
+      // x, z de cada lugar já em coordenadas do mundo (giradas pelo ângulo do pódio)
+      rows.forEach((r, i) => { const lx = (i - (rows.length - 1) / 2) * 2.2, lz = r.mvp ? 0.5 : 0; podiumSlots.push({ id: r.id, x: spot.x + lx * cs + lz * sn, z: spot.z - lx * sn + lz * cs, lx, rows: r }); });
       for (const c of world.combatants) { const v = views.get(c.id); if (v && !podiumSlots.some((p) => p.id === c.id)) v.inst.pivot.visible = false; }
       for (const m of dummyMeshes.values()) m.visible = false;
       tags.current?.replaceChildren();
@@ -836,19 +870,19 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       }
       if (podiumBuilt) {
         podiumT += dt;
-        const cz = match.map.radius * 0.5;
+        const { x: px, z: pz, yaw: py } = podiumSpot, psn = Math.sin(py), pcs = Math.cos(py);
         camera.fov = 38; camera.updateProjectionMatrix();
         const orbit = Math.sin(podiumT * 0.35) * 0.9;
-        camera.position.set(orbit, 1.7, cz + 8.5); camera.lookAt(0, 1.15, cz);
+        camera.position.set(px + orbit * pcs + 8.5 * psn, 1.7, pz - orbit * psn + 8.5 * pcs); camera.lookAt(px, 1.15, pz);
         for (const slot of podiumSlots) {
           const v = views.get(slot.id); if (!v) continue;
           const c = world.combatants.find((x) => x.id === slot.id)!; c.vel = { x: 0, y: 0, z: 0 }; c.grounded = true;
           v.inst.pivot.visible = true; v.inst.pivot.position.set(slot.x, 0.4 + (slot.rows.mvp ? 0.0 : 0), slot.z);
           const base = locoPose(c, t); const { pitch: pp = 0, roll = 0, spin = 0, flip = 0, ...spec } = base;
-          v.inst.pivot.rotation.set(0, Math.PI * 0 + (-slot.x * 0.06), 0);
+          v.inst.pivot.rotation.set(0, py + (-slot.lx * 0.06), 0);
           void pp; void roll; void spin; void flip;
           v.poser.pose(spec as PoseSpec, dt, Math.sin(t * 1.7));
-          v.inst.pivot.rotation.y = -slot.x * 0.05;
+          v.inst.pivot.rotation.y = py - slot.lx * 0.05;
         }
       }
 

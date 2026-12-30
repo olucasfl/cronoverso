@@ -6,6 +6,7 @@ import type { HeroId } from "@/lib/arena/core/types";
 import { HEROES, HERO_ORDER } from "@/lib/arena/heroes";
 import { adicionarBot, convidarAmigo, meuEstado, removerMembro, sairDaSala } from "@/lib/arena/online/salas";
 import type { Atividade, Membro, Sala, TimeSala } from "@/lib/arena/online/tipos";
+import { somAviso } from "@/lib/avisos";
 import { buscarPessoas, meusVinculos, pedirAmizade, responderPedido } from "@/lib/social/friends";
 import type { PessoaBusca, Vinculo } from "@/lib/social/types";
 
@@ -67,7 +68,9 @@ export function SocialDrawer({ logado, eu, sala, membros, souHost, presenca, cri
   async function convidar(id: string) {
     if (!sala && !(await criar())) return; // convidar já cria a sala online; se falhar, o aviso já foi mostrado
     const r = await convidarAmigo(id);
-    if (r.ok) setConvidados((s) => new Set(s).add(id)); else onAviso(r.aviso);
+    const quem = vinculos.find((v) => v.id === id);
+    if (r.ok) { setConvidados((s) => new Set(s).add(id)); somAviso("enviado"); onAviso(`Convite enviado para ${quem ? nomeDe(quem) : "seu amigo"}. Ele recebe um aviso com som.`); }
+    else { somAviso("erro"); onAviso(r.aviso); }
   }
   async function copiar() {
     if (!sala) return;
@@ -114,7 +117,7 @@ export function SocialDrawer({ logado, eu, sala, membros, souHost, presenca, cri
             <ul>
               {online.map((a) => <Linha key={a.id} p={a} extra={
                 <button type="button" className="ar-soc-btn" data-done={convidados.has(a.id) ? "1" : "0"} disabled={convidados.has(a.id) || (!!sala && livres <= 0 && membros.length >= 12)} onClick={() => convidar(a.id)}>
-                  {convidados.has(a.id) ? "Convidado ✓" : "Convidar para Sala"}
+                  {convidados.has(a.id) ? "Convite enviado ✓" : "Convidar para Sala"}
                 </button>} />)}
               {online.length === 0 && <li className="ar-soc-none">Nenhum amigo online agora.</li>}
             </ul>
@@ -138,15 +141,15 @@ export function SocialDrawer({ logado, eu, sala, membros, souHost, presenca, cri
             <ul>
               {achados.map((p) => <Linha key={p.id} p={p} extra={
                 enviados.has(p.id) ? <span className="ar-soc-tag">{amigos.some((a) => a.id === p.id) ? "Amigos ✓" : "Enviado"}</span> :
-                  <button type="button" className="ar-soc-btn" onClick={async () => { const r = await pedirAmizade(p.username ?? ""); onAviso(r === "sent" ? "Pedido enviado." : r === "accepted" ? "Agora vocês são amigos." : "Não deu certo."); void recarregar(); }}>Adicionar</button>} />)}
+                  <button type="button" className="ar-soc-btn" onClick={async () => { const r = await pedirAmizade(p.username ?? ""); somAviso(r === "sent" || r === "accepted" ? "enviado" : "erro"); onAviso(r === "sent" ? `Pedido de amizade enviado para ${nomeDe(p)}.` : r === "accepted" ? `Agora você e ${nomeDe(p)} são amigos.` : r === "already" ? "Vocês já são amigos ou já há um pedido." : "Não deu certo."); void recarregar(); }}>Adicionar</button>} />)}
               {q.trim().length >= 2 && achados.length === 0 && <li className="ar-soc-none">Ninguém com esse @.</li>}
             </ul>
             <h3>Pedidos pendentes {pedidos.length > 0 && <i className="ar-soc-badge">{pedidos.length}</i>}</h3>
             <ul>
               {pedidos.map((p) => <Linha key={p.id} p={p} extra={
                 <span className="ar-soc-duo">
-                  <button type="button" className="ar-soc-btn" onClick={async () => { await responderPedido(p.id, true); void recarregar(); }}>Aceitar</button>
-                  <button type="button" className="ar-soc-btn ghost" onClick={async () => { await responderPedido(p.id, false); void recarregar(); }}>Recusar</button>
+                  <button type="button" className="ar-soc-btn" onClick={async () => { const ok = await responderPedido(p.id, true); somAviso(ok ? "ok" : "erro"); onAviso(ok ? `Agora você e ${nomeDe(p)} são amigos.` : "Não deu para aceitar agora."); void recarregar(); }}>Aceitar</button>
+                  <button type="button" className="ar-soc-btn ghost" onClick={async () => { const ok = await responderPedido(p.id, false); onAviso(ok ? "Pedido recusado." : "Não deu para recusar agora."); void recarregar(); }}>Recusar</button>
                 </span>} />)}
               {pedidos.length === 0 && <li className="ar-soc-none">Sem pedidos pendentes.</li>}
             </ul>
@@ -177,7 +180,7 @@ export function SocialDrawer({ logado, eu, sala, membros, souHost, presenca, cri
             <ul>
               {online.filter((a) => !membros.some((m) => m.user_id === a.id)).map((a) => <Linha key={a.id} p={a} extra={
                 <button type="button" className="ar-soc-btn" data-done={convidados.has(a.id) ? "1" : "0"} disabled={convidados.has(a.id)} onClick={() => convidar(a.id)}>
-                  {convidados.has(a.id) ? "Convidado ✓" : "Convidar"}
+                  {convidados.has(a.id) ? "Convite enviado ✓" : "Convidar"}
                 </button>} />)}
               {online.length === 0 && <li className="ar-soc-none">Nenhum amigo online agora.</li>}
             </ul>

@@ -6,22 +6,7 @@ import { supabase, useSessao } from "@/lib/conta";
 import { convitesPendentes, quemSao, responderConvite } from "@/lib/arena/online/salas";
 import type { Convite, Quem } from "@/lib/arena/online/tipos";
 import { loadPrefs } from "@/lib/arena/storage";
-
-/** Som curto de convite (dois toques), sem arquivo de áudio. */
-function chime() {
-  try {
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ac = new Ctx();
-    [660, 880].forEach((f, i) => {
-      const o = ac.createOscillator(), g = ac.createGain();
-      o.type = "sine"; o.frequency.value = f; o.connect(g); g.connect(ac.destination);
-      const t = ac.currentTime + i * 0.13;
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
-      o.start(t); o.stop(t + 0.3);
-    });
-    setTimeout(() => void ac.close(), 800);
-  } catch { /* sem áudio: segue sem som */ }
-}
+import { somAviso } from "@/lib/avisos";
 
 /** Convite de sala em qualquer página do Cronoverso: aparece na hora, com som, e leva direto para o lobby da sala. */
 export function ConviteToast() {
@@ -37,7 +22,7 @@ export function ConviteToast() {
     if (vistos.current.has(c.id)) return;
     vistos.current.add(c.id);
     const q = await quemSao([c.from_user]);
-    setDe(q[c.from_user] ?? null); setConvite(c); setErro(""); chime();
+    setDe(q[c.from_user] ?? null); setConvite(c); setErro(""); somAviso("convite");
   }, []);
 
   useEffect(() => {

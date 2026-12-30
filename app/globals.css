@@ -823,6 +823,12 @@ fieldset.ajuste .modos { margin: 0; width: auto; display: inline-flex; }
 .convite-toast div { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .convite-toast button { min-height: 44px; padding: 0 1rem; border-radius: 0.4rem; font-weight: 800; }
 .convite-sim { background: #ffc21a; color: #0b0f19; } .convite-nao { background: transparent; border: 1px solid #ffffff44; color: #fff; }
+/* aviso de pedido de amizade e confirmações: centralizado no topo, abaixo do convite de sala */
+.aviso-toast { position: fixed; z-index: 4990; left: 50%; top: max(1rem, env(safe-area-inset-top)); transform: translateX(-50%); width: min(24rem, calc(100vw - 2rem)); display: grid; gap: 0.6rem; justify-items: center; text-align: center; padding: 0.9rem 1rem; background: #0d1424; border: 1px solid #2fc4ff; border-top: 4px solid #35e07a; border-radius: 0.6rem; box-shadow: 0 12px 40px #000a; animation: convite-in 0.3s ease-out; }
+.aviso-toast p { margin: 0; } .aviso-toast small { color: #9fd8ff; }
+.aviso-toast div { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; }
+.aviso-toast button { min-height: 44px; padding: 0 1rem; border-radius: 0.4rem; font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { .aviso-toast { animation: none; } }
 @keyframes convite-in { from { transform: translateY(-12px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .convite-toast { animation: none; } }
 

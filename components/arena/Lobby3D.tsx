@@ -21,8 +21,9 @@ interface Squad { key: string; hero: HeroId; inst: HeroInstance; actor: LobbyAct
  * Cada ponto fica num espaço aberto com vários planos de profundidade (a lente é estreita: parede colada na frente vira cenário chapado). */
 const ANCHOR: Partial<Record<GameModeId, [number, number, number?, number?]>> = { horda: [2, 3], treino: [0, 14], dominacao: [-17, 1, -Math.PI / 2], caos: [0, 1, 0, 4.4], duelo: [-10, 4, -Math.PI / 2], arena2v2: [-13, 5, -Math.PI / 2] };
 // grupo compacto e escalonado em arco: você na frente, os outros um pouco atrás, cada um numa profundidade
-const SLOT_X = [0.2, -2.3, 2.4, 4.3];
-const SLOT_Z = [0.9, -0.5, -0.2, -1.1];
+// simétrico em torno de x = 0: a fila inteira fica centralizada na tela (antes ia de -2,3 a 4,3 e o primeiro herói saía do quadro)
+const SLOT_X = [-1.15, 1.15, -3.45, 3.45];
+const SLOT_Z = [0.5, 0.5, -0.5, -0.5];
 const TEAM_COLOR: Record<SlotView["team"], number> = { a: 0x2f7bff, b: 0xff4057, ffa: 0x2fe6ff, coop: 0x2fe6ff };
 interface Current { id: HeroId; inst: HeroInstance; actor: LobbyActor }
 
@@ -151,7 +152,12 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
       const el = tagRefs.current[i]; if (!el) return;
       proj.set(SLOT_X[i], y, SLOT_Z[i]).project(camera);
       const vis = proj.z < 1;
-      el.style.transform = `translate(${(proj.x * 0.5 + 0.5) * (host.current?.clientWidth ?? 1)}px, ${(-proj.y * 0.5 + 0.5) * (host.current?.clientHeight ?? 1)}px) translate(-50%, -100%)`;
+      const W = host.current?.clientWidth ?? 1, H = host.current?.clientHeight ?? 1;
+      // a etiqueta nunca sobe para debaixo do menu do topo nem sai dos lados da tela
+      const px = Math.min(Math.max((proj.x * 0.5 + 0.5) * W, 96), Math.max(96, W - 96));
+      const top = Math.min(140, Math.max(88, H * 0.24)); // em celular deitado o menu do topo é mais baixo
+      const py = Math.min(Math.max((-proj.y * 0.5 + 0.5) * H, top), Math.max(top, H - 20));
+      el.style.transform = `translate(${px}px, ${py}px) translate(-50%, -100%)`;
       el.style.visibility = squadOn && vis ? "visible" : "hidden";
     };
 
@@ -216,15 +222,15 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
       if (squadOn) {
         // câmera recuada para caber os 4 pedestais; pedestais pulsam de leve
         const tt = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-        const d = Math.max(9.4 / (2 * tt * camera.aspect), 4.4);
-        camera.position.set(2.1, 1.35, d); camera.lookAt(2.1, 1.0, 0); // desloca para o miolo livre entre os painéis
+        const d = Math.max(10.6 / (2 * tt * camera.aspect), 4.4);
+        camera.position.set(0, 1.35, d); camera.lookAt(0, 1.0, 0);
         ped.forEach((p, i) => { p.glowM.opacity = 0.2 + 0.08 * Math.sin(t * 2 + i); });
         members.forEach((m, i) => {
           if (!m) return;
           // entrada com ease; o progresso é guardado à parte (somar dt na própria escala encolhia o herói em telas de 120+ Hz)
           const pp = Math.min(1, ((m.inst.pivot.userData.pop as number | undefined) ?? 0) + dt * 2.4); m.inst.pivot.userData.pop = pp;
           m.inst.pivot.scale.setScalar(Math.max(0.01, (1 - Math.pow(1 - pp, 3)) * 1.08));
-          m.inst.pivot.rotation.y = -(SLOT_X[i] - 1.3) * 0.12 + Math.sin(t * 0.6 + i) * 0.05;
+          m.inst.pivot.rotation.y = -SLOT_X[i] * 0.09 + Math.sin(t * 0.6 + i) * 0.05; // todos viram um pouco para o centro
           m.actor.update(dt, t + i * 3.7);
           placeProps(m.inst);
         });

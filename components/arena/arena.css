@@ -530,7 +530,7 @@
 /* seletor de herói recolhido: só o herói atual, com seta */
 .ar-pick { position: relative; display: grid; gap: 0.3rem; }
 .ar-pick-cur { display: grid; grid-template-columns: 2.2rem 1fr auto; align-items: center; gap: 0.7rem; min-height: 3.4rem; padding: 0 0.9rem; color: #fff; text-align: left; cursor: pointer; border: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--cor) 34%, rgba(9, 18, 34, 0.7)), rgba(9, 18, 34, 0.45)); border-left: 4px solid var(--cor); clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
-.ar-pick-cur > span:nth-child(2) { font: 800 1.15rem "Saira Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.08em; }
+.ar-pick-cur > span:nth-child(2) { font: 800 clamp(0.95rem, 2.2vh, 1.15rem) "Saira Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ar-pick-arrow { width: 0.6rem; height: 0.6rem; margin-right: 0.4rem; border-right: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(45deg) translateY(-2px); transition: transform 0.2s; }
 .ar-pick[data-open="1"] .ar-pick-arrow { transform: rotate(-135deg); }
 .ar-pick .ar-picker { position: absolute; z-index: 6; top: 100%; left: 0; right: 0; margin-top: 0.2rem; }
