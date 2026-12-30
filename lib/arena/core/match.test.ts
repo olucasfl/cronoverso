@@ -551,6 +551,7 @@ test("Saltador pousa em área em cima do alvo; Franco-atirador demora 1,1 s e er
   // o franco-atirador trava a linha quando começa a mirar (o instante depende do sorteio da partida): só depois disso o jogador sai da linha
   let locked = false, dodge = 8;
   for (let i = 0; i < 60 * 5 && first < 0; i++) {
+    for (const c of w.combatants) if (c.id !== "player" && c.id !== sn.id) c.pos.x = 999; // aliados bots não podem chegar e matar o atirador antes do tiro
     m.step(emptyInput());
     const tg = locked ? null : w.events.find((e) => e.kind === "telegraph" && e.owner === sn.id);
     if (tg) { locked = true; const dx = (tg.data.dir as { x: number }).x; dodge = sn.pos.x + dx * 40 > 0 ? -10 : 10; } // o atirador anda enquanto mira: sai para o lado oposto ao do disparo
