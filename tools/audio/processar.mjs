@@ -35,6 +35,14 @@ const SONS = [
   // compartilhados
   ...[0, 1, 2, 3, 4].map((i) => ({ id: `shared/footstep_${i + 1}`, layers: [{ f: ken(`footstep_concrete_00${i}.ogg`) }], src: `Kenney impact: footstep_concrete_00${i}` })),
   { id: "shared/hit_crit", layers: [{ f: ken("impactMetal_light_000.ogg") }], src: "Kenney impact: impactMetal_light_000" },
+  // Fase 2: interface e movimento (Kenney Interface/Impact Sounds, CC0). O volume relativo fica em lib/arena/audio/slots.ts.
+  { id: "ui/hover", layers: [{ f: ken("tick_001.ogg") }], src: "Kenney interface: tick_001" },
+  { id: "ui/click", layers: [{ f: ken("click_002.ogg") }], src: "Kenney interface: click_002" },
+  { id: "ui/hero_select", layers: [{ f: ken("confirmation_001.ogg") }], src: "Kenney interface: confirmation_001" },
+  { id: "ui/countdown", layers: [{ f: ken("bong_001.ogg") }], src: "Kenney interface: bong_001" },
+  { id: "shared/jump", layers: [{ f: ken("impactSoft_medium_000.ogg") }], src: "Kenney impact: impactSoft_medium_000" },
+  { id: "shared/land", layers: [{ f: ken("impactSoft_heavy_000.ogg") }], src: "Kenney impact: impactSoft_heavy_000" },
+  { id: "shared/hit_normal", layers: [{ f: ken("impactGeneric_light_000.ogg") }], src: "Kenney impact: impactGeneric_light_000" },
   // Homem de Ferro
   { id: "armadura/repulsor_fire", layers: [{ f: ken("laserSmall_004.ogg") }], src: "Kenney sci-fi: laserSmall_004 (substitui dragon_studio-laser-sfx-570440, não enviado)" },
   { id: "armadura/pulse_blast", layers: [{ f: raw("short-energy-beam-shot-4") }], src: "yodguard short-energy-beam-shot-4" },

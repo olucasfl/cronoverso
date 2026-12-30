@@ -67,19 +67,11 @@ export class SoundEngine {
     for (const v of this.loops.values()) { const d = SLOTS[v.slot]; v.howl.volume((d?.vol ?? 1) * ganhoCanal(this.prefs, "efeitos"), v.id); }
   }
   restaurarPadrao() { this.prefs = prefsPadrao(); savePrefs(this.storage, this.prefs); this.applyPrefs(); }
-  /** Tique curto ao soltar um slider (ou clicar): efeitos usam um tiro do repulsor; interface, um clique mínimo gerado na hora. */
+  /** Tique curto ao soltar um slider: efeitos usam um tiro do repulsor; interface, o clique de menu. */
   preview(canal: Canal) {
     if (canal === "efeitos") this.play("armadura/repulsor_fire", { own: true, tier: 2 });
-    else if (canal === "ui") this.uiClick();
+    else if (canal === "ui") this.play("ui/click", { own: true });
     else if (canal === "musica" && !this.music) this.playMusic("music/lobby");
-  }
-  /** O único som de interface da Fase 1/2: clique mínimo (os `ui/*` de arquivo continuam mudos). */
-  uiClick() {
-    const g = ganhoCanal(this.prefs, "ui"), ctx = Howler.ctx;
-    if (g <= 0 || !ctx || ctx.state !== "running") return;
-    const o = ctx.createOscillator(), a = ctx.createGain(), t = ctx.currentTime;
-    o.type = "square"; o.frequency.value = 520; a.gain.setValueAtTime(0.1 * g, t); a.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
-    o.connect(a); a.connect(Howler.masterGain ?? ctx.destination); o.start(t); o.stop(t + 0.06);
   }
 
   /** Ouvinte = câmera do jogador. `fwd` unitário; o "up" é sempre +Y. */

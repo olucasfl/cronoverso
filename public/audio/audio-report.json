@@ -60,6 +60,76 @@
   "bytes": 2857
  },
  {
+  "slot": "ui/hover",
+  "origem": "Kenney interface: tick_001",
+  "duracao_s": 0.08,
+  "pico_antes_db": -0.8,
+  "ganho_db": 5.9,
+  "pico_depois_db": -2.4,
+  "lufs": -70,
+  "bytes": 1374
+ },
+ {
+  "slot": "ui/click",
+  "origem": "Kenney interface: click_002",
+  "duracao_s": 0.05,
+  "pico_antes_db": -0.9,
+  "ganho_db": 11.1,
+  "pico_depois_db": -1.5,
+  "lufs": -70,
+  "bytes": 1192
+ },
+ {
+  "slot": "ui/hero_select",
+  "origem": "Kenney interface: confirmation_001",
+  "duracao_s": 0.34,
+  "pico_antes_db": -0.9,
+  "ganho_db": -0.4,
+  "pico_depois_db": -1.5,
+  "lufs": -70,
+  "bytes": 3379
+ },
+ {
+  "slot": "ui/countdown",
+  "origem": "Kenney interface: bong_001",
+  "duracao_s": 0.16,
+  "pico_antes_db": -0.9,
+  "ganho_db": 1,
+  "pico_depois_db": -1.5,
+  "lufs": -70,
+  "bytes": 1477
+ },
+ {
+  "slot": "shared/jump",
+  "origem": "Kenney impact: impactSoft_medium_000",
+  "duracao_s": 0.16,
+  "pico_antes_db": 0,
+  "ganho_db": -1.5,
+  "pico_depois_db": -1.5,
+  "lufs": -70,
+  "bytes": 1634
+ },
+ {
+  "slot": "shared/land",
+  "origem": "Kenney impact: impactSoft_heavy_000",
+  "duracao_s": 0.57,
+  "pico_antes_db": 0,
+  "ganho_db": -1.5,
+  "pico_depois_db": -1.5,
+  "lufs": -17.5,
+  "bytes": 3246
+ },
+ {
+  "slot": "shared/hit_normal",
+  "origem": "Kenney impact: impactGeneric_light_000",
+  "duracao_s": 0.21,
+  "pico_antes_db": 0,
+  "ganho_db": 0.4,
+  "pico_depois_db": -1.5,
+  "lufs": -70,
+  "bytes": 1894
+ },
+ {
   "slot": "armadura/repulsor_fire",
   "origem": "Kenney sci-fi: laserSmall_004 (substitui dragon_studio-laser-sfx-570440, não enviado)",
   "duracao_s": 0.44,

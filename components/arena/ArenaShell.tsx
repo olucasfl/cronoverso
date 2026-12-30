@@ -86,6 +86,7 @@ export default function ArenaShell() {
     return () => { vivo = false; };
   }, []);
 
+  const heroiEm = useRef(-1e9);
   const update = useCallback((patch: Partial<ArenaPrefs>) => {
     setPrefs((p) => { const n = { ...p, ...patch }; savePrefs(n); return n; });
   }, []);
@@ -96,6 +97,17 @@ export default function ArenaShell() {
     if (!assets || screen === "LOADING") return;
     soundEngine().playMusic(emPartida ? null : "music/lobby", 1.5);
   }, [assets, screen, emPartida]);
+
+  // sons de interface em qualquer tela (lobby, menus, pausa): passar o mouse e clicar em botões; escolher herói tem som próprio
+  useEffect(() => {
+    const alvo = (e: Event) => (e.target as HTMLElement | null)?.closest?.("button, [role=tab], [role=radio], a[href], input[type=checkbox]") as HTMLElement | null;
+    let ultimo: HTMLElement | null = null;
+    const over = (e: Event) => { const b = alvo(e); if (!b || b === ultimo || (b as HTMLButtonElement).disabled) return; ultimo = b; soundEngine().play("ui/hover", { own: true }); };
+    const out = (e: Event) => { if (alvo(e) === ultimo) ultimo = null; };
+    const click = (e: Event) => { const b = alvo(e); if (!b || (b as HTMLButtonElement).disabled) return; window.setTimeout(() => { if (performance.now() - heroiEm.current > 80) soundEngine().play("ui/click", { own: true }); }, 0); };
+    document.addEventListener("pointerover", over); document.addEventListener("pointerout", out); document.addEventListener("click", click);
+    return () => { document.removeEventListener("pointerover", over); document.removeEventListener("pointerout", out); document.removeEventListener("click", click); };
+  }, []);
 
   const hero = HEROES[prefs.hero];
   const play = useCallback((allies?: HeroId[], map?: MatchConfig["map"]) => {
@@ -122,7 +134,7 @@ export default function ArenaShell() {
       {assets && !partida && screen !== "IN_MATCH" && (
         <Lobby
           hero={prefs.hero} mode={prefs.mode} difficulty={prefs.difficulty}
-          onHero={(id: HeroId) => update({ hero: id })}
+          onHero={(id: HeroId) => { heroiEm.current = performance.now(); soundEngine().play("ui/hero_select", { own: true }); update({ hero: id }); }}
           onMode={(id: GameModeId) => update({ mode: id })}
           onDifficulty={(d: Difficulty) => update({ difficulty: d })}
           onPlay={play}

@@ -711,7 +711,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
             stepD += sp * dt;
             if (stepD >= (sp > 9 ? 2.6 : 1.9)) { stepD = 0; snd.footstep({ own: true }); }
           } else if (!player.grounded) { fallV = Math.max(fallV, -player.vel.y); }
-          if (player.grounded && !wasGround && fallV > 5) { snd.play("shared/land", { own: true }); cam.shake = Math.max(cam.shake, Math.min(0.3, fallV / 40)); cam.fovKick = Math.max(cam.fovKick, -2); if (prefs.efeitosCamera) poeira.spawn(player.pos.x, player.pos.y, player.pos.z, Math.min(1, fallV / 22)); }
+          if (player.grounded && !wasGround && fallV > 5) { snd.play("shared/land", { own: true, vol: Math.min(1, fallV / 18) }); cam.shake = Math.max(cam.shake, Math.min(0.3, fallV / 40)); cam.fovKick = Math.max(cam.fovKick, -2); if (prefs.efeitosCamera) poeira.spawn(player.pos.x, player.pos.y, player.pos.z, Math.min(1, fallV / 22)); }
+          if (!player.grounded && wasGround && player.vel.y > 3) snd.play("shared/jump", { own: true });
           if (prefs.efeitosCamera && !player.grounded && wasGround && player.vel.y > 3) poeira.spawn(player.pos.x, player.pos.y, player.pos.z, 0.15);
           if (player.grounded) fallV = 0;
           wasGround = player.grounded;

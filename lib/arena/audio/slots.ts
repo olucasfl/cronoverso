@@ -1,4 +1,4 @@
-// Tabela de slots de som da arena. `src: null` = slot da Fase 2: o gancho existe, não toca nada até ganhar arquivo.
+// Tabela de slots de som da arena. `src: null` = gancho sem arquivo: existe, mas não toca nada.
 import type { Tier, VoiceGroup } from "./mix.ts";
 
 export interface SlotDef { src: string | null; tier: Tier; group?: VoiceGroup; loop?: boolean; vol?: number }
@@ -27,10 +27,12 @@ export const SLOTS: Record<string, SlotDef> = {
   "estrondo/mjolnir_hit": { src: f("estrondo/mjolnir_hit"), tier: 2 },
   "estrondo/lightning_call": { src: f("estrondo/lightning_call"), tier: 1 },
   "estrondo/thunder_slam": { src: f("estrondo/thunder_slam"), tier: 1 },
-  // ---- Fase 2: ganchos prontos e mudos (nenhum som improvisado) ----
-  "ui/hover": { src: null, tier: 2 }, "ui/click": { src: null, tier: 2 }, "ui/hero_select": { src: null, tier: 2 },
-  "ui/countdown": { src: null, tier: 1 }, "ui/victory": { src: null, tier: 1 }, "ui/defeat": { src: null, tier: 1 }, // ui/victory|defeat: o fanfare é a trilha em music/*
-  "shared/jump": { src: null, tier: 3 }, "shared/land": { src: null, tier: 3 }, "shared/hit_normal": { src: null, tier: 2 },
+  // ---- Fase 2: interface e movimento (Kenney, CC0). Volumes relativos: a interface fica discreta; o pouso e o golpe comum, presentes sem cobrir os tiros ----
+  "ui/hover": { src: f("ui/hover"), tier: 2, vol: 0.35 }, "ui/click": { src: f("ui/click"), tier: 2, vol: 0.6 }, "ui/hero_select": { src: f("ui/hero_select"), tier: 2, vol: 0.7 },
+  "ui/countdown": { src: f("ui/countdown"), tier: 1, vol: 0.7 },
+  "shared/jump": { src: f("shared/jump"), tier: 3, vol: 0.45 }, "shared/land": { src: f("shared/land"), tier: 3, vol: 0.7 }, "shared/hit_normal": { src: f("shared/hit_normal"), tier: 2, vol: 0.6 },
+  // ui/victory e ui/defeat continuam sem arquivo: quem faz esse papel é a trilha em music/victory|defeat.
+  "ui/victory": { src: null, tier: 1 }, "ui/defeat": { src: null, tier: 1 },
   // Dentro da partida não há música (clareza dos efeitos e passos): `music/combat` fica propositalmente sem arquivo.
   "music/combat": { src: null, tier: 2, loop: true },
   // ---- Fase 2: trilhas oficiais (só lobby/seleção e tela final) ----
