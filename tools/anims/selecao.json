@@ -143,13 +143,13 @@
   },
   "tecelao": {
     "lobby_idle": {
-      "f": "capoeira/ginga variation 2.fbx",
-      "fps": 20,
+      "f": "locomotion/idle.fbx",
+      "fps": 15,
       "loop": true
     },
     "combat_idle": {
-      "f": "capoeira/capoeira.fbx",
-      "fps": 20,
+      "f": "locomotion/idle.fbx",
+      "fps": 15,
       "loop": true
     },
     "attack_web": {

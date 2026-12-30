@@ -4,6 +4,7 @@ import type { HeroInstance } from "./AssetPipeline";
 import { HeroPoser, type PoseSpec, type SegKey, type V3 } from "./Rig";
 import { lobbyPose } from "./lobbyPoses";
 import { proximoDoSaco } from "./lobbySorteio";
+import { IDLE_POLICY } from "./idlePolicy";
 
 /**
  * Vida no palco do lobby: respiração, troca de apoio, olhar em volta, gestos de cada herói (aleatórios ou ao clicar)
@@ -81,7 +82,9 @@ const LOBBY_CLIPS: Record<HeroId, string[]> = {
 };
 /** Gestos extras de qualquer herói (clipes compartilhados): ampliam o sorteio de 3 para 6 e quebram a sensação de repetição. */
 const EXTRA_CLIPS = ["melee_punch", "melee_kick", "melee_kick2"];
-/** Posturas de espera que se alternam (a base nunca fica parada num único loop). */
+/** Intervalo entre gestos espontâneos (s): raros de propósito, o herói parado só respira. */
+const RARO_MIN = IDLE_POLICY.lobbyGestoMin, RARO_VAR = IDLE_POLICY.lobbyGestoVar;
+/** Posturas de espera: alternam muito de vez em quando, com fusão lenta. */
 const STANCES = ["lobby_idle", "combat_idle"];
 
 
@@ -90,7 +93,7 @@ export class LobbyActor {
   private base: PoseSpec;
   private spring = new Map<SegKey, { p: THREE.Vector3; v: THREE.Vector3 }>();
   private g: Gesture | null = null; private gt = 0;
-  /** Segundos até o próximo gesto sozinho. Base calma: um gesto a cada 9–16 s, e cada pedestal começa em um ponto diferente do ciclo. */
+  /** Segundos até o próximo gesto sozinho. Base calma: parado ele só respira; um gesto raro a cada 35–65 s, e cada pedestal começa em um ponto diferente do ciclo. */
   private next = 0;
   private torso: V3 = [0, 0, 0]; private head: V3 = [0, 0, 0]; private tv: V3 = [0, 0, 0];
   private tTorso: V3 = [0, 0, 0]; private tHead: V3 = [0, 0, 0];
@@ -98,11 +101,11 @@ export class LobbyActor {
   private cape: { bone: THREE.Bone; w: number }[] = [];
   private capeP = 0; private capeV = 0; private capeSide = 0; private capeSideV = 0;
   private last = 0; private t0 = Math.random() * 20;
-  private bag: number[] = []; private lastGesto = -1; private stance = 0; private stanceIn = 6 + Math.random() * 6;
+  private bag: number[] = []; private lastGesto = -1; private stance = 0; private stanceIn = 40 + Math.random() * 30;
   private intro = -1;
 
   constructor(private inst: HeroInstance, private id: HeroId, slot = 0) {
-    this.next = (5 + Math.random() * 5) * (0.45 + slot * 0.2);
+    this.next = (IDLE_POLICY.lobbyPrimeiroMin + Math.random() * IDLE_POLICY.lobbyPrimeiroVar) * (0.7 + slot * 0.2);
     this.poser = new HeroPoser(inst);
     this.base = lobbyPose(id);
     const an = inst.anim;
@@ -128,11 +131,11 @@ export class LobbyActor {
       const i = idx !== undefined ? ((idx % n) + n) % n : proximoDoSaco(this.bag, n, this.lastGesto);
       this.lastGesto = i;
       an.playOver(pool[i], { mask: "upper", speed: 0.95 + Math.random() * 0.2, fadeIn: 0.15, fadeOut: 0.35 }); // uma vez só; volta à pose calma em 0,35 s
-      this.next = 4 + Math.random() * 4; return i;
+      this.next = RARO_MIN + Math.random() * RARO_VAR; return i;
     }
     const list = GESTURES[this.id];
     const i = idx !== undefined ? ((idx % list.length) + list.length) % list.length : Math.floor(Math.random() * list.length);
-    this.g = list[i]; this.gt = 0; this.next = 9 + Math.random() * 7; return i;
+    this.g = list[i]; this.gt = 0; this.next = RARO_MIN + Math.random() * RARO_VAR; return i;
   }
 
   private sample(): { pose: PoseSpec; torso: V3; head: V3 } {
@@ -159,13 +162,13 @@ export class LobbyActor {
 
   update(dt: number, t: number) {
     t += this.t0;
-    if (this.intro > 0) { this.intro -= dt; if (this.intro <= 0) this.play(2); } // entrada: comemoração curta ao trocar de herói
+    if (this.intro > 0) this.intro -= dt; // sem comemoração ao entrar: o herói aparece só respirando
     // a postura de espera alterna de tempos em tempos (com fusão suave), com velocidade um pouco diferente a cada vez
     const an = this.inst.anim;
     if (an?.has("lobby_idle") && this.intro <= 0) {
       this.stanceIn -= dt;
       if (this.stanceIn <= 0) {
-        this.stanceIn = 7 + Math.random() * 7; this.stance = (this.stance + 1) % STANCES.length;
+        this.stanceIn = IDLE_POLICY.lobbyPosturaMin + Math.random() * IDLE_POLICY.lobbyPosturaVar; this.stance = (this.stance + 1) % STANCES.length;
         const nome = STANCES[this.stance];
         if (an.has(nome)) an.setBase(nome, { fade: 0.7, speed: 0.6 + Math.random() * 0.2 });
       }

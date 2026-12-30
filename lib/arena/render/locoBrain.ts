@@ -1,3 +1,4 @@
+import { IDLE_POLICY } from "./idlePolicy";
 import type { Combatant, Input } from "../core/kit";
 import { GROUP, type Animator } from "./Animator";
 import type { LocoState } from "./locomotion";
@@ -55,7 +56,8 @@ export function inputBusy(i: Input | undefined | null): boolean {
   return false;
 }
 /** Parado em combate por tanto tempo (s): só então o herói faz um gesto curto de descanso, uma vez. Antes disso fica na guarda calma. */
-const REST_MIN = 9, REST_VAR = 5, REST_MAX_PLAY = 3.5;
+/** Parado, o herói só respira; um gesto de descanso aparece raramente (45–80 s de calma) e dura poucos segundos. */
+const REST_MIN = IDLE_POLICY.partidaGestoMin, REST_VAR = IDLE_POLICY.partidaGestoVar, REST_MAX_PLAY = 3.5;
 /** Gestos de descanso (parte de cima do corpo); o sorteio nunca repete o último e só usa o que o herói tem. */
 /** Heróis que ficam na postura relaxada quando parados (o clipe `combat_idle` deles é uma guarda armada). */
 const REST_IDLE = new Set(["bastiao"]);
@@ -64,7 +66,7 @@ const REST_CLIPS = ["lobby_idle", "victory", "ability_acrobatic", "combat_idle"]
 export class LocoBrain {
   /** Golpe rápido (F): alterna soco e chutes; o clipe é cortado logo depois da janela de dano. */
   private meleeBag: number[] = []; private meleeLast = -1; private meleeEnd = 0;
-  private idleName = "combat_idle"; private idleSwitchAt = 0; private restBag: number[] = []; private restLast = -1;
+  private idleName = "combat_idle"; private restBag: number[] = []; private restLast = -1;
   private quietSince = 0; private restGoal = REST_MIN + Math.random() * REST_VAR; private restAt = -1; private restClip = "";
   private cand = ""; private candT = 0; private th = 0; private prevYaw: number | null = null;
   private bank = 0; private offset = 0; private armsUntil = -9; private axis = 0;
@@ -149,9 +151,8 @@ export class LocoBrain {
     else if (st.landT !== Infinity && st.landPower > 0.5 && sp < 6) { name = "land"; immediate = true; fade = 0.05; }
     else if (sp < 0.9 && REST_IDLE.has(c.hero) && an.has("lobby_idle")) name = "lobby_idle"; // a guarda de boxe do clipe de combate não é pose de descanso
     else if (sp < 0.9) {
-      // parado e calmo há um tempo: alterna a guarda de combate com a postura relaxada, em vez de repetir o mesmo laço
-      if (!calm || !an.has("lobby_idle") || t - this.quietSince < 5) { this.idleName = "combat_idle"; this.idleSwitchAt = t + 6; }
-      else if (t >= this.idleSwitchAt) { this.idleName = this.idleName === "combat_idle" ? "lobby_idle" : "combat_idle"; this.idleSwitchAt = t + 6 + Math.random() * 8; }
+      // parado: guarda de combate; calmo há 8 s, relaxa uma vez para a postura de descanso e fica nela (sem ficar trocando de laço)
+      this.idleName = calm && an.has("lobby_idle") && t - this.quietSince >= 8 ? "lobby_idle" : "combat_idle";
       name = an.has(this.idleName) ? this.idleName : an.has("combat_idle") ? "combat_idle" : "idle";
     }
     else {
