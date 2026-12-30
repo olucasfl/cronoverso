@@ -98,7 +98,7 @@ test("Q: ricocheteia em até 3 alvos (65 cada) e o escudo volta", () => {
   const d1 = dummy("d1", v(0, 0, -8)), d2 = dummy("d2", v(4, 0, -10)), d3 = dummy("d3", v(-3, 0, -12)), d4 = dummy("d4", v(20, 0, -12));
   run(1, ["Q"]);
   assert.equal(b.kit.thrown, true);
-  assert.ok(b.cd.Q > 5.4);
+  assert.ok(b.cd.Q > 4.9);
   run(1, ["Q"]); // não arremessa de novo enquanto o escudo está fora
   run(180);
   assert.equal(d1.hp, 935); assert.equal(d2.hp, 935); assert.equal(d3.hp, 935);
@@ -122,36 +122,61 @@ test("Q em alvo no ar causa flightLock de 1,5 s; em alvo no chão, não", () => 
   assert.equal(w.hasStatus(ground, "flightLock"), false);
 });
 
-test("Shift: investida acerta só o primeiro inimigo (50 + empurrão)", () => {
+test("Shift: a investida atravessa e acerta cada inimigo do caminho uma vez (50 + empurrão)", () => {
   const { b, dummy, run } = setup();
   const d1 = dummy("d1", v(0, 0, -4)), d2 = dummy("d2", v(0, 0, -5.4));
   run(1, ["SHIFT"]);
-  assert.ok(b.cd.SHIFT > 5.9);
-  run(30);
+  assert.ok(b.cd.SHIFT > 4.9);
+  run(60);
   assert.equal(d1.hp, 950);
-  assert.equal(d2.hp, 1000);
-  assert.ok(d1.pos.z < -4.5);
+  assert.equal(d2.hp, 950);
+  assert.ok(b.pos.z < -9, `seguiu em frente (z=${b.pos.z})`);
   assert.equal(b.kit.dash, null);
   assert.equal(b.moveLock, false);
 });
 
-test("V: 55 de dano em cone e levanta (knockback y); quem está atrás não é atingido", () => {
-  const { w, dummy, run } = setup();
-  const d1 = dummy("d1", v(0, 0, -4)), d2 = dummy("d2", v(1.5, 0, -6)), behind = dummy("bh", v(0, 0, 4));
-  let lifted = 0;
-  for (let i = 0; i < 80 && !lifted; i++) {
-    run(1, i === 0 ? ["V"] : []);
-    if (w.damageLog.some((l) => l.tag === "V")) lifted = d1.vel.y;
-  }
-  assert.ok(lifted > 5, `vel.y ${lifted}`);
-  assert.equal(d1.hp, 945); assert.equal(d2.hp, 945); assert.equal(behind.hp, 1000);
-  assert.equal(w.hasStatus(d1, "lifted"), true);
-  assert.equal(d1.grounded, false);
+test("Shift: percorre uns 14 m e a mira curva a corrida", () => {
+  const { b, run } = setup();
+  run(1, ["SHIFT"]);
+  run(60);
+  assert.ok(Math.abs(b.pos.z) > 11 && Math.abs(b.pos.z) < 18, `alcance ${b.pos.z}`);
+  const c = setup();
+  c.run(1, ["SHIFT"]);
+  c.run(60, [], { aim: v(1, 0, 0) }); // vira a mira para a direita no meio da corrida
+  assert.ok(c.b.pos.x > 3, `curvou (x=${c.b.pos.x})`);
 });
 
-test("R: exige 100 de carga, causa 240 em cone, stun 2,4 s e hitstop", () => {
+test("V Escudo Giratório: acerta a cada 0,3 s em volta, não pega quem está longe e reduz 40% do dano", () => {
   const { w, b, dummy, run } = setup();
-  const d1 = dummy("d1", v(0, 0, -7), 2000), d2 = dummy("d2", v(-8, 0, -9), 2000), behind = dummy("bh", v(0, 0, 5), 2000);
+  const near = dummy("n", v(0, 0, -3)), behind = dummy("bh", v(0, 0, 3)), far = dummy("f", v(0, 0, -9));
+  run(1, ["V"]);
+  assert.ok(b.cd.V > 8.9);
+  assert.ok(b.kit.whirl);
+  const foe = dummy("o", v(8, 0, 0));
+  assert.equal(w.damage(b, 100, foe, { tag: "t" }), 60);
+  run(180);
+  assert.equal(b.kit.whirl, null);
+  const hits = (1000 - near.hp) / 24;
+  assert.ok(hits >= 4 && hits <= 9, `golpes ${hits}`);
+  assert.ok(behind.hp < 1000, "atrás também apanha");
+  assert.equal(far.hp, 1000);
+  assert.equal(w.damage(b, 100, foe, { tag: "t" }), 100, "acabou a redução");
+});
+
+test("V Escudo Giratório destrói projétil inimigo que chega", () => {
+  const { w, b, dummy, run } = setup();
+  const foe = dummy("o", v(0, 0, -10));
+  run(1, ["V"]);
+  const p = w.spawnProjectile({ owner: foe, tag: "bolt", pos: v(0, 1.1, -5), vel: v(0, 0, 4), radius: 0.3, life: 5 });
+  run(40);
+  assert.equal(p.dead, true);
+  assert.equal(b.hp, BASTIAO.hp);
+});
+
+test("R Justiça de Vibranium: exige 100 de carga e inimigo à vista; salta entre até 3 (170 + stun 2,5 s) e volta", () => {
+  const { w, b, dummy, run } = setup();
+  const d1 = dummy("d1", v(0, 0, -10), 2000), d2 = dummy("d2", v(5, 0, -14), 2000), d3 = dummy("d3", v(-5, 0, -17), 2000), d4 = dummy("d4", v(8, 0, -20), 2000);
+  const behind = dummy("bh", v(0, 0, 6), 2000);
   b.ult = 99;
   run(5, ["R"]);
   assert.equal(b.kit.ult, null);
@@ -159,17 +184,34 @@ test("R: exige 100 de carga, causa 240 em cone, stun 2,4 s e hitstop", () => {
   b.ult = 100;
   run(1, ["R"]);
   assert.ok(b.ult < 1);
-  for (let i = 0; i < 120 && !w.damageLog.some((l) => l.tag === "R"); i++) run(1);
-  assert.equal(d1.hp, 1760); assert.equal(d2.hp, 1760); assert.equal(behind.hp, 2000);
-  const left = d1.status.stun.until - w.time;
-  assert.ok(left > 2.3 && left <= 2.4 + 1e-6, `stun ${left}`);
-  assert.equal(w.hasStatus(behind, "stun"), false);
-  assert.ok(w.events.some((e) => e.kind === "hitstop" && e.data.ms === 40));
-  assert.ok(w.events.some((e) => e.kind === "bastiao_ult"));
-  // sem carga nova, a R não repete (o próprio dano carrega a barra: zera para testar)
-  b.ult = 50;
+  assert.equal(b.kit.thrown, true);
+  run(120);
+  const hit = [d1, d2, d3, d4].filter((d) => d.hp === 1830);
+  assert.equal(hit.length, 3, "três alvos, não quatro");
+  assert.equal(behind.hp, 2000);
+  for (const d of hit) { const left = d.status.stun.until - w.time; assert.ok(left > 0 && left <= 2.5 + 1e-6, `stun ${left}`); }
+  assert.ok(w.events.some((e) => e.kind === "hitstop"));
+  assert.equal(b.kit.thrown, false, "o escudo voltou");
+});
+
+test("R: com todos fora da tela (atrás) a Ultimate não é gasta", () => {
+  const { b, dummy, run } = setup();
+  dummy("bh", v(0, 0, 8), 2000);
+  b.ult = 100;
   run(5, ["R"]);
-  assert.equal(b.kit.ult, null);
+  assert.equal(b.ult >= 100, true);
+  assert.equal(b.kit.thrown, false);
+});
+
+test("R: parede entre você e o inimigo bloqueia a mira da Ultimate", () => {
+  const w = new SimWorld(3);
+  const b = w.add(makeCombatant("b", "bastiao", "a", BASTIAO.hp, v(0, 0, 0), "bot"), BASTIAO_KIT);
+  w.add(makeCombatant("d", "dummy", "b", 1000, v(0, 0, -10)));
+  w.obstacles.push({ x: 0, z: -5, r: 1.5, h: 6 });
+  b.ult = 100;
+  w.setInput("b", { ...emptyInput(), aim: FWD, pressed: { R: true } });
+  w.step();
+  assert.ok(b.ult >= 100, "sem linha de visão não gasta");
 });
 
 test("LMB: varredura de 48 em arco de 120° e 5,5 m, a cada 0,45 s, e acerta vários alvos", () => {
@@ -215,7 +257,7 @@ test("stun do Bastião bloqueia todas as ações", () => {
   b.ult = 100;
   w.applyStatus(b, "stun", 1, 1);
   run(20, ["Q", "E", "SHIFT", "V", "R", "RMB"], { lmb: true });
-  assert.equal(b.kit.thrown, false); assert.equal(b.kit.guard, false); assert.equal(b.kit.dash, null); assert.equal(b.kit.slam, null);
+  assert.equal(b.kit.thrown, false); assert.equal(b.kit.guard, false); assert.equal(b.kit.dash, null); assert.equal(b.kit.whirl, null);
   assert.equal(b.ult, 100);
   assert.equal(w.damageLog.length, 0);
   assert.equal(d.hp, 1000);
@@ -260,3 +302,23 @@ test("determinismo: mesma semente, mesmo resultado", () => {
 });
 
 export type { Combatant };
+
+test("Q: quem o escudo errou na ida leva 40 na volta; quem já foi atingido não apanha duas vezes", () => {
+  const { w, b, dummy, run } = setup();
+  run(1, ["Q"]);
+  run(70); // passou o tempo de ida (1,1 s): o escudo está voltando
+  const tarde = dummy("tarde", v(0, 0, -6)); // apareceu no caminho de volta
+  run(120);
+  assert.equal(w.damageLog.filter((l) => l.tag === "Qback" && l.target === "tarde").length, 1);
+  assert.equal(tarde.hp, 960);
+  assert.equal(w.damageLog.filter((l) => l.tag === "Q").length, 0);
+  void b;
+});
+
+test("Q: o escudo que já acertou na ida não bate de novo na volta no mesmo alvo", () => {
+  const { w, dummy, run } = setup();
+  const d = dummy("d", v(0, 0, -8));
+  run(1, ["Q"]); run(200);
+  assert.equal(d.hp, 935);
+  assert.equal(w.damageLog.filter((l) => l.target === "d").length, 1);
+});
