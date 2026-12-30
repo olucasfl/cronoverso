@@ -1,4 +1,5 @@
 "use client";
+import type { AudioPrefs } from "@/lib/arena/audio/mix";
 import { PORTAL_INFO } from "@/lib/arena/core/maps";
 import { dicaFinal } from "@/lib/arena/dica";
 import { Preferencias } from "./Preferencias";
@@ -302,9 +303,25 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab }
   );
 }
 
-export function PauseMenu({ cfg, sound, sens, binds, onBinds, onResume, onExit, onRematch, onMuted, onVolume, onSens, onAjustarToque }: {
-  cfg: MatchConfig; sound: { muted: boolean; volume: number }; sens: number; binds: Bindings; onBinds(b: Bindings): void;
-  onResume(): void; onExit(): void; onRematch(): void; onMuted(m: boolean): void; onVolume(v: number): void; onSens(s: number): void; onAjustarToque?(): void;
+/** Três controles de volume (Geral, Efeitos, Música) + mudo; o motor grava no localStorage. */
+export function AudioSliders({ audio, onAudio }: { audio: AudioPrefs; onAudio(p: Partial<AudioPrefs>): void }) {
+  const row = (label: string, k: "geral" | "efeitos" | "musica") => (
+    <label>{label} <b>{audio.mudo ? "Mudo" : `${Math.round(audio[k] * 100)}%`}</b>
+      <input type="range" min="0" max="1" step="0.05" value={audio[k]} onChange={(e) => onAudio({ [k]: Number(e.target.value) })} /></label>
+  );
+  return (
+    <>
+      {row("Volume geral", "geral")}
+      {row("Efeitos", "efeitos")}
+      {row("Música", "musica")}
+      <label className="ar-check"><input type="checkbox" checked={audio.mudo} onChange={(e) => onAudio({ mudo: e.target.checked })} /> Silenciar tudo</label>
+    </>
+  );
+}
+
+export function PauseMenu({ cfg, audio, sens, binds, onBinds, onResume, onExit, onRematch, onAudio, onSens, onAjustarToque }: {
+  cfg: MatchConfig; audio: AudioPrefs; sens: number; binds: Bindings; onBinds(b: Bindings): void;
+  onResume(): void; onExit(): void; onRematch(): void; onAudio(p: Partial<AudioPrefs>): void; onSens(s: number): void; onAjustarToque?(): void;
 }) {
   const mode = MODES.find((m) => m.id === cfg.mode);
   const map = MAPS[cfg.map ?? DEFAULT_MAP[cfg.mode]];
@@ -325,8 +342,7 @@ export function PauseMenu({ cfg, sound, sens, binds, onBinds, onResume, onExit, 
         <button type="button" className="ar-btn" onClick={onExit}><span>Voltar ao lobby</span></button>
         <div className="ar-opts">
           <label>Sensibilidade <b>{sens.toFixed(1)}x</b><input type="range" min="0.3" max="2.5" step="0.1" value={sens} onChange={(e) => onSens(Number(e.target.value))} /></label>
-          <label>Volume <b>{sound.muted ? "Mudo" : `${Math.round(sound.volume * 100)}%`}</b><input type="range" min="0" max="1" step="0.05" value={sound.volume} onChange={(e) => onVolume(Number(e.target.value))} /></label>
-          <label className="ar-check"><input type="checkbox" checked={sound.muted} onChange={(e) => onMuted(e.target.checked)} /> Silenciar efeitos</label>
+          <AudioSliders audio={audio} onAudio={onAudio} />
           <Preferencias onAjustarToque={onAjustarToque} />
         </div>
         <p className="ar-keys">{codeLabel(binds.forward)}{codeLabel(binds.left)}{codeLabel(binds.back)}{codeLabel(binds.right)} mover · {codeLabel(binds.jump)} pular · {codeLabel(binds.lmb)} atacar · {codeLabel(binds.rmb)} defender · {[binds.Q, binds.E, binds.SHIFT, binds.V].map(codeLabel).join(" ")} poderes · {codeLabel(binds.R)} Ultimate · Esc pausa</p>

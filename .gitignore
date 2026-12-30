@@ -43,3 +43,6 @@ next-env.d.ts
 
 # Animações brutas do Mixamo: não vão para o repositório nem para produção (só os clipes convertidos em public/models/arena/anims/)
 /public/models/arena/anims_raw/
+
+# sons originais da Fase 1 de áudio (só o resultado em public/audio entra)
+public/audio_raw/

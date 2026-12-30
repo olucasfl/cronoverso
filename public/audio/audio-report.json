@@ -1,0 +1,222 @@
+[
+ {
+  "slot": "shared/footstep_1",
+  "origem": "Kenney impact: footstep_concrete_000",
+  "duracao_s": 0.13,
+  "pico_antes_db": 0,
+  "ganho_db": 1,
+  "pico_depois_db": -1.5,
+  "lufs": -70,
+  "bytes": 1766
+ },
+ {
+  "slot": "shared/footstep_2",
+  "origem": "Kenney impact: footstep_concrete_001",
+  "duracao_s": 0.16,
+  "pico_antes_db": 0,
+  "ganho_db": 2.9,
+  "pico_depois_db": -1.7,
+  "lufs": -70,
+  "bytes": 1948
+ },
+ {
+  "slot": "shared/footstep_3",
+  "origem": "Kenney impact: footstep_concrete_002",
+  "duracao_s": 0.16,
+  "pico_antes_db": 0,
+  "ganho_db": 2.9,
+  "pico_depois_db": -1.5,
+  "lufs": -70,
+  "bytes": 1948
+ },
+ {
+  "slot": "shared/footstep_4",
+  "origem": "Kenney impact: footstep_concrete_003",
+  "duracao_s": 0.16,
+  "pico_antes_db": 0,
+  "ganho_db": 1.8,
+  "pico_depois_db": -1.5,
+  "lufs": -70,
+  "bytes": 1974
+ },
+ {
+  "slot": "shared/footstep_5",
+  "origem": "Kenney impact: footstep_concrete_004",
+  "duracao_s": 0.16,
+  "pico_antes_db": 0,
+  "ganho_db": 1.2,
+  "pico_depois_db": -1.6,
+  "lufs": -70,
+  "bytes": 1870
+ },
+ {
+  "slot": "shared/hit_crit",
+  "origem": "Kenney impact: impactMetal_light_000",
+  "duracao_s": 0.42,
+  "pico_antes_db": 0,
+  "ganho_db": -1.5,
+  "pico_depois_db": -1.4,
+  "lufs": -70,
+  "bytes": 2857
+ },
+ {
+  "slot": "armadura/repulsor_fire",
+  "origem": "Kenney sci-fi: laserSmall_004 (substitui dragon_studio-laser-sfx-570440, não enviado)",
+  "duracao_s": 0.44,
+  "pico_antes_db": -0.2,
+  "ganho_db": -1.3,
+  "pico_depois_db": -1.5,
+  "lufs": -22.4,
+  "bytes": 3769
+ },
+ {
+  "slot": "armadura/pulse_blast",
+  "origem": "yodguard short-energy-beam-shot-4",
+  "duracao_s": 3.06,
+  "pico_antes_db": -0.5,
+  "ganho_db": -1,
+  "pico_depois_db": -1.3,
+  "lufs": -17.3,
+  "bytes": 27864
+ },
+ {
+  "slot": "armadura/unibeam_ult",
+  "origem": "yodguard short-energy-beam-shot-2 (substitui space-laser-74047, não enviado)",
+  "duracao_s": 3.06,
+  "pico_antes_db": 0,
+  "ganho_db": -1.5,
+  "pico_depois_db": -1.2,
+  "lufs": -16.4,
+  "bytes": 26581
+ },
+ {
+  "slot": "armadura/thruster_loop",
+  "origem": "benvibrant thruster-loop (emendado em loop contínuo)",
+  "duracao_s": 7.6,
+  "pico_antes_db": -0.2,
+  "ganho_db": -1.3,
+  "pico_depois_db": -1.5,
+  "lufs": -19,
+  "bytes": 63562
+ },
+ {
+  "slot": "tecelao/web_shot",
+  "origem": "string-tightens-and-whips 0:01–0:03",
+  "duracao_s": 2.04,
+  "pico_antes_db": -2.5,
+  "ganho_db": 1,
+  "pico_depois_db": -1.5,
+  "lufs": -28.3,
+  "bytes": 17248
+ },
+ {
+  "slot": "tecelao/acrobatic_whoosh",
+  "origem": "universfield fast-swoosh-02 0.2–0.85",
+  "duracao_s": 0.68,
+  "pico_antes_db": -1,
+  "ganho_db": -0.5,
+  "pico_depois_db": -1.5,
+  "lufs": -20.1,
+  "bytes": 6509
+ },
+ {
+  "slot": "tecelao/web_swing",
+  "origem": "universfield fast-swoosh-02 mais lento e abafado (só há um whoosh rápido enviado)",
+  "duracao_s": 0.89,
+  "pico_antes_db": -1.1,
+  "ganho_db": -0.4,
+  "pico_depois_db": -1.5,
+  "lufs": -19.8,
+  "bytes": 7467
+ },
+ {
+  "slot": "bastiao/shield_bash",
+  "origem": "universfield classic-punch-impact 0–0.5",
+  "duracao_s": 0.55,
+  "pico_antes_db": -0.8,
+  "ganho_db": -0.7,
+  "pico_depois_db": -1.7,
+  "lufs": -23.2,
+  "bytes": 5490
+ },
+ {
+  "slot": "bastiao/shield_throw",
+  "origem": "whoosh-dark 0.2–1.0",
+  "duracao_s": 0.84,
+  "pico_antes_db": -0.6,
+  "ganho_db": -0.9,
+  "pico_depois_db": -1.5,
+  "lufs": -15.7,
+  "bytes": 7529
+ },
+ {
+  "slot": "bastiao/shield_ricochet",
+  "origem": "daviddumaisaudio sword-slash-with-metal-shield-impact 0.15–0.85",
+  "duracao_s": 0.73,
+  "pico_antes_db": 0,
+  "ganho_db": -1.5,
+  "pico_depois_db": -0.6,
+  "lufs": -14.5,
+  "bytes": 9200
+ },
+ {
+  "slot": "bastiao/shield_block",
+  "origem": "shield-guard-6963 0–0.6",
+  "duracao_s": 0.63,
+  "pico_antes_db": 0,
+  "ganho_db": -1.5,
+  "pico_depois_db": -1,
+  "lufs": -19,
+  "bytes": 7815
+ },
+ {
+  "slot": "bastiao/shield_block_heavy",
+  "origem": "Kenney impact: impactMetal_heavy_001 + shield-guard-6963 (-6 dB)",
+  "duracao_s": 0.65,
+  "pico_antes_db": 0,
+  "ganho_db": -1.5,
+  "pico_depois_db": -1.5,
+  "lufs": -23.6,
+  "bytes": 7187
+ },
+ {
+  "slot": "estrondo/mjolnir_swing",
+  "origem": "dragon-studio heavy-whoosh-06 0–1.2",
+  "duracao_s": 1.23,
+  "pico_antes_db": 0,
+  "ganho_db": -1.5,
+  "pico_depois_db": -1.5,
+  "lufs": -12.7,
+  "bytes": 11873
+ },
+ {
+  "slot": "estrondo/mjolnir_hit",
+  "origem": "universfield cinematic-impact-hit 0–1.5",
+  "duracao_s": 1.54,
+  "pico_antes_db": -1.2,
+  "ganho_db": -0.3,
+  "pico_depois_db": -1.4,
+  "lufs": -20.4,
+  "bytes": 13851
+ },
+ {
+  "slot": "estrondo/lightning_call",
+  "origem": "zenosounds powerful-thunder-crack 0:00–0:04",
+  "duracao_s": 4.05,
+  "pico_antes_db": 0,
+  "ganho_db": -1.5,
+  "pico_depois_db": -1.2,
+  "lufs": -18.2,
+  "bytes": 43278
+ },
+ {
+  "slot": "estrondo/thunder_slam",
+  "origem": "Kenney sci-fi: lowFrequency_explosion_000 + thunder-crack 0:04–0:08 (a faixa de 8 s do pedido não foi enviada)",
+  "duracao_s": 4.13,
+  "pico_antes_db": 0,
+  "ganho_db": -1.5,
+  "pico_depois_db": -1.5,
+  "lufs": -17.1,
+  "bytes": 40260
+ }
+]

@@ -1,0 +1,69 @@
+// Tabela de slots de som da arena. `src: null` = slot da Fase 2: o gancho existe, não toca nada até ganhar arquivo.
+import type { Tier, VoiceGroup } from "./mix.ts";
+
+export interface SlotDef { src: string | null; tier: Tier; group?: VoiceGroup; loop?: boolean; vol?: number }
+const f = (p: string) => `/audio/${p}.mp3`;
+
+export const SLOTS: Record<string, SlotDef> = {
+  "shared/footstep_1": { src: f("shared/footstep_1"), tier: 3, group: "step", vol: 0.9 },
+  "shared/footstep_2": { src: f("shared/footstep_2"), tier: 3, group: "step", vol: 0.9 },
+  "shared/footstep_3": { src: f("shared/footstep_3"), tier: 3, group: "step", vol: 0.9 },
+  "shared/footstep_4": { src: f("shared/footstep_4"), tier: 3, group: "step", vol: 0.9 },
+  "shared/footstep_5": { src: f("shared/footstep_5"), tier: 3, group: "step", vol: 0.9 },
+  "shared/hit_crit": { src: f("shared/hit_crit"), tier: 1 },
+  "armadura/repulsor_fire": { src: f("armadura/repulsor_fire"), tier: 2, group: "shot", vol: 0.8 },
+  "armadura/pulse_blast": { src: f("armadura/pulse_blast"), tier: 1 },
+  "armadura/unibeam_ult": { src: f("armadura/unibeam_ult"), tier: 1 },
+  "armadura/thruster_loop": { src: f("armadura/thruster_loop"), tier: 2, loop: true, vol: 0.55 },
+  "tecelao/web_shot": { src: f("tecelao/web_shot"), tier: 2, group: "shot" },
+  "tecelao/acrobatic_whoosh": { src: f("tecelao/acrobatic_whoosh"), tier: 2, vol: 0.8 },
+  "tecelao/web_swing": { src: f("tecelao/web_swing"), tier: 2 },
+  "bastiao/shield_bash": { src: f("bastiao/shield_bash"), tier: 2 },
+  "bastiao/shield_throw": { src: f("bastiao/shield_throw"), tier: 2 },
+  "bastiao/shield_ricochet": { src: f("bastiao/shield_ricochet"), tier: 2 },
+  "bastiao/shield_block": { src: f("bastiao/shield_block"), tier: 2 },
+  "bastiao/shield_block_heavy": { src: f("bastiao/shield_block_heavy"), tier: 1 },
+  "estrondo/mjolnir_swing": { src: f("estrondo/mjolnir_swing"), tier: 2 },
+  "estrondo/mjolnir_hit": { src: f("estrondo/mjolnir_hit"), tier: 2 },
+  "estrondo/lightning_call": { src: f("estrondo/lightning_call"), tier: 1 },
+  "estrondo/thunder_slam": { src: f("estrondo/thunder_slam"), tier: 1 },
+  // ---- Fase 2: ganchos prontos e mudos (nenhum som improvisado) ----
+  "ui/hover": { src: null, tier: 2 }, "ui/click": { src: null, tier: 2 }, "ui/hero_select": { src: null, tier: 2 },
+  "ui/countdown": { src: null, tier: 1 }, "ui/victory": { src: null, tier: 1 }, "ui/defeat": { src: null, tier: 1 },
+  "shared/jump": { src: null, tier: 3 }, "shared/land": { src: null, tier: 3 }, "shared/hit_normal": { src: null, tier: 2 },
+  "music/lobby": { src: null, tier: 2, loop: true }, "music/combat": { src: null, tier: 2, loop: true },
+};
+export const PHASE2_SLOTS = Object.keys(SLOTS).filter((k) => SLOTS[k].src === null);
+
+export interface EventSound { slot: string; /** só vale para o jogador/ameaça próxima: força P1 */ p1?: boolean; /** habilidade (não tiro comum) */ ability?: boolean }
+/** Evento da simulação → som(ns). Só os mapeados na Fase 1; o resto fica sem som novo. */
+export function soundsForEvent(hero: string, kind: string, data: Record<string, unknown>): EventSound[] {
+  switch (hero) {
+    case "armadura":
+      if (kind === "shot") return [data.tag === "Q" ? { slot: "armadura/pulse_blast", ability: true } : { slot: "armadura/repulsor_fire" }];
+      if (kind === "pulse") return [{ slot: "armadura/pulse_blast", ability: true }];
+      if (kind === "beamStart") return [{ slot: "armadura/unibeam_ult", p1: true, ability: true }];
+      return [];
+    case "tecelao":
+      if (kind === "webshot") return [{ slot: "tecelao/web_shot" }];
+      if (kind === "zip") return [{ slot: "tecelao/web_swing", ability: true }];
+      if (kind === "flip" || kind === "wallJump" || kind === "dodge") return [{ slot: "tecelao/acrobatic_whoosh" }];
+      return [];
+    case "bastiao":
+      if (kind === "bastiao_throw") return [{ slot: "bastiao/shield_throw", ability: true }];
+      if (kind === "bastiao_bounce") return [{ slot: "bastiao/shield_ricochet" }];
+      if (kind === "bastiao_block") return [{ slot: "bastiao/shield_block" }];
+      if (kind === "bastiao_parry") return [{ slot: "bastiao/shield_block_heavy", p1: true }];
+      if (kind === "bastiao_dashhit" || kind === "bastiao_swing_hit") return [{ slot: "bastiao/shield_bash" }];
+      if (kind === "bastiao_ult_hit") return [{ slot: "bastiao/shield_block_heavy", ability: true }];
+      return [];
+    case "estrondo":
+      if (kind === "swing" || kind === "hammerThrow") return [{ slot: "estrondo/mjolnir_swing", ability: kind === "hammerThrow" }];
+      if (kind === "swingHit") return [{ slot: "estrondo/mjolnir_hit" }];
+      if (kind === "thunder" || kind === "boltShot") return [{ slot: "estrondo/lightning_call", ability: true }];
+      if (kind === "ultCast") return [{ slot: "estrondo/lightning_call", p1: true, ability: true }];
+      if (kind === "ultImpact") return [{ slot: "estrondo/thunder_slam", p1: true, ability: true }];
+      return [];
+    default: return [];
+  }
+}

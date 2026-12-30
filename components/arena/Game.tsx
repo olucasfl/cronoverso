@@ -5,6 +5,9 @@ import * as THREE from "three";
 import { Sfx } from "@/lib/arena/audio";
 import { emptyInput, type Combatant, type Input } from "@/lib/arena/core/kit";
 import { EscMenu, type Qualidade, type SalaInfo } from "./EscMenu";
+import { SoundEngine } from "@/lib/arena/audio/SoundEngine";
+import { soundsForEvent } from "@/lib/arena/audio/slots";
+import { crossed, loadPrefs, type AudioPrefs } from "@/lib/arena/audio/mix";
 import { createGameNet, type NetBoot } from "@/lib/arena/online/net/gameNet";
 import { Match, type Orb, type OnlineSlot, type Alert, type Banner, type HudSnap, type KillEntry, type MatchConfig, type Summary } from "@/lib/arena/core/match";
 import { clamp, flat, yawDir } from "@/lib/arena/core/math";
@@ -47,7 +50,7 @@ const ABS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R", "RMB"];
 
 /** Abertura da partida: a câmera orbita o herói por 2,5 s e, dos 2,1 s em diante, encaixa atrás das costas. */
 
-interface View { dyingT: number; brain: LocoBrain; loco: LocoState; sil?: THREE.Mesh; aura?: THREE.Group; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
+interface View { stepPh?: number; dyingT: number; brain: LocoBrain; loco: LocoState; sil?: THREE.Mesh; aura?: THREE.Group; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
 /** Trajes escuros (Tecelão): um brilho de base azulado para o preto não virar silhueta nos mapas noturnos. */
 function liftDark(inst: HeroInstance) {
   inst.model.traverse((o) => {
@@ -184,7 +187,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const tags = useRef<HTMLDivElement>(null);
   const fpsEl = useRef<HTMLSpanElement>(null);
   const tipEl = useRef<HTMLDivElement>(null);
-  const ctl = useRef<{ resume(): void; pause(): void; setVolume(v: number): void; setMuted(m: boolean): void; setQualidade(q: Qualidade): void } | null>(null);
+  const ctl = useRef<{ resume(): void; pause(): void; setAudio(p: Partial<AudioPrefs>): void; setQualidade(q: Qualidade): void } | null>(null);
   const [snap, setSnap] = useState<HudSnap | null>(null);
   const [tab, setTab] = useState(false);
   const miniSrc = useRef<(() => MiniData) | null>(null);
@@ -196,7 +199,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const [summary, setSummary] = useState<Summary | null>(null);
   const [corte, setCorte] = useState(1); // sobe a cada troca de cena (entrada na partida, pódio): véu escuro que some em 450 ms
   const [view, setView] = useState<"podium" | "table">("podium");
-  const [sound, setSound] = useState({ muted: false, volume: 0.5 });
+  const [audio, setAudio] = useState<AudioPrefs>(() => loadPrefs(typeof localStorage !== "undefined" ? localStorage : null));
   const [sens, setSens] = useState(1);
   const [showFps, setShowFps] = useState(true);
   const [qualidade, setQualidade] = useState<Qualidade>(qualidadeInicial);
@@ -284,6 +287,12 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const noise = new THREE.CanvasTexture(nc); noise.wrapS = noise.wrapT = THREE.RepeatWrapping;
 
     const sfx = new Sfx(); sfx.resume();
+    // sons de arquivo (Howler); o Sfx procedural fica só para o que a Fase 1 não cobre
+    const snd = new SoundEngine(); snd.resume();
+    const syncLegacy = (p: AudioPrefs) => { sfx.setVolume(p.geral * p.efeitos * 0.5); sfx.setMuted(p.mudo); };
+    syncLegacy(snd.prefs);
+    const flyers = new Set<string>();
+    const sndFwd = new THREE.Vector3();
     const gnet = netBoot ? createGameNet(match, netBoot) : null;
     netRef.current = gnet;
     const online = !!gnet;
@@ -450,7 +459,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         else if (!bloom) { try { bloom = new SelectiveBloom(renderer, scene, camera, el.clientWidth || 1, el.clientHeight || 1); } catch { bloom = null; } }
         fit();
       },
-      setVolume: (v: number) => sfx.setVolume(v), setMuted: (m: boolean) => sfx.setMuted(m),
+      setAudio: (p: Partial<AudioPrefs>) => { snd.setPrefs(p); syncLegacy(snd.prefs); },
       press: (k: AbilityKey) => { im.pressedQ[k] = true; },
       hold: (k: string, on: boolean) => { if (on) im.down.add(k); else im.down.delete(k); },
       lmb: (on: boolean) => { if (on && !im.lmbDown) im.lmbPressed = true; im.lmbDown = on; },
@@ -477,7 +486,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     let lastSpecKey = "";
     let netWaitOn = !!netBoot && netBoot.role !== "host";
     let semSinalOn = false;
-    let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, stepD = 0, wasGround = true, fallV = 0, podiumT = 0, overT = 0, lastShot = 0;
+    let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, stepD = 0, wasGround = true, fallV = 0, podiumT = 0, overT = 0;
     let wasCd: Record<string, number> = {}, prevPhase = match.phase, prevCount = 99, prevHp = player.hp, prevAlive = true;
     const podiumGroup = new THREE.Group(); scene.add(podiumGroup);
     const zoneRing = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff4057", transparent: true, depthWrite: false, side: THREE.DoubleSide }));
@@ -663,51 +672,78 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
       // sons e tremor a partir do estado
       if (!paused) {
-        for (const k of ABS) { const was = wasCd[k] ?? 0; if (was <= 0 && player.cd[k] > 0 && k !== "R") sfx.ability(k); }
-        if (player.ult < wasCd.ult && wasCd.ult >= 100) { sfx.ability("R"); cam.shake = Math.max(cam.shake, 0.5); }
+        const abFired: string[] = [];
+        for (const k of ABS) { const was = wasCd[k] ?? 0; if (was <= 0 && player.cd[k] > 0 && k !== "R") abFired.push(k); }
+        if (player.ult < wasCd.ult && wasCd.ult >= 100) { abFired.push("R"); cam.shake = Math.max(cam.shake, 0.5); }
         wasCd = { ...player.cd, ult: player.ult };
         if (player.hp < prevHp - 0.5) { sfx.hurt(); vibrar("dano"); cam.shake = Math.max(cam.shake, Math.min(0.5, (prevHp - player.hp) / 80)); }
         prevHp = player.hp;
         // quem (re)nasce volta a olhar para o centro: a simulação já vira o corpo, mas o ângulo da câmera é local e ficaria apontando para a parede
         if (player.alive !== prevAlive) { if (!player.alive) sfx.death(); else if (!specActive) { im.yaw = player.yaw; im.pitch = -0.12; } prevAlive = player.alive; }
         const snapPhase = match.phase;
-        if (snapPhase === "countdown") { const c = Math.ceil(match.phaseT); if (c !== prevCount) { prevCount = c; if (c > 0) sfx.countdown(false); } }
-        if (prevPhase === "countdown" && snapPhase === "live") sfx.countdown(true);
+        if (snapPhase === "countdown") { const c = Math.ceil(match.phaseT); if (c !== prevCount) { prevCount = c; if (c > 0) snd.play("ui/countdown"); } }
+        if (prevPhase === "countdown" && snapPhase === "live") snd.play("ui/countdown");
         if (netBoot?.role === "host" && (snapPhase === "live" || snapPhase === "suddenDeath") !== (prevPhase === "live" || prevPhase === "suddenDeath")) onRoundRef.current?.(snapPhase === "live" || snapPhase === "suddenDeath");
         if (snapPhase === "countdown" && prevPhase !== "countdown") { im.yaw = player.yaw; im.pitch = -0.12; cam.restartIntro(); }
         prevPhase = snapPhase;
-        if (input.lmb && player.alive && match.phase !== "countdown" && performance.now() - lastShot > 260) { lastShot = performance.now(); sfx.shot(match.hero); }
         // passos por piso e pouso (só o jogador local): a cada ~2 m andados; mais curto correndo
         if (player.alive && !paused) {
           const sp = Math.hypot(player.vel.x, player.vel.z);
-          if (player.grounded && sp > 2.5) {
+          const pv = views.get(player.id), clipN = pv?.inst.anim?.active ? pv.inst.anim.clipName : null;
+          const hasContacts = !!pv && pv.inst.anim!.contactsOf(clipN).length > 0;
+          if (player.grounded && sp > 2.5 && !hasContacts) {
+            // sem animador de ciclo (voo, investida): cai no passo por distância
             stepD += sp * dt;
-            const stride = sp > 9 ? 2.6 : 1.9;
-            if (stepD >= stride) {
-              stepD = 0;
-              const nearFountain = match.map.id === "santuario" && Math.hypot(player.pos.x, player.pos.z) < 4;
-              sfx.step(nearFountain ? "agua" : player.pos.y > 0.5 ? "madeira" : "pedra", Math.min(3, sp / 4));
-            }
+            if (stepD >= (sp > 9 ? 2.6 : 1.9)) { stepD = 0; snd.footstep({ own: true }); }
           } else if (!player.grounded) { fallV = Math.max(fallV, -player.vel.y); }
-          if (player.grounded && !wasGround && fallV > 5) { sfx.land(fallV); cam.shake = Math.max(cam.shake, Math.min(0.3, fallV / 40)); cam.fovKick = Math.max(cam.fovKick, -2); if (prefs.efeitosCamera) poeira.spawn(player.pos.x, player.pos.y, player.pos.z, Math.min(1, fallV / 22)); }
+          if (player.grounded && !wasGround && fallV > 5) { snd.play("shared/land", { own: true }); cam.shake = Math.max(cam.shake, Math.min(0.3, fallV / 40)); cam.fovKick = Math.max(cam.fovKick, -2); if (prefs.efeitosCamera) poeira.spawn(player.pos.x, player.pos.y, player.pos.z, Math.min(1, fallV / 22)); }
           if (prefs.efeitosCamera && !player.grounded && wasGround && player.vel.y > 3) poeira.spawn(player.pos.x, player.pos.y, player.pos.z, 0.15);
           if (player.grounded) fallV = 0;
           wasGround = player.grounded;
         }
+        // passos de todos, no instante em que o pé toca o chão no clipe de ciclo do Animator
+        for (const c of world.combatants) {
+          const v = views.get(c.id), an = v?.inst.anim;
+          if (!v || !an?.active || !c.alive || !c.grounded || c.hero === "dummy") { if (v) v.stepPh = undefined; continue; }
+          const ph = an.phase, marks = an.contactsOf(an.clipName), sp2 = Math.hypot(c.vel.x, c.vel.z);
+          if (v.stepPh !== undefined && marks.length && sp2 > 2.5) {
+            const n = crossed(v.stepPh, ph, marks).length;
+            if (n) { if (c.id === player.id) for (let i = 0; i < n; i++) snd.footstep({ own: true }); else snd.footstep({ pos: c.pos, tier: 3 }); }
+          }
+          v.stepPh = ph;
+        }
         for (const e of events) {
-          if (e.kind === "hit" && e.owner === player.id) { const amt = e.data.amount as number; sfx.hit(amt >= 45); vibrar("acerto"); if (amt >= 45) { cam.shake = Math.max(cam.shake, Math.min(0.3, amt / 220)); cam.fovKick = Math.max(cam.fovKick, Math.min(3, amt / 40)); } }
-          else if (e.kind === "bastiao_bounce" && e.owner === player.id) { sfx.hit(true); sfx.parry(); cam.shake = Math.max(cam.shake, 0.12); }
+          const oc = world.combatants.find((x) => x.id === e.owner);
+          if (oc) {
+            const own = oc.id === player.id;
+            if (e.kind === "flightStart") flyers.add(oc.id); else if (e.kind === "flightEnd") { flyers.delete(oc.id); snd.stopLoop(oc.id); }
+            for (const so of soundsForEvent(oc.hero, e.kind, e.data)) {
+              const d = Math.hypot(oc.pos.x - player.pos.x, oc.pos.z - player.pos.z), enemy = oc.team !== player.team;
+              // P1: habilidades/ultimates do jogador · P2: tiros e golpes dele e ameaças inimigas perto · P3: o resto (bots, aliados)
+              const tier = own ? (so.ability || so.p1 ? 1 : 2) : (enemy && (so.ability || so.p1) && d < 25 ? 2 : 3);
+              snd.play(so.slot, { own, pos: { x: oc.pos.x, y: oc.pos.y + 1.2, z: oc.pos.z }, tier });
+            }
+          }
+          if (e.kind === "hit" && e.owner === player.id) { const amt = e.data.amount as number; if (amt >= 45) snd.play("shared/hit_crit", { own: true, tier: 1 }); else snd.play("shared/hit_normal", { own: true }); vibrar("acerto"); if (amt >= 45) { cam.shake = Math.max(cam.shake, Math.min(0.3, amt / 220)); cam.fovKick = Math.max(cam.fovKick, Math.min(3, amt / 40)); } }
+          else if (e.kind === "bastiao_bounce" && e.owner === player.id) { cam.shake = Math.max(cam.shake, 0.12); }
           else if (e.kind === "orb" && e.owner === player.id) sfx.orb();
           else if (e.kind === "death") { const by = e.data.by === player.id; if (by) { sfx.kill(); vibrar("abate"); } }
           else if (e.kind === "hitstop") { cam.shake = Math.max(cam.shake, 0.4); sfx.boom(); }
-          else if (e.kind === "bastiao_parry" && e.owner === player.id) sfx.parry();
-          else if (e.kind === "boss_warn") { const c = e.data.center as { x: number; z: number }; addWarn(c.x, c.z, e.data.radius as number, e.data.duration as number); }
+                    else if (e.kind === "boss_warn") { const c = e.data.center as { x: number; z: number }; addWarn(c.x, c.z, e.data.radius as number, e.data.duration as number); }
           else if (e.kind === "boss_strike") {
             const c = e.data.center as { x: number; z: number }, r = e.data.radius as number;
             addBlast(c.x, c.z, r);
             const d = Math.hypot(player.pos.x - c.x, player.pos.z - c.z); if (d < 14) { cam.shake = Math.max(cam.shake, 0.4 * (1 - d / 14)); sfx.boom(); }
           }
           else if (e.kind === "boss_fury") { const bv = views.get(e.owner); if (bv && !bv.fury) { bv.fury = furyBoss(bv.inst); cam.shake = Math.max(cam.shake, 0.5); } }
+        }
+        // habilidades sem arquivo na Fase 1 mantêm o som procedural antigo; as que tocaram um arquivo próprio não empilham
+        if (!snd.recentOwn(0.25)) for (const k of abFired) sfx.ability(k);
+        // propulsores em laço: um por voador, seguindo o corpo; para ao morrer
+        for (const id of [...flyers]) {
+          const fc = world.combatants.find((x) => x.id === id);
+          if (!fc || !fc.alive) { flyers.delete(id); snd.stopLoop(id); continue; }
+          snd.startLoop(id, "armadura/thruster_loop", { own: id === player.id, pos: fc.pos, tier: id === player.id ? 2 : 3 });
         }
       }
 
@@ -878,7 +914,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
       // fim de partida: depois de 2,6 s mostra o pódio
       if (match.phase === "over") {
-        if (!ended) { ended = true; overT = 0; document.exitPointerLock?.(); if (match.result === "win") sfx.victory(); else sfx.defeat(); }
+        if (!ended) { ended = true; overT = 0; document.exitPointerLock?.(); if (match.result === "win") snd.play("ui/victory"); else snd.play("ui/defeat"); snd.stopAllLoops(); }
         overT += dt;
         if (overT > 2.6 && !summaryShown) {
           summaryShown = true; const s = match.summary();
@@ -938,6 +974,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           if (t) tipEl.current.innerHTML = `<b>${t.nome}</b><span>${t.desc(hit!.amount)}</span>`;
         }
       }
+      camera.getWorldDirection(sndFwd);
+      snd.setListener(camera.position, sndFwd);
+      snd.setHealth(player.alive ? player.hp / Math.max(1, player.maxHp) : 1);
       if (bloom) bloom.render(); else renderer.render(scene, camera);
 
       frames++; fpsT += dt;
@@ -954,6 +993,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
     return () => {
       alive = false; ended = true; cancelAnimationFrame(raf); ro.disconnect(); stopGc();
+      snd.dispose();
       window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); window.removeEventListener("blur", tabOff);
       canvas.removeEventListener("contextmenu", noMenu); canvas.removeEventListener("mousedown", md); window.removeEventListener("mouseup", mu); window.removeEventListener("mousemove", mm);
       document.removeEventListener("pointerlockchange", plc); document.removeEventListener("visibilitychange", vis);
@@ -1010,20 +1050,18 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}
       {paused && !ajustandoToque && !summary && room && (
         <EscMenu
-          cfg={cfg} room={room} heroAtual={snap?.hero ?? cfg.hero} sound={sound} sens={sens} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
+          cfg={cfg} room={room} heroAtual={snap?.hero ?? cfg.hero} audio={audio} sens={sens} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
           fps={showFps} onFps={setShowFps} qualidade={qualidade} onQualidade={setQualidade}
           onResume={resume} onExit={onExit}
-          onMuted={(m) => { setSound((s) => ({ ...s, muted: m })); ctl.current?.setMuted(m); }}
-          onVolume={(v) => { setSound((s) => ({ ...s, volume: v })); ctl.current?.setVolume(v); }}
+          onAudio={(p) => { setAudio((a) => ({ ...a, ...p })); ctl.current?.setAudio(p); }}
           onSens={setSens} onAjustarToque={touchMode ? () => setAjustandoToque(true) : undefined}
         />
       )}
       {paused && !ajustandoToque && !summary && !room && (
         <PauseMenu
-          cfg={cfg} sound={sound} sens={sens} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
+          cfg={cfg} audio={audio} sens={sens} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
           onResume={resume} onExit={onExit} onRematch={onRematch}
-          onMuted={(m) => { setSound((s) => ({ ...s, muted: m })); ctl.current?.setMuted(m); }}
-          onVolume={(v) => { setSound((s) => ({ ...s, volume: v })); ctl.current?.setVolume(v); }}
+          onAudio={(p) => { setAudio((a) => ({ ...a, ...p })); ctl.current?.setAudio(p); }}
           onSens={setSens} onAjustarToque={touchMode ? () => setAjustandoToque(true) : undefined}
         />
       )}

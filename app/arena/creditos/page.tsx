@@ -37,6 +37,13 @@ export default function Creditos() {
       </table>
       <h2>Animações</h2>
       <p>{ANIMACOES}. Os arquivos originais não vão para o repositório; só os clipes convertidos (<code>public/models/arena/anims/clips.json</code>). Cada clipe usado está listado em <code>tools/anims/selecao.json</code>.</p>
+      <h2>Sons</h2>
+      <p>
+        Os efeitos de arma e habilidade vêm de faixas baixadas de bancos de áudio gratuitos (Pixabay e Freesound: dragon-studio, yodguard, universfield,
+        benvibrant, zenosounds, daviddumaisaudio e outros). Licença: conforme a página de origem de cada faixa; a confirmação por arquivo ainda está pendente.
+        Passos, o laser do repulsor, o crítico, o bloqueio pesado e o estrondo do Mjölnir usam também o pacote <a href="https://kenney.nl" rel="noopener noreferrer" target="_blank">Impact Sounds / Sci-fi Sounds da Kenney</a> (CC0, domínio público).
+        Os originais não entram no repositório; só os cortes normalizados em <code>public/audio/</code>, gerados por <code>tools/audio/processar.mjs</code>.
+      </p>
       <h2>Agradecimentos</h2>
       <p>
         Aos autores da comunidade Sketchfab que publicaram modelos para uso livre, em especial <b>TheSitthikorn</b> e <b>CipherFilms</b>,

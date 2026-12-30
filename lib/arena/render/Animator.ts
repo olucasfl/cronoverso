@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { HeroInstance } from "./AssetPipeline";
 import type { HeroId } from "../core/types";
+import { footContacts } from "../audio/mix.ts";
 
 /**
  * Animações do Mixamo para os 4 heróis.
@@ -15,7 +16,7 @@ import type { HeroId } from "../core/types";
 
 const CLIPS_URL = "/models/arena/anims/clips.json";
 
-interface RawClip { dur: number; n: number; fps: number; loop: boolean; speed: number; q: string }
+interface RawClip { dur: number; n: number; fps: number; loop: boolean; speed: number; q: string; hy?: string }
 interface RawLib {
   ossos: string[];
   src: { bones: string[]; parent: number[]; restQ: number[][]; restP: number[][]; hipsH: number };
@@ -202,6 +203,8 @@ export class Animator {
   private armsOv = 0; private armsOvT = 0;
   private clipSpeed = new Map<string, number>();
   private clipDur = new Map<string, number>();
+  /** Fases (0..1) em que um pé toca o chão em cada clipe de ciclo: mínimos da altura do quadril (`hy`). */
+  private contacts = new Map<string, number[]>();
   /** Inclinação vertical da mira (rad, + = olhando para cima), recuo (mola) e olhar da cabeça. */
   aimPitch = 0; private kick = 0; private kickV = 0;
   lookYaw = 0; lookPitch = 0; private lookY = 0; private lookP = 0;
@@ -224,6 +227,7 @@ export class Animator {
       const clip = rt.clip(n, key); if (!clip) continue;
       const rc = lib.raw.clips[key];
       this.clipSpeed.set(n, rc.speed); this.clipDur.set(n, clip.duration);
+      if (rc.loop && rc.speed > 0.5 && rc.hy) this.contacts.set(n, footContacts(b64i16(rc.hy)));
       const ab = this.baseMix.clipAction(clip); ab.setLoop(rc.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); ab.clampWhenFinished = true; this.baseAct.set(n, ab);
       const ao = this.overMix.clipAction(clip); ao.setLoop(THREE.LoopOnce, 1); ao.clampWhenFinished = true; this.overAct.set(n, ao);
     }
@@ -241,6 +245,9 @@ export class Animator {
   /** Velocidade (m/s) que o clipe de base cobre no chão, para casar a passada com a velocidade real. */
   speedOf(name: string) { return this.clipSpeed.get(name) ?? 0; }
   durationOf(name: string) { return this.clipDur.get(name) ?? 0; }
+  /** Clipe de base tocando agora e as fases de contato do pé dele (vazio se não for ciclo de andar/correr). */
+  get clipName() { return this.cur; }
+  contactsOf(name: string | null) { return (name && this.contacts.get(name)) || [];}
   /** Tempo normalizado (0..1) do clipe de base. */
   get phase() { const a = this.cur ? this.baseAct.get(this.cur) : null; return a ? (a.time % a.getClip().duration) / a.getClip().duration : 0; }
 
