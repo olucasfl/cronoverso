@@ -125,3 +125,33 @@
 .ar-game[data-touch="1"] .ux-announce { top: 18%; }
 @media (max-height: 460px) { .ux-announce h2 { font-size: 1.6rem; } }
 .ar-game[data-touch="1"] .ux-arc { width: 5.5rem; }
+
+/* ---------- botões do celular: ícone do poder, anel de recarga e legenda curta embaixo ---------- */
+.tc-btn { background: rgba(12, 18, 30, 0.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.22); }
+.tc-btn[data-k="V"], .tc-btn[data-k="melee"] { border-color: rgba(255, 255, 255, 0.22); }
+.tc-btn::after { content: attr(data-cap); position: absolute; top: calc(100% + 0.12 * var(--u)); left: 50%; transform: translateX(-50%); font: 800 italic max(9.5px, calc(0.75 * var(--u))) var(--ux-title); letter-spacing: 0.03em; text-transform: uppercase; color: var(--ux-text); text-shadow: 0 1px 4px #000, 0 0 6px #000; white-space: nowrap; pointer-events: none; }
+.tc-ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tc-ring-t { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 3; }
+.tc-ring-f { fill: none; stroke: var(--ux-text); stroke-width: 3; stroke-linecap: round; }
+.tc-btn[data-ready="0"] .tc-ring-f { stroke: rgba(248, 250, 252, 0.5); }
+.tc-ic { position: relative; width: calc(1.9 * var(--u)); height: calc(1.9 * var(--u)); margin: auto; color: var(--ux-text); }
+.tc-btn[data-ready="0"] .tc-ic { opacity: 0.35; }
+.tc-secs { position: absolute; inset: 0; display: grid; place-items: center; font: 900 italic calc(1.1 * var(--u)) var(--ux-title); color: var(--ux-text); text-shadow: 0 1px 6px #000; pointer-events: none; }
+.tc-btn[data-k="R"] .tc-secs::after { content: "%"; font-size: 0.6em; opacity: 0.7; }
+.tc-btn[data-k="R"][data-ready="1"] { border-color: var(--ux-gold); box-shadow: 0 0 18px rgba(245, 176, 65, 0.6); }
+.tc-btn[data-k="R"][data-ready="1"] .tc-ic { color: var(--ux-gold); filter: drop-shadow(0 0 6px rgba(245, 176, 65, 0.9)); }
+.tc-btn[data-k="R"][data-ready="1"] .tc-ring-f { stroke: var(--ux-gold); }
+.tc-fire { border-color: rgba(255, 70, 85, 0.8); }
+.tc-fire .tc-ic { width: calc(2.6 * var(--u)); height: calc(2.6 * var(--u)); color: #ff8a93; }
+
+/* colunas com folga para a legenda: [atirar/pular/golpe] [Q/E/V] [Shift/Defesa/Ultimate] */
+.tc-root .tc-btn { --sx: env(safe-area-inset-right); --sy: env(safe-area-inset-bottom); }
+.tc-root .tc-fire { right: calc(var(--sx) + 1.4 * var(--u)); bottom: calc(var(--sy) + 2.2 * var(--u)); width: calc(6 * var(--u)); height: calc(6 * var(--u)); }
+.tc-root .tc-jump { right: calc(var(--sx) + 2.3 * var(--u)); bottom: calc(var(--sy) + 10.2 * var(--u)); }
+.tc-root .tc-melee { right: calc(var(--sx) + 2.3 * var(--u)); bottom: calc(var(--sy) + 15.8 * var(--u)); }
+.tc-root .tc-Q { right: calc(var(--sx) + 9.4 * var(--u)); bottom: calc(var(--sy) + 2.2 * var(--u)); }
+.tc-root .tc-E { right: calc(var(--sx) + 9.4 * var(--u)); bottom: calc(var(--sy) + 8.2 * var(--u)); }
+.tc-root .tc-V { right: calc(var(--sx) + 9.4 * var(--u)); bottom: calc(var(--sy) + 14.2 * var(--u)); }
+.tc-root .tc-SHIFT { right: calc(var(--sx) + 15.2 * var(--u)); bottom: calc(var(--sy) + 2.2 * var(--u)); }
+.tc-root .tc-RMB { right: calc(var(--sx) + 15.2 * var(--u)); bottom: calc(var(--sy) + 8.2 * var(--u)); }
+.tc-root .tc-R { right: calc(var(--sx) + 15.2 * var(--u)); bottom: calc(var(--sy) + 14.2 * var(--u)); }

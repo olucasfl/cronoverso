@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { KillEntry } from "@/lib/arena/core/match";
 import { HEROES } from "@/lib/arena/heroes";
 import { Skull } from "lucide-react";
-import { abilityIcon } from "./abilityIcons";
+import { AbilityGlyph } from "./Glyph";
 import { Portrait } from "./Portrait";
 
 const LIFE_MS = 4000;
@@ -29,12 +29,11 @@ export function KillFeed({ kills }: { kills: KillEntry[] }) {
         {shown.map((k) => {
           const def = k.killerHero === "dummy" ? null : HEROES[k.killerHero];
           const ab = def?.habilidades.find((x) => x.nome === k.tag);
-          const Icon = ab ? abilityIcon(k.killerHero, ab.key) : Skull;
           return (
             <motion.li key={k.id} layout initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 12 }} transition={{ duration: 0.16 }}
               data-mine={k.mine ? "1" : "0"} data-me={k.me ? "1" : "0"} data-side={k.killerTeam === "b" ? "foe" : "ally"}>
               <em>{k.killerName}</em><Portrait hero={k.killerHero} size="sm" />
-              <Icon className="ux-feed-ic" size={16} strokeWidth={2.4} aria-label={k.tag || "Golpe"} />
+              {ab ? <AbilityGlyph hero={k.killerHero} k={ab.key} className="ux-feed-ic" size={16} /> : <Skull className="ux-feed-ic" size={16} strokeWidth={2.4} aria-label={k.tag || "Golpe"} />}
               <Portrait hero={k.victimHero} size="sm" /><em>{k.victimName}</em>
             </motion.li>
           );

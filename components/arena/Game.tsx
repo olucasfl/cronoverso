@@ -1113,6 +1113,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       )}
       {touchMode && snap && !summary && !spec && snap.phase !== "over" && (
         <TouchControls
+          hero={snap.hero}
           abilities={snap.abilities.map((a) => ({ ...a, nome: hero.habilidades.find((x) => x.key === a.key)?.nome ?? "" }))}
           ult={snap.ult} onPause={() => ctl.current?.pause()} hidden={paused && !ajustandoToque}
           editing={ajustandoToque} onDoneEditing={() => setAjustandoToque(false)}

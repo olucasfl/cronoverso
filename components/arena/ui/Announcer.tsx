@@ -8,13 +8,15 @@ const LONG = new Set(["victory", "defeat", "round", "sudden", "boss"]);
 /** Nível 1: anúncio tático no terço superior, ~1,8 s, uma faixa luminosa que some sozinha (sem botão de fechar). */
 export function Announcer({ banners }: { banners: Banner[] }) {
   const last = banners.filter((b) => !(b.kind === "start" && b.text === "LUTEM!")).at(-1);
-  const [cur, setCur] = useState<Banner | null>(null);
+  // some sozinho: o id já "vencido" fica guardado, e o banner mostrado é sempre o último ainda não vencido
+  const [vencido, setVencido] = useState(0);
+  const cur = last && last.id !== vencido ? last : null;
+  const lastId = last?.id, lastKind = last?.kind;
   useEffect(() => {
-    if (!last) return;
-    setCur(last);
-    const id = window.setTimeout(() => setCur((c) => (c && c.id === last.id ? null : c)), LONG.has(last.kind) ? 2400 : 1800);
+    if (lastId === undefined) return;
+    const id = window.setTimeout(() => setVencido(lastId), LONG.has(lastKind ?? "") ? 2400 : 1800);
     return () => window.clearTimeout(id);
-  }, [last?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lastId, lastKind]);
   return (
     <div className="ux-announce" aria-live="polite">
       <AnimatePresence>

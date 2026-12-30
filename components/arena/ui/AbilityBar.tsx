@@ -4,14 +4,13 @@ import type { HudSnap } from "@/lib/arena/core/match";
 import type { AbilityKey, HeroId } from "@/lib/arena/core/types";
 import { HEROES } from "@/lib/arena/heroes";
 import { shortLabel, type Action, type Bindings } from "@/lib/arena/core/keybinds";
-import { abilityIcon, MELEE_ICON } from "./abilityIcons";
-import type { LucideIcon } from "lucide-react";
+import { AbilityGlyph } from "./Glyph";
 
 const ACTION_OF: Record<AbilityKey, Action> = { Q: "Q", E: "E", SHIFT: "SHIFT", V: "V", R: "R", RMB: "rmb" };
 const R_PX = 21, CIRC = 2 * Math.PI * R_PX;
 
 /** Um poder: ícone, anel de recarga que se enche, número de segundos e selo da tecla; faz um clarão quando volta a ficar pronto. */
-function Slot({ Icon, remaining, total, label, name }: { Icon: LucideIcon; remaining: number; total: number; label: string; name: string }) {
+function Slot({ hero, k, remaining, total, label, name }: { hero: HeroId; k: AbilityKey | "melee"; remaining: number; total: number; label: string; name: string }) {
   const ready = remaining <= 0.05;
   const was = useRef(ready);
   const [flash, setFlash] = useState(0);
@@ -24,7 +23,7 @@ function Slot({ Icon, remaining, total, label, name }: { Icon: LucideIcon; remai
     <div className="ux-ab" data-ready={ready ? "1" : "0"} title={name}>
       <span className="ux-ab-ic">
         <svg viewBox="0 0 48 48" aria-hidden="true"><circle className="ux-ab-track" cx="24" cy="24" r={R_PX} /><circle className="ux-ab-ring" cx="24" cy="24" r={R_PX} strokeDasharray={CIRC} strokeDashoffset={CIRC * (1 - p)} transform="rotate(-90 24 24)" /></svg>
-        <Icon className="ux-ab-glyph" strokeWidth={2.2} aria-hidden="true" />
+        <AbilityGlyph hero={hero} k={k} className="ux-ab-glyph" />
         {!ready && <b className="ux-ab-cd">{remaining >= 10 ? Math.ceil(remaining) : remaining.toFixed(1)}</b>}
         {flash > 0 && <em key={flash} className="ux-ab-flash" aria-hidden="true" />}
       </span>
@@ -37,19 +36,18 @@ function Slot({ Icon, remaining, total, label, name }: { Icon: LucideIcon; remai
 export function AbilityBar({ hero, snap, binds }: { hero: HeroId; snap: HudSnap; binds: Bindings }) {
   const h = HEROES[hero];
   const ready = snap.ult >= 100;
-  const UltIcon = abilityIcon(hero, "R");
   const ultName = h.habilidades.find((x) => x.key === "R")?.nome ?? "Ultimate";
   return (
     <div className="ux-abs" style={{ ["--hc" as string]: h.cor }}>
       <div className="ux-abs-row">
         {snap.abilities.map((a) => (
-          <Slot key={a.key} Icon={abilityIcon(hero, a.key)} remaining={a.remaining} total={a.total} label={shortLabel(binds[ACTION_OF[a.key]])} name={h.habilidades.find((x) => x.key === a.key)?.nome ?? ""} />
+          <Slot key={a.key} hero={hero} k={a.key} remaining={a.remaining} total={a.total} label={shortLabel(binds[ACTION_OF[a.key]])} name={h.habilidades.find((x) => x.key === a.key)?.nome ?? ""} />
         ))}
-        <Slot Icon={MELEE_ICON} remaining={snap.melee.remaining} total={snap.melee.total} label={shortLabel(binds.melee)} name="Golpe rápido" />
+        <Slot hero={hero} k="melee" remaining={snap.melee.remaining} total={snap.melee.total} label={shortLabel(binds.melee)} name="Golpe rápido" />
       </div>
       <div className="ux-ult" data-ready={ready ? "1" : "0"} title={ultName}>
         <svg viewBox="0 0 64 64" aria-hidden="true"><circle className="ux-ult-track" cx="32" cy="32" r="28" /><circle className="ux-ult-ring" cx="32" cy="32" r="28" strokeDasharray={2 * Math.PI * 28} strokeDashoffset={2 * Math.PI * 28 * (1 - Math.min(1, snap.ult / 100))} transform="rotate(-90 32 32)" /></svg>
-        {ready ? <UltIcon className="ux-ult-glyph" strokeWidth={2.2} aria-hidden="true" /> : <b className="ux-ult-pct">{Math.floor(snap.ult)}<small>%</small></b>}
+        {ready ? <AbilityGlyph hero={hero} k="R" className="ux-ult-glyph" /> : <b className="ux-ult-pct">{Math.floor(snap.ult)}<small>%</small></b>}
         <kbd>{ready ? shortLabel(binds.R) : "ULT"}</kbd>
       </div>
     </div>
