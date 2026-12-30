@@ -16,7 +16,7 @@ export const BASTIAO: HeroDefinition = {
   hp: 375,
   velocidade: 7.9,
   velocidadePct: 105,
-  basico: { nome: "Varredura de Escudo", dano: 42, texto: "Giro amplo com o escudo: onda cinética em arco de 120° e 5,5 m, que acerta todos à frente." },
+  basico: { nome: "Varredura de Escudo", dano: 48, texto: "Giro amplo com o escudo: onda cinética em arco de 120° e 5,5 m, que acerta todos à frente." },
   danoIndice: 3,
   passiva: {
     nome: "Defesa Inabalável",

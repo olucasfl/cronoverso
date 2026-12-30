@@ -172,14 +172,14 @@ test("R: exige 100 de carga, causa 240 em cone, stun 2,4 s e hitstop", () => {
   assert.equal(b.kit.ult, null);
 });
 
-test("LMB: varredura de 42 em arco de 120° e 5,5 m, a cada 0,45 s, e acerta vários alvos", () => {
+test("LMB: varredura de 48 em arco de 120° e 5,5 m, a cada 0,45 s, e acerta vários alvos", () => {
   const { w, b, dummy, run } = setup();
   const d1 = dummy("d1", v(0, 0, -4.8)), d2 = dummy("d2", v(3.4, 0, -3.4)), side = dummy("s", v(6, 0, 0)), far = dummy("far", v(0, 0, -7));
   run(60 * 2, [], { lmb: true });
   const hits = w.damageLog.filter((l) => l.tag.startsWith("basic"));
   assert.ok(hits.length >= 6, `golpes: ${hits.length}`);
-  assert.ok(hits.every((h) => h.amount === 42));
-  assert.ok(d1.hp <= 1000 - 42 * 3 && d2.hp <= 1000 - 42 * 3, "acerta dois alvos no mesmo giro");
+  assert.ok(hits.every((h) => h.amount === 48));
+  assert.ok(d1.hp <= 1000 - 48 * 3 && d2.hp <= 1000 - 48 * 3, "acerta dois alvos no mesmo giro");
   assert.equal(side.hp, 1000); assert.equal(far.hp, 1000);
   void b;
 });
