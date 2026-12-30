@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { ULT_CHARGE } from "../core/constants.ts";
 import { emptyInput, type Combatant, type Input } from "../core/kit.ts";
 import { norm, sub, v, type V } from "../core/math.ts";
 import { SimWorld, makeCombatant } from "../core/world.ts";
@@ -149,7 +150,7 @@ test("R: exige 100 de carga, avisa 0,6 s, causa 200 no centro e quem sai do cír
   const no = setup([v(0, 0, -10)]);
   no.me.ult = 90;
   act(no.w, (i) => { i.pressed.R = true; i.aim = aimAt(no.me, v(0, 0, -10)); }, 60);
-  assert.ok(Math.abs(no.me.ult - 90.6) < 1e-6); assert.equal(no.w.events.length, 0);
+  assert.ok(Math.abs(no.me.ult - (90 + ULT_CHARGE.perSecond)) < 1e-6); assert.equal(no.w.events.length, 0);
 
   const { w, me, ds } = setup([v(0, 0, -10), v(0, 0, -10.5), v(7, 0, -10)]);
   me.ult = 100;
@@ -231,11 +232,11 @@ test("root e slow NÃO impedem atacar nem usar habilidades", () => {
   assert.equal(me.cd.SHIFT, 0); assert.equal(me.moveLock, false);
 });
 
-test("slow reduz a velocidade e o Estrondo é o mais lento", () => {
+test("o Estrondo anda a 100% (7,5 m/s) e o slow reduz a velocidade", () => {
   const { w, me } = setup();
   act(w, (i) => { i.move = { x: 0, z: -1 }; }, 90, true);
   const free = Math.hypot(me.vel.x, me.vel.z);
-  assert.ok(Math.abs(free - 7.1) < 0.05, `v=${free}`);
+  assert.ok(Math.abs(free - 7.5) < 0.05, `v=${free}`);
 });
 
 test("flightLock impede e cancela o Shift e o salto da R", () => {
@@ -298,7 +299,7 @@ test("RMB: Barreira de Tempestade bloqueia 65% de frente, queima quem encosta e 
   assert.equal(w.damage(me, 100, ds[1], { tag: "t", from: v(0, 0, 9) }), 100, "sem redução por trás");
   const u0 = me.ult;
   w.damage(me, 100, foe, { tag: "t", from: v(0, 0, -5) });
-  assert.ok(me.ult - u0 > 6.4, "barrou 65: +6,5");
+  assert.ok(me.ult - u0 > 65 * ULT_CHARGE.perBlocked - 0.01, "barrou 65 de 100");
   act(w, () => {}, 5);
   assert.equal((me.kit as unknown as EstrondoState).barrier, false);
   assert.ok(me.cd.RMB > 7.8 && me.cd.RMB <= 8);

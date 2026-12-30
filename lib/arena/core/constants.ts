@@ -14,18 +14,22 @@ export const BODY = {
 
 export const HITSTOP_MS = 40;
 
-/** Carga padronizada da Ultimate (R), em pontos percentuais; vale para os 4 heróis. Metade do ritmo antigo: a ultimate demora o dobro e, em troca, bate bem mais forte. */
+/**
+ * Carga padronizada da Ultimate (R), em pontos percentuais; vale para os 4 heróis.
+ * Meta (plano de gameplay V2): a barra enche em cerca de 100 a 120 s de combate ativo (`balance.test.ts` fixa isso com um perfil nominal).
+ * A ultimate é um momento que decide a luta, então ela vale a espera.
+ */
 export const ULT_CHARGE = {
   /** Passiva no tempo, por segundo. */
-  perSecond: 0.6,
-  /** Por ponto de dano causado (100 de dano = 17,5%). */
-  perDamage: 0.175,
+  perSecond: 0.28,
+  /** Por ponto de dano causado (100 de dano = 2%). */
+  perDamage: 0.02,
   /** Por ponto de dano bloqueado com a defesa do botão direito. */
-  perBlocked: 0.1,
+  perBlocked: 0.02,
   /** Por abate. */
-  kill: 7.5,
+  kill: 4,
   /** Por orbe de Ultimate. */
-  orb: 12.5,
+  orb: 10,
 } as const;
 export const FOV = { base: 65, dash: 78 } as const;
 

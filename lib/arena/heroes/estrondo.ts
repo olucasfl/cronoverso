@@ -15,8 +15,8 @@ export const ESTRONDO: HeroDefinition = {
   cor: "#4fd1ff",
   glb: "/models/arena/estrondo.glb",
   hp: 325,
-  velocidade: 7.1,
-  velocidadePct: 95,
+  velocidade: 7.5,
+  velocidadePct: 100,
   basico: { nome: "Relâmpagos do Mjölnir", dano: 35, texto: "Raio elétrico à distância (até 28 m). Com o alvo colado (menos de 3 m), vira um golpe pesado de martelo em arco, com 48 de dano." },
   danoIndice: 5,
   passiva: {

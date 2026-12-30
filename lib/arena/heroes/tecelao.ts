@@ -15,8 +15,8 @@ export const TECELAO: HeroDefinition = {
   cor: "#ff3355",
   glb: "/models/arena/tecelao.glb",
   hp: 235,
-  velocidade: 8.6,
-  velocidadePct: 115,
+  velocidade: 8.1,
+  velocidadePct: 108,
   basico: { nome: "Teia Rápida e Combo de Enredamento", dano: 26, texto: "Teias rápidas à distância (26 m). Três acertos seguidos no mesmo alvo o enredam; o próximo golpe corpo a corpo (botão esquerdo colado ou F) ou o Estilingue nele causa +20 de dano garantido e estoura a teia. Colado (menos de 2,8 m), vira um golpe acrobático de 34 de dano." },
   danoIndice: 3,
   passiva: {

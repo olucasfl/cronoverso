@@ -16,10 +16,10 @@ const press = (k: "Q" | "E" | "SHIFT" | "V" | "R" | "RMB"): Input => inp({ press
 const run = (w: SimWorld, me: Combatant, input: Input, steps = 1) => { for (let i = 0; i < steps; i++) { w.setInput(me.id, input); w.step(); } };
 const idle = (w: SimWorld, me: Combatant, steps: number) => run(w, me, inp(), steps);
 
-test("dados: 235 de vida e velocidade 115%", () => {
+test("dados: 235 de vida e velocidade 108%", () => {
   const { me } = setup();
   assert.equal(TECELAO.hp, 235);
-  assert.ok(Math.abs((me.kit.speedMult as number) - 8.6 / 7.5) < 1e-9);
+  assert.ok(Math.abs((me.kit.speedMult as number) - 8.1 / 7.5) < 1e-9);
 });
 
 test("LMB colado (menos de 2,8 m): golpe acrobático de 34 em combo de 3", () => {

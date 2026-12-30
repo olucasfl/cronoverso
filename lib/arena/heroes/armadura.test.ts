@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { ULT_CHARGE } from "../core/constants.ts";
 import { emptyInput, type Combatant, type Input } from "../core/kit.ts";
 import { v } from "../core/math.ts";
 import { SimWorld, makeCombatant } from "../core/world.ts";
@@ -78,14 +79,14 @@ test("RMB: Escudo de Energia reduz 50% enquanto segura (até 3 s); a recarga de 
   assert.ok(me.cd.RMB > 8);
 });
 
-test("RMB: o dano barrado carrega a Ultimate (0,10 por ponto)", () => {
+test("RMB: o dano barrado carrega a Ultimate (perBlocked por ponto)", () => {
   const { w, me, press, held, run } = setup();
   const foe = makeCombatant("foe", "dummy", "b", 1000, v(0, 0, -6)); // fora dos 3,5 m do pulso de conversão
   w.add(foe);
   held.RMB = true; press("RMB"); run(0.1);
   const before = me.ult;
   w.damage(me, 100, foe);
-  assert.ok(Math.abs(me.ult - before - 50 * 0.1) < 1e-6, `ult ${me.ult - before}`);
+  assert.ok(Math.abs(me.ult - before - 50 * ULT_CHARGE.perBlocked) < 1e-6, `ult ${me.ult - before}`);
 });
 
 test("E: Pulso Repulsor causa 40 de dano em 5 m e empurra; recarga 8 s", () => {

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { ULT_CHARGE } from "../core/constants.ts";
 import { emptyInput, type Combatant, type Input } from "../core/kit.ts";
 import { norm, v, type V } from "../core/math.ts";
 const norm3 = norm;
@@ -305,7 +306,7 @@ test("passiva: o dano barrado pela guarda carrega a Ultimate", () => {
   run(40, ["RMB"], {}, ["RMB"]);
   const u0 = b.ult;
   w.damage(b, 100, att, { tag: "t" }); // 100 -> 20 (bloqueou 80)
-  assert.ok(Math.abs(b.ult - u0 - 80 * 0.1) < 1e-6);
+  assert.ok(Math.abs(b.ult - u0 - 80 * ULT_CHARGE.perBlocked) < 1e-6);
 });
 
 test("stun do Bastião bloqueia todas as ações", () => {
