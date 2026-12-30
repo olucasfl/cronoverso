@@ -1,7 +1,7 @@
 import { makePlan, rect, rot180, solidRects, type Rect } from "../plan.ts";
 import type { MapLayout, PedestalDef } from "../maps.ts";
 import { ring, side, box, PLAT_TOP, WALL } from "./ajudas.ts";
-import { emptyTerrain, type Terrain } from "../terrain.ts";
+import type { Terrain } from "../terrain.ts";
 
 /** Duelo 1v1 e Arena 2v2: 66 m de diâmetro, pilares, duas lajes altas com rampas e muretas laterais. */
 export function duelStructure(mode: "duelo" | "arena2v2"): Partial<MapLayout> {

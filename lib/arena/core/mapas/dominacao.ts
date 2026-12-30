@@ -2,7 +2,7 @@ import { cellX, cellZ, frontages, makePlan, rect, rot180, solidRects, type Rect 
 import type { V } from "../math.ts";
 import type { MapLayout, PedestalDef } from "../maps.ts";
 import { at, box, padTo, WALL } from "./ajudas.ts";
-import { emptyTerrain, type Terrain } from "../terrain.ts";
+import type { Terrain } from "../terrain.ts";
 
 /** Dominação: cidade em planta simples e legível. Duas bases, duas ruas laterais, um túnel central que faz curva e uma praça com a zona. */
 export function dominationStructure(): Partial<MapLayout> {

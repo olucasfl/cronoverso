@@ -16,6 +16,7 @@ import { HEROES } from "@/lib/arena/heroes";
 import { KITS, VISUALS } from "@/lib/arena/kits";
 import { loadRecord, nextRecord, saveRecord } from "@/lib/arena/records";
 import { Minions } from "@/lib/arena/render/Minions";
+import { Poeira } from "@/lib/arena/render/Poeira";
 import { buildArena, type ArenaScene } from "@/lib/arena/render/ArenaScene";
 import { instantiateHero, type HeroInstance } from "@/lib/arena/render/AssetPipeline";
 import { locoPose } from "@/lib/arena/render/locoPose";
@@ -220,6 +221,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const arena: ArenaScene = buildArena(renderer, match.map.id, match.map);
     miniSrc.current = () => miniData(match);
     const scene = arena.scene;
+    const poeira = new Poeira(scene);
     const minions = new Minions(scene);
     const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 400);
     const fxRoot = new THREE.Group(); scene.add(fxRoot);
@@ -441,7 +443,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     // ---------- laço ----------
     let lastSpecKey = "";
     let netWaitOn = !!netBoot && netBoot.role !== "host";
-    let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, hudT = 0, fov = 65, shake = 0, fovKick = 0, stepD = 0, wasGround = true, fallV = 0, camReach = 4.4, podiumT = 0, overT = 0, lastShot = 0;
+    let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, hudT = 0, fov = 65, shake = 0, fovKick = 0, fovSpd = 0, camY = NaN, stepD = 0, wasGround = true, fallV = 0, camReach = 4.4, podiumT = 0, overT = 0, lastShot = 0;
     let wasCd: Record<string, number> = {}, prevPhase = match.phase, prevCount = 99, prevHp = player.hp, prevAlive = true, prevBanner = 0;
     const podiumGroup = new THREE.Group(); scene.add(podiumGroup);
     const zoneRing = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff4057", transparent: true, depthWrite: false, side: THREE.DoubleSide }));
@@ -590,7 +592,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
               sfx.step(nearFountain ? "agua" : player.pos.y > 0.5 ? "madeira" : "pedra", Math.min(3, sp / 4));
             }
           } else if (!player.grounded) { fallV = Math.max(fallV, -player.vel.y); }
-          if (player.grounded && !wasGround && fallV > 5) { sfx.land(fallV); shake = Math.max(shake, Math.min(0.3, fallV / 40)); fovKick = Math.max(fovKick, -2); }
+          if (player.grounded && !wasGround && fallV > 5) { sfx.land(fallV); shake = Math.max(shake, Math.min(0.3, fallV / 40)); fovKick = Math.max(fovKick, -2); poeira.spawn(player.pos.x, player.pos.y, player.pos.z, Math.min(1, fallV / 22)); }
+          if (!player.grounded && wasGround && player.vel.y > 3) poeira.spawn(player.pos.x, player.pos.y, player.pos.z, 0.15);
           if (player.grounded) fallV = 0;
           wasGround = player.grounded;
         }
@@ -737,13 +740,20 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       const kfov = viewed.alive && viewed.hero !== "dummy" ? (KITS[viewed.hero as HeroId]?.fov?.(viewed) ?? 65) : 65;
       fov += (kfov - fov) * (1 - Math.exp(-8 * dt)); fovKick -= fovKick * Math.min(1, dt * 9);
       shake = Math.max(0, shake - dt * 1.6);
+      poeira.update(dt);
+      // o campo de visão abre um pouco com a velocidade (corrida rápida, voo): dá sensação de ganho sem mexer na mira
+      fovSpd += (Math.min(4, Math.max(0, Math.hypot(viewed.vel.x, viewed.vel.z) - 8) * 0.4) - fovSpd) * (1 - Math.exp(-4 * dt));
       if (!ended) {
-        if (Math.abs(camera.fov - (fov + fovKick)) > 0.01) { camera.fov = fov + fovKick; camera.updateProjectionMatrix(); }
+        if (Math.abs(camera.fov - (fov + fovKick + fovSpd)) > 0.01) { camera.fov = fov + fovKick + fovSpd; camera.updateProjectionMatrix(); }
         if (specActive && viewed !== player) { yaw = viewed.yaw; pitch = -0.12; }
         const cp = Math.cos(pitch);
         const fwdA = { x: -Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp };
         const fl = flat(yawDir(yaw)); const rt = { x: -fl.z, z: fl.x };
-        const rpl = rp(viewed); const head = { x: rpl.x, y: rpl.y + 1.6, z: rpl.z };
+        const rpl = rp(viewed);
+        // degraus de escada levantam o corpo de 0,49 em 0,49; a câmera sobe suave em vez de dar trancos (queda e pulo seguem direto)
+        const rawY = rpl.y + 1.6;
+        camY = !viewed.grounded || !Number.isFinite(camY) || Math.abs(rawY - camY) > 0.9 ? rawY : camY + (rawY - camY) * (1 - Math.exp(-16 * dt));
+        const head = { x: rpl.x, y: camY, z: rpl.z };
         const sh = shake * shake * 0.35;
         // colisão: o ombro e a câmera nunca passam de parede, laje ou pilar; encurta na hora e volta devagar
         const hv = { x: head.x, y: head.y, z: head.z };
@@ -861,7 +871,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       if (document.pointerLockElement === canvas) document.exitPointerLock?.();
       for (const v of views.values()) { v.visual.dispose(); v.inst.dispose(); }
       for (const m of dummyMeshes.values()) m.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) { x.geometry.dispose(); (x.material as THREE.Material).dispose(); } });
-      minions.dispose(); arena.dispose(); noise.dispose(); renderer.dispose(); canvas.remove();
+      minions.dispose(); poeira.dispose(scene); arena.dispose(); noise.dispose(); renderer.dispose(); canvas.remove();
       delete (window as unknown as { __arenaGame?: unknown }).__arenaGame;
       delete (window as unknown as { __arenaNet?: unknown }).__arenaNet;
       gnet?.close(); netRef.current = null;

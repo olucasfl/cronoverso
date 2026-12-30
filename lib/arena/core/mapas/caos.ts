@@ -2,7 +2,7 @@ import { rotXZ } from "../plan.ts";
 import type { V } from "../math.ts";
 import type { MapLayout, PedestalDef } from "../maps.ts";
 import { at, ring, box, padTo, WALL } from "./ajudas.ts";
-import { emptyTerrain, type Terrain } from "../terrain.ts";
+import type { Terrain } from "../terrain.ts";
 
 /** Caos: 85 m, 4 jump-pads nos cantos levam a decks de 6 m ligados por passarelas cruzadas. */
 export function chaosStructure(): Partial<MapLayout> {

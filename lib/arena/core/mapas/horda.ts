@@ -2,7 +2,7 @@ import { rotXZ } from "../plan.ts";
 import type { V } from "../math.ts";
 import type { MapLayout, PedestalDef } from "../maps.ts";
 import { ring, box } from "./ajudas.ts";
-import { emptyTerrain, type Terrain } from "../terrain.ts";
+import type { Terrain } from "../terrain.ts";
 
 /**
  * Horda: a Praça Velha. Praça central com fonte e arcada, 4 ruas largas até os portais e 4 bairros:

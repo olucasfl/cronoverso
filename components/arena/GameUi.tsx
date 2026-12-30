@@ -1,5 +1,6 @@
 "use client";
 import { PORTAL_INFO } from "@/lib/arena/core/maps";
+import { dicaFinal } from "@/lib/arena/dica";
 import { useState } from "react";
 import type { Alert, Banner, HudSnap, KillEntry, MatchConfig, Summary, TableRow } from "@/lib/arena/core/match";
 import { MAPS } from "@/lib/arena/core/maps";
@@ -325,12 +326,14 @@ const TEAM_TITLE: Record<string, string> = { a: "Sua equipe", b: "Rivais", solo:
 export function SummaryView({ summary, view, onView, onRematch, onExit }: { summary: Summary; view: "podium" | "table"; onView(v: "podium" | "table"): void; onRematch(): void; onExit(): void }) {
   const win = summary.result === "win";
   const groups = (["a", "b", "solo"] as const).map((t) => ({ t, rows: summary.rows.filter((r) => r.team === t) })).filter((g) => g.rows.length);
+  const dica = dicaFinal(summary);
   const sorted = (rows: Summary["rows"]) => [...rows].sort((a, b) => b.kills - a.kills || b.damage - a.damage);
   return (
     <div className="ar-sum" data-view={view} data-result={summary.result}>
       <div className="ar-sum-head">
         <h2 data-result={summary.result}>{summary.label}</h2>
         <p>{summary.wave !== undefined ? `Você chegou à onda ${summary.wave}` : `${MODES.find((m) => m.id === summary.mode)?.nome ?? ""} · ${MAPS[summary.map].nome} · ${mmss(summary.seconds)}`}</p>
+        {view === "podium" && dica && <p className="ar-sum-tip">{dica}</p>}
         <div className="ar-sum-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={view === "podium"} onClick={() => onView("podium")}>Pódio</button>
           <button type="button" role="tab" aria-selected={view === "table"} onClick={() => onView("table")}>Estatísticas</button>
