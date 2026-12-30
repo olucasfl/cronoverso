@@ -1,5 +1,6 @@
 "use client";
 
+import { modoParaSala } from "@/lib/arena/online/modoSala";
 import { useEffect, useState } from "react";
 import type { Difficulty, GameModeId, HeroId } from "@/lib/arena/core/types";
 import { DIFFICULTIES, MODES, MODE_RULES } from "@/lib/arena/core/modes";
@@ -125,8 +126,11 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
   const faltam = jogadores.filter((x) => !x.ready).length;
 
   async function criar() {
-    const r = await criarSala(mode, null, difficulty, hero);
+    // o Treino é solo e o banco não aceita esse modo numa sala: convidar do Treino cria a sala em Caos
+    const modo = modoParaSala(mode);
+    const r = await criarSala(modo, null, difficulty, hero);
     if (!r.ok) { onAviso(r.aviso); return false; }
+    if (modo !== mode) onMode(modo);
     await online.recarregar(); return true;
   }
   async function escolherHeroi(id: HeroId) { onHero(id); if (sala) { const r = await meuEstado(id, null, null); if (!r.ok) onAviso(r.aviso); } }
