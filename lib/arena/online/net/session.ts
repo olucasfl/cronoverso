@@ -4,7 +4,7 @@ import type { Team } from "../../core/kit.ts";
 import type { HeroId } from "../../core/types";
 import { SnapshotBuffer } from "./interp.ts";
 import type { NetEv, NetMatch } from "../../core/netstate.ts";
-import { applyBody, bodyOf, cloneInput, type InputCmd, type NetMsg, type Snapshot } from "./protocol.ts";
+import { applyBody, bodyOf, cloneInput, sanitizarCmds, snapshotValido, type InputCmd, type NetMsg, type Snapshot } from "./protocol.ts";
 
 /** Quem leva e traz mensagens. Cada implementação decide o canal (DataChannel, Realtime, ou o link simulado dos testes). */
 export interface Transport {
@@ -45,7 +45,11 @@ export class HostSession {
   private auth: Authority; private net: Transport;
   constructor(auth: Authority, net: Transport) {
     this.auth = auth; this.net = net;
-    net.onMessage((from, msg) => { if (msg.t === "in") this.onInput(from, msg.cmds, msg.evAck); });
+    net.onMessage((from, msg) => {
+      if (!msg || typeof msg !== "object" || (msg as { t?: unknown }).t !== "in") return;
+      const m = msg as { cmds?: unknown; evAck?: unknown };
+      this.onInput(from, sanitizarCmds(m.cmds), typeof m.evAck === "number" && Number.isFinite(m.evAck) ? m.evAck : undefined);
+    });
   }
   addClient(id: string) { if (!this.clients.has(id)) this.clients.set(id, { id, cmds: [], lastSeq: 0, last: emptyInput(), evAck: 0 }); }
   removeClient(id: string) { this.clients.delete(id); }
@@ -111,6 +115,8 @@ export class ClientSession {
   /** Diferença (previsto - servidor) que o desenho ainda precisa absorver; some em ~100 ms. */
   private err = { x: 0, y: 0, z: 0 };
   lastCorrection = 0; maxCorrection = 0; snapsApplied = 0;
+  /** Quando chegou o último snapshot (relógio local, s). Sem snapshot ainda: 0. */
+  private lastSnapAt = 0;
   readonly myId: string; private net: Transport; private hostId: string;
   constructor(myId: string, hero: HeroId, team: Team, kit: HeroKit, spec: ClientWorldSpec, net: Transport, hostId = "host", actFirst = false) {
     this.act = actFirst; this.myId = myId; this.net = net; this.hostId = hostId;
@@ -118,7 +124,7 @@ export class ClientSession {
     this.pred.obstacles = spec.obstacles.map((o) => ({ ...o }));
     this.pred.terrain = spec.terrain; this.pred.arenaRadius = spec.arenaRadius;
     this.me = this.pred.add(makeCombatant(myId, hero, team, 1, { x: 0, y: 0, z: 0 }, "player"), kit);
-    net.onMessage((_from, msg) => { if (msg.t === "snap") this.onSnapshot(msg, this.nowFn()); });
+    net.onMessage((_from, msg) => { if (snapshotValido(msg)) this.onSnapshot(msg, this.nowFn()); });
   }
   private nowFn: () => number = () => 0;
   /** O relógio local (segundos) vem de fora: o navegador usa performance.now, os testes usam tempo virtual. */
@@ -135,6 +141,7 @@ export class ClientSession {
 
   private onSnapshot(s: Snapshot, arrival: number) {
     if (!this.buffer.push(s, arrival)) return;
+    this.lastSnapAt = arrival;
     for (const e of s.ev ?? []) if (e.seq > this.evAck) this.evAck = e.seq;
     const mine = s.bodies.find((b) => b.id === this.myId);
     if (!mine) return;
@@ -170,6 +177,9 @@ export class ClientSession {
     }
     for (const c of [...this.pred.combatants]) if (c.id !== this.myId && !seen.has(c.id)) this.pred.remove(c.id);
   }
+
+  /** Há quantos segundos o servidor não manda nada (0 até o primeiro snapshot). Serve para avisar "sem sinal do anfitrião". */
+  silencio(now = this.nowFn()) { return this.lastSnapAt > 0 ? Math.max(0, now - this.lastSnapAt) : 0; }
 
   /** Espectador: não joga, mas precisa receber snapshots e confirmar os eventos. */
   keepalive() { this.net.send(this.hostId, { t: "in", from: this.myId, cmds: [], evAck: this.evAck }); }

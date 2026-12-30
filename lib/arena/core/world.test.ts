@@ -137,3 +137,16 @@ test("rayEnd para o tiro instantâneo na parede e deixa passar no vazio", () => 
   const over = w.rayEnd({ x: 0, y: 4, z: 0 }, { x: 20, y: 4, z: 0 });
   assert.equal(over.blocked, false);
 });
+
+test("movimento: o vetor de entrada nunca passa de comprimento 1 (diagonal, entrada gigante ou NaN)", () => {
+  const corre = (move: { x: number; z: number }) => {
+    const w = new SimWorld(); const a = w.add(makeCombatant("a", "armadura", "a", 100, v(0, 0, 0), "player"));
+    for (let i = 0; i < 120; i++) { w.setInput("a", { ...emptyInput(), move }); w.step(); }
+    return Math.hypot(a.pos.x, a.pos.z);
+  };
+  const normal = corre({ x: 0, z: -1 });
+  assert.ok(Math.abs(corre({ x: 1, z: -1 }) - normal) < 0.5, "a diagonal sem normalizar não é mais rápida");
+  assert.ok(Math.abs(corre({ x: 0, z: -500 }) - normal) < 0.5, "entrada gigante vale como 1");
+  assert.equal(corre({ x: NaN, z: Infinity }) < 1, true, "entrada inválida não move nem gera NaN");
+  assert.ok(Number.isFinite(corre({ x: NaN, z: NaN })));
+});

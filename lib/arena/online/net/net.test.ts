@@ -35,7 +35,7 @@ function setup(opts: { oneWay: number; jitter?: number; loss?: number; seed?: nu
       each?.(i);
     }
   };
-  return { world, a, b, ca, cb, net, run };
+  return { world, a, b, ca, cb, net, run, host };
 }
 const walk = (x: number, z: number): Input => ({ ...emptyInput(), move: { x, z } });
 
@@ -214,4 +214,83 @@ test("réplica: o convidado vê a mesma partida (corpos, fase, placar, eventos) 
   const hud = rep.snapshot();
   assert.equal(hud.hero, "tecelao");
   if (host.world.time - phaseAt > 0.5) assert.equal(hud.scoreA + hud.scoreB, host.scores.a + host.scores.b);
+});
+
+// ------------------------------------------------------------ rede ruim, mensagens estranhas e saída de gente
+const velocidade = (s: ReturnType<typeof setup>, ms: number, f: Input) => {
+  const z0 = s.a.pos.z, x0 = s.a.pos.x;
+  s.run(ms, () => f);
+  return Math.hypot(s.a.pos.x - x0, s.a.pos.z - z0) / ms;
+};
+
+test("rede: o anfitrião ignora mensagens malformadas sem lançar erro nem corromper o mundo", () => {
+  const s = setup({ oneWay: 0.02 });
+  const host = s.net.endpoint("intruso"); // fala com o host como se fosse um cliente (que não existe)
+  const lixo = [
+    { t: "in", from: "a" }, { t: "in", from: "a", cmds: null }, { t: "in", from: "a", cmds: "x" }, { t: "in", from: "a", cmds: [null, 1, "x", {}] },
+    { t: "in", from: "a", cmds: [{ seq: 1, input: null }] }, { t: "in", from: "a", cmds: [{ seq: "a", input: {} }] },
+    { t: "in", from: "a", cmds: [{ seq: 2, input: { move: { x: NaN, z: Infinity }, aim: { x: NaN, y: NaN, z: NaN } } }] },
+    { t: "snap" }, { t: "zzz" }, null, 42,
+  ];
+  for (const msg of lixo) assert.doesNotThrow(() => host.send("host", msg as never));
+  assert.doesNotThrow(() => s.run(1, () => emptyInput()));
+  for (const c of s.world.combatants) assert.ok(Number.isFinite(c.pos.x) && Number.isFinite(c.pos.y) && Number.isFinite(c.pos.z), `corpo ${c.id} com posição inválida`);
+});
+
+test("rede: cliente adulterado não anda mais rápido que o normal (o servidor limita a entrada)", () => {
+  const normal = velocidade(setup({ oneWay: 0.02 }), 2, walk(0, -1));
+  const trapaca = velocidade(setup({ oneWay: 0.02 }), 2, { ...emptyInput(), move: { x: 0, z: -1000 } });
+  assert.ok(trapaca <= normal * 1.05, `velocidade ${trapaca.toFixed(2)} m/s contra ${normal.toFixed(2)} m/s`);
+});
+
+test("rede: 30% de perda e 250 ms de ida continuam jogáveis (converge depois de parar)", () => {
+  const s = setup({ oneWay: 0.25, jitter: 0.08, loss: 0.3, seed: 9 });
+  s.run(6, (i) => (i < 150 ? walk(0, -1) : i < 250 ? walk(1, 0) : walk(-0.5, 0.5)));
+  s.run(3, () => emptyInput());
+  assert.ok(s.ca.snapsApplied > 20, "recebeu snapshots mesmo com perda alta");
+  assert.ok(Math.hypot(s.ca.me.pos.x - s.a.pos.x, s.ca.me.pos.z - s.a.pos.z) < 0.6, "cliente e servidor voltam a concordar");
+  assert.ok(s.ca.inFlight < 80, `fila de comandos sem confirmação cresceu demais: ${s.ca.inFlight}`);
+});
+
+test("rede: sem notícia do anfitrião o silêncio cresce e some quando os snapshots voltam", () => {
+  const s = setup({ oneWay: 0.03 });
+  assert.equal(s.ca.silencio(s.net.now), 0, "antes do primeiro snapshot não há como saber");
+  s.run(2, () => emptyInput());
+  assert.ok(s.ca.silencio(s.net.now) < 0.2);
+  // o anfitrião some: o cliente segue passando o tempo sem receber nada
+  for (let i = 0; i < 60 * 6; i++) { s.net.advance(TICK); s.ca.step(emptyInput()); }
+  assert.ok(s.ca.silencio(s.net.now) > 5, `silêncio ${s.ca.silencio(s.net.now).toFixed(1)} s`);
+  s.run(1, () => emptyInput());
+  assert.ok(s.ca.silencio(s.net.now) < 0.3, "voltou o sinal");
+});
+
+test("rede: quem sai e volta à partida recebe snapshots de novo", () => {
+  const s = setup({ oneWay: 0.03 });
+  s.run(1, () => emptyInput());
+  s.host.removeClient("a");
+  s.run(0.3, () => emptyInput()); // o que já estava a caminho ainda chega
+  const antes = s.ca.snapsApplied;
+  s.run(1, () => emptyInput());
+  assert.equal(s.ca.snapsApplied, antes, "removido do host, não recebe mais nada");
+  assert.ok(s.cb.snapsApplied > antes, "o outro cliente segue normal");
+  s.host.addClient("a");
+  s.run(1, () => emptyInput());
+  assert.ok(s.ca.snapsApplied > antes, "voltou a receber");
+});
+
+test("rede: a entrada é saneada (vetor gigante, NaN, campos faltando) antes de chegar à simulação", async () => {
+  const { sanitizarInput, sanitizarCmds, snapshotValido } = await import("./protocol.ts");
+  const i = sanitizarInput({ move: { x: 30, z: 40 }, aim: { x: 0, y: 0, z: 0 }, lmb: "sim", pressed: { Q: true, HACK: true, E: 1 } });
+  assert.ok(Math.abs(Math.hypot(i.move.x, i.move.z) - 1) < 1e-9);
+  assert.deepEqual(i.aim, { x: 0, y: 0, z: -1 });
+  assert.equal(i.lmb, false);
+  assert.deepEqual(i.pressed, { Q: true });
+  assert.ok(Math.abs(Math.hypot(sanitizarInput({ aim: { x: 5, y: 5, z: 5 } }).aim.x, sanitizarInput({ aim: { x: 5, y: 5, z: 5 } }).aim.y, sanitizarInput({ aim: { x: 5, y: 5, z: 5 } }).aim.z) - 1) < 1e-9);
+  assert.deepEqual(sanitizarInput(null), sanitizarInput(undefined));
+  assert.deepEqual(sanitizarCmds("x"), []);
+  assert.deepEqual(sanitizarCmds([null, 3, { seq: -1 }, { seq: 1.5 }, { seq: NaN }]), []);
+  assert.equal(sanitizarCmds(Array.from({ length: 100 }, (_, k) => ({ seq: k + 1, input: {} }))).length, 30);
+  assert.equal(snapshotValido(null), false);
+  assert.equal(snapshotValido({ t: "snap" }), false);
+  assert.equal(snapshotValido({ t: "snap", time: 1, tick: 1, bodies: [], ack: {} }), true);
 });

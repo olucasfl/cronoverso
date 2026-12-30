@@ -44,6 +44,8 @@ export function createGameNet(match: Match, boot: NetBoot) {
     frame(now: number, dt: number) { driver?.frame(now, dt); },
     /** O primeiro snapshot já chegou? (a réplica só desenha depois) */
     get ready() { return !client || !!client.buffer.latest; },
+    /** Segundos sem notícia do anfitrião (sempre 0 para quem é o anfitrião). */
+    silencio() { return client ? client.silencio(performance.now() / 1000) : 0; },
     get pingMs() { return host ? 0 : Math.round((client?.rtt ?? 0) * 1000); },
     get route() { return routeText(); },
     label() { return host ? `Anfitrião · ${clients.size} conectado${clients.size === 1 ? "" : "s"} · ${routeText()}` : `${Math.round((client?.rtt ?? 0) * 1000)} ms · ${routeText()}`; },

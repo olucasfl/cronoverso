@@ -1,5 +1,5 @@
-import { STORAGE_KEY } from "./core/constants";
-import type { Difficulty, GameModeId, HeroId } from "./core/types";
+import { STORAGE_KEY } from "./core/constants.ts";
+import type { Difficulty, GameModeId, HeroId } from "./core/types.ts";
 
 export interface ArenaPrefs { hero: HeroId; mode: GameModeId; difficulty: Difficulty }
 

@@ -9,23 +9,8 @@ const social = () => supabase!.schema("social");
 
 export const meuId = async (): Promise<string | null> => (typeof window !== "undefined" && process.env.NODE_ENV !== "production" && (window as unknown as { __arenaTestUser?: string }).__arenaTestUser) || (supabase ? (await supabase.auth.getSession()).data.session?.user.id ?? null : null);
 
-/** Mensagem curta em português para os erros que o banco levanta. */
-export function erroDaSala(msg: string): string {
-  if (/room_not_found/.test(msg)) return "Sala não encontrada. Confira o código.";
-  if (/team_cooldown/.test(msg)) return "Espere alguns segundos para trocar de time de novo.";
-  if (/locked_during_round/.test(msg)) return "Não dá para trocar de time com o round em andamento.";
-  if (/team_full/.test(msg)) return "Esse time está cheio.";
-  if (/room_full/.test(msg)) return "A sala está cheia.";
-  if (/not_all_ready/.test(msg)) return "Ainda tem jogador sem estar pronto.";
-  if (/need_both_teams/.test(msg)) return "Precisa de pelo menos um jogador em cada time.";
-  if (/not_friends/.test(msg)) return "Só dá para convidar amigos.";
-  if (/not_host/.test(msg)) return "Só o Host pode fazer isso.";
-  if (/not_authenticated|JWT|jwt/.test(msg)) return "Você precisa entrar na sua conta para criar ou entrar em salas.";
-  if (/PGRST106|Invalid schema|schema must be one of/i.test(msg)) return "O banco ainda não expõe o schema \"arena\". No Supabase: Settings > API > Exposed schemas > adicione arena.";
-  if (/PGRST202|Could not find the function|does not exist|42883|42P01/i.test(msg)) return "As tabelas da Arena não estão no banco. Rode as migrações 002 e 003 no Supabase.";
-  if (/permission denied|42501/i.test(msg)) return "Sem permissão no banco da Arena. Reaplique a migração 002 (os grants).";
-  return "Não deu certo. Tente de novo.";
-}
+export { erroDaSala } from "./erros";
+import { erroDaSala } from "./erros";
 
 type R<T> = { ok: true; dados: T } | { ok: false; aviso: string };
 async function chamar<T>(fn: string, args: Record<string, unknown> = {}): Promise<R<T>> {

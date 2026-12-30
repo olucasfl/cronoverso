@@ -170,7 +170,9 @@ export class SimWorld implements World {
     const rooted = this.hasStatus(c, "root") || stunned;
     if (!c.moveLock) {
       const speed = BODY.walk * (c.ctrl === "dummy" ? 0 : this.speedMult(c)) * (this.hasStatus(c, "slow") ? 1 - clamp(this.statusValue(c, "slow", 0.5), 0, 1) : 1);
-      const want = rooted ? { x: 0, z: 0 } : { x: input.move.x * speed, z: input.move.z * speed };
+      // a simulação nunca confia no tamanho do vetor: diagonal ou entrada adulterada não passam de velocidade 1 (cliente e servidor concordam)
+      const mx = Number.isFinite(input.move.x) ? input.move.x : 0, mz = Number.isFinite(input.move.z) ? input.move.z : 0, mm = Math.hypot(mx, mz), mk = mm > 1 ? 1 / mm : 1;
+      const want = rooted ? { x: 0, z: 0 } : { x: mx * mk * speed, z: mz * mk * speed };
       const acc = c.grounded ? BODY.accel : BODY.accel * 0.35;
       const dvx = want.x - c.vel.x, dvz = want.z - c.vel.z;
       const dl = Math.hypot(dvx, dvz), maxd = (Math.hypot(want.x, want.z) > 0 ? acc : BODY.decel) * this.dt;

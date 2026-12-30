@@ -204,6 +204,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const netProp = useRef(net); netProp.current = net;
   const netRef = useRef<ReturnType<typeof createGameNet> | null>(null);
   const [netWait, setNetWait] = useState(!!net && net.role !== "host");
+  const [semSinal, setSemSinal] = useState(false);
+  const [gpuPerdida, setGpuPerdida] = useState(false);
+  const [semGrafico, setSemGrafico] = useState(false);
   const [spec, setSpec] = useState<{ nome: string; modo: "jogador" | "livre"; papel: string } | null>(null);
   // sala mudou no meio da partida: o anfitrião aplica as trocas no próximo renascimento/round
   useEffect(() => {
@@ -214,7 +217,13 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
   useEffect(() => {
     const el = host.current!;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    let renderer: THREE.WebGLRenderer;
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" }); } catch { setSemGrafico(true); return; }
+    // celular que troca de app perde o contexto WebGL: avisa e deixa o navegador devolver (preventDefault permite restaurar)
+    const aoPerderGpu = (e: Event) => { e.preventDefault(); setGpuPerdida(true); };
+    const aoVoltarGpu = () => setGpuPerdida(false);
+    renderer.domElement.addEventListener("webglcontextlost", aoPerderGpu);
+    renderer.domElement.addEventListener("webglcontextrestored", aoVoltarGpu);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -317,7 +326,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     let ignoreMouseUntil = 0;
     // Chrome às vezes entrega um movementX gigante (ao travar o mouse ou num quadro lento): vira giro de câmera sem ninguém mexer.
     const mm = (e: MouseEvent) => { if (document.pointerLockElement === canvas && !paused) {
-      if (performance.now() < ignoreMouseUntil || Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return; const s = 0.0025 * state.current.sens; yaw -= e.movementX * s; pitch = clamp(pitch - e.movementY * s, -1.1, 1.1); } };
+      if (performance.now() < ignoreMouseUntil || Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return; const s = 0.0025 * state.current.sens; yaw -= e.movementX * s; pitch = clamp(pitch - e.movementY * s * (prefs.invertirY ? -1 : 1), -1.1, 1.1); } };
     canvas.addEventListener("contextmenu", noMenu); canvas.addEventListener("mousedown", md); window.addEventListener("mouseup", mu); window.addEventListener("mousemove", mm);
     let hadLock = false;
     const plc = () => {
@@ -449,6 +458,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     // ---------- laço ----------
     let lastSpecKey = "";
     let netWaitOn = !!netBoot && netBoot.role !== "host";
+    let semSinalOn = false;
     let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, hudT = 0, fov = 65, shake = 0, fovKick = 0, fovSpd = 0, camY = NaN, stepD = 0, wasGround = true, fallV = 0, camReach = 4.4, podiumT = 0, overT = 0, lastShot = 0;
     let wasCd: Record<string, number> = {}, prevPhase = match.phase, prevCount = 99, prevHp = player.hp, prevAlive = true, prevBanner = 0;
     const podiumGroup = new THREE.Group(); scene.add(podiumGroup);
@@ -509,7 +519,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       let autoFire = false;
       if (touch.active && !paused && !ended && player.alive) {
         const s = 0.0034 * state.current.sens;
-        yaw -= touch.lookDX * s; pitch = clamp(pitch - touch.lookDY * s, -1.1, 1.1); touch.lookDX = touch.lookDY = 0;
+        yaw -= touch.lookDX * s; pitch = clamp(pitch - touch.lookDY * s * (prefs.invertirY ? -1 : 1), -1.1, 1.1); touch.lookDX = touch.lookDY = 0;
         const eye = { x: player.pos.x, y: player.pos.y + 1.55, z: player.pos.z };
         const pts: { x: number; y: number; z: number }[] = [];
         for (const c of world.combatants) if (c.alive && c.team !== player.team) pts.push({ x: c.pos.x, y: c.pos.y + c.height * 0.62, z: c.pos.z });
@@ -568,6 +578,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         gnet.frame(now / 1000, dt);
         if (netBoot?.role === "spectator" && onBodyRef.current && world.combatants.some((c) => c.id === netBoot.myId)) onBodyRef.current();
         if (gnet.ready && netWaitOn) { netWaitOn = false; setNetWait(false); }
+        // anfitrião calado por mais de 4 s: avisa em vez de deixar a tela congelada sem explicação
+        const calado = gnet.ready ? gnet.silencio() > 4 : false;
+        if (calado !== semSinalOn) { semSinalOn = calado; setSemSinal(calado); }
       }
       const events = match.drainFx();
       const ui = match.drainUi();
@@ -744,7 +757,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
       // câmera
       const kfov = viewed.alive && viewed.hero !== "dummy" ? (KITS[viewed.hero as HeroId]?.fov?.(viewed) ?? 65) : 65;
-      fov += (kfov - fov) * (1 - Math.exp(-8 * dt)); fovKick -= fovKick * Math.min(1, dt * 9);
+      fov += (kfov + prefs.campoDeVisao - fov) * (1 - Math.exp(-8 * dt)); fovKick -= fovKick * Math.min(1, dt * 9);
       shake = Math.max(0, shake - dt * 1.6);
       poeira.update(dt);
       // o campo de visão abre um pouco com a velocidade (corrida rápida, voo): dá sensação de ganho sem mexer na mira
@@ -877,7 +890,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       if (document.pointerLockElement === canvas) document.exitPointerLock?.();
       for (const v of views.values()) { v.visual.dispose(); v.inst.dispose(); }
       for (const m of dummyMeshes.values()) m.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) { x.geometry.dispose(); (x.material as THREE.Material).dispose(); } });
-      minions.dispose(); poeira.dispose(scene); arena.dispose(); noise.dispose(); renderer.dispose(); canvas.remove();
+      minions.dispose(); poeira.dispose(scene); arena.dispose(); noise.dispose(); canvas.removeEventListener("webglcontextlost", aoPerderGpu); canvas.removeEventListener("webglcontextrestored", aoVoltarGpu); renderer.dispose(); canvas.remove();
       delete (window as unknown as { __arenaGame?: unknown }).__arenaGame;
       delete (window as unknown as { __arenaNet?: unknown }).__arenaNet;
       gnet?.close(); netRef.current = null;
@@ -894,6 +907,21 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       <div className="ar-orbtip" ref={tipEl} hidden aria-hidden="true" />
       <span className="ar-fps" ref={fpsEl} aria-hidden="true" hidden={!showFps} />
       {netWait && <div className="ar-netwait" role="status">Conectando à partida…</div>}
+      {semSinal && !summary && (
+        <div className="ar-netwait ar-netlost" role="alert">
+          <div><b>Sem sinal do anfitrião</b><small>Tentando reconectar. Se a internet caiu, dá para voltar ao lobby.</small><button type="button" className="ar-btn" onClick={onExit}><span>Voltar ao lobby</span></button></div>
+        </div>
+      )}
+      {gpuPerdida && <div className="ar-netwait ar-netlost" role="alert"><div><b>O gráfico foi interrompido</b><small>Costuma acontecer ao trocar de aplicativo. Recuperando a imagem…</small></div></div>}
+      {semGrafico && (
+        <div className="ar-netwait" role="alert">
+          <div style={{ display: "grid", gap: "0.8rem", justifyItems: "center", textAlign: "center", padding: "1rem" }}>
+            <b>Este aparelho não conseguiu iniciar os gráficos 3D</b>
+            <small style={{ font: "600 1rem Rajdhani, sans-serif", letterSpacing: "0.02em", textTransform: "none" }}>Atualize o navegador ou ative a aceleração por hardware nas configurações dele e tente de novo.</small>
+            <button type="button" className="ar-btn" onClick={onExit}><span>Voltar ao lobby</span></button>
+          </div>
+        </div>
+      )}
       {spec && !summary && (
         <div className="ar-spec" role="status">
           <b>{spec.modo === "livre" ? "CÂMERA LIVRE" : `ESPECTANDO: ${spec.nome}`}</b>

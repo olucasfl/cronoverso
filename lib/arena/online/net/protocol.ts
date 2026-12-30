@@ -50,4 +50,52 @@ export function applyBody(c: Combatant, b: BodyState, now: number) {
   for (const [k, [left, value]] of Object.entries(b.st)) c.status[k] = { until: now + left, value };
 }
 
+const CHAVES = ["Q", "E", "SHIFT", "V", "R", "RMB"] as const;
+const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+
+/**
+ * Tudo o que chega pela rede é suspeito: um cliente adulterado (ou só com bug) pode mandar vetor gigante, NaN ou campos faltando.
+ * Aqui a entrada vira uma entrada válida: movimento com no máximo comprimento 1, mira unitária e só os botões conhecidos.
+ */
+export function sanitizarInput(raw: unknown): Input {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const mv = (o.move && typeof o.move === "object" ? o.move : {}) as Record<string, unknown>;
+  let mx = fin(mv.x) ? mv.x : 0, mz = fin(mv.z) ? mv.z : 0;
+  const m = Math.hypot(mx, mz);
+  if (m > 1) { mx /= m; mz /= m; }
+  const am = (o.aim && typeof o.aim === "object" ? o.aim : {}) as Record<string, unknown>;
+  let ax = fin(am.x) ? am.x : 0, ay = fin(am.y) ? am.y : 0, az = fin(am.z) ? am.z : 0;
+  const al = Math.hypot(ax, ay, az);
+  if (al < 1e-6) { ax = 0; ay = 0; az = -1; } else { ax /= al; ay /= al; az /= al; }
+  const marcas = (x: unknown) => {
+    const out: Partial<Record<(typeof CHAVES)[number], boolean>> = {};
+    if (x && typeof x === "object") for (const k of CHAVES) if ((x as Record<string, unknown>)[k] === true) out[k] = true;
+    return out;
+  };
+  return {
+    move: { x: mx, z: mz }, aim: { x: ax, y: ay, z: az },
+    jump: o.jump === true, jumpPressed: o.jumpPressed === true, doubleJump: o.doubleJump === true,
+    lmb: o.lmb === true, lmbPressed: o.lmbPressed === true, pressed: marcas(o.pressed), held: marcas(o.held),
+  };
+}
+
+/** Lista de comandos que veio da rede: descarta o que não for comando e limita o tamanho do pacote. */
+export function sanitizarCmds(raw: unknown): InputCmd[] {
+  if (!Array.isArray(raw)) return [];
+  const out: InputCmd[] = [];
+  for (const c of raw.slice(-30)) {
+    if (!c || typeof c !== "object") continue;
+    const seq = (c as { seq?: unknown }).seq;
+    if (!fin(seq) || !Number.isInteger(seq) || seq <= 0) continue;
+    out.push({ seq, input: sanitizarInput((c as { input?: unknown }).input) });
+  }
+  return out;
+}
+
+/** Um snapshot só entra no cliente se tiver o mínimo que o código assume. */
+export function snapshotValido(m: unknown): m is Snapshot {
+  const s = m as Partial<Snapshot> | null;
+  return !!s && typeof s === "object" && s.t === "snap" && fin(s.time) && fin(s.tick) && Array.isArray(s.bodies) && !!s.ack && typeof s.ack === "object";
+}
+
 export const cloneInput = (i: Input): Input => ({ ...i, move: { ...i.move }, aim: { ...i.aim }, pressed: { ...i.pressed }, held: { ...i.held } });
