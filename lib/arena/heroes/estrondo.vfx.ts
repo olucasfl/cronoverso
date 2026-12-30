@@ -16,6 +16,7 @@ const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _m = new THREE.Matrix4();
+const _f = new THREE.Vector3(), _g = new THREE.Vector3(), _pi = new THREE.Quaternion();
 const Y = new THREE.Vector3(0, 1, 0);
 const X = new THREE.Vector3(1, 0, 0);
 
@@ -470,6 +471,11 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
   let trailT = 0, headArcT = 0, flightEndT = 9, catchFlash = 0, hitFlash = 0, runePulse = 0;
   const kOf = (c: Combatant) => c.kit as unknown as EstrondoState;
   const setTgt = (h: V3) => { tgt[0] = h[0]; tgt[1] = h[1]; tgt[2] = h[2]; };
+  /** Em repouso/andando o martelo acompanha o antebraço de verdade (balança com o braço, vai para trás ao correr) em vez de ficar travado. */
+  let carry = false;
+  // capa como mola: reage à velocidade, à virada e ao pouso com um pouco de sobra, e ondula de leve mesmo parado
+  const capeW = new THREE.Vector3(), capeV = new THREE.Vector3(), capeT = new THREE.Vector3();
+  let lastYaw = 0, yawRate = 0;
 
   function handle(e: FxEvent, self: Combatant) {
     const d = e.data;
@@ -563,6 +569,7 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
   const api: HeroVisual = {
     pose(self) {
       const k = kOf(self);
+      carry = false;
       for (const key of V3_KEYS) pose[key] = undefined;
       pose.pitch = pose.roll = pose.spin = pose.flip = pose.lift = undefined;
       setTgt(REST_H);
@@ -643,6 +650,7 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
         setTgt([-0.3, -0.9, 0.3]);
         return pose;
       }
+      carry = true;
       return null;
     },
 
@@ -667,6 +675,14 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
         hammer.visible = !k.hammerOut;
         if (inst.rig.handR) {
           piv.getWorldQuaternion(_pq);
+          if (carry && inst.rig.foreArmR) {
+            _pi.copy(_pq).invert();
+            inst.rig.foreArmR.getWorldPosition(_f); inst.rig.handR.getWorldPosition(_g);
+            _f.copy(_g).sub(_f).normalize().applyQuaternion(_pi);
+            const run = Math.min(1, Math.hypot(self.vel.x, self.vel.z) / 7);
+            // meio caminho entre o antebraço e "cabeça para baixo e um pouco para trás"; ao correr a cabeça vai para trás
+            tgt[0] = _f.x * 0.45 - 0.05; tgt[1] = _f.y * 0.45 - 0.5; tgt[2] = _f.z * 0.45 + 0.28 - run * 0.62;
+          }
           inst.rig.handR.getWorldPosition(_c);
           _d.copy(hd).applyQuaternion(_pq);
           _q.setFromUnitVectors(Y, _d);
@@ -770,15 +786,23 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
         }
       }
 
-      // ---- capa: uniformes (vento oposto à velocidade, em espaço do mesh)
+      // ---- capa: mola em espaço do mundo (vento oposto à velocidade + virada + brisa), depois levada ao espaço do mesh
       if (capeMesh) {
         capeU.uTime.value = clock;
+        let dy = self.yaw - lastYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+        lastYaw = self.yaw; yawRate += ((dt > 0 ? dy / dt : 0) - yawRate) * Math.min(1, dt * 10);
+        const fx = Math.sin(self.yaw), fz = Math.cos(self.yaw); // frente do personagem (xz)
+        const turn = Math.max(-6, Math.min(6, yawRate)) * 0.035; // a capa fica para trás de quem vira
+        capeT.set(-self.vel.x * 0.06 + fz * turn - fx * 0.02 * Math.sin(clock * 1.3), -self.vel.y * 0.04 + 0.02, -self.vel.z * 0.06 - fx * turn - fz * 0.02 * Math.sin(clock * 1.3));
+        const step = Math.min(dt, 1 / 30);
+        capeV.x += ((capeT.x - capeW.x) * 70 - capeV.x * 7.5) * step; capeV.y += ((capeT.y - capeW.y) * 70 - capeV.y * 7.5) * step; capeV.z += ((capeT.z - capeW.z) * 70 - capeV.z * 7.5) * step;
+        capeW.addScaledVector(capeV, step);
         _m.copy((capeMesh as THREE.Mesh).matrixWorld).invert();
-        _a.set(-self.vel.x * 0.05, -self.vel.y * 0.035 + 0.02, -self.vel.z * 0.05);
+        _a.copy(capeW);
         const l = _a.length();
         if (l > 1e-5) _a.transformDirection(_m).multiplyScalar(l / Math.max(0.2, inst.scale));
         capeU.uWind.value.copy(_a);
-        capeU.uAmp.value = 0.018 + Math.min(0.05, Math.hypot(self.vel.x, self.vel.z) * 0.006);
+        capeU.uAmp.value = 0.026 + Math.min(0.06, Math.hypot(self.vel.x, self.vel.z) * 0.007);
       }
 
       for (const b of bolts) b.tick(dt);

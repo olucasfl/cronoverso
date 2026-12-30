@@ -65,7 +65,7 @@ const WHITE = new THREE.Color(0xf4faff), BLUE = new THREE.Color(0x1f5bff), GOLD 
 
 // temporários de módulo (reaproveitados)
 const _pq = new THREE.Quaternion(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _n = new THREE.Vector3();
-const _e = new THREE.Vector3(), _h = new THREE.Vector3(), _p = new THREE.Vector3();
+const _e = new THREE.Vector3(), _h = new THREE.Vector3(), _p = new THREE.Vector3(), _f = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0), ZERO = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
 const FLAT_Q = new THREE.Quaternion().setFromUnitVectors(Z, UP);
 
@@ -174,6 +174,16 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
       set3(o.thighR, -0.14, -Math.cos(b), Math.sin(b) - 0.1 * (1 - k)); set3(o.calfR, -0.06, -Math.cos(b - bend(b)), Math.sin(b - bend(b)) - 0.15 * (1 - k));
     }
     acc.pitch = 0.06 * k;
+    {
+      // braços e tronco acompanham a passada: o braço livre balança contra a perna da frente, o do escudo só amortece,
+      // o tronco torce um pouco e o corpo sobe e desce a cada passo; parado, o peso passa de um pé para o outro
+      const ph = t * (4 + sp * 0.9), sn = Math.sin(ph) * k, idle = 1 - k;
+      acc.uAR[2] += sn * 0.55; acc.fAR[2] += sn * 0.25; acc.fAR[1] += Math.abs(sn) * 0.12;
+      acc.uAL[2] -= sn * 0.12; acc.uAL[1] += Math.abs(sn) * 0.05; acc.fAL[1] += Math.abs(sn) * 0.08;
+      acc.spin += sn * 0.14 + Math.sin(t * 1.1) * 0.05 * idle;
+      acc.pitch += Math.abs(Math.cos(ph)) * 0.025 * k + Math.sin(t * 1.7) * 0.012 * idle;
+      o.lift = self.grounded ? Math.abs(Math.cos(ph)) * 0.04 * k : 0;
+    }
     const kk = 1 - Math.exp(-16 * dt);
     guardW += ((s.guard ? 1 : 0) - guardW) * kk;
     dashW += ((s.dash ? 1 : 0) - dashW) * kk;
@@ -214,6 +224,11 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
     inst.rig.foreArmL.getWorldPosition(_e); inst.rig.handL.getWorldPosition(_h);
     _p.copy(_e).add(_h).multiplyScalar(0.5);
     _n.set(faceAcc[0], faceAcc[1], faceAcc[2]).normalize().applyQuaternion(_pq);
+    // o escudo fica preso ao antebraço: o plano dele contém o eixo do braço, então acompanha cada movimento em vez de flutuar
+    _f.copy(_h).sub(_e).normalize();
+    _n.addScaledVector(_f, -_n.dot(_f));
+    if (_n.lengthSq() < 1e-4) _n.set(0, 0, 1).applyQuaternion(_pq);
+    _n.normalize();
     _p.addScaledVector(_n, offAcc);
     _m.lookAt(_n, ZERO, UP); _q.setFromRotationMatrix(_m);
     inst.pivot.worldToLocal(_p);
