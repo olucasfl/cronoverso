@@ -160,6 +160,25 @@
     },
     "victory": {
       "f": "capoeira/bencao.fbx"
+    },
+    "wall_up": {
+      "f": "locomotion/wall_climb_up.fbx",
+      "fps": 24,
+      "loop": true
+    },
+    "wall_down": {
+      "f": "locomotion/wall_climb_down.fbx",
+      "fps": 24,
+      "loop": true
+    },
+    "wall_jump": {
+      "f": "locomotion/wall_jump.fbx",
+      "fps": 24
+    },
+    "fall_idle": {
+      "f": "locomotion/fall_idle.fbx",
+      "fps": 15,
+      "loop": true
     }
   },
   "bastiao": {
