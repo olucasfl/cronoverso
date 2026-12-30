@@ -13,7 +13,7 @@ export function erroDaSala(bruto: unknown): string {
   if (/not_host/.test(msg)) return "Só o Host pode fazer isso.";
   if (/not_authenticated|JWT|jwt/.test(msg)) return "Você precisa entrar na sua conta para criar ou entrar em salas.";
   if (/PGRST106|Invalid schema|schema must be one of/i.test(msg)) return "O banco ainda não expõe o schema \"arena\". No Supabase: Settings > API > Exposed schemas > adicione arena.";
-  if (/PGRST202|Could not find the function|does not exist|42883|42P01/i.test(msg)) return "As tabelas da Arena não estão no banco. Rode as migrações 002 e 003 no Supabase.";
+  if (/PGRST202|Could not find the function|does not exist|42883|42P01/i.test(msg)) return "As tabelas da Arena não estão no banco. Rode as migrações 002 a 004 no Supabase.";
   if (/permission denied|42501/i.test(msg)) return "Sem permissão no banco da Arena. Reaplique a migração 002 (os grants).";
   return "Não deu certo. Tente de novo.";
 }

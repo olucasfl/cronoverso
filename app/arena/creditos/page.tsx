@@ -42,6 +42,7 @@ export default function Creditos() {
         Os efeitos de arma e habilidade vêm de faixas baixadas de bancos de áudio gratuitos (Pixabay e Freesound: dragon-studio, yodguard, universfield,
         benvibrant, zenosounds, daviddumaisaudio e outros). Licença: conforme a página de origem de cada faixa; a confirmação por arquivo ainda está pendente.
         Passos, o laser do repulsor, o crítico, o bloqueio pesado e o estrondo do Mjölnir usam também o pacote <a href="https://kenney.nl" rel="noopener noreferrer" target="_blank">Impact Sounds / Sci-fi Sounds da Kenney</a> (CC0, domínio público).
+        Trilhas: tema do lobby (nastelbom), fanfare de vitória (thesilentthunder) e música de derrota (sonic289), também de bancos gratuitos; licença conforme a página de origem, ainda a confirmar.
         Os originais não entram no repositório; só os cortes normalizados em <code>public/audio/</code>, gerados por <code>tools/audio/processar.mjs</code>.
       </p>
       <h2>Agradecimentos</h2>

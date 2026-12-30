@@ -29,7 +29,10 @@ export function useSala() {
   const nomeDe = useCallback((m: Membro) => (m.bot_name ?? (m.user_id && quemRef.current[m.user_id]?.username ? `@${quemRef.current[m.user_id].username}` : "Jogador")), []);
 
   const recarregar = useCallback(async () => {
-    const [s, cv] = await Promise.all([carregarSala(), convitesPendentes()]);
+    // gancho de teste visual (só em desenvolvimento): simula uma sala sem o Supabase
+    const fk = process.env.NODE_ENV !== "production" && typeof window !== "undefined" ? (window as unknown as { __arenaSalaFake?: { sala: Sala; membros: Membro[]; quem: Record<string, Quem> } }).__arenaSalaFake : undefined;
+    const [s, cv] = await Promise.all([fk ? Promise.resolve({ sala: fk.sala, membros: fk.membros }) : carregarSala(), fk ? Promise.resolve([] as Convite[]) : convitesPendentes()]);
+    if (fk) { quemRef.current = fk.quem; setQuem(fk.quem); }
     const ids = [...s.membros.flatMap((m) => (m.user_id ? [m.user_id] : [])), ...cv.map((c) => c.from_user)];
     const faltam = ids.filter((i) => !quemRef.current[i]);
     if (faltam.length) { const novos = await quemSao(faltam); quemRef.current = { ...quemRef.current, ...novos }; setQuem(quemRef.current); }
@@ -39,10 +42,13 @@ export function useSala() {
   }, [nomeDe, push]);
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase && !(process.env.NODE_ENV !== "production" && (window as unknown as { __arenaSalaFake?: unknown }).__arenaSalaFake)) return;
     let vivo = true;
     void meuId().then((id) => { if (vivo) setEu(id); });
+    // recarregar é assíncrona: o setState só acontece depois do await (a regra não enxerga isso)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void recarregar();
+    if (!supabase) return () => { vivo = false; };
     const ch = supabase.channel("arena-sala-db")
       .on("postgres_changes", { event: "*", schema: "arena", table: "room_members" }, () => void recarregar())
       .on("postgres_changes", { event: "*", schema: "arena", table: "rooms" }, () => void recarregar())

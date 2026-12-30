@@ -15,6 +15,16 @@ import { buildStage } from "@/lib/arena/render/StageScene";
 /** Uma vaga do palco do esquadrão (4 pedestais). hero = null → vaga livre com botão "+". */
 export interface SlotView { key: string; /** id do usuário (para gestos sincronizados) */ uid?: string; hero: HeroId | null; team: "a" | "b" | "ffa" | "coop"; nome: string; host: boolean; ready: boolean; you: boolean; bot: boolean; /** Sem sala: esconde "aguardando". */ offline?: boolean; /** Perfil que abre ao clicar no nome (só jogadores de verdade). */ username?: string }
 interface Props { onGesto?: (g: number) => void; gesto?: { de: string; g: number; n: number } | null; perfil?: boolean; heroId: HeroId; squad?: SlotView[] | null; onSlot?: (i: number) => void; onRemove?: (i: number) => void; onPerfil?: (s: SlotView) => void; onReady?: () => void; onFps?: (fps: number) => void; /** Modo escolhido: o fundo do palco é o mapa dele. */ modo?: GameModeId; /** Nome gigante ao fundo; sem valor, usa o nome do herói. */ titulo?: string }
+/** Coroa dourada do líder da sala (vetor, sem emoji). */
+export function Coroa({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 32 24" aria-label="Líder da sala" role="img">
+      <path d="M2 20L5 6l7 7 4-10 4 10 7-7 3 14z" fill="#ffc21a" stroke="#7a5200" strokeWidth="1.5" strokeLinejoin="round" />
+      <rect x="2" y="20" width="28" height="3" fill="#ffd95e" stroke="#7a5200" strokeWidth="1.2" />
+      <circle cx="5" cy="6" r="1.8" fill="#fff3c0" /><circle cx="16" cy="3" r="1.8" fill="#fff3c0" /><circle cx="27" cy="6" r="1.8" fill="#fff3c0" />
+    </svg>
+  );
+}
 interface Squad { key: string; hero: HeroId; inst: HeroInstance; actor: LobbyActor }
 // você no centro (índice 0), os outros três ao redor
 /** Ponto (x, z) do mapa onde o palco "fica em pé" para cada modo e, no terceiro valor, para onde a câmera olha (giro em radianos; 0 = para -z).
@@ -341,13 +351,14 @@ export function Lobby3D({ onGesto, gesto, perfil = false, heroId, squad, onSlot,
         <div key={i} className="ar-slot-tag" ref={(el) => { tagRefs.current[i] = el; }} data-team={s.team} data-empty={s.hero ? "0" : "1"}>
           {s.hero ? (
             <>
+              {s.host && <Coroa className="ar-crown-float" />}
               <span className="ar-tag-row">
-                {(s.username || (s.bot && s.offline))
-                  ? <button type="button" className={`ar-tag-name${s.you ? " ar-tag-you" : ""}`} data-click="1" aria-label={s.bot ? `Personalizar ${s.nome}` : `Ver perfil de ${s.nome}`} onClick={() => perfilRef.current?.(s)}>{s.host && <i className="ar-crown" aria-label="Host">♛</i>}<span className="ar-tag-ico"><HeroPhoto hero={s.hero} /></span><b>{s.nome}</b></button>
-                  : <span className={`ar-tag-name${s.you ? " ar-tag-you" : ""}`}>{s.host && <i className="ar-crown" aria-label="Host">♛</i>}<span className="ar-tag-ico"><HeroPhoto hero={s.hero} /></span><b>{s.nome}</b></span>}
-                {s.bot && s.offline && <button type="button" className="ar-plus-sm" aria-label="Remover bot" onClick={() => removeRef.current?.(i)}>×</button>}
+                <button type="button" className={`ar-tag-name${s.you ? " ar-tag-you" : ""}`} data-click="1" aria-label={`${s.nome}: abrir opções`} onClick={() => perfilRef.current?.(s)}>{s.host && <Coroa className="ar-crown-sm" />}<span className="ar-tag-ico"><HeroPhoto hero={s.hero} /></span><b>{s.nome}</b></button>
               </span>
-              {!s.offline && <span className="ar-tag-state" data-ready={s.ready ? "1" : "0"}>{s.ready ? "PRONTO" : "AGUARDANDO..."}</span>}
+              <span className="ar-badges">
+                {s.host && <em data-b="lider">LÍDER</em>}
+                {s.bot ? <em data-b="bot">BOT</em> : !s.offline && <em data-b={s.ready ? "pronto" : "espera"}>{s.ready ? "PRONTO" : "AGUARDANDO"}</em>}
+              </span>
             </>
           ) : (
             <button type="button" className="ar-plus" aria-label="Convidar para esta vaga" onClick={() => slotRef.current?.(i)}>+</button>

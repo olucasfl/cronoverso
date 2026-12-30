@@ -909,3 +909,57 @@
 .ar-cut { position: absolute; inset: 0; z-index: 40; pointer-events: none; background: radial-gradient(ellipse at center, #0d1424 0%, #04070d 100%); animation: ar-cut 450ms ease-out forwards; }
 @keyframes ar-cut { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ar-fade { transition-duration: 0.01s; } .ar-cut { animation-duration: 0.01s; } }
+
+/* painel de áudio */
+.ar-audio { display: grid; gap: 0.55rem; }
+.ar-audio-row { display: grid; grid-template-columns: 2.75rem 1fr; gap: 0.6rem; align-items: center; }
+.ar-audio-row label { display: grid; gap: 0.2rem; font-size: 0.85rem; }
+.ar-audio-row label span { display: flex; justify-content: space-between; gap: 0.5rem; }
+.ar-audio-row input[type="range"] { width: 100%; min-height: 2.75rem; accent-color: var(--cor, #ffc21a); }
+.ar-audio-row[data-mudo="1"] label { opacity: 0.45; }
+.ar-audio-mute { width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.06); color: inherit; cursor: pointer; }
+.ar-audio-mute[aria-pressed="true"] { color: #ff4057; border-color: #ff4057; }
+.ar-audio-reset { justify-self: start; min-height: 2.75rem; padding: 0 1rem; border: 1px solid rgba(255, 255, 255, 0.25); background: transparent; color: inherit; cursor: pointer; }
+
+/* líder da sala: coroa e selos */
+.ar-crown-float { display: block; width: 2.1rem; height: auto; margin: 0 auto 0.15rem; filter: drop-shadow(0 0 6px #ffc21acc); animation: ar-crown-bob 2.4s ease-in-out infinite; }
+.ar-crown-sm { width: 1.1rem; height: auto; flex: none; }
+@keyframes ar-crown-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .ar-crown-float { animation: none; } }
+.ar-badges { display: flex; gap: 0.3rem; justify-content: center; margin-top: 0.2rem; }
+.ar-badges em { font: 800 0.62rem "Saira Condensed", sans-serif; font-style: normal; letter-spacing: 0.12em; padding: 0.12rem 0.45rem; background: #0b1220d9; border: 1px solid #ffffff40; color: #cfd8ea; }
+.ar-badges em[data-b="lider"] { background: #ffc21a; color: #10131c; border-color: #ffc21a; }
+.ar-badges em[data-b="pronto"] { background: #1c8f55; color: #eafff3; border-color: #34d27f; }
+.ar-badges em[data-b="espera"] { color: #ffd23f; border-color: #ffd23f80; }
+.ar-badges em[data-b="bot"] { background: #2b3a63; color: #9ec8ff; border-color: #2f5bff; }
+.ar-mgr { display: grid; gap: 0.5rem; }
+.ar-mgr h2 { display: flex; align-items: center; gap: 0.5rem; }
+.ar-mgr .ar-mgr-sub { margin: 0; font-size: 0.85rem; opacity: 0.75; }
+.ar-mgr-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.ar-mgr-row button[aria-checked="true"], .ar-mgr-row button[aria-pressed="true"] { outline: 2px solid #ffc21a; }
+.ar-mgr button { min-height: 2.75rem; }
+.ar-mgr .ar-danger { border-color: #ff4057; color: #ff8a99; }
+.ar-map-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
+.ar-map-row button { min-height: 2.75rem; padding: 0 0.8rem; }
+.ar-map-row button[aria-checked="true"] { outline: 2px solid #ffc21a; }
+
+/* tela final: banners por resultado, horda, medalhas, selos */
+.ar-sum-head h2[data-banner="vitoria"] { background: linear-gradient(90deg, #ffc21a, #ffd95e 55%, #2fc4ff); color: #0b0f18; }
+.ar-sum-head h2[data-banner="derrota"] { background: linear-gradient(90deg, #ff4057, #8a5a64 70%, #6b7280); color: #fff; }
+.ar-sum-head h2[data-banner="horda"], .ar-sum-head h2[data-banner="recorde"] { background: linear-gradient(90deg, #2fc4ff, #ffc21a); color: #0b0f18; }
+.ar-horda-stats { display: flex; gap: 0.6rem; margin: 0.2rem 0 0; padding: 0; list-style: none; }
+.ar-horda-stats li { display: grid; padding: 0.35rem 0.9rem; background: rgba(8, 12, 22, 0.78); border-left: 3px solid #ffc21a; }
+.ar-horda-stats small { font: 700 0.7rem "Saira Condensed", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ax-dim); }
+.ar-horda-stats b { font: 900 italic 2rem/1 "Saira Condensed", sans-serif; color: #fff; }
+.ar-podium-info { position: absolute; left: 0; right: 0; bottom: 6.2rem; display: grid; gap: 0.5rem; justify-items: center; pointer-events: none; }
+.ar-podium-info .ar-podium-tags { position: static; transform: none; }
+.ar-medals { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem; max-width: 46rem; margin: 0; padding: 0; list-style: none; }
+.ar-medals li { display: flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.6rem 0.15rem 0.15rem; background: rgba(8, 12, 20, 0.82); border: 1px solid #ffffff2e; font: 700 0.72rem "Saira Condensed", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #cfd8ea; }
+.ar-medals li b { padding: 0.1rem 0.5rem; background: #ffc21a; color: #0b0f18; }
+.ar-medals li[data-you="1"] { border-color: #ffc21a; }
+.ar-table th em[data-k] { margin-left: 0.4rem; padding: 0.05rem 0.4rem; font: 800 0.62rem "Saira Condensed", sans-serif; font-style: normal; letter-spacing: 0.1em; border: 1px solid #ffffff40; }
+.ar-table th em[data-k="lider"] { background: #ffc21a; color: #10131c; border-color: #ffc21a; }
+.ar-table th em[data-k="bot"] { background: #2b3a63; color: #9ec8ff; border-color: #2f5bff; }
+.ar-table th em[data-k="mvp"] { background: #ffc21a; color: #10131c; }
+@media (max-width: 760px) { .ar-podium-info { bottom: 5.4rem; } .ar-horda-stats { flex-wrap: wrap; } }
+.ar-sum .ar-record { position: absolute; top: max(1rem, env(safe-area-inset-top)); right: max(1.4rem, env(safe-area-inset-right)); width: auto; margin: 0; }

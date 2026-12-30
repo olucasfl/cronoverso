@@ -5,9 +5,10 @@ import * as THREE from "three";
 import { Sfx } from "@/lib/arena/audio";
 import { emptyInput, type Combatant, type Input } from "@/lib/arena/core/kit";
 import { EscMenu, type Qualidade, type SalaInfo } from "./EscMenu";
-import { SoundEngine } from "@/lib/arena/audio/SoundEngine";
+import { soundEngine } from "@/lib/arena/audio/SoundEngine";
 import { soundsForEvent } from "@/lib/arena/audio/slots";
-import { crossed, loadPrefs, type AudioPrefs } from "@/lib/arena/audio/mix";
+import { trilhaFinal } from "@/lib/arena/final";
+import { crossed, loadPrefs, type AudioPrefs, type Canal } from "@/lib/arena/audio/mix";
 import { createGameNet, type NetBoot } from "@/lib/arena/online/net/gameNet";
 import { Match, type Orb, type OnlineSlot, type Alert, type Banner, type HudSnap, type KillEntry, type MatchConfig, type Summary } from "@/lib/arena/core/match";
 import { clamp, flat, yawDir } from "@/lib/arena/core/math";
@@ -187,7 +188,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const tags = useRef<HTMLDivElement>(null);
   const fpsEl = useRef<HTMLSpanElement>(null);
   const tipEl = useRef<HTMLDivElement>(null);
-  const ctl = useRef<{ resume(): void; pause(): void; setAudio(p: Partial<AudioPrefs>): void; setQualidade(q: Qualidade): void } | null>(null);
+  const ctl = useRef<{ resume(): void; pause(): void; setAudio(p: Partial<AudioPrefs>): void; restaurarAudio(): AudioPrefs; previewAudio(c: Canal): void; setQualidade(q: Qualidade): void } | null>(null);
   const [snap, setSnap] = useState<HudSnap | null>(null);
   const [tab, setTab] = useState(false);
   const miniSrc = useRef<(() => MiniData) | null>(null);
@@ -288,9 +289,10 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
     const sfx = new Sfx(); sfx.resume();
     // sons de arquivo (Howler); o Sfx procedural fica só para o que a Fase 1 não cobre
-    const snd = new SoundEngine(); snd.resume();
-    const syncLegacy = (p: AudioPrefs) => { sfx.setVolume(p.geral * p.efeitos * 0.5); sfx.setMuted(p.mudo); };
+    const snd = soundEngine(); snd.resume();
+    const syncLegacy = (p: AudioPrefs) => { sfx.setVolume(p.geral * p.efeitos * 0.5); sfx.setMuted(p.mudo.geral || p.mudo.efeitos); };
     syncLegacy(snd.prefs);
+    snd.playMusic(null, 1.5); // dentro da partida não há música: clareza total para efeitos e passos
     const flyers = new Set<string>();
     const sndFwd = new THREE.Vector3();
     const gnet = netBoot ? createGameNet(match, netBoot) : null;
@@ -460,6 +462,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         fit();
       },
       setAudio: (p: Partial<AudioPrefs>) => { snd.setPrefs(p); syncLegacy(snd.prefs); },
+      restaurarAudio: () => { snd.restaurarPadrao(); syncLegacy(snd.prefs); return snd.prefs; },
+      previewAudio: (c: Canal) => snd.preview(c),
       press: (k: AbilityKey) => { im.pressedQ[k] = true; },
       hold: (k: string, on: boolean) => { if (on) im.down.add(k); else im.down.delete(k); },
       lmb: (on: boolean) => { if (on && !im.lmbDown) im.lmbPressed = true; im.lmbDown = on; },
@@ -508,6 +512,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       tags.current?.appendChild(el); return { el, name, fill };
     });
     let podiumBuilt = false;
+    let podiumCrown: THREE.Group | null = null;
     const podiumSlots: { id: string; x: number; z: number; lx: number; rows: Summary["rows"][number]; won: boolean; nextAt: number }[] = [];
     /** Onde o pódio fica: centro, giro e largura. A câmera e a plataforma seguem isto (antes era fixo e caía dentro de paredes em alguns mapas). */
     const podiumSpot = { x: 0, z: 0, yaw: 0 };
@@ -544,7 +549,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const buildPodium = (s: Summary) => {
       const rows = [...s.rows].sort((a, b) => (b.mvp ? 1 : 0) - (a.mvp ? 1 : 0) || b.kills - a.kills || b.damage - a.damage).slice(0, 6);
       const mvp = rows.findIndex((r) => r.mvp);
-      if (mvp > 0) { const [m] = rows.splice(mvp, 1); rows.splice(Math.floor(rows.length / 2), 0, m); }
+      if (mvp >= 0) { const [m] = rows.splice(mvp, 1); rows.splice(Math.floor(rows.length / 2), 0, m); } // MVP no centro do pódio
       const myTeam = s.rows.find((r) => r.you)?.team;
       const spot = findPodiumSpot(rows.length); Object.assign(podiumSpot, { x: spot.x, z: spot.z, yaw: spot.yaw });
       const sn = Math.sin(spot.yaw), cs = Math.cos(spot.yaw);
@@ -552,7 +557,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       plat.position.set(spot.x, 0.2, spot.z); plat.rotation.y = spot.yaw; plat.receiveShadow = true; podiumGroup.add(plat);
       const edge = new THREE.Mesh(new THREE.BoxGeometry(rows.length * 2.2 + 1, 0.06, 0.1), new THREE.MeshBasicMaterial({ color: "#ffc21a" })); edge.position.set(spot.x + 1.8 * sn, 0.43, spot.z + 1.8 * cs); edge.rotation.y = spot.yaw; podiumGroup.add(edge);
       // x, z de cada lugar já em coordenadas do mundo (giradas pelo ângulo do pódio)
-      rows.forEach((r, i) => { const lx = (i - (rows.length - 1) / 2) * 2.2, lz = r.mvp ? 0.5 : 0; podiumSlots.push({ id: r.id, x: spot.x + lx * cs + lz * sn, z: spot.z - lx * sn + lz * cs, lx, rows: r, won: r.mvp || (s.result === "win" ? r.team === myTeam : s.result === "lose" ? r.team !== myTeam : false), nextAt: 0 }); });
+      rows.forEach((r, i) => { const lx = (i - (rows.length - 1) / 2) * 2.2, lz = r.mvp ? 0.5 : 0; podiumSlots.push({ id: r.id, x: spot.x + lx * cs + lz * sn, z: spot.z - lx * sn + lz * cs, lx, rows: r, won: r.mvp || s.mode === "horda" || (s.result === "win" ? r.team === myTeam : s.result === "lose" ? r.team !== myTeam : false), nextAt: 0 }); });
       for (const c of world.combatants) { const v = views.get(c.id); if (v && !podiumSlots.some((p) => p.id === c.id)) v.inst.pivot.visible = false; }
       for (const m of dummyMeshes.values()) m.visible = false;
       tags.current?.replaceChildren();
@@ -561,6 +566,16 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       const foco = new THREE.SpotLight(0xffe2a8, 320, 40, 0.62, 0.55, 1.2); foco.position.set(spot.x + sn * 2.5, 9, spot.z + cs * 2.5); foco.target.position.set(spot.x, 1, spot.z);
       const contra = new THREE.SpotLight(0x2f7bff, 200, 40, 0.7, 0.6, 1.2); contra.position.set(spot.x - sn * 6, 5, spot.z - cs * 6); contra.target.position.set(spot.x, 1.2, spot.z);
       podiumGroup.add(foco, foco.target, contra, contra.target);
+      // MVP: coroa dourada flutuando sobre a cabeça, com brilho
+      const mv = podiumSlots.find((p) => p.rows.mvp);
+      if (mv) {
+        const mat = new THREE.MeshStandardMaterial({ color: "#ffc21a", emissive: "#ff9d00", emissiveIntensity: 1.1, metalness: 0.8, roughness: 0.25 });
+        const crown = new THREE.Group();
+        crown.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.26, 0.14, 24, 1, true), mat));
+        for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2, sp = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 8), mat); sp.position.set(Math.cos(a) * 0.28, 0.17, Math.sin(a) * 0.28); crown.add(sp); }
+        crown.add(new THREE.PointLight("#ffc21a", 8, 5));
+        crown.scale.setScalar(0.75); crown.position.set(mv.x, 2.2, mv.z); podiumGroup.add(crown); podiumCrown = crown;
+      }
       podiumBuilt = true;
     };
 
@@ -914,13 +929,13 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
       // fim de partida: depois de 2,6 s mostra o pódio
       if (match.phase === "over") {
-        if (!ended) { ended = true; overT = 0; document.exitPointerLock?.(); if (match.result === "win") snd.play("ui/victory"); else snd.play("ui/defeat"); snd.stopAllLoops(); }
+        if (!ended) { ended = true; overT = 0; document.exitPointerLock?.(); flyers.clear(); snd.stopAllLoops(); }
         overT += dt;
         if (overT > 2.6 && !summaryShown) {
           summaryShown = true; const s = match.summary();
           if (cfg.mode !== "treino") { const me = s.rows.find((r) => r.id === match.me.id); if (me) void registrarPartida({ venceu: s.result === "win", abates: me.kills, mortes: me.deaths, onda: s.wave ?? 0 }); } // perfil público; só com conta
           if (cfg.mode === "horda") { const r = nextRecord(loadRecord(), s.wave ?? 0, s.kills ?? 0); saveRecord(r.record); s.record = { ...r.record, newWave: r.newWave, newKills: r.newKills }; }
-          buildPodium(s); setSummary(s); setCorte((k) => k + 1);
+          buildPodium(s); setSummary(s); setCorte((k) => k + 1); snd.playMusic(trilhaFinal(s), 1.5);
         }
       }
       if (podiumBuilt) {
@@ -928,6 +943,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         const { x: px, z: pz, yaw: py } = podiumSpot, psn = Math.sin(py), pcs = Math.cos(py);
         camera.fov = 38; camera.updateProjectionMatrix();
         const orbit = Math.sin(podiumT * 0.35) * 0.9;
+        if (podiumCrown) { podiumCrown.position.y = 2.2 + Math.sin(podiumT * 2) * 0.05; podiumCrown.rotation.y = podiumT * 0.8; }
         camera.position.set(px + orbit * pcs + 8.5 * psn, 1.7, pz - orbit * psn + 8.5 * pcs); camera.lookAt(px, 1.15, pz);
         for (const slot of podiumSlots) {
           const v = views.get(slot.id); if (!v) continue;
@@ -993,7 +1009,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
     return () => {
       alive = false; ended = true; cancelAnimationFrame(raf); ro.disconnect(); stopGc();
-      snd.dispose();
+      snd.stopAllLoops();
       window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); window.removeEventListener("blur", tabOff);
       canvas.removeEventListener("contextmenu", noMenu); canvas.removeEventListener("mousedown", md); window.removeEventListener("mouseup", mu); window.removeEventListener("mousemove", mm);
       document.removeEventListener("pointerlockchange", plc); document.removeEventListener("visibilitychange", vis);
@@ -1054,6 +1070,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           fps={showFps} onFps={setShowFps} qualidade={qualidade} onQualidade={setQualidade}
           onResume={resume} onExit={onExit}
           onAudio={(p) => { setAudio((a) => ({ ...a, ...p })); ctl.current?.setAudio(p); }}
+          onPreview={(c) => ctl.current?.previewAudio(c)} onResetAudio={() => { const r = ctl.current?.restaurarAudio(); if (r) setAudio(r); }}
           onSens={setSens} onAjustarToque={touchMode ? () => setAjustandoToque(true) : undefined}
         />
       )}
@@ -1062,6 +1079,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           cfg={cfg} audio={audio} sens={sens} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
           onResume={resume} onExit={onExit} onRematch={onRematch}
           onAudio={(p) => { setAudio((a) => ({ ...a, ...p })); ctl.current?.setAudio(p); }}
+          onPreview={(c) => ctl.current?.previewAudio(c)} onResetAudio={() => { const r = ctl.current?.restaurarAudio(); if (r) setAudio(r); }}
           onSens={setSens} onAjustarToque={touchMode ? () => setAjustandoToque(true) : undefined}
         />
       )}

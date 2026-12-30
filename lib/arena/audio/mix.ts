@@ -64,16 +64,28 @@ export function crossed(prev: number, cur: number, marks: number[]): number[] {
   return marks.filter((m) => (wrap ? m > prev || m <= cur : m > prev && m <= cur));
 }
 
-export interface AudioPrefs { geral: number; efeitos: number; musica: number; mudo: boolean }
-export const PREFS_KEY = "cronoverso.arena.audio.v1";
-export const PREFS_DEFAULT: AudioPrefs = { geral: 0.8, efeitos: 1, musica: 0.7, mudo: false };
+/** Quatro canais: geral (master), música (lobby e pódio), efeitos de combate e interface. Cada um tem volume e mudo próprios. */
+export type Canal = "geral" | "musica" | "efeitos" | "ui";
+export const CANAIS: Canal[] = ["geral", "musica", "efeitos", "ui"];
+export interface AudioPrefs { geral: number; musica: number; efeitos: number; ui: number; mudo: Record<Canal, boolean> }
+export const PREFS_KEY = "cronoverso.arena.audio.v2";
+const PREFS_KEY_V1 = "cronoverso.arena.audio.v1";
+export const PREFS_DEFAULT: AudioPrefs = { geral: 0.8, musica: 0.6, efeitos: 1, ui: 0.7, mudo: { geral: false, musica: false, efeitos: false, ui: false } };
+export const prefsPadrao = (): AudioPrefs => ({ ...PREFS_DEFAULT, mudo: { ...PREFS_DEFAULT.mudo } });
 const c01 = (x: unknown, d: number) => typeof x === "number" && Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : d;
 export function parsePrefs(raw: string | null | undefined): AudioPrefs {
   try {
     const j = raw ? JSON.parse(raw) as Record<string, unknown> : {};
-    return { geral: c01(j.geral, PREFS_DEFAULT.geral), efeitos: c01(j.efeitos, PREFS_DEFAULT.efeitos), musica: c01(j.musica, PREFS_DEFAULT.musica), mudo: j.mudo === true };
-  } catch { return { ...PREFS_DEFAULT }; }
+    const m = (j.mudo && typeof j.mudo === "object" ? j.mudo : {}) as Record<string, unknown>;
+    const todos = j.mudo === true; // formato antigo: um mudo só
+    return {
+      geral: c01(j.geral, PREFS_DEFAULT.geral), musica: c01(j.musica, PREFS_DEFAULT.musica), efeitos: c01(j.efeitos, PREFS_DEFAULT.efeitos), ui: c01(j.ui, PREFS_DEFAULT.ui),
+      mudo: { geral: todos || m.geral === true, musica: m.musica === true, efeitos: m.efeitos === true, ui: m.ui === true },
+    };
+  } catch { return prefsPadrao(); }
 }
+/** Ganho efetivo de um canal (0 se o canal ou o geral estão mudos). O geral já multiplica no master do Howler; aqui entra só o canal. */
+export const ganhoCanal = (p: AudioPrefs, c: Canal) => (p.mudo.geral || p.mudo[c] ? 0 : p[c]);
 export interface KV { getItem(k: string): string | null; setItem(k: string, v: string): void }
-export const loadPrefs = (s: KV | null | undefined) => { try { return parsePrefs(s?.getItem(PREFS_KEY)); } catch { return { ...PREFS_DEFAULT }; } };
+export const loadPrefs = (s: KV | null | undefined) => { try { return parsePrefs(s?.getItem(PREFS_KEY) ?? s?.getItem(PREFS_KEY_V1)); } catch { return prefsPadrao(); } };
 export const savePrefs = (s: KV | null | undefined, p: AudioPrefs) => { try { s?.setItem(PREFS_KEY, JSON.stringify(p)); } catch { /* storage cheio ou bloqueado: segue sem salvar */ } };

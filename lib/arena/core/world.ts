@@ -11,7 +11,7 @@ export const ARENA_RADIUS = 32;
 /** Magnetismo sutil: cone de ~4°, alcance e quanto o disparo pode virar por segundo (rad/s). */
 export const MAGNET = { cone: Math.cos((4 * Math.PI) / 180), range: 45, rate: 0.5 } as const;
 
-export interface Stat { kills: number; deaths: number; damage: number; blocked: number; heal: number }
+export interface Stat { kills: number; deaths: number; assists: number; damage: number; blocked: number; heal: number }
 export interface Obstacle { x: number; z: number; r: number; h?: number }
 
 export function makeCombatant(id: string, hero: HeroId | "dummy", team: Team, hp: number, pos: V = v(), ctrl: Combatant["ctrl"] = "dummy"): Combatant {
@@ -43,6 +43,8 @@ export class SimWorld implements World {
   terrain: Terrain = emptyTerrain();
   arenaRadius = ARENA_RADIUS;
   stats = new Map<string, Stat>();
+  /** Quem feriu cada alvo e quando: quem ajudou nos últimos 6 s antes da morte ganha a assistência (não entra no quem-matou). */
+  private recentHits = new Map<string, Map<string, number>>();
   /** Quanto cada ponto de dano causado carrega de Ultimate. */
   ultPerDamage = ULT_CHARGE.perDamage;
 
@@ -52,7 +54,7 @@ export class SimWorld implements World {
     this.combatants.push(c);
     if (kit) { this.kits.set(c.id, kit); kit.init(c); }
     this.inputs.set(c.id, emptyInput());
-    this.stats.set(c.id, { kills: 0, deaths: 0, damage: 0, blocked: 0, heal: 0 });
+    this.stats.set(c.id, { kills: 0, deaths: 0, assists: 0, damage: 0, blocked: 0, heal: 0 });
     return c;
   }
   setInput(id: string, input: Input) { this.inputs.set(id, input); }
@@ -102,14 +104,19 @@ export class SimWorld implements World {
     target.hp = Math.max(0, target.hp - final);
     if (opts.knockback) { target.vel = add(target.vel, opts.knockback); target.grounded = false; }
     source.ult = clamp(source.ult + final * this.ultPerDamage, 0, 100);
-    if (source !== target) this.stat(source).damage += final;
+    if (source !== target) { this.stat(source).damage += final; let m = this.recentHits.get(target.id); if (!m) this.recentHits.set(target.id, (m = new Map())); m.set(source.id, this.time); }
     this.damageLog.push({ source: source.id, target: target.id, amount: final, tag: opts.tag ?? "" });
     this.kits.get(source.id)?.onHit?.(source, target, final, this, opts);
     this.fx("hit", source, { target: target.id, amount: final, tag: opts.tag ?? "", at: { ...target.pos }, shield, back });
-    if (target.hp <= 0) { if (source !== target && source.ctrl !== "dummy" && !source.cls) source.ult = clamp(source.ult + ULT_CHARGE.kill, 0, 100); target.alive = false; this.stat(target).deaths++; if (source !== target) this.stat(source).kills++; this.fx("death", target, { by: source.id, tag: opts.tag ?? "" }); }
+    if (target.hp <= 0) { if (source !== target && source.ctrl !== "dummy" && !source.cls) source.ult = clamp(source.ult + ULT_CHARGE.kill, 0, 100); target.alive = false; this.stat(target).deaths++; this.creditAssists(target, source); if (source !== target) this.stat(source).kills++; this.fx("death", target, { by: source.id, tag: opts.tag ?? "" }); }
     return final;
   }
-  stat(c: Combatant): Stat { let s = this.stats.get(c.id); if (!s) { s = { kills: 0, deaths: 0, damage: 0, blocked: 0, heal: 0 }; this.stats.set(c.id, s); } return s; }
+  private creditAssists(target: Combatant, killer: Combatant) {
+    const m = this.recentHits.get(target.id); if (!m) return;
+    for (const [sid, t] of m) { if (sid === killer.id || sid === target.id || this.time - t > 6) continue; const c = this.combatants.find((x) => x.id === sid); if (c) this.stat(c).assists++; }
+    this.recentHits.delete(target.id);
+  }
+  stat(c: Combatant): Stat { let s = this.stats.get(c.id); if (!s) { s = { kills: 0, deaths: 0, assists: 0, damage: 0, blocked: 0, heal: 0 }; this.stats.set(c.id, s); } return s; }
   heal(t: Combatant, amount: number) { const b = t.hp; t.hp = Math.min(t.maxHp, t.hp + amount); this.stat(t).heal += t.hp - b; }
 
   private valid(owner: Combatant, o: Combatant) { return o.alive && this.enemiesOf(owner).includes(o); }

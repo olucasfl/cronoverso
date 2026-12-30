@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Ducker, TIER_GAIN, VoiceLimiter, variar, lowpassFreq, footContacts, crossed, parsePrefs, loadPrefs, savePrefs, PREFS_DEFAULT } from "./mix.ts";
+import { Ducker, TIER_GAIN, VoiceLimiter, variar, lowpassFreq, footContacts, crossed, parsePrefs, loadPrefs, savePrefs, PREFS_DEFAULT, ganhoCanal, prefsPadrao } from "./mix.ts";
 
 test("limite de vozes: 3 tiros e 4 passos, a mais antiga sai primeiro", () => {
   const v = new VoiceLimiter();
@@ -45,14 +45,19 @@ test("contatos do pé: dois mínimos do quadril e cruzamento com volta de ciclo"
   assert.deepEqual(crossed(0.1, 0.2, [0.5]), []);
 });
 
-test("preferências: padrão, limites e persistência", () => {
+test("preferências: padrão, limites, migração do formato antigo e persistência", () => {
   assert.deepEqual(parsePrefs(null), PREFS_DEFAULT);
   assert.deepEqual(parsePrefs("{lixo"), PREFS_DEFAULT);
   assert.equal(parsePrefs('{"geral":9,"efeitos":-2,"musica":"x"}').geral, 1);
   assert.equal(parsePrefs('{"efeitos":-2}').efeitos, 0);
+  assert.equal(parsePrefs('{"mudo":true}').mudo.geral, true);
   const mem = new Map<string, string>();
   const kv = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
-  savePrefs(kv, { geral: 0.3, efeitos: 0.5, musica: 0.1, mudo: true });
-  assert.deepEqual(loadPrefs(kv), { geral: 0.3, efeitos: 0.5, musica: 0.1, mudo: true });
+  const p = { geral: 0.3, efeitos: 0.5, musica: 0.1, ui: 0.9, mudo: { geral: false, musica: true, efeitos: false, ui: true } };
+  savePrefs(kv, p);
+  assert.deepEqual(loadPrefs(kv), p);
   assert.deepEqual(loadPrefs(null), PREFS_DEFAULT);
+  assert.equal(ganhoCanal(p, "musica"), 0); assert.equal(ganhoCanal(p, "efeitos"), 0.5);
+  assert.equal(ganhoCanal({ ...p, mudo: { ...p.mudo, geral: true } }, "efeitos"), 0);
+  const r = prefsPadrao(); r.mudo.ui = true; assert.equal(PREFS_DEFAULT.mudo.ui, false, "restaurar padrão não compartilha o objeto");
 });

@@ -27,6 +27,10 @@ export const sairDaSala = () => chamar<null>("leave_room");
 export const meuEstado = (hero: HeroId | null, team: TimeSala | null, ready: boolean | null) => chamar<Membro>("set_my_state", { p_hero: hero, p_team: team, p_ready: ready });
 export const configurarSala = (mode: GameModeId | null, map: string | null, difficulty: Difficulty | null) => chamar<Sala>("set_room", { p_mode: mode, p_map: map, p_difficulty: difficulty });
 export const adicionarBot = (hero: HeroId, team: TimeSala | null) => chamar<Membro>("add_bot", { p_hero: hero, p_team: team });
+/** Líder: passa a liderança para outra pessoa da sala. Exige a migration 004. */
+export const promoverLider = (id: string) => chamar<null>("promote_host", { p_member: id });
+/** Líder: troca o herói de um bot e/ou o time de qualquer membro. Exige a migration 004. */
+export const configurarMembro = (id: string, hero: HeroId | null, team: TimeSala | null) => chamar<Membro>("set_member", { p_member: id, p_hero: hero, p_team: team });
 export const removerMembro = (id: string) => chamar<null>("remove_member", { p_member: id });
 export const iniciarSala = () => chamar<Sala>("start_room");
 /** Host: avisa se um round está valendo (a troca de time fica bloqueada só nele). Exige a migration 003; sem ela, ignora o erro. */

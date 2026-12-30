@@ -29,9 +29,14 @@ export const SLOTS: Record<string, SlotDef> = {
   "estrondo/thunder_slam": { src: f("estrondo/thunder_slam"), tier: 1 },
   // ---- Fase 2: ganchos prontos e mudos (nenhum som improvisado) ----
   "ui/hover": { src: null, tier: 2 }, "ui/click": { src: null, tier: 2 }, "ui/hero_select": { src: null, tier: 2 },
-  "ui/countdown": { src: null, tier: 1 }, "ui/victory": { src: null, tier: 1 }, "ui/defeat": { src: null, tier: 1 },
+  "ui/countdown": { src: null, tier: 1 }, "ui/victory": { src: null, tier: 1 }, "ui/defeat": { src: null, tier: 1 }, // ui/victory|defeat: o fanfare é a trilha em music/*
   "shared/jump": { src: null, tier: 3 }, "shared/land": { src: null, tier: 3 }, "shared/hit_normal": { src: null, tier: 2 },
-  "music/lobby": { src: null, tier: 2, loop: true }, "music/combat": { src: null, tier: 2, loop: true },
+  // Dentro da partida não há música (clareza dos efeitos e passos): `music/combat` fica propositalmente sem arquivo.
+  "music/combat": { src: null, tier: 2, loop: true },
+  // ---- Fase 2: trilhas oficiais (só lobby/seleção e tela final) ----
+  "music/lobby": { src: f("music/lobby_theme"), tier: 2, loop: true },
+  "music/victory": { src: f("music/victory"), tier: 2 },
+  "music/defeat": { src: f("music/defeat"), tier: 2 },
 };
 export const PHASE2_SLOTS = Object.keys(SLOTS).filter((k) => SLOTS[k].src === null);
 

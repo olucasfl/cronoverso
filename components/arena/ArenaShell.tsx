@@ -14,6 +14,7 @@ import { useSala, usePresenca } from "@/lib/arena/online/useSala";
 import { encerrarPartida, entrarPorCodigo, rodadaValendo } from "@/lib/arena/online/salas";
 import { partidaDaSala } from "@/lib/arena/online/partida";
 import { LoadingScreen } from "./LoadingScreen";
+import { soundEngine } from "@/lib/arena/audio/SoundEngine";
 
 const Game = dynamic(() => import("./Game"), { ssr: false });
 
@@ -54,7 +55,7 @@ export default function ArenaShell() {
   if (sala?.status === "lobby" && saiuDaSala) setSaiuDaSala(null);
   if (comCorpo && !partida) setComCorpo(false);
   const cfgOnline = useMemo<MatchConfig | null>(() => (partida && sala && papel ? {
-    mode: sala.mode, hero: partida.hero, difficulty: sala.difficulty, map: (sala.map ?? undefined) as MatchConfig["map"],
+    mode: sala.mode, hero: partida.hero, difficulty: sala.difficulty, map: (sala.map || undefined) as MatchConfig["map"],
     hostId: partida.hostId, online: partida.slots, names: partida.names, replica: papel !== "host", local: papel === "guest" ? partida.myId : undefined,
     seed: [...sala.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) || 11,
   } : null), [partida?.roomId, partida?.hero, papel, sala?.mode, sala?.map, sala?.difficulty]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -89,11 +90,18 @@ export default function ArenaShell() {
     setPrefs((p) => { const n = { ...p, ...patch }; savePrefs(n); return n; });
   }, []);
 
+  // Música: só no lobby/seleção de heróis (laço). Ao entrar na partida desce em 1,5 s e fica em silêncio; a tela final traz o fanfare
+  const emPartida = !!partida || screen === "IN_MATCH";
+  useEffect(() => {
+    if (!assets || screen === "LOADING") return;
+    soundEngine().playMusic(emPartida ? null : "music/lobby", 1.5);
+  }, [assets, screen, emPartida]);
+
   const hero = HEROES[prefs.hero];
-  const play = useCallback((allies?: HeroId[]) => {
+  const play = useCallback((allies?: HeroId[], map?: MatchConfig["map"]) => {
     transicao(() => {
       setAviso("");
-      setMatch({ mode: prefs.mode, hero: prefs.hero, difficulty: prefs.difficulty, allies });
+      setMatch({ mode: prefs.mode, hero: prefs.hero, difficulty: prefs.difficulty, allies, map });
       setRound((r) => r + 1);
       setScreen("IN_MATCH");
     });

@@ -23,7 +23,7 @@ export interface Banner { id: number; kind: "start" | "round" | "sudden" | "vict
 export interface Alert { id: number; text: string; tone: "good" | "bad" | "info" }
 export interface DamagePop { id: number; amount: number; at: V; kill: boolean; /** Acerto no escudo do Blindado (dano reduzido) ou nas costas dele (crítico). */ kind?: "shield" | "back" }
 
-export interface SummaryRow { id: string; nome: string; hero: HeroId | "dummy"; team: Team; kills: number; deaths: number; damage: number; blocked: number; heal: number; accuracy: number; you: boolean; mvp?: boolean; svp?: boolean }
+export interface SummaryRow { id: string; nome: string; hero: HeroId | "dummy"; team: Team; kills: number; deaths: number; assists: number; damage: number; blocked: number; heal: number; accuracy: number; you: boolean; bot: boolean; lider: boolean; mvp?: boolean; svp?: boolean }
 export interface Summary {
   mode: GameModeId; map: ArenaMapId; result: "win" | "lose" | "end"; label: string; rows: SummaryRow[]; seconds: number;
   wave?: number; kills?: number; record?: { bestWave: number; bestKills: number; newWave: boolean; newKills: boolean };
@@ -53,7 +53,7 @@ export interface HudSnap {
   /** Tabela do Tab: todos os jogadores com as estatísticas ao vivo. */
   table: TableRow[]; mineTeam: Team; elapsed: number; mapId: string; modeTimer: number | null; humans: number;
 }
-export interface TableRow extends SummaryRow { alive: boolean; bot: boolean; hpPct: number; respawnIn: number }
+export interface TableRow extends SummaryRow { alive: boolean; hpPct: number; respawnIn: number }
 
 /** Números fechados de cada modo (tempos, metas, recompensas). */
 export const RULES = {
@@ -1029,8 +1029,8 @@ export class Match {
     const w = this.world;
     return this.fighters().map((c) => {
       const s = w.stat(c);
-      return { id: c.id, nome: this.names.get(c.id) ?? c.id, hero: c.hero, team: c.team, kills: s.kills, deaths: s.deaths, damage: Math.round(s.damage), blocked: Math.round(s.blocked), heal: Math.round(s.heal), accuracy: this.accuracy(c.id), you: c === this.player,
-        alive: c.alive, bot: c.ctrl === "bot", hpPct: c.alive ? c.hp / c.maxHp : 0, respawnIn: Math.max(0, (this.respawnAt.get(c.id) ?? 0) - w.time) };
+      return { id: c.id, nome: this.names.get(c.id) ?? c.id, hero: c.hero, team: c.team, kills: s.kills, deaths: s.deaths, assists: s.assists, bot: c.ctrl === "bot", lider: this.cfg.hostId ? c.id === this.cfg.hostId || (c.ctrl === "player" && this.cfg.local === undefined) : c.ctrl === "player", damage: Math.round(s.damage), blocked: Math.round(s.blocked), heal: Math.round(s.heal), accuracy: this.accuracy(c.id), you: c === this.player,
+        alive: c.alive, hpPct: c.alive ? c.hp / c.maxHp : 0, respawnIn: Math.max(0, (this.respawnAt.get(c.id) ?? 0) - w.time) };
     }).sort((a, b) => b.kills - a.kills || b.damage - a.damage);
   }
   private accuracy(id: string) { const t = this.tracks.get(id); return t && t.attempts > 0 ? Math.min(1, t.hits / t.attempts) : 0; }
@@ -1040,7 +1040,7 @@ export class Match {
     const w = this.world;
     const rows: SummaryRow[] = this.fighters().map((c) => {
       const s = w.stat(c);
-      return { id: c.id, nome: this.names.get(c.id) ?? c.id, hero: c.hero, team: c.team, kills: s.kills, deaths: s.deaths, damage: Math.round(s.damage), blocked: Math.round(s.blocked), heal: Math.round(s.heal), accuracy: this.accuracy(c.id), you: c === this.player };
+      return { id: c.id, nome: this.names.get(c.id) ?? c.id, hero: c.hero, team: c.team, kills: s.kills, deaths: s.deaths, assists: s.assists, bot: c.ctrl === "bot", lider: this.cfg.hostId ? c.id === this.cfg.hostId || (c.ctrl === "player" && this.cfg.local === undefined) : c.ctrl === "player", damage: Math.round(s.damage), blocked: Math.round(s.blocked), heal: Math.round(s.heal), accuracy: this.accuracy(c.id), you: c === this.player };
     });
     const best = (list: SummaryRow[]) => list.reduce<SummaryRow | undefined>((m, r) => (!m || this.score(r) > this.score(m) ? r : m), undefined);
     const winTeam = this.result === "win" ? this.teams.player : this.result === "lose" ? this.teams.foe : null;

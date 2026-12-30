@@ -1,5 +1,5 @@
 import { Howl, Howler } from "howler";
-import { Ducker, VoiceLimiter, loadPrefs, lowpassFreq, savePrefs, variar, type AudioPrefs, type Tier, type VoiceGroup } from "./mix.ts";
+import { Ducker, VoiceLimiter, ganhoCanal, loadPrefs, lowpassFreq, prefsPadrao, savePrefs, variar, type AudioPrefs, type Canal, type Tier, type VoiceGroup } from "./mix.ts";
 import { SLOTS, type SlotDef } from "./slots.ts";
 
 /** Teto de alcance: além disso o som nem é disparado (economiza voz e CPU). */
@@ -37,7 +37,7 @@ export class SoundEngine {
     this.storage = storage ?? (typeof localStorage !== "undefined" ? localStorage : null);
     this.prefs = loadPrefs(this.storage);
     this.applyPrefs();
-    for (const [slot, def] of Object.entries(SLOTS)) if (def.src && !def.loop) this.howlFor(slot, def);
+    for (const [slot, def] of Object.entries(SLOTS)) if (def.src && !def.loop && !slot.startsWith("music/")) this.howlFor(slot, def);
   }
   private storage: { getItem(k: string): string | null; setItem(k: string, v: string): void } | null;
 
@@ -61,8 +61,25 @@ export class SoundEngine {
 
   setPrefs(p: Partial<AudioPrefs>) { this.prefs = { ...this.prefs, ...p }; savePrefs(this.storage, this.prefs); this.applyPrefs(); }
   private applyPrefs() {
-    Howler.volume(this.prefs.geral); Howler.mute(this.prefs.mudo);
-    if (this.music) this.music.howl.volume(this.prefs.musica, this.music.id);
+    Howler.volume(this.prefs.geral); Howler.mute(this.prefs.mudo.geral);
+    if (this.music) this.music.howl.volume(ganhoCanal(this.prefs, "musica"), this.music.id);
+    // laços já tocando acompanham o canal de efeitos
+    for (const v of this.loops.values()) { const d = SLOTS[v.slot]; v.howl.volume((d?.vol ?? 1) * ganhoCanal(this.prefs, "efeitos"), v.id); }
+  }
+  restaurarPadrao() { this.prefs = prefsPadrao(); savePrefs(this.storage, this.prefs); this.applyPrefs(); }
+  /** Tique curto ao soltar um slider (ou clicar): efeitos usam um tiro do repulsor; interface, um clique mínimo gerado na hora. */
+  preview(canal: Canal) {
+    if (canal === "efeitos") this.play("armadura/repulsor_fire", { own: true, tier: 2 });
+    else if (canal === "ui") this.uiClick();
+    else if (canal === "musica" && !this.music) this.playMusic("music/lobby");
+  }
+  /** O único som de interface da Fase 1/2: clique mínimo (os `ui/*` de arquivo continuam mudos). */
+  uiClick() {
+    const g = ganhoCanal(this.prefs, "ui"), ctx = Howler.ctx;
+    if (g <= 0 || !ctx || ctx.state !== "running") return;
+    const o = ctx.createOscillator(), a = ctx.createGain(), t = ctx.currentTime;
+    o.type = "square"; o.frequency.value = 520; a.gain.setValueAtTime(0.1 * g, t); a.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    o.connect(a); a.connect(Howler.masterGain ?? ctx.destination); o.start(t); o.stop(t + 0.06);
   }
 
   /** Ouvinte = câmera do jogador. `fwd` unitário; o "up" é sempre +Y. */
@@ -87,7 +104,8 @@ export class SoundEngine {
   /** Toca um slot. Slot da Fase 2 (sem arquivo) é silêncio por definição. */
   play(slot: string, o: PlayOpts = {}): number | null {
     const def = SLOTS[slot];
-    if (!def || !def.src || this.prefs.mudo) return null;
+    const gCanal = ganhoCanal(this.prefs, slot.startsWith("ui/") ? "ui" : "efeitos");
+    if (!def || !def.src || gCanal <= 0) return null;
     const own = o.own ?? false, tier = o.tier ?? def.tier;
     if (!own && o.pos) {
       const d = Math.hypot(o.pos.x - this.listener.x, o.pos.y - this.listener.y, o.pos.z - this.listener.z);
@@ -97,7 +115,7 @@ export class SoundEngine {
     if (own) this.lastOwn = t;
     if (tier === 1) this.ducker.trigger(t);
     const h = this.howlFor(slot, def);
-    const v = variar(Math.random(), Math.random(), (def.vol ?? 1) * (o.vol ?? 1) * this.prefs.efeitos * this.ducker.gain(tier, t));
+    const v = variar(Math.random(), Math.random(), (def.vol ?? 1) * (o.vol ?? 1) * gCanal * this.ducker.gain(tier, t));
     const id = h.play();
     h.rate(v.rate, id); h.volume(v.vol, id);
     if (!own && o.pos) { h.pannerAttr({ ...PANNER }, id); h.pos(o.pos.x, o.pos.y, o.pos.z, id); }
@@ -125,11 +143,11 @@ export class SoundEngine {
 
   /** Laço (propulsor): uma voz por `key`; se já tocava, só atualiza a posição. */
   startLoop(key: string, slot: string, o: PlayOpts = {}) {
-    const def = SLOTS[slot]; if (!def?.src || this.prefs.mudo) return;
+    const def = SLOTS[slot], gc = ganhoCanal(this.prefs, "efeitos"); if (!def?.src || gc <= 0) return;
     const cur = this.loops.get(key);
     if (cur) { if (!o.own && o.pos) cur.howl.pos(o.pos.x, o.pos.y, o.pos.z, cur.id); return; }
     const h = new Howl({ src: [def.src], loop: true, volume: 0 });
-    const id = h.play(); const vol = (def.vol ?? 1) * this.prefs.efeitos * (o.vol ?? 1);
+    const id = h.play(); const vol = (def.vol ?? 1) * gc * (o.vol ?? 1);
     if (!o.own && o.pos) { h.pannerAttr({ ...PANNER }, id); h.pos(o.pos.x, o.pos.y, o.pos.z, id); } else h.stereo(0, id);
     h.fade(0, vol * ((o.tier ?? def.tier) === 3 ? 0.42 : 1), 220, id);
     this.loops.set(key, { howl: h, id, slot });
@@ -142,23 +160,54 @@ export class SoundEngine {
   }
   stopAllLoops() { for (const k of [...this.loops.keys()]) this.stopLoop(k); }
 
-  /** Crossfade de 1,5 s entre faixas. Sem arquivo no slot (Fase 2 ainda não chegou), só desce a faixa atual. */
+  /**
+   * Crossfade entre faixas (1,5 s por padrão). `null` só desce a atual (ex.: entrar na partida: nenhuma música em jogo).
+   * Respeita o bloqueio de autoplay: se o navegador ainda não liberou o áudio, guarda o pedido e toca no primeiro gesto.
+   */
   playMusic(slot: string | null, fade = 1.5) {
+    this.wantMusic = slot;
     const ms = Math.round(fade * 1000), prev = this.music;
     if (prev && prev.slot === slot) return;
-    if (prev) { prev.howl.fade(prev.howl.volume(prev.id) as number, 0, ms, prev.id); setTimeout(() => { prev.howl.stop(prev.id); prev.howl.unload(); }, ms + 50); this.music = null; }
+    if (prev) { prev.howl.fade(prev.howl.volume(prev.id) as number, 0, ms, prev.id); setTimeout(() => { if (this.music?.id !== prev.id || this.music?.howl !== prev.howl) prev.howl.stop(prev.id); }, ms + 50); this.music = null; }
     const def = slot ? SLOTS[slot] : null;
     if (!slot || !def?.src) return;
-    const h = new Howl({ src: [def.src], loop: true, volume: 0 });
-    const id = h.play(); h.stereo(0, id);
-    h.fade(0, this.prefs.musica, ms, id);
+    const ctx = Howler.ctx;
+    if (ctx && ctx.state !== "running") { this.armUnlock(); return; }
+    this.startMusic(slot, def, ms);
+  }
+  private startMusic(slot: string, def: SlotDef, ms: number) {
+    if (this.music?.slot === slot) return;
+    // faixas ficam carregadas: voltar ao lobby ou ao pódio troca na hora, sem baixar o arquivo de novo
+    let h = this.musicHowls.get(slot);
+    if (!h) { h = new Howl({ src: [def.src!], loop: !!def.loop, volume: 0, preload: true }); this.musicHowls.set(slot, h); }
+    const id = h.play(); h.stereo(0, id); h.volume(0, id);
+    h.fade(0, ganhoCanal(this.prefs, "musica"), ms, id);
     this.music = { slot, howl: h, id };
+  }
+  private musicHowls = new Map<string, Howl>();
+  private wantMusic: string | null = null; private unlockArmed = false;
+  private armUnlock() {
+    if (this.unlockArmed || typeof window === "undefined") return;
+    this.unlockArmed = true;
+    const go = () => {
+      window.removeEventListener("pointerdown", go); window.removeEventListener("keydown", go); window.removeEventListener("touchend", go);
+      this.unlockArmed = false; this.resume();
+      const slot = this.wantMusic, def = slot ? SLOTS[slot] : null;
+      if (slot && def?.src && !this.music) this.startMusic(slot, def, 1500);
+    };
+    window.addEventListener("pointerdown", go); window.addEventListener("keydown", go); window.addEventListener("touchend", go);
   }
 
   dispose() {
     this.stopAllLoops(); this.playMusic(null, 0.1);
     for (const h of this.howls.values()) h.unload();
+    for (const h of this.musicHowls.values()) h.unload();
+    this.musicHowls.clear();
     this.howls.clear(); this.voices.clear();
     if (this.filter && Howler.masterGain && Howler.ctx) { try { Howler.masterGain.disconnect(); Howler.masterGain.connect(Howler.ctx.destination); this.filter.disconnect(); } catch { /* contexto já fechado */ } this.filter = null; }
   }
 }
+
+let compartilhado: SoundEngine | null = null;
+/** Um motor só para o site da arena (lobby e partida): a música continua entre as telas. */
+export function soundEngine(): SoundEngine { return (compartilhado ??= new SoundEngine()); }
