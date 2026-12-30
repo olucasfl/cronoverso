@@ -17,27 +17,29 @@ export const ESTRONDO: HeroDefinition = {
   hp: 325,
   velocidade: 7.5,
   velocidadePct: 100,
-  basico: { nome: "Relâmpagos do Mjölnir", dano: 35, texto: "Raio elétrico à distância (até 28 m). Com o alvo colado (menos de 3 m), vira um golpe pesado de martelo em arco, com 48 de dano." },
+  basico: { nome: "Raio do Mjölnir", dano: 24, texto: "Raio elétrico à distância (até 28 m), 2,6 tiros por segundo. Cada acerto soma 1 pilha de Carga Estática no alvo (até 3, por 4 s). A cada 3 acertos, o raio salta em arco para até 2 inimigos a 6 m." },
   danoIndice: 5,
   passiva: {
-    nome: "Condutor de Tempestade e Sobrecarga Elétrica",
-    texto: "Cada golpe corpo a corpo ou habilidade carrega o Mjölnir com energia estática. A cada 3 acertos, o próximo ataque dispara arcos elétricos em cadeia (30 de dano) entre até 2 inimigos próximos, e quem leva o arco fica Eletrizado por 3 s. Acertar um Eletrizado com o martelo ou com o Golpe Trovão detona a carga: +20 de dano elétrico em área e +15 de escudo para você.",
+    nome: "Condutor de Tempestade",
+    texto: "Cada pilha de Carga Estática em inimigos por perto dá a você +3% de velocidade (até +9%) e o Mjölnir brilha e solta faíscas com a energia. Mantenha os inimigos eletrizados: Q, V e a Ultimate detonam as pilhas para causar muito mais dano.",
   },
   habilidades: [
-    { key: "RMB", nome: "Barreira de Tempestade", texto: "Segure o botão direito: gira o Mjölnir à frente do corpo por até 2,5 s, bloqueando 65% do dano frontal e queimando quem encostar. Quanto mais dano absorve, maior fica o raio elétrico. Soltar antes do fim dispara uma onda elétrica curta à frente (4,5 m). A recarga começa ao soltar.", recarga: 8, numeros: "-65% de dano frontal; onda de 35 ao soltar" },
-    { key: "Q", nome: "Arremesso do Mjölnir", texto: "Lança o martelo em linha reta com rastro de relâmpagos, atravessa inimigos e volta à mão. Aperte Q de novo a qualquer momento para chamá-lo de volta na hora: na volta ele causa 40 e puxa levemente quem acertar na sua direção.", recarga: 7, numeros: "60 de dano na ida + 40 na volta" },
-    { key: "E", nome: "Campo Eletromagnético", texto: "Aura de tempestade por 3 s: dano contínuo a quem chega perto e repulsão dos inimigos.", recarga: 9, numeros: "25 de dano/s + empurrão em área" },
-    { key: "SHIFT", nome: "Voo do Martelo", texto: "Gira o Mjölnir e arranca em voo direcional rápido, com rastro elétrico. O caminho deixa uma trilha de eletricidade no chão que Eletriza (3 s) quem tocar.", recarga: 7, numeros: "Arrancada longa + 45 de dano no caminho" },
-    { key: "V", nome: "Golpe Trovão", texto: "Invoca um relâmpago vertical no ponto mirado. Um círculo no chão avisa 0,6 s antes do impacto.", recarga: 8, numeros: "75 de dano em área no alvo" },
-    { key: "R", nome: "Despertar do Trovão", texto: "Ergue o Mjölnir por 0,6 s, salta alto cercado por raios do céu e desaba como meteoro elétrico. Um círculo no chão avisa 0,6 s antes do impacto. O impacto deixa uma cratera luminosa com runas, eletrificada por 3 s: quem ficar dentro leva dano contínuo leve.", recarga: 0, numeros: "200 de dano no centro + raios em área + cratera 3 s" },
+    { key: "RMB", nome: "Barreira de Tempestade", texto: "Segure o botão direito: gira o Mjölnir à frente do corpo por até 2,5 s, bloqueando 65% do dano frontal e queimando quem encostar. Quanto mais dano absorve, maior o raio elétrico e mais forte a onda que sai ao soltar (ou quando o tempo acaba). A recarga começa ao soltar.", recarga: 8, numeros: "-65% de dano frontal; onda de 35 a 90" },
+    { key: "Q", nome: "Arremesso do Mjölnir", texto: "Lança o martelo em linha reta com rastro de relâmpagos, atravessa inimigos e volta à mão. Aperte Q de novo para chamá-lo de volta na hora. Detona as pilhas de Carga Estática de quem acertar: +30% de dano por pilha.", recarga: 7, numeros: "60 de dano na ida + 40 na volta; +30% por pilha" },
+    { key: "E", nome: "Campo Eletromagnético", texto: "Aura de tempestade de 5 m por 3 s: dano contínuo, repulsão e derruba quem voa (Homem de Ferro e Aranha ficam sem voo). Soma 1 pilha de Carga Estática por segundo em quem estiver dentro.", recarga: 10, numeros: "25 de dano/s + 1 pilha/s; bloqueia o voo" },
+    { key: "SHIFT", nome: "Voo do Martelo", texto: "Gira o Mjölnir e arranca em voo longo, em linha quase reta, com rastro elétrico. Quem for atingido leva 45 e ganha 1 pilha; o caminho deixa uma trilha de eletricidade no chão que também soma pilhas.", recarga: 7, numeros: "Arrancada longa + 45 de dano e 1 pilha" },
+    { key: "V", nome: "Golpe Trovão", texto: "Invoca um relâmpago vertical no ponto mirado. Um círculo no chão avisa 0,6 s antes do impacto. Detona as pilhas de quem estiver dentro: +30% de dano por pilha.", recarga: 8, numeros: "75 de dano em 4 m; +30% por pilha" },
+    { key: "R", nome: "Despertar do Trovão", texto: "Ergue o Mjölnir por 0,6 s, salta cercado por raios do céu e desaba como meteoro elétrico. Um círculo no chão avisa 0,6 s antes do impacto. Detona todas as pilhas e atordoa quem estiver no centro; os raios ao redor e a cratera deixam o chão perigoso por 3 s.", recarga: 0, numeros: "200 no centro (+30% por pilha) + 9 raios de 60 + cratera" },
+
   ],
-  dica: "Três golpes seguidos carregam o martelo: o quarto ataque salta de inimigo em inimigo.",
+  dica: "Acumule 3 pilhas com o raio e detone: o Golpe Trovão ou o Arremesso depois de 3 pilhas causam quase o dobro.",
   contraJogo: {
     vantagem: "Dano massivo em área",
-    desvantagem: "Golpes lentos, telegrafados e hitbox maior",
+    desvantagem: "Só ataca de longe e depende de acumular pilhas para causar dano alto",
     regras: [
       "O Golpe Trovão (V) e a Ultimate (R) mostram um indicador circular no chão por 0,6 s antes do impacto: dá tempo de esquivar ou bloquear.",
-      "O Voo do Martelo (Shift) vai em linha reta, sem curvas fechadas.",
+      "O Voo do Martelo (Shift) vai em linha quase reta, sem curvas fechadas.",
+      "Cada pilha de Carga Estática dura 4 s: quem sai do alcance do Thor ou se esconde perde a carga e a vantagem.",
     ],
   },
   rig: {
@@ -63,23 +65,24 @@ export const ESTRONDO: HeroDefinition = {
 // ---- Combate (Marco 2) ----
 /** Números de balanceamento que não aparecem na ficha (a ficha em ESTRONDO é a fonte do resto). */
 export const EST = {
-  swingWindup: 0.24, swingTotal: 0.55, swingCd: 0.9, swingRange: 3.4, swingHalfAngle: 1.05, swingKnock: 4,
-  hitsToCharge: 3, chainDamage: 30, chainRange: 8, chainJumps: 2,
-  boltCd: 0.38, boltRange: 28, boltDamage: 35, meleeRange: 3, meleeDamage: 48,
+  boltCd: 0.385, boltRange: 28, boltDamage: 24,
+  hitsToChain: 3, chainDamage: 30, chainRange: 6, chainJumps: 2,
+  /** Carga Estática: pilhas máximas, duração, bônus de dano por pilha ao detonar e velocidade ganha por pilha em inimigos por perto. */
+  stackMax: 3, stackFor: 4, stackBonus: 0.3, speedPerStack: 0.03, speedRange: 25,
   rmbMax: 2.5, rmbMin: 0.4, rmbReduce: 0.65, rmbRadius: 2.2, rmbDps: 20, rmbCd: 8,
   qSpeed: 30, qReach: 22, qBackSpeed: 34, qOut: 60, qBack: 40, qRadius: 0.7,
-  eDuration: 3, eRadius: 5.5, eDps: 25, eTick: 0.25, ePush: 6,
-  flightSpeed: 30, flightTime: 0.5, flightRamp: 0.2, flightSteer: 1.5, flightDamage: 45, flightRadius: 1.0,
-  /** Eletrizado: duração; detonação: dano em área, raio e escudo devolvido. */
-  electrifiedFor: 3, detonateDmg: 20, detonateRadius: 3, detonateShield: 15,
-  /** Barreira: o raio cresce com o dano absorvido; soltar antes do fim dispara a onda. */
-  rmbGrow: 0.025, rmbMaxRadius: 4.5, waveRange: 4.5, waveDmg: 35, waveHalf: 0.8,
-  /** Trilha do Voo do Martelo no chão. */
-  trailEvery: 0.08, trailLife: 3, trailRadius: 1.3,
+  eDuration: 3, eRadius: 5, eDps: 25, eTick: 0.25, ePush: 6, eStackEvery: 1, eLock: 1.2,
+  flightSpeed: 30, flightTime: 0.5, flightRamp: 0.2, flightSteer: 0.35, flightDamage: 45, flightRadius: 1.0,
+  /** Detonação: raio do clarão visual. */
+  detonateRadius: 3,
+  /** Barreira: o raio cresce com o dano absorvido; ao fim sai uma onda de 35 a 90 (cheia com `waveFull` de dano absorvido). */
+  rmbGrow: 0.025, rmbMaxRadius: 4.5, waveRange: 4.5, waveRangeMax: 7, waveMin: 35, waveMax: 90, waveFull: 150, waveHalf: 0.8,
+  /** Trilha do Voo do Martelo no chão: uma pilha por alvo a cada `trailStackEvery` s. */
+  trailEvery: 0.08, trailLife: 3, trailRadius: 1.3, trailStackEvery: 0.9,
   /** Cratera da R: dano leve por segundo durante `craterFor`. */
   craterFor: 3, craterDps: 14, craterTick: 0.25,
-  telegraph: 0.6, vRadius: 3, vDamage: 75, vRange: 18,
-  rRadius: 4.5, rDamage: 200, rRange: 16, rBolts: 9, rBoltRadius: 2.6, rBoltDamage: 60, rBoltSpread: 9,
+  telegraph: 0.6, vRadius: 4, vDamage: 75, vRange: 18,
+  rRadius: 4.5, rDamage: 200, rRange: 16, rBolts: 9, rBoltRadius: 2.6, rBoltDamage: 60, rBoltSpread: 9, rStun: 0.8,
 } as const;
 
 /** Estado do herói em `self.kit`. Os campos de tempo (`...T`) também servem de relógio de animação para a camada visual. */
@@ -88,9 +91,13 @@ export interface EstrondoState {
   /** Tempo desde o início do golpe (-1 = parado) e recarga do golpe. */
   swingT: number; swingDone: boolean; lmbCd: number;
   hammerOut: boolean; throwT: number; qProj: Projectile | null;
-  fieldT: number; fieldTick: number;
+  fieldT: number; fieldTick: number; fieldStackT: number;
+  /** Soma das pilhas de Carga Estática (limitada a 3) nos inimigos por perto: dá velocidade e faz o martelo brilhar. */
+  stacksNear: number;
   flightT: number; flightDir: V; flightHit: Set<string>; flightEnd: number;
   castVT: number;
+  /** Tempo desde o último raio (-1 = nenhum): a camada visual faz o coice do martelo com ele. */
+  boltT: number;
   /** Barreira de Tempestade (botão direito). */
   barrier: boolean; barrierT0: number; absorbed: number;
   /** Trilha elétrica do voo e cratera da Ultimate. */
@@ -100,6 +107,7 @@ export interface EstrondoState {
   ultT: number; ultId: number; ultFrom: V; ultTo: V; ultLanded: number;
   speedMult: number;
 }
+const BASE_SPEED = ESTRONDO.velocidade / BODY.walk;
 
 const cdOf = (k: string) => ESTRONDO.habilidades.find((h) => h.key === k)!.recarga;
 const st = (c: Combatant) => c.kit as unknown as EstrondoState;
@@ -120,24 +128,23 @@ function groundPoint(self: Combatant, aim: V, range: number): V {
   return p;
 }
 
-/** Eletrizado: marca por `electrifiedFor` s; o próximo golpe de martelo ou Golpe Trovão detona a carga. */
-function electrify(t: Combatant, w: World) { w.applyStatus(t, "electrified", EST.electrifiedFor); }
-function detonate(self: Combatant, t: Combatant, w: World) {
-  if (!w.hasStatus(t, "electrified")) return;
-  w.clearStatus(t, "electrified");
-  const at = t.pos;
-  for (const o of w.inCircle(self, at, EST.detonateRadius)) w.damage(o, EST.detonateDmg, self, { tag: "detonate" });
-  // devolve escudo (vida extra temporária) ao Thor
-  const cur = w.statusValue(self, "tempHp", 0);
-  w.applyStatus(self, "tempHp", 6, cur + EST.detonateShield);
-  w.fx("detonate", self, { at: add(at, v(0, t.height * 0.5, 0)), radius: EST.detonateRadius });
+/** Carga Estática: pilhas (até 3) que duram 4 s e são renovadas a cada acerto. */
+function stacksOf(t: Combatant, w: World): number { return Math.round(w.statusValue(t, "charge", 0)); }
+function addStack(t: Combatant, w: World, n = 1) { w.applyStatus(t, "charge", EST.stackFor, Math.min(EST.stackMax, stacksOf(t, w) + n)); }
+/** Dano que detona as pilhas do alvo: +30% por pilha, e a carga é gasta. Devolve o dano causado. */
+function strike(self: Combatant, t: Combatant, w: World, dmg: number, opts: Parameters<World["damage"]>[3]): number {
+  const n = stacksOf(t, w);
+  if (n > 0) w.clearStatus(t, "charge");
+  const dealt = w.damage(t, dmg * (1 + EST.stackBonus * n), self, opts);
+  if (n > 0) w.fx("detonate", self, { at: add(t.pos, v(0, t.height * 0.5, 0)), radius: EST.detonateRadius, stacks: n });
+  return dealt;
 }
 
 /** Passiva: do alvo atingido, o raio salta de inimigo em inimigo próximo (sem repetir). */
 function chainLightning(self: Combatant, first: Combatant, w: World) {
   const hit = new Set<string>([first.id]);
   const points: V[] = [center(first)];
-  electrify(first, w);
+  addStack(first, w);
   let cur = first;
   for (let i = 0; i < EST.chainJumps; i++) {
     let best: Combatant | null = null, bd: number = EST.chainRange;
@@ -149,7 +156,7 @@ function chainLightning(self: Combatant, first: Combatant, w: World) {
     if (!best) break;
     hit.add(best.id);
     w.damage(best, EST.chainDamage, self, { tag: "chain" });
-    electrify(best, w);
+    addStack(best, w);
     points.push(center(best));
     cur = best;
   }
@@ -166,24 +173,9 @@ function cancelUlt(self: Combatant, k: EstrondoState, w: World) {
   w.fx("ultCancel", self, {});
 }
 
-function startSwing(self: Combatant, input: Input, k: EstrondoState, w: World) {
-  k.attackId++; k.swingT = 0; k.swingDone = false; k.lmbCd = EST.swingCd;
-  self.yaw = yawOf(input.aim);
-  w.fx("swing", self, { dir: flat(input.aim) });
-}
-function resolveSwing(self: Combatant, input: Input, k: EstrondoState, w: World) {
-  const dir = flat(input.aim);
-  w.fx("swingHit", self, { dir, at: add(self.pos, scale(dir, 1.6)) });
-  for (const t of w.inCone(self, self.pos, dir, EST.swingRange, EST.swingHalfAngle)) {
-    const boom = w.hasStatus(t, "electrified");
-    w.damage(t, EST.meleeDamage, self, { tag: "basic", knockback: scale(norm(sub(t.pos, self.pos)), EST.swingKnock) });
-    if (boom) detonate(self, t, w);
-  }
-}
-
 /** Relâmpago do botão esquerdo: raio instantâneo na linha da mira, para o primeiro inimigo (até 28 m). */
 function fireBolt(self: Combatant, input: Input, k: EstrondoState, w: World) {
-  k.attackId++; k.lmbCd = EST.boltCd; k.throwT = -1;
+  k.attackId++; k.lmbCd = EST.boltCd; k.throwT = -1; k.boltT = 0;
   self.yaw = yawOf(input.aim);
   const aim = norm(input.aim);
   const from = add(self.pos, v(0, 1.45, 0));
@@ -195,7 +187,7 @@ function fireBolt(self: Combatant, input: Input, k: EstrondoState, w: World) {
   }
   const end = best ? center(best) : to;
   w.fx("boltShot", self, { from, to: end, hit: !!best });
-  if (best) w.damage(best, EST.boltDamage, self, { tag: "basic", knockback: scale(flat(aim), 1.5) });
+  if (best) { w.damage(best, EST.boltDamage, self, { tag: "basic", knockback: scale(flat(aim), 1.5) }); addStack(best, w); }
 }
 
 function castQ(self: Combatant, input: Input, k: EstrondoState, w: World) {
@@ -222,10 +214,8 @@ function castQ(self: Combatant, input: Input, k: EstrondoState, w: World) {
     },
     onHit(t, p, ww) {
       const back = (p.data as { phase: string }).phase === "back";
-      const boom = ww.hasStatus(t, "electrified");
-      // na volta o martelo puxa um pouco o alvo na direção do Thor
-      ww.damage(t, back ? EST.qBack : EST.qOut, self, { tag: back ? "Q-back" : "Q", knockback: scale(flat(p.vel), back ? 5 : 3) });
-      if (boom) detonate(self, t, ww);
+      // na volta o martelo puxa um pouco o alvo na direção do Thor; os dois golpes detonam as pilhas que houver
+      strike(self, t, ww, back ? EST.qBack : EST.qOut, { tag: back ? "Q-back" : "Q", knockback: scale(flat(p.vel), back ? 5 : 3) });
       return false;
     },
     onExpire(_p, ww) { k.hammerOut = false; k.qProj = null; ww.fx("hammerCatch", self, {}); },
@@ -235,18 +225,24 @@ function castQ(self: Combatant, input: Input, k: EstrondoState, w: World) {
 
 function castE(self: Combatant, k: EstrondoState, w: World) {
   self.cd.E = cdOf("E");
-  k.attackId++; k.fieldT = EST.eDuration; k.fieldTick = EST.eTick;
+  k.attackId++; k.fieldT = EST.eDuration; k.fieldTick = EST.eTick; k.fieldStackT = EST.eStackEvery;
   w.fx("field", self, { duration: EST.eDuration, radius: EST.eRadius });
 }
 function tickField(self: Combatant, k: EstrondoState, w: World) {
   k.fieldT -= w.dt; k.fieldTick -= w.dt;
-  const inside = w.inCircle(self, self.pos, EST.eRadius);
+  // o campo é uma coluna: pega também quem voa alto (o inCircle só alcança 2 m acima do chão)
+  const inside = w.enemiesOf(self).filter((t) => dist2D(t.pos, self.pos) <= EST.eRadius + t.radius && t.pos.y - self.pos.y < 14);
   for (const t of inside) {
     // Empurrão que enfraquece até a borda: o alvo é afastado, mas fica no campo e continua levando dano.
     const dx = t.pos.x - self.pos.x, dz = t.pos.z - self.pos.z, d = Math.hypot(dx, dz) || 0.01;
     const s = EST.ePush * clamp(1 - d / EST.eRadius, 0.05, 1);
     t.vel.x = (dx / d) * s; t.vel.z = (dz / d) * s;
+    // derruba quem voa: sem voo enquanto estiver no campo, e puxado para o chão
+    w.applyStatus(t, "flightLock", EST.eLock);
+    if (t.pos.y > 0.4 && t.vel.y > -9) t.vel.y = -9;
   }
+  k.fieldStackT -= w.dt;
+  if (k.fieldStackT <= 0) { k.fieldStackT += EST.eStackEvery; for (const t of inside) addStack(t, w); }
   if (k.fieldTick <= 0) {
     k.fieldTick += EST.eTick;
     for (const t of inside) w.damage(t, EST.eDps * EST.eTick, self, { tag: "E" });
@@ -260,7 +256,8 @@ function tickTrail(self: Combatant, k: EstrondoState, w: World) {
   k.trail = k.trail.filter((p) => p.until > w.time);
   for (const t of w.enemiesOf(self)) {
     if (t.pos.y > 1.2) continue; // quem voa por cima não toca no chão
-    for (const p of k.trail) if (Math.hypot(t.pos.x - p.x, t.pos.z - p.z) <= EST.trailRadius + t.radius) { electrify(t, w); break; }
+    if (w.hasStatus(t, "trailTick")) continue;
+    for (const p of k.trail) if (Math.hypot(t.pos.x - p.x, t.pos.z - p.z) <= EST.trailRadius + t.radius) { addStack(t, w); w.applyStatus(t, "trailTick", EST.trailStackEvery); break; }
   }
 }
 
@@ -289,9 +286,8 @@ function tickFlight(self: Combatant, input: Input, k: EstrondoState, w: World) {
   for (const t of w.inCapsule(self, a, add(a, scale(k.flightDir, 1.5)), EST.flightRadius)) {
     if (k.flightHit.has(t.id)) continue;
     k.flightHit.add(t.id);
-    const boom = w.hasStatus(t, "electrified");
     w.damage(t, EST.flightDamage, self, { tag: "Shift", knockback: add(scale(flat(k.flightDir), 9), v(0, 2, 0)) });
-    if (boom) detonate(self, t, w);
+    addStack(t, w);
   }
   if (k.flightT >= EST.flightTime) {
     const d = k.flightDir;
@@ -313,9 +309,7 @@ function castV(self: Combatant, input: Input, k: EstrondoState, w: World) {
     if (!self.alive) return;
     ww.fx("thunder", self, { center: at, radius: EST.vRadius });
     for (const t of ww.inCircle(self, at, EST.vRadius)) {
-      const boom = ww.hasStatus(t, "electrified");
-      ww.damage(t, EST.vDamage, self, { tag: "V", knockback: scale(norm(sub(t.pos, at)), 3) });
-      if (boom) detonate(self, t, ww);
+      strike(self, t, ww, EST.vDamage, { tag: "V", knockback: scale(norm(sub(t.pos, at)), 3) });
     }
   });
 }
@@ -349,10 +343,13 @@ function castR(self: Combatant, input: Input, k: EstrondoState, w: World) {
     ww.fx("ultImpact", self, { center: at, radius: EST.rRadius, bolts });
     k.crater = { at: v(at.x, 0, at.z), until: ww.time + EST.craterFor, tick: EST.craterTick };
     ww.fx("crater", self, { center: at, radius: EST.rRadius, duration: EST.craterFor });
-    for (const t of ww.inCircle(self, at, EST.rRadius)) ww.damage(t, EST.rDamage, self, { tag: "R", knockback: scale(norm(sub(t.pos, at)), 6) });
+    for (const t of ww.inCircle(self, at, EST.rRadius)) {
+      strike(self, t, ww, EST.rDamage, { tag: "R", knockback: scale(norm(sub(t.pos, at)), 6) });
+      ww.applyStatus(t, "stun", EST.rStun);
+    }
     bolts.forEach((b, i) => ww.schedule(0.12 * (i + 1), (w3) => {
       w3.fx("bolt", self, { center: b });
-      for (const t of w3.inCircle(self, b, EST.rBoltRadius)) w3.damage(t, EST.rBoltDamage, self, { tag: "R-bolt" });
+      for (const t of w3.inCircle(self, b, EST.rBoltRadius)) { w3.damage(t, EST.rBoltDamage, self, { tag: "R-bolt" }); addStack(t, w3); }
     }));
   });
 }
@@ -363,7 +360,7 @@ function tickCrater(self: Combatant, k: EstrondoState, w: World) {
   c.tick -= w.dt;
   if (c.tick > 0) return;
   c.tick += EST.craterTick;
-  for (const t of w.inCircle(self, c.at, EST.rRadius)) { w.damage(t, EST.craterDps * EST.craterTick, self, { tag: "crater" }); electrify(t, w); }
+  for (const t of w.inCircle(self, c.at, EST.rRadius)) { w.damage(t, EST.craterDps * EST.craterTick, self, { tag: "crater" }); addStack(t, w); }
 }
 function tickUlt(self: Combatant, k: EstrondoState, w: World) {
   k.ultT += w.dt;
@@ -385,11 +382,11 @@ export const ESTRONDO_KIT: HeroKit = {
   init(self) {
     const k = self.kit as unknown as EstrondoState;
     Object.assign(k, {
-      hits: 0, charged: false, attackId: 0, countedId: 0, swingT: -1, swingDone: false, lmbCd: 0,
+      hits: 0, charged: false, attackId: 0, countedId: 0, swingT: -1, swingDone: false, lmbCd: 0, boltT: -1, stacksNear: 0, fieldStackT: 0,
       hammerOut: false, throwT: -1, qProj: null, fieldT: 0, fieldTick: 0,
       flightT: -1, flightDir: v(0, 0, -1), flightHit: new Set<string>(), flightEnd: -9, castVT: -1, barrier: false, barrierT0: 0, absorbed: 0, trail: [], trailAt: 0, crater: null,
       ultT: -1, ultId: 0, ultFrom: v(), ultTo: v(), ultLanded: -1,
-      speedMult: ESTRONDO.velocidade / BODY.walk,
+      speedMult: BASE_SPEED,
     });
   },
   update(self, input, w) {
@@ -398,11 +395,13 @@ export const ESTRONDO_KIT: HeroKit = {
     k.lmbCd = Math.max(0, k.lmbCd - dt);
     if (k.throwT >= 0) { k.throwT += dt; if (k.throwT > 0.5) k.throwT = -1; }
     if (k.castVT >= 0) { k.castVT += dt; if (k.castVT > 0.6) k.castVT = -1; }
-    if (k.swingT >= 0) { k.swingT += dt; if (k.swingT > EST.swingTotal) k.swingT = -1; }
+    if (k.boltT >= 0) { k.boltT += dt; if (k.boltT > 0.6) k.boltT = -1; }
+    // passiva Condutor de Tempestade: pilhas em inimigos por perto dão velocidade
+    { let n = 0; for (const e of w.enemiesOf(self)) if (dist2D(e.pos, self.pos) <= EST.speedRange) n += stacksOf(e, w); k.stacksNear = Math.min(EST.stackMax, n); k.speedMult = BASE_SPEED * (1 + EST.speedPerStack * k.stacksNear); }
 
     // stun bloqueia tudo e interrompe o que estava em curso.
     if (w.hasStatus(self, "stun")) {
-      cancelFlight(self, k); cancelUlt(self, k, w); k.swingT = -1; k.fieldT = 0;
+      cancelFlight(self, k); cancelUlt(self, k, w); k.fieldT = 0;
       if (k.barrier) { k.barrier = false; self.cd.RMB = EST.rmbCd; }
       return;
     }
@@ -414,7 +413,6 @@ export const ESTRONDO_KIT: HeroKit = {
     if (k.flightT >= 0) tickFlight(self, input, k, w);
     if (k.ultT >= 0) tickUlt(self, k, w);
     if (k.fieldT > 0) tickField(self, k, w);
-    if (k.swingT >= 0 && !k.swingDone && k.swingT >= EST.swingWindup) { k.swingDone = true; resolveSwing(self, input, k, w); }
 
     if (k.flightT >= 0 || (k.ultT >= 0 && k.ultLanded < 0)) return; // comprometido no voo/queda
     const rooted = w.hasStatus(self, "root");
@@ -436,11 +434,11 @@ export const ESTRONDO_KIT: HeroKit = {
       if (over || released) {
         k.barrier = false; self.cd.RMB = EST.rmbCd;
         w.fx("barrierEnd", self, { absorbed: k.absorbed });
-        if (released && !over) {
-          // soltou antes do fim: onda elétrica curta à frente
+        {
+          const f = clamp(k.absorbed / EST.waveFull, 0, 1), dmg = EST.waveMin + (EST.waveMax - EST.waveMin) * f, range = EST.waveRange + (EST.waveRangeMax - EST.waveRange) * f;
           const dir = flat(input.aim); let n = 0;
-          for (const t of w.inCone(self, self.pos, dir, EST.waveRange, EST.waveHalf)) { w.damage(t, EST.waveDmg, self, { tag: "wave", knockback: scale(norm(sub(t.pos, self.pos)), 5) }); n++; }
-          w.fx("barrierWave", self, { dir, range: EST.waveRange, n });
+          for (const t of w.inCone(self, self.pos, dir, range, EST.waveHalf)) { w.damage(t, dmg, self, { tag: "wave", knockback: scale(norm(sub(t.pos, self.pos)), 5) }); addStack(t, w); n++; }
+          w.fx("barrierWave", self, { dir, range, n, power: f });
         }
         k.absorbed = 0;
       } else {
@@ -449,28 +447,17 @@ export const ESTRONDO_KIT: HeroKit = {
         for (const t of w.inCircle(self, self.pos, r)) w.damage(t, EST.rmbDps * w.dt, self, { tag: "RMB" });
         self.yaw = yawOf(input.aim);
       }
-    } else if (input.pressed.RMB && self.cd.RMB <= 0 && !k.hammerOut && k.swingT < 0) {
+    } else if (input.pressed.RMB && self.cd.RMB <= 0 && !k.hammerOut) {
       k.barrier = true; k.barrierT0 = w.time; k.attackId++; k.absorbed = 0;
       w.fx("barrier", self, { duration: EST.rmbMax });
     }
-    if (!k.barrier && (input.lmb || input.lmbPressed) && k.lmbCd <= 0 && k.swingT < 0 && !k.hammerOut) {
-      // colado: martelada pesada; de longe: relâmpago
-      const close = w.enemiesOf(self).some((e) => dist2D(e.pos, self.pos) < EST.meleeRange + e.radius);
-      if (close) startSwing(self, input, k, w); else fireBolt(self, input, k, w);
-    }
+    if (!k.barrier && (input.lmb || input.lmbPressed) && k.lmbCd <= 0 && !k.hammerOut) fireBolt(self, input, k, w);
   },
   onHit(self, target, _amount, w, opts) {
     const k = st(self);
-    if (opts.tag === "chain") return; // o arco não carrega a si mesmo
-    if (k.attackId === k.countedId) return; // um ataque conta uma vez, não por alvo
-    k.countedId = k.attackId;
-    if (k.charged) {
-      k.charged = false; k.hits = 0;
-      chainLightning(self, target, w);
-    } else if (++k.hits >= EST.hitsToCharge) {
-      k.hits = EST.hitsToCharge; k.charged = true;
-      w.fx("charged", self, {});
-    }
+    if (opts.tag !== "basic") return; // só o raio conta; o arco e as habilidades não carregam a cadeia
+    if (++k.hits >= EST.hitsToChain) { k.hits = 0; chainLightning(self, target, w); }
+    k.charged = k.hits >= EST.hitsToChain - 1;
   },
   guarding(self) { return st(self).barrier; },
   mitigate(self, amount, source, _w, opts) {
@@ -491,7 +478,7 @@ export const ESTRONDO_KIT: HeroKit = {
   hud(self): HudInfo {
     const k = st(self);
     return { resources: [
-      { label: k.charged ? "Tempestade (carregada)" : "Tempestade", value: k.hits, max: EST.hitsToCharge },
+      { label: "Tempestade", value: k.stacksNear, max: EST.stackMax },
       { label: "Mjölnir", value: k.hammerOut ? 0 : 1, max: 1 },
     ] };
   },

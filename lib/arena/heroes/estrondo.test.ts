@@ -26,49 +26,63 @@ const dmg = (w: SimWorld, id: string, tag: string) => w.damageLog.filter((d) => 
 const sum = (a: { amount: number }[]) => a.reduce((s, x) => s + x.amount, 0);
 const aimAt = (me: Combatant, p: V) => norm(sub(p, v(me.pos.x, me.pos.y + 1.6, me.pos.z)));
 
-test("LMB: arco amplo de 48 na frente e nos lados próximos, e ninguém atrás ou longe", () => {
-  const { w } = setup([v(0, 0, -2), v(1.8, 0, -1.2), v(0, 0, 2), v(0, 0, -7)]);
-  act(w, (i) => { i.lmbPressed = true; i.lmb = true; });
-  idle(w, 8); // antes do fim do 0,24 s de preparo ninguém apanha
-  assert.equal(w.damageLog.length, 0);
-  idle(w, 12);
-  assert.equal(dmg(w, "d0", "basic")[0].amount, 48);
-  assert.equal(dmg(w, "d1", "basic")[0].amount, 48);
-  assert.equal(dmg(w, "d2", "basic").length, 0);
-  assert.equal(dmg(w, "d3", "basic").length, 0);
+test("LMB: sempre raio à distância (24), mesmo com o inimigo colado; sem martelada", () => {
+  const { w } = setup([v(0, 0, -2), v(0, 0, 2)]);
+  act(w, (i) => { i.lmbPressed = true; i.lmb = true; i.aim = v(0, 0, -1); }, 30, true);
+  const hits = dmg(w, "d0", "basic");
+  assert.ok(hits.length >= 1 && hits.every((h) => h.amount === EST.boltDamage));
+  assert.equal(EST.boltDamage, 24);
+  assert.equal(dmg(w, "d1", "basic").length, 0, "o raio só vai para onde a mira aponta");
+  assert.equal(w.events.some((e) => e.kind === "swing"), false);
 });
 
-test("LMB é lento: não repete antes de 0,9 s", () => {
-  const { w } = setup([v(0, 0, -2)]);
-  act(w, (i) => { i.lmbPressed = true; i.lmb = true; }, 40, true);
-  assert.equal(dmg(w, "d0", "basic").length, 1);
-  act(w, (i) => { i.lmb = true; }, 30, true);
-  assert.equal(dmg(w, "d0", "basic").length, 2);
+test("LMB: 2,6 tiros por segundo (um a cada 0,385 s)", () => {
+  const { w } = setup([v(0, 0, -12)]);
+  act(w, (i) => { i.lmb = true; i.aim = v(0, 0, -1); }, 60, true);
+  const n = dmg(w, "d0", "basic").length;
+  assert.ok(n >= 2 && n <= 3, `tiros em 1 s: ${n}`);
 });
 
-test("passiva: três acertos carregam e o 4º ataque dispara arcos em cadeia entre inimigos próximos", () => {
-  const { w, k } = setup([v(0, 0, -1.5), v(3.5, 0, -6), v(-3.5, 0, -6), v(0, 0, -30)]);
-  const swing = () => { act(w, (i) => { i.lmbPressed = true; i.lmb = true; }); idle(w, 60); };
-  swing(); swing();
-  assert.equal(k.hits, 2); assert.equal(k.charged, false);
-  swing();
-  assert.equal(k.charged, true);
+test("passiva: a cada 3 acertos do raio, o arco salta em cadeia (30) para até 2 inimigos a 6 m", () => {
+  const { w, k } = setup([v(0, 0, -12), v(2.5, 0, -13.5), v(-2.5, 0, -13.5), v(0, 0, -30)]);
+  const shot = () => { act(w, (i) => { i.lmbPressed = true; i.lmb = true; i.aim = v(0, 0, -1); }); idle(w, 30); };
+  shot(); shot();
+  assert.equal(k.hits, 2); assert.equal(k.charged, true, "o próximo acerto chama o arco");
   assert.equal(w.damageLog.filter((d) => d.tag === "chain").length, 0);
-  swing();
+  shot();
   const chain = w.damageLog.filter((d) => d.tag === "chain");
-  assert.equal(chain.length, 2, "salta para os dois inimigos próximos, não para o distante");
-  assert.deepEqual(chain.map((c) => c.target).sort(), ["d1", "d2"]);
+  assert.deepEqual(chain.map((c) => c.target).sort(), ["d1", "d2"], "só os dois próximos, não o distante");
   assert.equal(chain[0].amount, EST.chainDamage);
-  assert.equal(k.hits, 0); assert.equal(k.charged, false);
-  swing();
-  assert.equal(w.damageLog.filter((d) => d.tag === "chain").length, 2, "carga gasta");
+  assert.equal(k.hits, 0);
   assert.ok(w.events.some((e) => e.kind === "chain"));
 });
 
-test("passiva: um golpe que acerta vários alvos conta um acerto só", () => {
-  const { w, k } = setup([v(0, 0, -2), v(1.8, 0, -1.2)]);
-  act(w, (i) => { i.lmbPressed = true; i.lmb = true; }); idle(w, 30);
-  assert.equal(k.hits, 1);
+test("Carga Estática: cada acerto soma 1 pilha (até 3) e some em 4 s sem acertar de novo", () => {
+  const { w, ds } = setup([v(0, 0, -10)]);
+  const shot = () => { act(w, (i) => { i.lmbPressed = true; i.lmb = true; i.aim = v(0, 0, -1); }); idle(w, 30); };
+  shot(); assert.equal(w.statusValue(ds[0], "charge"), 1);
+  shot(); shot(); shot();
+  assert.equal(w.statusValue(ds[0], "charge"), 3, "máximo de 3 pilhas");
+  idle(w, 60 * 4 + 10);
+  assert.equal(w.hasStatus(ds[0], "charge"), false, "expirou");
+});
+
+test("passiva Condutor de Tempestade: +3% de velocidade por pilha em inimigo por perto, até +9%", () => {
+  const { w, ds, k } = setup([v(0, 0, -10), v(5, 0, -10)]);
+  idle(w, 2);
+  const base = ESTRONDO.velocidade / 5.4;
+  void base;
+  const v0 = k.speedMult;
+  w.applyStatus(ds[0], "charge", 4, 2);
+  idle(w, 2);
+  assert.ok(Math.abs(k.speedMult / v0 - 1.06) < 1e-6, `x${k.speedMult / v0}`);
+  w.applyStatus(ds[1], "charge", 4, 3);
+  idle(w, 2);
+  assert.ok(Math.abs(k.speedMult / v0 - 1.09) < 1e-6, "teto de +9%");
+  assert.equal(k.stacksNear, 3);
+  ds[0].pos = v(0, 0, -60); ds[1].pos = v(0, 0, -60);
+  idle(w, 2);
+  assert.equal(k.speedMult, v0, "longe demais (25 m): sem bônus");
 });
 
 test("Q: martelo atravessa, 60 na ida e 40 na volta, e volta à mão", () => {
@@ -263,29 +277,13 @@ test("flightLock impede e cancela o Shift e o salto da R", () => {
   assert.equal(c.w.projectiles.length, 1);
 });
 
-test("hud mostra acertos da passiva e o estado do martelo", () => {
+test("hud mostra as pilhas por perto e o estado do martelo", () => {
   const { w, me } = setup([v(0, 0, -8)]);
   act(w, (i) => { i.pressed.Q = true; });
   const h = ESTRONDO_KIT.hud!(me);
   assert.equal(h.resources[1].value, 0);
   assert.equal(h.resources[0].max, 3);
   assert.equal(ESTRONDO_KIT.fov!(me), 65);
-});
-
-test("LMB à distância: relâmpago de 35 até 28 m, a cada 0,38 s; fora do alcance não acerta", () => {
-  const { w } = setup([v(0, 0, -12), v(0, 0, -40)]);
-  act(w, (i) => { i.lmb = true; i.aim = v(0, 0, -1); }, 60, true);
-  const hits = dmg(w, "d0", "basic");
-  assert.ok(hits.length >= 2 && hits.length <= 3, `raios: ${hits.length}`);
-  assert.ok(hits.every((h) => h.amount === 35));
-  assert.equal(dmg(w, "d1", "basic").length, 0, "40 m está fora dos 28 m");
-  assert.ok(w.events.some((e) => e.kind === "boltShot"));
-});
-
-test("LMB colado (menos de 3 m) vira martelada de 48", () => {
-  const { w } = setup([v(0, 0, -2)]);
-  act(w, (i) => { i.lmb = true; i.lmbPressed = true; i.aim = v(0, 0, -1); }, 40, true);
-  assert.equal(dmg(w, "d0", "basic")[0].amount, 48);
 });
 
 test("RMB: Barreira de Tempestade bloqueia 65% de frente, queima quem encosta e recarrega 8 s ao soltar", () => {
@@ -312,53 +310,42 @@ test("RMB: a barreira cai sozinha em 2,5 s", () => {
   assert.ok(me.cd.RMB > 7);
 });
 
-test("passiva: o arco em cadeia Eletriza os alvos por 3 s", () => {
-  const { w, ds, k } = setup([v(0, 0, -2), v(0, 0, -6)]);
-  k.hits = EST.hitsToCharge; k.charged = true;
-  act(w, (i) => { i.lmbPressed = true; i.lmb = true; });
-  idle(w, 40);
-  assert.equal(w.hasStatus(ds[0], "electrified"), true);
-  assert.equal(w.hasStatus(ds[1], "electrified"), true);
-  idle(w, 200);
-  assert.equal(w.hasStatus(ds[0], "electrified"), false, "expira em 3 s");
+test("Q detona as pilhas: +30% de dano por pilha, e a carga é gasta", () => {
+  const { w, me, ds } = setup([v(0, 0, -6)]);
+  w.applyStatus(ds[0], "charge", 4, 3);
+  act(w, (i) => { i.pressed.Q = true; i.aim = v(0, 0, -1); });
+  idle(w, 20);
+  const q = dmg(w, "d0", "Q");
+  assert.equal(q.length, 1);
+  assert.ok(Math.abs(q[0].amount - EST.qOut * 1.9) < 1e-6, `Q causou ${q[0].amount}`);
+  assert.equal(w.hasStatus(ds[0], "charge"), false);
+  assert.ok(w.events.some((e) => e.kind === "detonate"));
+  void me;
 });
 
-test("martelada em Eletrizado detona: +20 em área e +15 de escudo; sem marca, nada", () => {
-  const { w, me, ds } = setup([v(0, 0, -2), v(1.5, 0, -3.5)]);
-  w.applyStatus(ds[0], "electrified", 3);
-  act(w, (i) => { i.lmbPressed = true; i.lmb = true; });
-  idle(w, 40);
-  assert.equal(dmg(w, "d0", "detonate").length, 1);
-  assert.equal(sum(dmg(w, "d0", "detonate")), EST.detonateDmg);
-  assert.equal(dmg(w, "d1", "detonate").length, 1, "a explosão pega quem está em volta");
-  assert.equal(w.hasStatus(ds[0], "electrified"), false, "a marca é consumida");
-  assert.equal(w.statusValue(me, "tempHp", 0), EST.detonateShield);
-  const o = setup([v(0, 0, -2)]);
-  act(o.w, (i) => { i.lmbPressed = true; i.lmb = true; });
-  idle(o.w, 40);
-  assert.equal(dmg(o.w, "d0", "detonate").length, 0);
-});
-
-test("V em Eletrizado também detona", () => {
-  const { w, me, ds } = setup([v(0, 0, -10)]);
-  w.applyStatus(ds[0], "electrified", 5);
+test("V detona as pilhas: +30% por pilha em quem estiver dentro; sem pilha, dano normal", () => {
+  const { w, me, ds } = setup([v(0, 0, -10), v(2, 0, -10)]);
+  w.applyStatus(ds[0], "charge", 5, 2);
   act(w, (i) => { i.pressed.V = true; i.aim = aimAt(me, v(0, 0, -10)); });
   idle(w, 60);
-  assert.equal(dmg(w, "d0", "V").length, 1);
-  assert.equal(dmg(w, "d0", "detonate").length, 1);
+  assert.ok(Math.abs(dmg(w, "d0", "V")[0].amount - EST.vDamage * 1.6) < 1e-6);
+  assert.equal(dmg(w, "d1", "V")[0].amount, EST.vDamage);
+  assert.equal(EST.vRadius, 4);
 });
 
-test("RMB: soltar antes do fim dispara a onda elétrica (35); segurar até o fim, não", () => {
-  const a = setup([v(0, 0, -3)]);
-  act(a.w, (i) => { i.pressed.RMB = true; i.held.RMB = true; i.aim = v(0, 0, -1); }, 1);
-  act(a.w, (i) => { i.held.RMB = true; i.aim = v(0, 0, -1); }, 40, true);
-  act(a.w, (i) => { i.aim = v(0, 0, -1); }, 2);
-  assert.equal(sum(dmg(a.w, "d0", "wave")), EST.waveDmg);
-  const b = setup([v(0, 0, -3)]);
-  act(b.w, (i) => { i.pressed.RMB = true; i.held.RMB = true; i.aim = v(0, 0, -1); }, 1);
-  act(b.w, (i) => { i.held.RMB = true; i.aim = v(0, 0, -1); }, 170, true);
-  idle(b.w, 3);
-  assert.equal(dmg(b.w, "d0", "wave").length, 0);
+test("RMB: a onda ao fim da barreira vai de 35 (barra vazia) a 90 (barra cheia), solte ou deixe acabar", () => {
+  const solta = (absorvido: number, ate: number) => {
+    const c = setup([v(0, 0, -3)]);
+    act(c.w, (i) => { i.pressed.RMB = true; i.held.RMB = true; i.aim = v(0, 0, -1); }, 1);
+    c.k.absorbed = absorvido;
+    act(c.w, (i) => { i.held.RMB = true; i.aim = v(0, 0, -1); }, ate, true);
+    act(c.w, (i) => { i.aim = v(0, 0, -1); }, 3);
+    return sum(dmg(c.w, "d0", "wave"));
+  };
+  assert.equal(solta(0, 40), EST.waveMin);
+  assert.equal(solta(EST.waveFull, 40), EST.waveMax);
+  assert.ok(Math.abs(solta(EST.waveFull / 2, 40) - 62.5) < 1e-6);
+  assert.equal(solta(0, 170), EST.waveMin, "também sai quando o tempo acaba");
 });
 
 test("RMB: dano absorvido aumenta o raio elétrico", () => {
@@ -381,28 +368,58 @@ test("Q de novo chama o martelo de volta na hora (fase 'back')", () => {
   assert.ok(me.cd.Q > 0);
 });
 
-test("Shift: deixa trilha elétrica no chão que Eletriza quem encosta", () => {
-  const { w, me, ds, k } = setup([v(6, 0, -4)]);
+test("Shift: a trilha elétrica soma 1 pilha em quem encosta (uma por 0,9 s)", () => {
+  const { w, ds, k } = setup([v(6, 0, -4)]);
   act(w, (i) => { i.pressed.SHIFT = true; i.aim = v(0, 0, -1); });
   idle(w, 40);
   assert.ok(k.trail.length > 3, `pontos ${k.trail.length}`);
   ds[0].pos = v(k.trail[0].x, 0, k.trail[0].z);
   idle(w, 3);
-  assert.equal(w.hasStatus(ds[0], "electrified"), true);
-  void me;
+  assert.equal(w.statusValue(ds[0], "charge"), 1);
+  idle(w, 20);
+  assert.equal(w.statusValue(ds[0], "charge"), 1, "dentro dos 0,9 s não soma de novo");
 });
 
-test("R: deixa cratera por 3 s que causa dano leve contínuo e Eletriza", () => {
+test("Shift: o voo é em linha quase reta (curva fraca)", () => {
+  assert.ok(EST.flightSteer <= 0.4);
+});
+
+test("Shift: quem é atingido pelo voo leva 45 e ganha 1 pilha", () => {
+  const { w, ds } = setup([v(0, 0, -9)]);
+  act(w, (i) => { i.pressed.SHIFT = true; i.aim = v(0, 0, -1); });
+  idle(w, 40);
+  assert.equal(dmg(w, "d0", "Shift")[0]?.amount, EST.flightDamage);
+  assert.ok(w.statusValue(ds[0], "charge") >= 1);
+});
+
+test("E: derruba quem voa (sem voo e puxado para baixo) e soma 1 pilha por segundo", () => {
+  const { w, ds } = setup([v(0, 0, -3), v(0, 6, -3)]);
+  ds[1].grounded = false;
+  act(w, (i) => { i.pressed.E = true; });
+  idle(w, 20);
+  assert.equal(w.hasStatus(ds[1], "flightLock"), true);
+  assert.ok(ds[1].vel.y < 0, `vel.y ${ds[1].vel.y}`);
+  idle(w, 70);
+  assert.ok(w.statusValue(ds[0], "charge") >= 1);
+  assert.equal(EST.eRadius, 5);
+});
+
+test("R: detona todas as pilhas no centro (+30% cada) e atordoa; a cratera deixa 3 s de dano e soma pilhas", () => {
   const { w, me, ds, k } = setup([v(0, 0, -10)]);
   me.ult = 100;
+  w.applyStatus(ds[0], "charge", 5, 3);
   act(w, (i) => { i.pressed.R = true; i.aim = aimAt(me, v(0, 0, -10)); });
   idle(w, 45);
+  const r = dmg(w, "d0", "R");
+  assert.ok(Math.abs(r[0].amount - EST.rDamage * 1.9) < 1e-6, `R causou ${r[0].amount}`);
+  assert.equal(w.hasStatus(ds[0], "stun"), true);
   assert.ok(k.crater, "cratera ativa");
   const before = ds[0].hp;
   idle(w, 60);
   assert.ok(dmg(w, "d0", "crater").length >= 3);
   assert.ok(ds[0].hp < before);
-  assert.equal(w.hasStatus(ds[0], "electrified"), true);
+  assert.ok(w.statusValue(ds[0], "charge") >= 1, "a cratera soma pilhas");
   idle(w, 240);
   assert.equal(k.crater, null, "some depois de 3 s");
 });
+
