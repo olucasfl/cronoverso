@@ -10,6 +10,9 @@ const MODELOS = [
   { heroi: "Thor", modelo: "Thor (texturizado e riggado)", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
 ];
 
+/** Animações: pacotes do Mixamo (Adobe), convertidos para clipes compactos e religados a cada herói. */
+const ANIMACOES = "Pro Sword and Shield, Pro Magic, Locomotion e Capoeira (Mixamo / Adobe)";
+
 export default function Creditos() {
   return (
     <div className="pagina ar-credits">
@@ -32,6 +35,8 @@ export default function Creditos() {
           ))}
         </tbody>
       </table>
+      <h2>Animações</h2>
+      <p>{ANIMACOES}. Os arquivos originais não vão para o repositório; só os clipes convertidos (<code>public/models/arena/anims/clips.json</code>). Cada clipe usado está listado em <code>tools/anims/selecao.json</code>.</p>
       <h2>Agradecimentos</h2>
       <p>
         Aos autores da comunidade Sketchfab que publicaram modelos para uso livre, em especial <b>TheSitthikorn</b> e <b>CipherFilms</b>,

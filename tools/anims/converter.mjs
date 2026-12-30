@@ -1,6 +1,7 @@
 // Converte os .fbx do Mixamo (sem pele) escolhidos em selecao.json num único clips.json compacto:
 // só os ~22 ossos do corpo (sem dedos), quaternions em int16 em base64, deslocamento do quadril só em Y.
-// Uso: node tools/anims/converter.mjs   (de dentro de cronoverso/)
+// Uso: XBOT_FBX=/caminho/X\ Bot.fbx node tools/anims/converter.mjs   (de dentro de cronoverso/)
+// O X Bot (com pele) é o esqueleto de referência dos pacotes do Mixamo; não vai para o repositório (termos do Mixamo).
 import fs from "node:fs";
 import * as THREE from "three";
 import { FBXLoader } from "./FBXLoaderTolerante.js";
@@ -18,7 +19,7 @@ const OSSOS = ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head",
 const canon = (n) => n.replace(/^mixamorig[:_]?/, "");
 
 // ---- esqueleto de origem (X Bot): hierarquia e repouso local, em metros
-const xbot = lerFbx("/tmp/claude-0/s/733204915483/scratchpad/xbot/xbot.fbx");
+const xbot = lerFbx(process.env.XBOT_FBX ?? "tools/anims/xbot.fbx");
 xbot.updateMatrixWorld(true);
 const bones = []; xbot.traverse((o) => { if (o.isBone) bones.push(o); });
 const hipsB = bones.find((b) => canon(b.name) === "Hips");
