@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { makeMerger } from "./mesclar";
 import type { MapLayout } from "../core/maps";
 import { boxGeo, canvas, facade, rng, tex, type Keep } from "./PracaVelha";
 
@@ -65,10 +65,7 @@ export function buildIlha(scene: THREE.Scene, map: MapLayout, keep: Keep) {
   for (const o of map.obstacles.filter((o) => o.r === 1.3)) { // cúpulas azuis nos cantos das casas (as mesmas da colisão)
     const d = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2); d.scale(1.5, 1.1, 1.5); d.translate(o.x, 9.2, o.z); domes.push(d);
   }
-  const mergeTo = (geos: THREE.BufferGeometry[], mat: THREE.Material, shadow = true) => {
-    if (!geos.length) return; const g = keep(mergeGeometries(geos)!); geos.forEach((x) => x.dispose());
-    const m = new THREE.Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true; scene.add(m);
-  };
+  const mergeTo = makeMerger(scene, keep);
   by.forEach((g, i) => mergeTo(g, mats[i]));
   mergeTo(trim, white); mergeTo(domes, blue); mergeTo(caps, blue); mergeTo(blades, gold); mergeTo(stalls, awn);
   void wood;

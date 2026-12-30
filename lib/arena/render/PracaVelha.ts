@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { makeMerger } from "./mesclar";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { MapLayout } from "../core/maps";
 
@@ -120,10 +121,7 @@ export function buildPraca(scene: THREE.Scene, map: MapLayout, keep: Keep) {
       rf.scale(Math.max(w, 0.1) * 0.5 * 1.38, 2.2, Math.max(d, 0.1) * 0.5 * 1.38); rf.translate(b.x, b.top + 0.28 + 1.1, b.z); roofs.push(rf);
     }
   }
-  const mergeTo = (geos: THREE.BufferGeometry[], mat: THREE.Material, shadow = true) => {
-    if (!geos.length) return; const g = keep(mergeGeometries(geos)!); geos.forEach((x) => x.dispose());
-    const m = new THREE.Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true; scene.add(m);
-  };
+  const mergeTo = makeMerger(scene, keep);
   byStyle.slice(0, 4).forEach((geos, i) => mergeTo(geos, mats[i]));
   mergeTo(byStyle[4], awnMat); mergeTo(corn, stone); mergeTo(roofs, roofMat); mergeTo(crates, wood);
 

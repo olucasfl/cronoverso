@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { makeMerger } from "./mesclar";
 import type { MapLayout } from "../core/maps";
 import { boxGeo, canvas, rng, tex, type Keep } from "./PracaVelha";
 
@@ -84,10 +84,7 @@ export function buildPalacio(scene: THREE.Scene, map: MapLayout, keep: Keep) {
       }
     }
   }
-  const mergeTo = (geos: THREE.BufferGeometry[], mat: THREE.Material, shadow = true) => {
-    if (!geos.length) return; const g = keep(mergeGeometries(geos)!); geos.forEach((x) => x.dispose());
-    const m = new THREE.Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true; scene.add(m);
-  };
+  const mergeTo = makeMerger(scene, keep);
   by.forEach((g, i) => mergeTo(g, mats[i]));
   mergeTo(trim, gold); mergeTo(spires, gold); mergeTo(roofs, navy); mergeTo(banners, green, false); mergeTo(strips, glow, false);
 

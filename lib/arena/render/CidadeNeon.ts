@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { makeMerger } from "./mesclar";
 import type { MapLayout } from "../core/maps";
 import { boxGeo, canvas, rng, tex, type Keep } from "./PracaVelha";
 
@@ -106,9 +106,7 @@ export function buildCidade(scene: THREE.Scene, map: MapLayout, keep: Keep) {
     by[Math.min(st, 3)].push(g);
     if (b.y0 === 0 && b.top <= 6) roofs.push(boxGeo(w + 0.1, 0.3, d + 0.1, b.x, b.top - 0.13, b.z)); // telhado baixo: tampa lisa em cima, a janela fica só na parede
   }
-  const mergeTo = (geos: THREE.BufferGeometry[], mat: THREE.Material, shadow = true) => {
-    if (!geos.length) return; const m = new THREE.Mesh(keep(mergeGeometries(geos)!), mat); geos.forEach((x) => x.dispose()); m.castShadow = shadow; m.receiveShadow = true; scene.add(m);
-  };
+  const mergeTo = makeMerger(scene, keep);
   by.forEach((g, i) => mergeTo(g, mats[i]));
   mergeTo(roofs, roofMat); mergeTo(canopy, canopyMat); mergeTo(cars, carMat); mergeTo(glass, glassMat); mergeTo(stalls, stallMat);
   mergeTo(pink, neonPink, false); mergeTo(cyan, neonCyan, false);
