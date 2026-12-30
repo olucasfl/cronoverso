@@ -8,6 +8,7 @@ import { PRACA_THEME, buildPraca, pavingTexture } from "./PracaVelha";
 import { ILHA_THEME, buildIlha, ilhaFloorTexture } from "./IlhaGrega";
 import { CIDADE_THEME, buildCidade, cidadeFloorTexture } from "./CidadeNeon";
 import { PALACIO_THEME, buildPalacio, palacioFloorTexture } from "./PalacioDourado";
+import { TERRACO_THEME, buildTerraco, terracoFloorTexture } from "./TerracoCeleste";
 
 /** Cenário de cada arena: tudo gerado por código (texturas em canvas, instâncias), sem PointLight e com piso escuro para os efeitos aditivos aparecerem. */
 export interface ArenaScene {
@@ -152,7 +153,7 @@ function windowsTexture() {
 
 export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, layout?: MapLayout): ArenaScene {
   const own: { dispose(): void }[] = (dsp = []);
-  const map = layout ?? MAPS[id], R = map.radius, ilha = map.scenery === "ilha", cidade = map.scenery === "cidade", palacio = map.scenery === "palacio", praca = map.scenery === "praca" || ilha || cidade || palacio, th: Theme = palacio ? PALACIO_THEME : cidade ? CIDADE_THEME : ilha ? ILHA_THEME : praca ? PRACA_THEME : THEMES[id];
+  const map = layout ?? MAPS[id], R = map.radius, ilha = map.scenery === "ilha", cidade = map.scenery === "cidade", terraco = map.scenery === "terraco", palacio = map.scenery === "palacio", praca = map.scenery === "praca" || ilha || cidade || palacio || terraco, th: Theme = terraco ? TERRACO_THEME : palacio ? PALACIO_THEME : cidade ? CIDADE_THEME : ilha ? ILHA_THEME : praca ? PRACA_THEME : THEMES[id];
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(th.fog, th.fogDensity);
   renderer.toneMappingExposure = th.exposure;
@@ -171,7 +172,7 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, layout
   const fillL = new THREE.DirectionalLight("#fff2e0", 1.0); fillL.position.set(-20, 6, 22); scene.add(fillL);
 
   // piso
-  const ftex = keep(palacio ? palacioFloorTexture(R) : cidade ? cidadeFloorTexture(R, map) : ilha ? ilhaFloorTexture(R) : praca ? pavingTexture(R) : floorTexture(id, th, R));
+  const ftex = keep(terraco ? terracoFloorTexture(R) : palacio ? palacioFloorTexture(R) : cidade ? cidadeFloorTexture(R, map) : ilha ? ilhaFloorTexture(R) : praca ? pavingTexture(R) : floorTexture(id, th, R));
   const floorMat = keep(new THREE.MeshStandardMaterial({ map: ftex, roughness: id === "neon" ? 0.28 : 0.7, metalness: id === "neon" || id === "bifrost" ? 0.55 : 0.1 }));
   const floor = new THREE.Mesh(keep(new THREE.CylinderGeometry(R, R + 0.6, 1.2, 64)), keep(new THREE.MeshStandardMaterial({ color: new THREE.Color(th.floor).multiplyScalar(0.8), roughness: 0.8 })));
   floor.position.y = -0.6; floor.receiveShadow = true;
@@ -207,7 +208,7 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, layout
 
   // terreno do modo: lajes, muretas e rampas (volumes idênticos aos da simulação)
   if (praca) {
-    if (palacio) buildPalacio(scene, map, keep); else if (cidade) buildCidade(scene, map, keep); else if (ilha) buildIlha(scene, map, keep); else buildPraca(scene, map, keep);
+    if (terraco) buildTerraco(scene, map, keep); else if (palacio) buildPalacio(scene, map, keep); else if (cidade) buildCidade(scene, map, keep); else if (ilha) buildIlha(scene, map, keep); else buildPraca(scene, map, keep);
     buildTerrain(scene, { ...map.terrain, boxes: [] }, colMat, glowMat, keep); // só as rampas
   } else buildTerrain(scene, map.terrain, colMat, glowMat, keep);
 
