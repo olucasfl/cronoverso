@@ -534,6 +534,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       wave: (n: number) => { match.wave = n - 1; match.hs.phase = "break"; match.hs.timer = 0.05; },
       /** Dano de teste no jogador, vindo do primeiro inimigo (capturas da Muralha do Capitão). */
       dmg: (n: number) => { const f = world.combatants.find((c) => c.team !== player.team && c.alive); if (f) world.damage(player, n, f, { tag: "dbg" }); },
+      obs: () => world.obstacles.map((o) => ({ x: o.x, z: o.z, r: o.r, h: o.h ?? 4.4 })),
+      pos: () => ({ x: player.pos.x, y: player.pos.y, z: player.pos.z }),
       hurtBoss: (pct: number) => { for (const c of world.combatants) if (c.boss && c.alive) c.hp = c.maxHp * pct; },
       state: () => ({ phase: match.phase, t: world.time, hp: player.hp, ult: player.ult, pos: { ...player.pos }, scores: { ...match.scores }, wave: match.wave, enemies: world.combatants.filter((c) => c.team !== player.team && c.alive).length }),
       perf: { fps: 0, min: 999, samples: [] as number[], escala: 1 },

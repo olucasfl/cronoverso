@@ -60,7 +60,7 @@ const ZIP_TRAIL: Table = {
 // ---- helpers sem alocação ----
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _e = new THREE.Euler();
-const Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+const Y = new THREE.Vector3(0, 1, 0);
 
 /** Direção do mundo para o espaço do personagem (+x esquerda, +y cima, +z frente), normalizada. */
 function toLocal(yaw: number, wx: number, wy: number, wz: number, out: V3) {
@@ -222,13 +222,13 @@ class StrandPool {
 }
 
 interface Ring { mesh: THREE.Mesh; on: boolean; t0: number; dur: number; x: number; y: number; z: number; r0: number; r1: number }
-interface Arc { mesh: THREE.Mesh; on: boolean; t0: number; a: number; r: number }
 interface Splat { on: boolean; t0: number; dur: number; x: number; y: number; z: number; size: number; red: boolean }
 interface Bolt { on: boolean; id: number; hand: number; mesh: THREE.Mesh; t0: number }
 interface Web { net: THREE.LineSegments; disc: THREE.LineSegments; on: boolean; id: string; root: boolean; t0: number; fade: number }
-interface Trap { group: THREE.Group; disc: THREE.LineSegments; fill: THREE.Mesh; core: THREE.Mesh; on: boolean; id: number; t0: number; r: number; dying: number }
+interface FieldVis { group: THREE.Group; disc: THREE.LineSegments; fill: THREE.Mesh; on: boolean; id: number; t0: number; r: number; dur: number; dying: number }
+interface Capsule { mesh: THREE.Mesh; on: boolean; t0: number; dur: number; from: THREE.Vector3; to: THREE.Vector3; hand: number }
 
-interface TecKit { cling: boolean; clingDir: { x: number; z: number }; zip: { active: boolean; t: number; target: { x: number; y: number; z: number }; hand: number } | null; aim: { x: number; y: number; z: number }; traps: { id: number }[] }
+interface TecKit { cling: boolean; clingDir: { x: number; z: number }; zip: { active: boolean; t: number; target: { x: number; y: number; z: number }; hand: number } | null; aim: { x: number; y: number; z: number }; fields: { id: number }[] }
 
 export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
   const { inst, fxRoot, world } = ctx;
@@ -240,7 +240,7 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
   const mkMat = <T extends THREE.Material>(m: T) => { mats.push(m); return m; };
   const mkGeo = <T extends THREE.BufferGeometry>(g: T) => { geos.push(g); return g; };
 
-  const strands = new StrandPool(320);
+  const strands = new StrandPool(520);
   root.add(strands.outline, strands.mesh);
 
   // ---- pools ----
@@ -249,13 +249,6 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
   const rings: Ring[] = Array.from({ length: 6 }, () => {
     const mesh = new THREE.Mesh(ringGeo, glow(FIBRA, 0)); mesh.visible = false; mesh.frustumCulled = false; root.add(mesh);
     return { mesh, on: false, t0: 0, dur: 1, x: 0, y: 0, z: 0, r0: 0, r1: 1 };
-  });
-  const arcGeo = mkGeo(new THREE.TorusGeometry(1, 0.03, 5, 18, 1.1));
-  const arcColors = [FIBRA, "#ff3355", FIBRA];
-  const arcs: Arc[] = Array.from({ length: 6 }, (_, i) => {
-    const m = glow(arcColors[i % 3], 0); m.depthTest = false;
-    const mesh = new THREE.Mesh(arcGeo, m); mesh.visible = false; mesh.renderOrder = 20; mesh.frustumCulled = false; root.add(mesh);
-    return { mesh, on: false, t0: 0, a: 0, r: 0.55 + (i % 3) * 0.2 };
   });
   const splats: Splat[] = Array.from({ length: 8 }, () => ({ on: false, t0: 0, dur: 0.4, x: 0, y: 0, z: 0, size: 1, red: false }));
   const bolts: Bolt[] = Array.from({ length: 3 }, () => {
@@ -272,21 +265,24 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
     return { net, disc, on: false, id: "", root: false, t0: 0, fade: 0 };
   });
   const fillGeo = mkGeo(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2));
-  const coreGeo = mkGeo(new THREE.SphereGeometry(0.14, 10, 8));
-  const traps: Trap[] = Array.from({ length: 2 }, () => {
+  const fieldVis: FieldVis[] = Array.from({ length: 2 }, () => {
     const group = new THREE.Group(); group.visible = false; root.add(group);
-    const disc = new THREE.LineSegments(web12, lineMat(0.95, 0xe0203f)); disc.position.y = 0.04; disc.frustumCulled = false;
-    const fill = new THREE.Mesh(fillGeo, mkMat(new THREE.MeshBasicMaterial({ color: "#ff5a78", transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false }))); fill.position.y = 0.03;
-    const core = new THREE.Mesh(coreGeo, mkMat(new THREE.MeshBasicMaterial({ color: RED, toneMapped: false }))); core.position.y = 0.14;
-    group.add(disc, fill, core);
-    return { group, disc, fill, core, on: false, id: 0, t0: 0, r: 1.7, dying: -1 };
+    const disc = new THREE.LineSegments(web12, lineMat(0.95, 0xe8f2ff)); disc.position.y = 0.05; disc.frustumCulled = false;
+    const fill = new THREE.Mesh(fillGeo, mkMat(new THREE.MeshBasicMaterial({ color: "#cfe6ff", transparent: true, opacity: 0.16, depthWrite: false, toneMapped: false }))); fill.position.y = 0.04;
+    group.add(disc, fill);
+    return { group, disc, fill, on: false, id: 0, t0: 0, r: 5, dur: 5, dying: -1 };
+  });
+  const capsules: Capsule[] = Array.from({ length: 2 }, () => {
+    const mesh = new THREE.Mesh(mkGeo(new THREE.SphereGeometry(0.2, 10, 8)), mkMat(new THREE.MeshBasicMaterial({ color: "#f4f8ff", toneMapped: false })));
+    mesh.visible = false; mesh.frustumCulled = false; root.add(mesh);
+    return { mesh, on: false, t0: 0, dur: 0.2, from: new THREE.Vector3(), to: new THREE.Vector3(), hand: 0 };
   });
   const bigDisc = new THREE.LineSegments(mkGeo(discGeometry(24, [0.2, 0.4, 0.6, 0.8, 1])), lineMat(1, 0xe0203f));
   bigDisc.visible = false; bigDisc.frustumCulled = false; bigDisc.position.y = 0.05; root.add(bigDisc);
 
   // ---- estado ----
   const tmp: V3 = [0, 0, 1], tmp2: V3 = [0, 0, 1];
-  const wrist = new THREE.Vector3(), head = new THREE.Vector3();
+  const wrist = new THREE.Vector3();
   const act = {
     flipT: -9, flipDur: 0.55, flipDir: 1,
     dodgeT: -9, dodgeDur: 0.35, dodgeFwd: 0, dodgeSide: 0,
@@ -321,12 +317,6 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
     const s = splats.find((q) => !q.on) ?? splats[0];
     s.on = true; s.t0 = t; s.dur = dur; s.x = x; s.y = y; s.z = z; s.size = size; s.red = red;
   };
-  const spawnArcs = (t: number, dx: number, dz: number, count: number) => {
-    const a = Math.atan2(-dz, dx);
-    let n = 0;
-    for (const ar of arcs) { if (ar.on || n >= count) continue; ar.on = true; ar.t0 = t + n * 0.06; ar.a = a; n++; }
-    if (n < count) for (let i = 0; i < count - n; i++) { const ar = arcs[i]; ar.on = true; ar.t0 = t; ar.a = a; }
-  };
   const addWeb = (id: string, isRoot: boolean, t: number) => {
     let w = webs.find((q) => q.on && q.id === id);
     if (!w) w = webs.find((q) => !q.on) ?? webs[0];
@@ -359,7 +349,12 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
         b.on = true; b.id = d.id; b.hand = d.hand; b.t0 = t; act.shotT = t; act.shotHand = d.hand;
         break;
       }
-      case "webhit": { const at = d.at; spawnSplat(t, at.x, at.y + 1.1, at.z, 0.9, false, 0.45); addWeb(d.target, false, t); break; }
+      case "webhit": {
+        const at = d.at;
+        if (d.kind === "stack") { spawnSplat(t, at.x, at.y + 1.1, at.z, 0.45 + 0.1 * (d.n ?? 1), false, 0.3); if ((d.n ?? 1) >= 3) addWeb(d.target, false, t); }
+        else { spawnSplat(t, at.x, at.y + 1.1, at.z, 0.9, false, 0.45); addWeb(d.target, d.kind === "root", t); }
+        break;
+      }
       case "strike": { act.strikeT = t; act.strikeStep = d.step; break; }
       case "dodge": {
         act.dodgeT = t; act.dodgeDur = d.dur;
@@ -391,20 +386,21 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
         }
         break;
       }
-      case "trapSet": {
-        const tr = traps.find((q) => !q.on) ?? traps[0];
-        tr.on = true; tr.id = d.id; tr.t0 = t; tr.r = d.radius; tr.dying = -1; tr.group.visible = true; tr.group.position.set(d.at.x, d.at.y, d.at.z);
+      case "fieldShot": {
+        const c = capsules.find((q) => !q.on) ?? capsules[0];
+        c.on = true; c.t0 = t; c.dur = d.dur; c.from.set(d.from.x, d.from.y, d.from.z); c.to.set(d.to.x, d.to.y, d.to.z); c.hand = d.hand; act.shotT = t; act.shotHand = d.hand;
         break;
       }
-      case "trapExpire": { const tr = traps.find((q) => q.on && q.id === d.id); if (tr) tr.dying = t; break; }
-      case "trapTrigger": {
-        const tr = traps.find((q) => q.on && q.id === d.id);
-        if (tr) tr.dying = t;
-        spawnRing(t, d.at.x, 0, d.at.z, 0.4, d.radius * 1.5, 0.4, FIBRA);
-        spawnSplat(t, d.at.x, 0.3, d.at.z, d.radius, false, 0.5);
-        for (const id of d.targets as string[]) addWeb(id, true, t);
+      case "fieldSet": {
+        const f = fieldVis.find((q) => !q.on) ?? fieldVis[0];
+        f.on = true; f.id = d.id; f.t0 = t; f.r = d.radius; f.dur = d.dur; f.dying = -1; f.group.visible = true; f.group.position.set(d.at.x, d.at.y, d.at.z);
+        spawnRing(t, d.at.x, d.at.y + 0.1, d.at.z, 0.5, d.radius * 1.15, 0.45, FIBRA);
+        spawnSplat(t, d.at.x, d.at.y + 0.4, d.at.z, d.radius * 0.7, false, 0.55);
         break;
       }
+      case "fieldExpire": { const f = fieldVis.find((q) => q.on && q.id === d.id); if (f) f.dying = t; break; }
+      case "clingStart": { spawnSplat(t, d.at.x, d.at.y, d.at.z, 0.7, false, 0.35); break; }
+      case "wallJump": { spawnRing(t, self.pos.x, self.pos.y + 1, self.pos.z, 0.2, 1.1, 0.3, FIBRA); break; }
       case "quake": { act.quakeT = t; act.quakeDur = d.dur; act.slamT = -9; spawnRing(t, self.pos.x, self.pos.y, self.pos.z, 3.2, 0.4, d.dur, "#ff3355"); break; }
       case "quakeBlast": {
         act.slamT = t; act.rWebT = t; act.rx = d.at.x; act.ry = 0; act.rz = d.at.z; act.rRadius = d.radius;
@@ -413,7 +409,6 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
         for (const id of d.targets as string[]) addWeb(id, true, t);
         break;
       }
-      case "spidersense": spawnArcs(t, d.dir.x, d.dir.z, 3); break;
       default: break;
     }
   }
@@ -491,6 +486,35 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
       (bigDisc.material as THREE.LineBasicMaterial).opacity = fade;
     } else bigDisc.visible = false;
 
+    // cúpula do Campo de Teia: meridianos e anéis de fios finos (alguns metros, sem encher a tela)
+    for (const f of fieldVis) {
+      if (!f.on) continue;
+      const age = t - f.t0, g = ease(age / 0.35), fade = f.dying >= 0 ? Math.max(0, 1 - (t - f.dying) / 0.3) : 1, left = f.dur - age;
+      const bl = left < 1 && f.dying < 0 ? 0.6 + 0.4 * Math.sin(t * 24) : 1, th = 0.012 * fade * bl;
+      if (th <= 0) continue;
+      const cx = f.group.position.x, cy = f.group.position.y, cz = f.group.position.z, R = f.r * g, M = 10, S = 6, H = 3.2 * g;
+      for (let i = 0; i < M; i++) {
+        const a = (i / M) * TAU + 0.2; let px = cx + Math.cos(a) * R, py = cy + 0.05, pz = cz + Math.sin(a) * R;
+        for (let j = 1; j <= S; j++) {
+          const u = j / S, r2 = R * Math.cos(u * Math.PI / 2), y2 = cy + 0.05 + H * Math.sin(u * Math.PI / 2);
+          const nx = cx + Math.cos(a) * r2, nz = cz + Math.sin(a) * r2;
+          strands.seg(px, py, pz, nx, y2, nz, th, WHITE); px = nx; py = y2; pz = nz;
+        }
+      }
+      for (const u of [0.35, 0.7]) {
+        const r2 = R * Math.cos(u * Math.PI / 2), y2 = cy + 0.05 + H * Math.sin(u * Math.PI / 2);
+        for (let i = 0; i < M; i++) {
+          const a0 = (i / M) * TAU + 0.2, a1 = ((i + 1) / M) * TAU + 0.2;
+          strands.seg(cx + Math.cos(a0) * r2, y2, cz + Math.sin(a0) * r2, cx + Math.cos(a1) * r2, y2, cz + Math.sin(a1) * r2, th * 0.8, WHITE);
+        }
+      }
+    }
+    for (const c of capsules) {
+      if (!c.on) continue;
+      wristOf(c.hand, self, wrist);
+      strands.seg(wrist.x, wrist.y, wrist.z, c.mesh.position.x, c.mesh.position.y, c.mesh.position.z, 0.02, WHITE);
+    }
+
     strands.end();
 
     // anéis de choque
@@ -502,24 +526,6 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
       r.mesh.visible = true; r.mesh.position.set(r.x, r.y, r.z);
       r.mesh.scale.setScalar(Math.max(0.01, r.r0 + (r.r1 - r.r0) * ease(p)));
       (r.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, (1 - p) * 1.4) * 0.55; // pulso suave: aditivo forte demais estoura o bloom
-    }
-
-    // arcos do Sentido Aranha ao redor da cabeça (HUD 3D; o dado também fica em kit.sense para o HUD de tela)
-    if (inst.rig.head) inst.rig.head.getWorldPosition(head); else head.set(self.pos.x, self.pos.y + 1.7, self.pos.z);
-    for (const a of arcs) {
-      if (!a.on) { a.mesh.visible = false; continue; }
-      const p = (t - a.t0) / 0.85;
-      if (p >= 1) { a.on = false; a.mesh.visible = false; continue; }
-      if (p < 0) { a.mesh.visible = false; continue; }
-      a.mesh.visible = true; a.mesh.position.copy(head);
-      // de frente para a câmera: de lado o anel horizontal vira uma barra. Ameaça à frente da câmera = arco em cima, atrás = embaixo.
-      _v.set(Math.cos(a.a), 0, -Math.sin(a.a));
-      _v2.set(1, 0, 0).applyQuaternion(ctx.camera.quaternion); _v3.set(0, 0, -1).applyQuaternion(ctx.camera.quaternion);
-      const ang = Math.atan2(_v.dot(_v3) * 0.8, _v.dot(_v2));
-      _q.setFromAxisAngle(Z, ang - 0.55);
-      a.mesh.quaternion.copy(ctx.camera.quaternion).multiply(_q);
-      a.mesh.scale.setScalar(a.r * (1 + 0.45 * ease(p)));
-      (a.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - p) * (0.65 + 0.35 * Math.sin(t * 70)) * 0.6;
     }
 
     // redes de teia nos alvos presos
@@ -538,17 +544,24 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
       if (rootNow) { w.disc.position.set(c.pos.x, 0.05, c.pos.z); w.disc.scale.setScalar(1.7 * pop); (w.disc.material as THREE.LineBasicMaterial).opacity = Math.min(1, w.fade) * 0.45; }
     }
 
-    // armadilhas no chão
-    for (const tr of traps) {
-      if (!tr.on) { tr.group.visible = false; continue; }
-      const age = t - tr.t0;
+    // Campos de Teia: disco com raios no chão e uma cúpula de fios; a cápsula voa em arco até explodir
+    for (const f of fieldVis) {
+      if (!f.on) { f.group.visible = false; continue; }
+      const age = t - f.t0;
       let a = 1;
-      if (tr.dying >= 0) { a = 1 - (t - tr.dying) / 0.25; if (a <= 0) { tr.on = false; tr.group.visible = false; continue; } }
-      const pop = ease(age / 0.25) * tr.r, armed = age > 0.35;
-      tr.disc.scale.setScalar(pop); tr.fill.scale.setScalar(pop);
-      (tr.disc.material as THREE.LineBasicMaterial).opacity = a * (armed ? 0.95 : 0.6);
-      (tr.fill.material as THREE.MeshBasicMaterial).opacity = a * 0.3;
-      tr.core.scale.setScalar((armed ? 1 + 0.18 * Math.sin(t * 8) : 0.6) * a);
+      if (f.dying >= 0) { a = 1 - (t - f.dying) / 0.3; if (a <= 0) { f.on = false; f.group.visible = false; continue; } }
+      else if (age > f.dur + 0.3) { f.on = false; f.group.visible = false; continue; }
+      const pop = ease(age / 0.3) * f.r, left = f.dur - age, blink = left < 1 && f.dying < 0 ? 0.6 + 0.4 * Math.sin(t * 24) : 1;
+      f.disc.scale.setScalar(pop); f.fill.scale.setScalar(pop);
+      (f.disc.material as THREE.LineBasicMaterial).opacity = a * 0.9 * blink;
+      (f.fill.material as THREE.MeshBasicMaterial).opacity = a * 0.16 * blink;
+    }
+    for (const c of capsules) {
+      if (!c.on) { c.mesh.visible = false; continue; }
+      const p = (t - c.t0) / c.dur;
+      if (p >= 1) { c.on = false; c.mesh.visible = false; continue; }
+      c.mesh.visible = true;
+      c.mesh.position.lerpVectors(c.from, c.to, p); c.mesh.position.y += Math.sin(Math.PI * p) * 0.5;
     }
   }
 
@@ -615,7 +628,7 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
       }
 
       // aderência na parede: mãos e pés na parede, corpo encolhido contra ela
-      if (k.cling) {
+      if (k.cling && !inst.anim?.has("wall_up")) { // sem os clipes da parede (clips.json ausente) vale a pose procedural
         toLocal(self.yaw, k.clingDir.x, 0.35, k.clingDir.z, tmp);
         aimArm(0, tmp, 1); aimArm(1, tmp, 1);
         blend(TUCK, 0.55);

@@ -1,7 +1,7 @@
 import { IDLE_POLICY } from "./idlePolicy";
 import type { Combatant, Input } from "../core/kit";
 import { GROUP, type Animator } from "./Animator";
-import type { LocoState } from "./locomotion";
+import { LOCO, type LocoState } from "./locomotion";
 import { proximoDoSaco } from "./lobbySorteio";
 
 const wrap = (a: number) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
@@ -21,7 +21,7 @@ export const ANIM = {
 } as const;
 
 /** Sobreposições por herói: evento da simulação -> clipe de tronco/braços (início em s e velocidade) + recuo. */
-interface Over { clip: string; from: number; speed: number; recoil?: number }
+interface Over { clip: string; from: number; speed: number; recoil?: number; /** "all" = corpo inteiro (pulo de parede, chute giratório); o padrão é só tronco e braços. */ mask?: "upper" | "all" }
 /**
  * `from` = ponto de soltura do clipe (medido pelo pico de extensão/velocidade da mão: tools/anims, apex) menos 0,05 s do próprio clipe,
  * para o auge do golpe cair junto com o evento da simulação (o projétil ou o dano sai no mesmo quadro).
@@ -31,7 +31,8 @@ export const OVERS: Record<string, Record<string, Over>> = {
     shot: { clip: "attack_repulsor", from: 0.87, speed: 1.6, recoil: 0.05 }, salvo: { clip: "attack_repulsor", from: 0.87, speed: 1.6, recoil: 0.05 },
     beamCharge: { clip: "ability_beam", from: 0.5, speed: 1.2 }, beamStart: { clip: "ability_beam", from: 1.09, speed: 1.0 },
   },
-  tecelao: { webshot: { clip: "attack_web", from: 0.565, speed: 1.7, recoil: 0.04 }, trapSet: { clip: "attack_web", from: 0.565, speed: 1.25, recoil: 0.02 } },
+  tecelao: { webshot: { clip: "attack_web", from: 0.565, speed: 1.7, recoil: 0.04 }, fieldShot: { clip: "attack_web", from: 0.565, speed: 1.25, recoil: 0.02 },
+    wallJump: { clip: "wall_jump", from: 0.1, speed: 1.5, mask: "all" }, sling_kick: { clip: "flip_kick", from: 0.55, speed: 2.0, mask: "all" } },
   bastiao: { bastiao_swing: { clip: "attack_shield_bash", from: 0.36, speed: 1.4 }, bastiao_throw: { clip: "ability_throw", from: 0.88, speed: 1.4 } },
   estrondo: {
     swing: { clip: "attack_hammer", from: 0.51, speed: 1.4 }, hammerThrow: { clip: "attack_hammer", from: 0.51, speed: 1.4 },
@@ -69,7 +70,7 @@ export class LocoBrain {
   private idleName = "combat_idle"; private restBag: number[] = []; private restLast = -1;
   private quietSince = 0; private restGoal = REST_MIN + Math.random() * REST_VAR; private restAt = -1; private restClip = "";
   private cand = ""; private candT = 0; private th = 0; private prevYaw: number | null = null;
-  private bank = 0; private offset = 0; private armsUntil = -9; private axis = 0;
+  private bank = 0; private offset = 0; private wallFace = 0; private armsUntil = -9; private axis = 0;
   /** Giro extra do corpo (rad) e inclinação nas curvas (rad), para o chamador aplicar no pivô. */
   yawOffset = 0; roll = 0;
 
@@ -84,7 +85,7 @@ export class LocoBrain {
     }
     const o = OVERS[hero]?.[kind];
     if (o && an.has(o.clip)) {
-      an.playOver(o.clip, { speed: o.speed * jitter(), from: o.from, mask: "upper" });
+      an.playOver(o.clip, { speed: o.speed * jitter(), from: o.from, mask: o.mask ?? "upper" });
       if (o.recoil) an.recoil(o.recoil);
       return;
     }
@@ -147,7 +148,12 @@ export class LocoBrain {
     this.th = wrap(this.th + wrap(want - this.th) * Math.min(1, 10 * dt));
 
     let name: string, fade: number = ANIM.fade, immediate = false;
-    if (!c.grounded) { name = c.vel.y > 0.6 && st.airT < 0.7 ? "jump" : "fall"; immediate = true; fade = name === "jump" ? 0.06 : 0.15; }
+    const cling = c.hero === "tecelao" && (c.kit as { cling?: boolean }).cling === true;
+    if (cling && an.has("wall_up")) {
+      // Aderência: sobe, desce ou fica pendurado na parede (clipes do Mixamo); o corpo vira de frente para ela
+      name = c.vel.y > 1 ? "wall_up" : c.vel.y < -2.6 && an.has("wall_down") ? "wall_down" : an.has("fall_idle") ? "fall_idle" : "wall_up"; immediate = true; fade = 0.12;
+    } else if (!c.grounded) { name = c.vel.y > 0.6 && st.airT < 0.7 ? "jump" : "fall"; immediate = true; fade = name === "jump" ? 0.06 : 0.15; }
+    else if (st.landT !== Infinity && st.landPower >= LOCO.hardPower && sp < 6 && an.has("land_hard")) { name = "land_hard"; immediate = true; fade = 0.06; }
     else if (st.landT !== Infinity && st.landPower > 0.5 && sp < 6) { name = "land"; immediate = true; fade = 0.05; }
     else if (sp < 0.9 && REST_IDLE.has(c.hero) && an.has("lobby_idle")) name = "lobby_idle"; // a guarda de boxe do clipe de combate não é pose de descanso
     else if (sp < 0.9) {
@@ -169,7 +175,7 @@ export class LocoBrain {
     if (name !== this.cand) { this.cand = name; this.candT = 0; } else this.candT += dt;
     if (name !== an.base && (immediate || this.candT >= ANIM.dwell || !an.base)) {
       const loco = (n: string | null) => !!n && (n === GROUP || /walk|run|sprint|strafe/.test(n));
-      an.setBase(name, { fade, sync: loco(name) && loco(an.base), speed: name === "jump" ? 1.3 : name === "land" ? 2.4 : 1, restart: name === "jump" && st.airT < 0.06 });
+      an.setBase(name, { fade, sync: loco(name) && loco(an.base), speed: name === "jump" ? 1.3 : name === "land" ? 2.4 : name === "land_hard" ? 2.6 : 1, restart: (name === "jump" && st.airT < 0.06) || name === "land_hard" });
     }
     // passada casada com a velocidade: zero escorregar
     if (name === GROUP) an.setLoco(this.th, sp);
@@ -183,6 +189,10 @@ export class LocoBrain {
     const off = c.grounded && sp > 1.1 && name !== GROUP ? clamp(wrap(this.th - this.axis) * 0.5, -0.5, 0.5) : 0;
     this.offset += (off - this.offset) * Math.min(1, 10 * dt);
     this.yawOffset = this.offset;
+    // colado na parede o corpo olha para ela; ao soltar, a rotação volta suave
+    const wall = c.hero === "tecelao" && (c.kit as { cling?: boolean }).cling === true ? (c.kit as { clingDir: { x: number; z: number } }).clingDir : null;
+    this.wallFace += ((wall ? wrap(Math.atan2(-wall.x, -wall.z) - c.yaw) : 0) - this.wallFace) * Math.min(1, 12 * dt);
+    if (Math.abs(this.wallFace) > 0.01) this.yawOffset = this.wallFace;
 
     // inclina nas curvas
     const rate = this.prevYaw === null ? 0 : wrap(c.yaw - this.prevYaw) / Math.max(dt, 1e-3);

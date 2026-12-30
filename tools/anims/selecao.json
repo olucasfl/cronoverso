@@ -74,7 +74,7 @@
       "fps": 15,
       "loop": true
     },
-    "melee_punch": {
+    "land_hard": {"f": "locomotion/hard_landing.fbx", "fps": 24}, "melee_punch": {
       "f": "magic/Standing 1H Magic Attack 02.fbx"
     },
     "melee_kick": {
@@ -161,7 +161,7 @@
     "victory": {
       "f": "capoeira/bencao.fbx"
     },
-    "wall_up": {
+    "roll": {"f": "locomotion/run_to_roll.fbx", "fps": 24}, "flip_kick": {"f": "locomotion/flip_kick.fbx", "fps": 24}, "swing": {"f": "locomotion/swinging.fbx", "fps": 24, "loop": true}, "wall_up": {
       "f": "locomotion/wall_climb_up.fbx",
       "fps": 24,
       "loop": true

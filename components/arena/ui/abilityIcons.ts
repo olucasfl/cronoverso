@@ -22,7 +22,7 @@ export function abilityIcon(hero: HeroId | "dummy", key: AbilityKey): LucideIcon
 /** Legenda curta (uma palavra) para os botões do celular. */
 const SHORT: Record<HeroId, Partial<Record<AbilityKey, string>>> = {
   armadura: { Q: "Canhão", RMB: "Escudo", E: "Overdrive", SHIFT: "Voo", V: "Mísseis", R: "Unibeam" },
-  tecelao: { RMB: "Reflexo", Q: "Teia", E: "Estilingue", SHIFT: "Balanço", V: "Armadilha", R: "Rajada" },
+  tecelao: { RMB: "Reflexo", Q: "Casulo", E: "Estilingue", SHIFT: "Balanço", V: "Campo", R: "Teia Total" },
   bastiao: { Q: "Arremesso", RMB: "Muralha", E: "Formação", SHIFT: "Salto", V: "Golpe", R: "Liberdade" },
   estrondo: { RMB: "Barreira", Q: "Martelo", E: "Campo", SHIFT: "Voo", V: "Trovão", R: "Despertar" },
 };

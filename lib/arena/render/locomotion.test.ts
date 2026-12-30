@@ -51,6 +51,6 @@ test("pulo: impulso, subida, queda e pouso proporcional à velocidade de queda",
   applyLoco(spec, st, c);
   assert.ok((spec.thighL as number[])[2] > 0.4, "joelho dobra no amortecimento");
   assert.ok((spec.lift as number) < 0, "corpo desce");
-  for (let i = 0; i < 40; i++) stepLoco(st, c, 1 / 60);
+  for (let i = 0; i < 60; i++) stepLoco(st, c, 1 / 60); // pouso forte (clipe land_hard) dura LOCO.hardLandTime
   assert.equal(st.landT, Infinity, "pouso termina");
 });
