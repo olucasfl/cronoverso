@@ -21,6 +21,8 @@ import { Announcer, ToastStack } from "./ui/Announcer";
 import { DeathBanner } from "./ui/DeathBanner";
 import { ResourceArc } from "./ui/ResourceArc";
 import "./ui/ux.css";
+import { EscShell, type EscItem } from "./ui/EscShell";
+import { Keyboard, LogOut, Play, RotateCcw, Settings } from "lucide-react";
 
 export interface Pop { id: number; amount: number; kill: boolean; kind?: "shield" | "back"; x: number; y: number; on: boolean }
 
@@ -250,22 +252,20 @@ export function PauseMenu({ cfg, binds, onBinds, onResume, onExit, onRematch, op
   if (view === "controls") return (
     <div className="ar-pause" role="dialog" aria-modal="true" aria-label="Controles"><div className="ar-pause-card ar-pause-wide"><ControlsPanel hero={cfg.hero} binds={binds} onChange={onBinds} onBack={() => setView("menu")} /></div></div>
   );
+  const itens: EscItem[] = [
+    { id: "continuar", rotulo: "Continuar", Icone: Play, onClick: onResume, tom: "main" },
+    { id: "reiniciar", rotulo: "Reiniciar partida", Icone: RotateCcw, onClick: onRematch },
+    { id: "opcoes", rotulo: "Opções", Icone: Settings, onClick: () => setAbrirOpcoes(true) },
+    { id: "controles", rotulo: "Controles", Icone: Keyboard, onClick: () => setView("controls") },
+    { id: "sair", rotulo: "Sair para o lobby", Icone: LogOut, onClick: onExit, tom: "warn" },
+  ];
   return (
-    <div className="ar-pause" role="dialog" aria-modal="true" aria-label="Pausa">
-      <div className="ar-pause-card">
-        <p className="ar-eyebrow">Pausado</p>
-        <h2>{mode?.nome}</h2>
-        <p className="ar-pause-sub">{map.nome} · {HEROES[cfg.hero].nome}</p>
-        <ul className="ar-rules">{(MODE_RULES[cfg.mode] ?? []).map((r) => <li key={r}>{r}</li>)}</ul>
-        <button type="button" className="ar-btn ar-btn-main" autoFocus onClick={onResume}><span>Continuar</span></button>
-        <button type="button" className="ar-btn" onClick={() => setView("controls")}><span>Controles</span></button>
-        <button type="button" className="ar-btn" onClick={onRematch}><span>Reiniciar partida</span></button>
-        <button type="button" className="ar-btn" onClick={onExit}><span>Voltar ao lobby</span></button>
-        <button type="button" className="ar-btn" onClick={() => setAbrirOpcoes(true)}><span>Opções</span></button>
-        {abrirOpcoes && <Opcoes {...opcoes} onClose={() => setAbrirOpcoes(false)} />}
-        <p className="ar-keys">{codeLabel(binds.forward)}{codeLabel(binds.left)}{codeLabel(binds.back)}{codeLabel(binds.right)} mover · {codeLabel(binds.jump)} pular · {codeLabel(binds.lmb)} atacar · {codeLabel(binds.rmb)} defender · {[binds.Q, binds.E, binds.SHIFT, binds.V].map(codeLabel).join(" ")} poderes · {codeLabel(binds.R)} Ultimate · Esc pausa</p>
-      </div>
-    </div>
+    <>
+      {abrirOpcoes && <Opcoes {...opcoes} onClose={() => setAbrirOpcoes(false)} />}
+      <EscShell rotulo="Pausa" eyebrow="Pausado" titulo={mode?.nome ?? "Partida"} sub={`${map.nome} · ${HEROES[cfg.hero].nome}`} itens={itens}
+        painel={<ul className="ar-rules">{(MODE_RULES[cfg.mode] ?? []).map((r) => <li key={r}>{r}</li>)}</ul>}
+        rodape={<p className="ar-keys">{codeLabel(binds.forward)}{codeLabel(binds.left)}{codeLabel(binds.back)}{codeLabel(binds.right)} mover · {codeLabel(binds.jump)} pular · {codeLabel(binds.lmb)} atacar</p>} />
+    </>
   );
 }
 

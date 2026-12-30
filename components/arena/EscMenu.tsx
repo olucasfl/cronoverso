@@ -4,7 +4,7 @@ import { Opcoes, type OpcoesBase } from "./Opcoes";
 import { useEffect, useState } from "react";
 import type { MatchConfig } from "@/lib/arena/core/match";
 import { MAPS, DEFAULT_MAP } from "@/lib/arena/core/maps";
-import { MODES, MODE_RULES } from "@/lib/arena/core/modes";
+import { MODES } from "@/lib/arena/core/modes";
 import type { GameModeId, HeroId } from "@/lib/arena/core/types";
 import type { Bindings } from "@/lib/arena/core/keybinds";
 import { HEROES, HERO_ORDER } from "@/lib/arena/heroes";
@@ -12,6 +12,8 @@ import { meuEstado } from "@/lib/arena/online/salas";
 import type { Membro, Quem, Sala, TimeSala } from "@/lib/arena/online/tipos";
 import { ControlsPanel } from "./ControlsPanel";
 import { HeroPhoto } from "./HeroPhoto";
+import { EscShell, type EscItem } from "./ui/EscShell";
+import { Keyboard, LogOut, Play, Repeat, Settings, Users } from "lucide-react";
 
 /** Dados da sala que o Esc online precisa (vêm do ArenaShell). */
 export interface SalaInfo {
@@ -38,7 +40,7 @@ export function EscMenu(p: Props) {
   const { room, cfg } = p;
   const mode = MODES.find((m) => m.id === cfg.mode);
   const map = MAPS[cfg.map ?? DEFAULT_MAP[cfg.mode]];
-  const [aba, setAba] = useState<"partida" | "heroi" | "ajustes">("partida");
+  const [painel, setPainel] = useState<"heroi" | "sala" | null>(null);
   const [view, setView] = useState<"menu" | "controls">("menu");
   const [opcoes, setOpcoes] = useState(false);
   const [msg, setMsg] = useState("");
@@ -89,100 +91,83 @@ export function EscMenu(p: Props) {
     </div></div>
   );
 
-  return (
+  const itens: EscItem[] = [
+    { id: "continuar", rotulo: "Continuar", Icone: Play, onClick: p.onResume, tom: "main" },
+    { id: "heroi", rotulo: "Trocar herói", Icone: Repeat, ativo: painel === "heroi", onClick: () => setPainel(painel === "heroi" ? null : "heroi") },
+    { id: "sala", rotulo: "Gerenciar sala / times", Icone: Users, ativo: painel === "sala", onClick: () => setPainel(painel === "sala" ? null : "sala") },
+    { id: "opcoes", rotulo: "Opções", Icone: Settings, onClick: () => setOpcoes(true) },
+    { id: "controles", rotulo: "Controles", Icone: Keyboard, onClick: () => setView("controls") },
+    room.souHost
+      ? { id: "sair", rotulo: "Encerrar para o lobby", Icone: LogOut, onClick: room.onEncerrar, tom: "warn" }
+      : { id: "sair", rotulo: "Sair para o lobby", Icone: LogOut, onClick: p.onExit, tom: "warn" },
+  ];
+
+  const painelHeroi = (
     <>
-    {opcoes && <Opcoes {...p.opcoes} onClose={() => setOpcoes(false)} />}
-    <div className="ar-esc" role="dialog" aria-modal="true" aria-label="Menu da partida">
-      <div className="ar-esc-card">
-        <header className="ar-esc-head">
-          <p className="ar-eyebrow">Menu · a partida continua</p>
-          <h2>{mode?.nome} <small>{map.nome}</small></h2>
-        </header>
-        <div className="ar-esc-tabs" role="tablist" aria-label="Seções do menu">
-          {([["partida", "Partida"], ["heroi", "Herói & time"], ["ajustes", "Ajustes"]] as const).map(([id, nome]) => (
-            <button key={id} type="button" role="tab" aria-selected={aba === id} onClick={() => setAba(id)}>{nome}</button>
-          ))}
+      {!espectador && (
+        <div className="ar-esc-box">
+          <h3>Trocar de herói <em>Aplica no próximo respawn</em></h3>
+          <div className="ar-esc-heroes">
+            {HERO_ORDER.map((id) => (
+              <button key={id} type="button" disabled={busy} aria-pressed={meu?.hero === id} style={{ ["--hc" as string]: HEROES[id].cor }}
+                onClick={() => void aplicar(id, null, `${HEROES[id].nome} no próximo renascimento.`)}>
+                <span className="ar-esc-hf"><HeroPhoto hero={id} /></span>
+                <b>{HEROES[id].nome}</b><small>{HEROES[id].codinome}</small><em>{HEROES[id].funcao}</em>
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="ar-esc-cols">
-          {/* coluna 1: ações e sala */}
-          <section className="ar-esc-col" data-on={aba === "partida" ? "1" : "0"} aria-label="Partida e sala">
-            <button type="button" className="ar-btn ar-btn-main" autoFocus onClick={p.onResume}><span>Continuar</span></button>
-            <div className="ar-esc-box">
-              <h3>Sala online</h3>
-              <div className="ar-esc-code"><b>{room.sala.code}</b><button type="button" onClick={() => void copiar()}>Copiar convite</button></div>
-              <p className="ar-esc-net"><i data-ok={rede.route !== "—" ? "1" : "0"} aria-hidden="true" />{room.souHost ? "Anfitrião" : `${rede.ping} ms`} · {rede.route}</p>
-              <ul className="ar-esc-players">
-                {room.membros.map((m) => (
-                  <li key={m.id} data-team={m.team}>
-                    <span className="ar-esc-dot" aria-hidden="true" />
-                    <span className="ar-esc-pn">{nomeDe(m)}{m.user_id === room.eu ? " (você)" : ""}{m.user_id === room.sala.host ? " · host" : ""}{m.team === "spec" ? " · espectador" : ""}</span>
-                    {m.user_id && m.user_id !== room.eu && (
-                      <button type="button" aria-pressed={room.mutados.has(m.user_id)} onClick={() => room.mutar(m.user_id!)}>{room.mutados.has(m.user_id) ? "Silenciado" : "Silenciar"}</button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <button type="button" className="ar-btn" onClick={() => setView("controls")}><span>Remapear controles</span></button>
-            {room.souHost
-              ? <button type="button" className="ar-btn ar-btn-warn" onClick={room.onEncerrar}><span>Encerrar para o lobby</span></button>
-              : <button type="button" className="ar-btn" onClick={p.onExit}><span>Sair da partida</span></button>}
-            {room.souHost && <p className="ar-esc-note">Como Host, sair encerra a partida para todos.</p>}
-          </section>
-
-          {/* coluna 2: herói e time */}
-          <section className="ar-esc-col" data-on={aba === "heroi" ? "1" : "0"} aria-label="Herói e time">
-            {!espectador && (
-              <div className="ar-esc-box">
-                <h3>Trocar de herói <em>Aplica no próximo respawn</em></h3>
-                <div className="ar-esc-heroes">
-                  {HERO_ORDER.map((id) => (
-                    <button key={id} type="button" disabled={busy} aria-pressed={meu?.hero === id} style={{ ["--hc" as string]: HEROES[id].cor }}
-                      onClick={() => void aplicar(id, null, `${HEROES[id].nome} no próximo renascimento.`)}>
-                      <span className="ar-esc-hf"><HeroPhoto hero={id} /></span>
-                      <b>{HEROES[id].nome}</b><small>{HEROES[id].codinome}</small><em>{HEROES[id].funcao}</em>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            <div className="ar-esc-box">
-              <h3>Times {faltam > 0 && <em>Troca liberada em {faltam} s</em>}</h3>
-              <div className="ar-esc-teams">
-                {times.map((t) => {
-                  const n = room.membros.filter((m) => m.team === t.id).length, cap = CAP(cfg.mode, t.id), cheio = n >= cap, meuTime = meu?.team === t.id;
-                  return (
-                    <button key={t.id} type="button" data-team={t.id} aria-pressed={meuTime} disabled={busy || meuTime || cheio || faltam > 0}
-                      onClick={() => void (espectador ? virarJogadorEm(t.id) : aplicar(null, t.id, `Você troca para o ${t.nome} no próximo round.`))}>
-                      <b>{t.nome}</b><span>{n}/{cap} vagas</span><small>{meuTime ? "Seu time" : cheio ? "Cheio" : faltam > 0 ? `${faltam} s` : "Entrar"}</small>
-                    </button>
-                  );
-                })}
-                <button type="button" className="ar-esc-spec" data-team="spec" aria-pressed={espectador} disabled={busy || faltam > 0}
-                  onClick={() => void (espectador ? virarJogador() : aplicar(null, "spec", "Você vira espectador."))}>
-                  <b>Modo espectador</b><span>{nEspec} {nEspec === 1 ? "espectador" : "espectadores"}</span><small>{espectador ? "Sair e jogar" : "Assistir"}</small>
-                </button>
-              </div>
-            </div>
-            {msg && <p className="ar-esc-msg" role="status">{msg}</p>}
-          </section>
-
-          {/* coluna 3: ajustes e regras */}
-          <section className="ar-esc-col" data-on={aba === "ajustes" ? "1" : "0"} aria-label="Ajustes e regras">
-            <div className="ar-esc-box">
-              <h3>Opções</h3>
-              <p className="ar-esc-note">Áudio, gráficos e FPS, controles e conta num só lugar.</p>
-              <button type="button" className="ar-btn" onClick={() => setOpcoes(true)}><span>Abrir opções</span></button>
-            </div>
-            <div className="ar-esc-box">
-              <h3>Modo atual</h3>
-              <p className="ar-esc-mode"><b>{mode?.nome}</b> · {map.nome}</p>
-              <ul className="ar-rules">{(MODE_RULES[cfg.mode] ?? []).map((r) => <li key={r}>{r}</li>)}</ul>
-            </div>
-          </section>
+      )}
+      {espectador && <p className="ar-esc-note">Espectadores não trocam de herói. Entre em um time em &quot;Gerenciar sala / times&quot;.</p>}
+      {msg && <p className="ar-esc-msg" role="status">{msg}</p>}
+    </>
+  );
+  const painelSala = (
+    <>
+      <div className="ar-esc-box">
+        <h3>Sala online</h3>
+        <div className="ar-esc-code"><b>{room.sala.code}</b><button type="button" onClick={() => void copiar()}>Copiar convite</button></div>
+        <p className="ar-esc-net"><i data-ok={rede.route !== "—" ? "1" : "0"} aria-hidden="true" />{room.souHost ? "Anfitrião" : `${rede.ping} ms`} · {rede.route}</p>
+        <ul className="ar-esc-players">
+          {room.membros.map((m) => (
+            <li key={m.id} data-team={m.team}>
+              <span className="ar-esc-dot" aria-hidden="true" />
+              <span className="ar-esc-pn">{nomeDe(m)}{m.user_id === room.eu ? " (você)" : ""}{m.user_id === room.sala.host ? " · host" : ""}{m.team === "spec" ? " · espectador" : ""}</span>
+              {m.user_id && m.user_id !== room.eu && (
+                <button type="button" aria-pressed={room.mutados.has(m.user_id)} onClick={() => room.mutar(m.user_id!)}>{room.mutados.has(m.user_id) ? "Silenciado" : "Silenciar"}</button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="ar-esc-box">
+        <h3>Times {faltam > 0 && <em>Troca liberada em {faltam} s</em>}</h3>
+        <div className="ar-esc-teams">
+          {times.map((t) => {
+            const n = room.membros.filter((m) => m.team === t.id).length, cap = CAP(cfg.mode, t.id), cheio = n >= cap, meuTime = meu?.team === t.id;
+            return (
+              <button key={t.id} type="button" data-team={t.id} aria-pressed={meuTime} disabled={busy || meuTime || cheio || faltam > 0}
+                onClick={() => void (espectador ? virarJogadorEm(t.id) : aplicar(null, t.id, `Você troca para o ${t.nome} no próximo round.`))}>
+                <b>{t.nome}</b><span>{n}/{cap} vagas</span><small>{meuTime ? "Seu time" : cheio ? "Cheio" : faltam > 0 ? `${faltam} s` : "Entrar"}</small>
+              </button>
+            );
+          })}
+          <button type="button" className="ar-esc-spec" data-team="spec" aria-pressed={espectador} disabled={busy || faltam > 0}
+            onClick={() => void (espectador ? virarJogador() : aplicar(null, "spec", "Você vira espectador."))}>
+            <b>Modo espectador</b><span>{nEspec} {nEspec === 1 ? "espectador" : "espectadores"}</span><small>{espectador ? "Sair e jogar" : "Assistir"}</small>
+          </button>
         </div>
       </div>
-    </div>
+      {room.souHost && <p className="ar-esc-note">Como Host, encerrar leva todos de volta ao lobby.</p>}
+      {msg && <p className="ar-esc-msg" role="status">{msg}</p>}
+    </>
+  );
+
+  return (
+    <>
+      {opcoes && <Opcoes {...p.opcoes} onClose={() => setOpcoes(false)} />}
+      <EscShell rotulo="Menu da partida" eyebrow="Pausa · a partida continua" titulo={mode?.nome ?? "Partida"} sub={map.nome} itens={itens}
+        painel={painel === "heroi" ? painelHeroi : painel === "sala" ? painelSala : undefined} />
     </>
   );
 
