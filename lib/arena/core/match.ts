@@ -20,7 +20,7 @@ export interface MatchConfig { /** Ferramentas de análise: o jogador local tamb
 export type Phase = "countdown" | "live" | "roundEnd" | "suddenDeath" | "over";
 
 export interface KillEntry { id: number; t: number; killer: string; killerName: string; killerHero: HeroId | "dummy"; killerTeam: Team; victim: string; victimName: string; victimHero: HeroId | "dummy"; victimTeam: Team; tag: string; mine: boolean; me: boolean }
-export interface Banner { id: number; kind: "start" | "round" | "sudden" | "victory" | "defeat" | "wave" | "point" | "boss"; text: string; sub?: string }
+export interface Banner { id: number; kind: "start" | "round" | "sudden" | "victory" | "defeat" | "wave" | "point" | "boss" | "ult"; text: string; sub?: string }
 export interface Alert { id: number; text: string; tone: "good" | "bad" | "info" }
 export interface DamagePop { id: number; amount: number; at: V; kill: boolean; /** Acerto no escudo do Blindado (dano reduzido) ou nas costas dele (crítico). */ kind?: "shield" | "back" }
 
@@ -53,7 +53,7 @@ export interface HudSnap {
   portals?: string[]; supremeIn?: number; objective?: ObjSnap;
   control?: { team: Team | null; progress: number; contested: boolean; overtime: boolean; pctA: number; pctB: number };
   beacons: { id: number; mine: boolean; progress: number; left: number }[];
-  hitmarker: number; killmarker: number; damageTaken: number;
+  hitmarker: number; /** O último acerto foi pesado (45 de dano ou mais): a mira pulsa maior. */ hitHeavy: boolean; killmarker: number; damageTaken: number;
   /** Tabela do Tab: todos os jogadores com as estatísticas ao vivo. */
   table: TableRow[]; mineTeam: Team; elapsed: number; mapId: string; modeTimer: number | null; humans: number;
 }
@@ -122,7 +122,7 @@ export class Match {
   private dpsLog: { t: number; a: number }[] = [];
   private dpsTotal = 0; private dpsPeak = 0;
   private prevStatus = { root: false, stun: false, flight: false, over: false };
-  private hitmarker = 0; private killmarker = 0; private hurt = 0;
+  private hitmarker = 0; private hitHeavy = false; private killmarker = 0; private hurt = 0;
   private hitstopMs = 0;
   private control = { team: null as Team | null, capTeam: null as Team | null, cap: 0, contested: false, pctA: 0, pctB: 0 };
   private domOvertime = false;
@@ -512,6 +512,18 @@ export class Match {
     }
   }
 
+  /**
+   * A Ultimate é um momento: quem a usa vê o nome dela grande na tela; os inimigos recebem um aviso com o herói; os aliados, um aviso curto.
+   * (O banner é local: não vai pela rede como os da partida, cada jogador monta o seu a partir do evento.)
+   */
+  private onUlt(owner: Combatant) {
+    const h = HEROES[owner.hero as HeroId]; if (!h) return;
+    const nome = h.habilidades.find((a) => a.key === "R")?.nome ?? "Ultimate";
+    if (owner === this.player) { this.banners.push({ id: this.seq++, kind: "ult", text: nome, sub: "Ultimate" }); return; }
+    const foe = owner.team === "solo" || owner.team !== this.player.team;
+    this.alert(foe ? `Ultimate inimiga: ${h.nome} (${nome})` : `${h.nome} usou ${nome}`, foe ? "bad" : "good");
+  }
+
   private processFx() {
     const w = this.world;
     for (; this.seen < w.events.length; this.seen++) {
@@ -530,12 +542,13 @@ export class Match {
           if (ds && owner === this.player) { ds.total += amount; ds.log.push({ t: w.time, a: amount }); }
         }
         if (owner === this.player && target) {
-          this.hitmarker = 1;
+          this.hitmarker = 1; this.hitHeavy = amount >= 45;
           this.pops.push({ id: this.seq++, amount, at: { ...(e.data.at as V) }, kill: !target.alive, kind: e.data.shield ? "shield" : e.data.back ? "back" : undefined });
           if (this.cfg.mode === "treino") { this.dpsLog.push({ t: w.time, a: amount }); this.dpsTotal += amount; }
         }
         if (target === this.player) this.hurt = 1;
-      } else if (e.kind === "hitstop") this.hitstopMs = Math.max(this.hitstopMs, Math.min(80, (e.data.ms as number) ?? 40));
+      } else if (e.kind === "ultUsed") this.onUlt(owner);
+      else if (e.kind === "hitstop") this.hitstopMs = Math.max(this.hitstopMs, Math.min(80, (e.data.ms as number) ?? 40));
       else if (e.kind === "death") this.onDeath(owner, w.combatants.find((c) => c.id === e.data.by), String(e.data.tag ?? ""));
       else if (owner === this.player) {
         if (e.kind === "bastiao_parry") this.alert("Parry Perfeito!", "good");
@@ -1148,15 +1161,15 @@ export class Match {
     if (kind === "hit") {
       const amount = d.amount as number, target = d.target as Combatant | undefined;
       if (amount >= 45) this.hitstopMs = Math.max(this.hitstopMs, 40);
-      if (ownerId === p.id && target) { this.hitmarker = 1; this.pops.push({ id: this.seq++, amount, at: { ...(d.at as V) }, kill: !target.alive, kind: d.shield ? "shield" : d.back ? "back" : undefined }); }
+      if (ownerId === p.id && target) { this.hitmarker = 1; this.hitHeavy = amount >= 45; this.pops.push({ id: this.seq++, amount, at: { ...(d.at as V) }, kill: !target.alive, kind: d.shield ? "shield" : d.back ? "back" : undefined }); }
       if (target === p) this.hurt = 1;
     } else if (kind === "death") { if (d.by === p.id && ownerId !== p.id) this.killmarker = 1; }
+    else if (kind === "ultUsed") { const o = w.combatants.find((c) => c.id === ownerId); if (o) this.onUlt(o); }
     else if (kind === "hitstop") this.hitstopMs = Math.max(this.hitstopMs, Math.min(80, (d.ms as number) ?? 40));
     else if (ownerId === p.id) {
       if (kind === "bastiao_parry") this.alert("Parry Perfeito!", "good");
       else if (kind === "spidersense") this.alert("Sentido Aranha", "info");
     }
-    void w;
   }
   /** Réplica: decaimento dos marcadores da HUD (o servidor só manda o gatilho). */
   tickPresentation(dt: number) {
@@ -1192,7 +1205,7 @@ export class Match {
       supremeIn: (() => { const o = this.orbs.find((q) => q.every && q.active && isFinite(q.readyAt) && q.readyAt - w.time > 0 && q.readyAt - w.time <= 5); return o ? Math.ceil(o.readyAt - w.time) : undefined; })(),
       control: M === "dominacao" ? { team: this.control.team, progress: this.control.capTeam ? this.control.cap : this.control.team ? 1 : 0, contested: this.control.contested, overtime: this.domOvertime || this.overtime, pctA: this.control.pctA, pctB: this.control.pctB } : undefined,
       beacons: this.beacons.map(bb),
-      hitmarker: this.hitmarker, killmarker: this.killmarker, damageTaken: this.hurt,
+      hitmarker: this.hitmarker, hitHeavy: this.hitHeavy, killmarker: this.killmarker, damageTaken: this.hurt,
     };
   }
 }

@@ -179,8 +179,11 @@ export class SimWorld implements World {
       if (c.ctrl !== "dummy" && !c.cls) c.ult = clamp(c.ult + ULT_CHARGE.perSecond * this.dt, 0, 100);
       const bonus = c.status.tempHp;
       if (bonus?.decay && bonus.until > this.time) { bonus.value -= bonus.decay * this.dt; if (bonus.value <= 0) delete c.status.tempHp; }
+      const ult0 = c.ult;
       const input = this.stepMelee(c, this.inputs.get(c.id) ?? emptyInput());
       this.kits.get(c.id)?.update(c, input, this);
+      // a Ultimate gasta a barra toda dentro da atualização do kit: avisa a HUD (nome na tela, alerta para os inimigos) sem cada kit precisar emitir
+      if (ult0 >= 99.9 && c.ult < ult0 - 50 && c.ctrl !== "dummy" && !c.cls) this.fx("ultUsed", c, { hero: c.hero });
       this.physics(c, input);
     }
     this.separateBodies();

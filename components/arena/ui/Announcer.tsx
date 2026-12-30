@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Alert, Banner } from "@/lib/arena/core/match";
 
-const LONG = new Set(["victory", "defeat", "round", "sudden", "boss"]);
+const LONG = new Set(["victory", "defeat", "round", "sudden", "boss", "ult"]);
 
 /** Nível 1: anúncio tático no terço superior, ~1,8 s, uma faixa luminosa que some sozinha (sem botão de fechar). */
 export function Announcer({ banners }: { banners: Banner[] }) {

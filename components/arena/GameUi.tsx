@@ -169,7 +169,7 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab, 
   const active = (snap.statuses ?? []).filter((s) => s !== "tempHp");
   const hpPct = Math.max(0, snap.hp / snap.maxHp);
   return (
-    <div className="ar-hud" data-hit={snap.hitmarker > 0.05 ? "1" : "0"} data-low={hpPct < 0.3 && snap.alive ? "1" : "0"}>
+    <div className="ar-hud" data-hit={snap.hitmarker > 0.05 ? (snap.hitHeavy ? "2" : "1") : "0"} data-low={hpPct < 0.3 && snap.alive ? "1" : "0"}>
       <div className="ar-hurt" style={{ opacity: Math.min(0.7, snap.damageTaken * 0.7) }} />
 
       <ScoreBoard snap={snap} />

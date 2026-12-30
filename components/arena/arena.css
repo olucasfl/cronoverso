@@ -948,3 +948,7 @@
 .ar-leave { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0 1rem; font: 900 0.9rem "Saira Condensed", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #ffd9de; background: #3a0f18d9; border: 1px solid #ff4057aa; cursor: pointer; }
 .ar-leave:hover { background: #55121f; color: #fff; }
 .ar-leave-sala { position: absolute; z-index: 30; left: max(1rem, env(safe-area-inset-left)); bottom: max(1rem, env(safe-area-inset-bottom)); }
+
+/* acerto pesado (45+ de dano): a mira pulsa maior e em dourado */
+.ar-hud[data-hit="2"] .ar-cross i { background: #ffc21a; transform: scale(2.1); }
+.ar-hud[data-hit="2"] .ar-cross u { background: #ffc21a; transform: scale(2.4); }

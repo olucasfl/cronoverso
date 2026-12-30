@@ -12,8 +12,14 @@ type Drain = ReturnType<Match["drainUi"]>;
  * Ponte entre o laço do jogo (60+ quadros por segundo) e a interface em React: o estado só é publicado a ~15 Hz, ou na hora
  * quando há banner, aviso ou número de dano. Também limpa banners, avisos e números com o tempo.
  */
+/** Faixas que ficam mais tempo na tela (resultado, rodada, chefe, ultimate). */
+const BANNER_MS = new Set((["victory", "defeat", "round", "sudden", "boss", "ult"]));
+
 export class HudBridge {
   private acc = 0;
+  /** Um temporizador por faixa e por aviso: cada um vive o tempo certo desde que entra (antes, um relógio global tirava o primeiro da fila em qualquer instante). */
+  private timers = new Set<number>();
+  private later(ms: number, fn: () => void) { const id = window.setTimeout(() => { this.timers.delete(id); fn(); }, ms); this.timers.add(id); }
   constructor(private s: HudSetters, private toScreen: (x: number, y: number, z: number) => { x: number; y: number; on: boolean }, private onBanner: () => void) {}
 
   flush(dt: number, ui: Drain, match: Match, paused: boolean) {
@@ -23,8 +29,14 @@ export class HudBridge {
     this.acc = 0;
     const s = this.s;
     if (!paused) s.setSnap(match.snapshot());
-    if (ui.banners.length) { s.setBanners((b) => [...b, ...ui.banners].slice(-3)); this.onBanner(); }
-    if (ui.alerts.length) s.setAlerts((a) => [...a, ...ui.alerts].slice(-4));
+    if (ui.banners.length) {
+      s.setBanners((b) => [...b, ...ui.banners].slice(-3)); this.onBanner();
+      for (const b of ui.banners) this.later(BANNER_MS.has(b.kind) ? 3000 : 2200, () => s.setBanners((x) => x.filter((y) => y.id !== b.id)));
+    }
+    if (ui.alerts.length) {
+      s.setAlerts((a) => [...a, ...ui.alerts].slice(-4));
+      for (const a of ui.alerts) this.later(2600, () => s.setAlerts((x) => x.filter((y) => y.id !== a.id)));
+    }
     if (ui.pops.length && prefs.numerosDano) {
       const add: Pop[] = ui.pops.map((p) => { const sc = this.toScreen(p.at.x, p.at.y + 1.7, p.at.z); return { id: p.id, amount: Math.round(p.amount), kill: p.kill, kind: p.kind, x: sc.x + (Math.random() - 0.5) * 30, y: sc.y - 10, on: sc.on }; }).filter((p) => p.on);
       if (add.length) s.setPops((a) => [...a, ...add].slice(-14));
@@ -32,10 +44,9 @@ export class HudBridge {
     s.setKills((k) => (k.length === match.kills.length && k[k.length - 1]?.id === match.kills[match.kills.length - 1]?.id ? k : match.kills.slice(-5)));
   }
 
-  /** Limpa banners, avisos e números com o tempo. Devolve a função que para os temporizadores. */
+  /** Limpa os números de dano com o tempo (banners e avisos têm temporizador próprio). Devolve a função que para tudo. */
   startGc(): () => void {
-    const a = window.setInterval(() => this.s.setBanners((b) => (b.length ? b.slice(1) : b)), 2600);
-    const b = window.setInterval(() => { this.s.setAlerts((x) => (x.length ? x.slice(1) : x)); this.s.setPops((p) => (p.length ? p.slice(-6) : p)); }, 1800);
-    return () => { clearInterval(a); clearInterval(b); };
+    const b = window.setInterval(() => this.s.setPops((p) => (p.length ? p.slice(-6) : p)), 1800);
+    return () => { clearInterval(b); for (const t of this.timers) clearTimeout(t); this.timers.clear(); };
   }
 }

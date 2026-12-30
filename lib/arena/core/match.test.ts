@@ -683,3 +683,31 @@ test("cada modo usa o mapa fixo: cfg.map é ignorado sem mapOverride", async () 
     assert.equal(m.map.nome, layoutFor(modo, DEFAULT_MAP[modo]).nome, modo);
   }
 });
+
+// ---------------------------------------------------------------- ULTIMATE COMO MOMENTO
+test("ultimate: ao gastar a barra, o jogador vê o nome dela em uma faixa e o inimigo que a usa gera um aviso", () => {
+  const m = new Match({ mode: "duelo", hero: "tecelao", difficulty: "medio", seed: 5 }); live(m); stunBots(m);
+  m.drainUi();
+  m.player.ult = 100;
+  m.step({ ...emptyInput(), aim: { x: 0, y: 0, z: -1 }, pressed: { R: true }, held: { R: true } });
+  const ui = m.drainUi();
+  const b = ui.banners.find((x) => x.kind === "ult");
+  assert.ok(b, "faixa da ultimate");
+  assert.equal(b!.text, HEROES.tecelao.habilidades.find((a) => a.key === "R")!.nome);
+  assert.ok(m.player.ult < 50, "a barra foi gasta");
+
+  const foe = bots(m).find((c) => c.team !== m.player.team)!;
+  m.world.fx("ultUsed", foe, { hero: foe.hero });
+  m.step(emptyInput());
+  const al = m.drainUi().alerts.find((a) => /Ultimate inimiga/.test(a.text));
+  assert.ok(al && al.tone === "bad", "aviso de ultimate inimiga");
+});
+
+test("acerto pesado (45+) marca a mira como pesada; leve não", () => {
+  const m = mk("treino"); live(m);
+  const d = m.world.combatants.find((c) => c.id === "dummy0")!;
+  m.world.damage(d, 60, m.player, { tag: "t" }); m.step(emptyInput());
+  assert.equal(m.snapshot().hitHeavy, true);
+  m.world.damage(d, 10, m.player, { tag: "t" }); m.step(emptyInput());
+  assert.equal(m.snapshot().hitHeavy, false);
+});
