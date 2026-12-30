@@ -127,6 +127,9 @@ export class Match {
   /** Portais pelos quais a próxima onda (ou a atual) sai, e por onde cada inimigo entrou. */
   waveSpawn: string[] = [];
   private minWp = new Map<string, { x: number; z: number; until: number }>();
+  /** Rotas alternativas de cada portão até a praça (calculadas na grade de navegação) e a rota que cada inimigo escolheu. */
+  private portalRoutes = new Map<string, { x: number; z: number }[][]>();
+  private minRoute = new Map<string, { pts: { x: number; z: number }[]; until: number }>();
   /** Navegação dos inimigos terrestres da Horda (nasce na primeira vez que precisa; o mapa não muda). */
   /** Peso de cada portal ativo da onda (um despeja mais que os outros). */
   private spawnWeights: number[] = [];
@@ -425,6 +428,14 @@ export class Match {
     if (c.cls !== "gunner" && c.cls !== "drone" && this.nav && !this.nav.clear(c.pos.x, c.pos.z, target.pos.x, target.pos.z)) {
       const nd = this.nav.dir(c.pos.x, c.pos.z);
       if (nd) { dir = v(nd.x, 0, nd.z); want = { move: 1, attack: false }; }
+    }
+    const rota = this.minRoute.get(c.id);
+    if (rota) {
+      const q = rota.pts[0];
+      // chegou no ponto, o tempo da rota acabou ou o alvo já está à vista e perto: segue o jogo normal
+      if (!q || w.time > rota.until || (bd < 16 && this.nav?.clear(c.pos.x, c.pos.z, target.pos.x, target.pos.z))) this.minRoute.delete(c.id);
+      else if (Math.hypot(q.x - c.pos.x, q.z - c.pos.z) < 3.5) rota.pts.shift();
+      else { dir = flat(v(q.x - c.pos.x, 0, q.z - c.pos.z)); want = { move: 1, attack: false }; }
     }
     const wp = this.minWp.get(c.id);
     if (wp) {
@@ -858,8 +869,31 @@ export class Match {
     this.banner("point", "SOBRECARGA DA VITÓRIA", `Aliados de volta · recargas +${Math.round(V.cdrate * 100)}% por ${V.seconds} s`);
   }
   /** Rota por classe: batedores flanqueiam pelos corredores laterais, atiradores sobem nas lajes, blindados vão pelo centro. */
+  /** Rotas do portão mais perto de `p`: a direta (lista vazia) e até 2 por ruas diferentes. Só existem se o mapa tem obstáculos que separem os caminhos. */
+  routesFrom(p: { x: number; z: number }): { x: number; z: number }[][] {
+    if (!this.nav) return [[]];
+    let best = this.map.portals[0];
+    for (const q of this.map.portals) if (!best || Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(best.x - p.x, best.z - p.z)) best = q;
+    if (!best) return [[]];
+    let r = this.portalRoutes.get(best.label);
+    if (!r) {
+      const found = this.nav.routes({ x: best.x * 0.97, z: best.z * 0.97 }, [{ x: 0, z: 0 }], 3);
+      r = [[], ...found.slice(1).filter((x) => x.length > 0)]; // a primeira é o caminho direto, que o próprio campo de navegação já faz
+      this.portalRoutes.set(best.label, r);
+    }
+    return r;
+  }
   private assignRoute(c: Combatant) {
     const w = this.world;
+    // batedores e saltadores escolhem entre a rua direta e as ruas alternativas do portão: as ondas chegam por mais de um lado
+    if ((c.cls === "scout" || c.cls === "leaper") && this.nav) {
+      const rs = this.routesFrom(c.pos);
+      if (rs.length > 1) {
+        const roll = w.rng(), pick = roll < 0.4 ? 0 : roll < 0.75 || rs.length < 3 ? 1 : 2;
+        if (pick > 0) this.minRoute.set(c.id, { pts: rs[pick].map((q) => ({ ...q })), until: w.time + 45 });
+        return;
+      }
+    }
     if (c.cls === "scout" || c.cls === "leaper") {
       const n = Math.hypot(c.pos.x, c.pos.z) || 1, px = -c.pos.z / n, pz = c.pos.x / n, s = w.rng() < 0.5 ? -1 : 1;
       this.minWp.set(c.id, { x: c.pos.x * 0.55 + px * s * 20, z: c.pos.z * 0.55 + pz * s * 20, until: w.time + 7 });
@@ -935,7 +969,7 @@ export class Match {
   }
   private horda(dt: number) {
     const w = this.world, H = this.hs;
-    for (const [id, at] of [...this.deadAt]) if (w.time - at > 2.5) { this.deadAt.delete(id); w.remove(id); this.minInputs.delete(id); }
+    for (const [id, at] of [...this.deadAt]) if (w.time - at > 2.5) { this.deadAt.delete(id); w.remove(id); this.minInputs.delete(id); this.minRoute.delete(id); }
     if (this.friendlies().every((c) => !c.alive) && this.wave > 0 && H.phase === "wave") { this.finish("end", `Onda ${this.wave}`); return; }
     if (!this.nav && !this.replica && this.map.terrain.boxes.length) this.nav = new NavGrid(this.map.terrain, this.map.obstacles, this.map.radius);
     if (this.nav && w.time - this.navAt >= 0.4) { this.navAt = w.time; this.nav.flow(this.friendlies().filter((f) => f.alive).map((f) => f.pos)); }
