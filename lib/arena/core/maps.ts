@@ -366,9 +366,19 @@ function treinoStructure(): Partial<MapLayout> {
 }
 
 /** Layout final de uma partida: o tema escolhido pinta, o modo define a geometria. */
+/** Nome e resumo mostrados no menu: o mapa de cada modo tem identidade própria, não a do tema-base. */
+const NOMES: Record<GameModeId, Pick<MapLayout, "nome" | "resumo">> = {
+  treino: { nome: "Terraço Celeste", resumo: "Pavilhões de ardósia e bronze em vários andares, com um pátio de treino no meio." },
+  duelo: { nome: "Palácio Dourado", resumo: "Salões, corredores e pátios dourados num só caminho sinuoso." },
+  arena2v2: { nome: "Palácio Dourado", resumo: "Salões, corredores e pátios dourados num só caminho sinuoso." },
+  dominacao: { nome: "Cidade Neon", resumo: "Ruas, túnel e galeria levam à praça da zona; telhados baixos por pad." },
+  caos: { nome: "Praça das Cúpulas", resumo: "Ilha aberta com plataforma central e quatro torres-moinho." },
+  horda: { nome: "Praça Velha", resumo: "Quatro avenidas largas até a fonte, com terraços e cobertura baixa." },
+};
+
 export function layoutFor(mode: GameModeId, theme: ArenaMapId): MapLayout {
   const base = MAPS[theme];
   const s = mode === "duelo" || mode === "arena2v2" ? duelStructure(mode) : mode === "dominacao" ? dominationStructure() : mode === "caos" ? chaosStructure() : mode === "horda" ? hordeStructure() : mode === "treino" ? treinoStructure() : null;
   if (!s) return { ...base, pedestals: [], orbs: [] };
-  return { ...base, ...s, orbs: [] } as MapLayout;
+  return { ...base, ...NOMES[mode], ...s, orbs: [] } as MapLayout;
 }
