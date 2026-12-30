@@ -352,7 +352,7 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
     for (const s of slots) s.seen = false;
     for (const p of world.projectiles) {
       if (p.dead || p.owner.id !== self.id) continue;
-      const kind = p.tag === "basic" ? 0 : p.tag === "Q" ? 1 : p.tag === "V" ? 2 : -1;
+      const kind = p.tag === "basic" ? 0 : p.tag === "Q" || p.tag === "pierce" ? 1 : p.tag === "V" ? 2 : -1;
       if (kind < 0) continue;
       let s: Slot | undefined;
       for (const x of slots) if (x.id === p.id) { s = x; break; }
@@ -404,6 +404,10 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
     glowP.emit(x, y, z, 0, 0, 0, 0.14, big ? 1.8 : 0.9, 0.1, 1, HOT, col);
     if (big) ringP.emit(x, y, z, 0, 0, 0, 0.35, 0.4, 3.4, 0.8, col);
   }
+
+  // materiais com emissão: o traje tem seu próprio clone por herói (ver AssetPipeline), então pode pulsar sem afetar os outros
+  const emMats: THREE.MeshStandardMaterial[] = [];
+  inst.model.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m && m.emissiveMap) emMats.push(m); });
 
   function handleEvents(self: Combatant, events: FxEvent[]) {
     const k = st(self);
@@ -459,11 +463,33 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
         case "flightEnd": break;
         case "beamStart": {
           chestPos(self, _a);
-          ringP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.5, 0.8, 8, 0.95, HOT);
+          // anéis de choque concêntricos saindo do peito, cada um um pouco maior e mais lento que o anterior
+          for (let i = 0; i < 3; i++) ringP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.5 + i * 0.18, 0.8, 8 + i * 3, 0.95 - i * 0.15, i === 1 ? CYAN : HOT);
           glowP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.3, 4, 0.5, 1, HOT, CYAN);
           break;
         }
         case "beamCharge": { chestPos(self, _a); ringP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.6, 3, 0.3, 0.8, CYAN); break; }
+        case "lockOn": {
+          // marca no alvo travado: anel que fecha sobre ele
+          const tg = world.combatants.find((c) => c.id === e.data.target);
+          if (tg) ringP.emit(tg.pos.x, tg.pos.y + tg.height * 0.55, tg.pos.z, 0, 0, 0, 0.55, 2.2, 0.5, 0.9, ORANGE);
+          break;
+        }
+        case "pierceShot": { chestPos(self, _a); glowP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.18, 1.6, 0.2, 1, HOT, CYAN); ringP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.35, 0.4, 2.2, 0.9, HOT); break; }
+        case "pierceHit": { const at = e.data.at as V; burst(at.x, at.y, at.z, 8, 6, false, HOT); break; }
+        case "shieldPulse": {
+          _a.set(self.pos.x, self.pos.y + 0.9, self.pos.z);
+          const pr = (e.data.radius as number) || 3.5;
+          ringP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.4, 1, pr, 0.9, CYAN); burst(_a.x, _a.y, _a.z, 14, 8, false, CYAN);
+          break;
+        }
+        case "crash": {
+          const at = e.data.at as V, r = (e.data.radius as number) || 3.5;
+          ringP.emit(at.x, at.y + 0.1, at.z, 0, 0, 0, 0.6, 0.6, r * 1.2, 1, ORANGE); ringP.emit(at.x, at.y + 0.1, at.z, 0, 0, 0, 0.8, 0.3, r, 0.8, HOT);
+          burst(at.x, at.y + 0.3, at.z, 22, 9, true, ORANGE);
+          for (let i = 0; i < 6; i++) smokeP.emit(at.x + rs() * 0.8, at.y + 0.2, at.z + rs() * 0.8, rs() * 2, 0.8 + rnd(), rs() * 2, 1.3, 0.6, 2.2, 0.5, 0xb0b0b8, 0x606068, 1.1);
+          break;
+        }
         case "overcharge": { chestPos(self, _a); ringP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.3, 0.3, 1.6, 0.8, ORANGE); void k; break; }
         default: break;
       }
@@ -528,6 +554,9 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
     chest.scale.setScalar(0.5 + heat * 0.5 + (k.beam > 0 ? 0.8 : 0) + Math.sin(t * 6) * 0.04);
     chestMat.opacity = 0.35 + heat * 0.35 + (k.beam > 0 ? 0.3 : 0);
     chestMat.color.setHex(heat > 0.5 ? 0xffc27a : CYAN);
+    // emissão ciano limpa do traje (reator, palmas, olhos): pulsa mais forte a cada carga de Sobrecarga
+    const em = 1.4 * (0.85 + 0.18 * k.over + (0.08 + 0.05 * k.over) * Math.sin(t * (3 + k.over * 2)) + (k.beam > 0 ? 0.5 : 0));
+    for (const m of emMats) m.emissiveIntensity = em;
   }
 
   function updateDome(self: Combatant, t: number, dt: number) {

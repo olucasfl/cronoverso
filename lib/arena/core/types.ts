@@ -87,7 +87,16 @@ export interface HeroDefinition {
   contraJogo: { vantagem: string; desvantagem: string; regras: string[] };
   rig: RigMap;
   /** Ajustes visuais por material (nome do material no GLB). */
-  materiais: Record<string, { metalness?: number; roughness?: number; emissive?: string; emissiveIntensity?: number; envMap?: number; boost?: number }>;
+  materiais: Record<string, { metalness?: number; roughness?: number; emissive?: string; emissiveIntensity?: number; envMap?: number; boost?: number;
+    /** Relevo procedural (trama de tecido, malha hexagonal, escovado radial) e sua força. */
+    trama?: "weave" | "hex" | "brushed" | "cloth"; tramaForca?: number;
+    /** Verniz (vira MeshPhysicalMaterial). */
+    clearcoat?: number; clearcoatRoughness?: number;
+    /** Acabamentos por zona de cor do atlas: o primeiro que casar vale (ver `render/pbr.ts`). */
+    /** Só os texels do atlas que casam com este teste brilham (emissão limpa em vez do corpo todo). */
+    emissivaQuando?: (h: number, s: number, v: number) => boolean;
+    zonas?: { quando: (h: number, s: number, v: number) => boolean; metalness: number; roughness: number; cor?: string }[];
+  }>;
 }
 
 export interface GameModeInfo {

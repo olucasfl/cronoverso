@@ -160,6 +160,86 @@
   "bytes": 4108
  },
  {
+  "slot": "armadura/pierce_shot",
+  "origem": "Kenney sci-fi: laserLarge_002",
+  "duracao_s": 0.78,
+  "pico_antes_db": -0.8,
+  "ganho_db": -0.7,
+  "pico_depois_db": -1,
+  "lufs": -18.6,
+  "bytes": 8811
+ },
+ {
+  "slot": "armadura/lock_on",
+  "origem": "Kenney sci-fi: computerNoise_001 (0–0.25 s)",
+  "duracao_s": 0.29,
+  "pico_antes_db": -2.8,
+  "ganho_db": 1.3,
+  "pico_depois_db": -1.5,
+  "lufs": -70,
+  "bytes": 4399
+ },
+ {
+  "slot": "armadura/shield_pulse",
+  "origem": "Kenney sci-fi: forceField_002",
+  "duracao_s": 0.99,
+  "pico_antes_db": -0.9,
+  "ganho_db": -0.6,
+  "pico_depois_db": -1.5,
+  "lufs": -11.9,
+  "bytes": 8984
+ },
+ {
+  "slot": "armadura/crash_land",
+  "origem": "Kenney sci-fi lowFrequency_explosion_000 + impact impactMetal_heavy_003",
+  "duracao_s": 2.04,
+  "pico_antes_db": 0,
+  "ganho_db": -1.5,
+  "pico_depois_db": -1.5,
+  "lufs": -16.9,
+  "bytes": 10400
+ },
+ {
+  "slot": "armadura/missile_salvo",
+  "origem": "Kenney sci-fi: thrusterFire_003",
+  "duracao_s": 5.04,
+  "pico_antes_db": -1,
+  "ganho_db": -0.5,
+  "pico_depois_db": -1.5,
+  "lufs": -19.6,
+  "bytes": 61631
+ },
+ {
+  "slot": "armadura/missile_boom",
+  "origem": "Kenney sci-fi: explosionCrunch_001",
+  "duracao_s": 1.38,
+  "pico_antes_db": -1,
+  "ganho_db": -0.5,
+  "pico_depois_db": -1.8,
+  "lufs": -15.8,
+  "bytes": 20495
+ },
+ {
+  "slot": "bastiao/quake_slam",
+  "origem": "Kenney impact: impactPlate_heavy_003 + impactMetal_heavy_002",
+  "duracao_s": 0.39,
+  "pico_antes_db": 0,
+  "ganho_db": -1.5,
+  "pico_depois_db": -1.3,
+  "lufs": -70,
+  "bytes": 3876
+ },
+ {
+  "slot": "bastiao/discharge",
+  "origem": "Kenney impactMetal_heavy_004 + dragon-studio heavy-whoosh-06",
+  "duracao_s": 0.44,
+  "pico_antes_db": 0,
+  "ganho_db": -1.5,
+  "pico_depois_db": -1.5,
+  "lufs": -16.2,
+  "bytes": 4921
+ },
+ {
   "slot": "armadura/repulsor_fire",
   "origem": "Kenney sci-fi: laserSmall_004 (substitui dragon_studio-laser-sfx-570440, não enviado)",
   "duracao_s": 0.44,

@@ -1,3 +1,4 @@
+import { bumpDe, mapaDeZonas, mapaEmissivo } from "./pbr";
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
@@ -111,15 +112,24 @@ function tuneMaterials(def: HeroDefinition, root: THREE.Object3D, maxAniso: numb
     const out = mats.map((m) => {
       let c = seen.get(m);
       if (!c) { c = m.clone(); seen.set(m, c); }
-      const std = c as THREE.MeshStandardMaterial;
+      let std = c as THREE.MeshStandardMaterial;
       if (std.map) std.map.anisotropy = maxAniso;
       const t = def.materiais[c.name];
+      if (t?.clearcoat !== undefined && std.isMeshStandardMaterial) {
+        const phys = new THREE.MeshPhysicalMaterial(); phys.copy(std as THREE.MeshStandardMaterial); phys.name = std.name;
+        phys.clearcoat = t.clearcoat; phys.clearcoatRoughness = t.clearcoatRoughness ?? 0.2; std = phys; c = phys; seen.set(m, c);
+      }
       if (t && std.isMeshStandardMaterial) {
         if (t.metalness !== undefined) std.metalness = t.metalness;
         if (t.roughness !== undefined) std.roughness = t.roughness;
         if (t.envMap !== undefined) std.envMapIntensity = t.envMap;
-        if (t.emissive) { std.emissive = new THREE.Color(t.emissive); std.emissiveIntensity = t.emissiveIntensity ?? 1; if (std.map && !std.emissiveMap) std.emissiveMap = std.map; }
+        if (t.emissive) { std.emissive = new THREE.Color(t.emissive); std.emissiveIntensity = t.emissiveIntensity ?? 1; if (std.map && !std.emissiveMap) std.emissiveMap = (t.emissivaQuando && mapaEmissivo(std.map, t.emissivaQuando)) || std.map; }
         if (t.boost) std.color.multiplyScalar(t.boost);
+        if (t.zonas && std.map) {
+          const zm = mapaDeZonas(std.map, t.zonas, { metalness: t.metalness ?? std.metalness, roughness: t.roughness ?? std.roughness });
+          if (zm) { std.roughnessMap = zm.orm; std.metalnessMap = zm.orm; std.roughness = 1; std.metalness = 1; if (zm.albedo) std.map = zm.albedo; }
+        } else if (t.metalness !== undefined || t.roughness !== undefined) { std.roughnessMap = null; std.metalnessMap = null; }
+        if (t.trama) { std.bumpMap = bumpDe(t.trama); std.bumpScale = t.tramaForca ?? 1; }
       }
       return c;
     });

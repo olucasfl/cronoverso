@@ -80,7 +80,7 @@ test("RMB: Escudo de Energia reduz 50% enquanto segura (até 3 s); a recarga de 
 
 test("RMB: o dano barrado carrega a Ultimate (0,10 por ponto)", () => {
   const { w, me, press, held, run } = setup();
-  const foe = makeCombatant("foe", "dummy", "b", 1000, v(0, 0, -3));
+  const foe = makeCombatant("foe", "dummy", "b", 1000, v(0, 0, -6)); // fora dos 3,5 m do pulso de conversão
   w.add(foe);
   held.RMB = true; press("RMB"); run(0.1);
   const before = me.ult;
@@ -281,8 +281,9 @@ test("Sobrecarga do Reator: +8% por carga (máx. 3), uma carga por habilidade, d
   assert.ok(Math.abs(q[1] - 55 * 1.16) < 1e-9, "2 cargas depois da Q e da V");
   assert.ok(Math.abs(q[2] - 55 * 1.24) < 1e-9);
   input.lmb = true; run(0.05); input.lmb = false; run(0.5);
-  const b = w.damageLog.filter((d) => d.tag === "basic").map((d) => d.amount);
-  assert.ok(Math.abs(b[0] - 28 * 1.24) < 1e-9);
+  const b = w.damageLog.filter((d) => d.tag === "pierce").map((d) => d.amount);
+  assert.ok(Math.abs(b[0] - 42 * 1.24) < 1e-9, "com 3 cargas o tiro vira o Disparo Perfurante (42 + 24%)");
+  assert.equal(stacks(), 0, "o disparo gasta as cargas");
   run(T.overcharge.decay * 3 + 1);
   assert.equal(stacks(), 0);
   assert.ok(dz.hp < 5000);
@@ -296,4 +297,90 @@ test("determinismo: a mesma semente dá o mesmo resultado", () => {
     return [dz.hp, w.damageLog.length];
   };
   assert.deepEqual(go(), go());
+});
+
+test("Reator Adaptativo: com 3 cargas o próximo LMB atravessa todos os inimigos (42) e zera as cargas", () => {
+  const { w, me, press, held, input, run } = setup({ dummyZ: -8 });
+  const d2 = makeCombatant("d2", "dummy", "b", 5000, v(0, 0, -14)); w.add(d2);
+  const side = makeCombatant("side", "dummy", "b", 5000, v(8, 0, -8)); w.add(side);
+  kit(me).over = 3; kit(me).overUntil = 99;
+  input.lmb = true; run(0.05); input.lmb = false; run(0.6);
+  const hits = w.damageLog.filter((d) => d.tag === "pierce");
+  assert.deepEqual(hits.map((h) => h.target).sort(), ["d", "d2"], "atravessou os dois, não o lateral");
+  assert.ok(hits.every((h) => Math.abs(h.amount - 42 * 1.24) < 1e-9));
+  assert.equal(kit(me).over, 0);
+  assert.equal(side.hp, 5000);
+  held.RMB = false; void press;
+  // sem cargas volta ao tiro comum
+  input.lmb = true; run(0.05); input.lmb = false; run(0.6);
+  assert.ok(w.damageLog.some((d) => d.tag === "basic" && d.amount === 28));
+});
+
+test("Escudo + Conversão: absorver dano dá +1 carga na hora e devolve pulso de 15 a quem está a menos de 3,5 m", () => {
+  const { w, me, press, held, run } = setup({ dummyZ: -2.5 });
+  const far = makeCombatant("far", "dummy", "b", 1000, v(0, 0, -6)); w.add(far);
+  held.RMB = true; press("RMB"); run(0.1);
+  const att = makeCombatant("att", "dummy", "b", 1000, v(0, 0, -3)); w.add(att);
+  w.damage(me, 40, att);
+  assert.equal(kit(me).over, 1);
+  assert.equal(w.damageLog.filter((d) => d.tag === "shieldPulse").length, 2, "pulso no dummy e no atacante coladinhos");
+  assert.equal(far.hp, 1000);
+  w.damage(me, 40, att);
+  assert.equal(kit(me).over, 1, "no máximo uma conversão por 0,4 s");
+  run(0.5); w.damage(me, 40, att);
+  assert.equal(kit(me).over, 2);
+});
+
+test("Voo: desligar cedo (>15% de combustível) acelera o reabastecimento no chão; superaquecer faz pouso de impacto de 30", () => {
+  const a = setup();
+  a.press("SHIFT"); a.run(0.5); a.press("SHIFT"); a.run(0.1);
+  assert.equal(kit(a.me).flying, false);
+  assert.equal(kit(a.me).fastRegen, true);
+  const b = setup({ dummyZ: -2 });
+  b.press("SHIFT"); b.run(0.3);
+  kit(b.me).fuel = 0.05;
+  b.run(0.2);
+  assert.equal(kit(b.me).hot, true);
+  b.run(3);
+  assert.equal(kit(b.me).crash, false, "pousou e o impacto aconteceu");
+  assert.equal(dmgBy(b.w, "crash"), 30, "30 de dano em quem estava embaixo");
+});
+
+test("V: segurar trava nos alvos do cone (até 4, com um só alvo todos os mísseis vão nele) e solta ao soltar a tecla", () => {
+  const { w, me, dz, press, held, run, input } = setup({ dummyZ: -12 });
+  void dz; void me;
+  const e2 = makeCombatant("e2", "dummy", "b", 5000, v(1.5, 0, -14)); w.add(e2);
+  input.aim = { x: 0, y: 0.1, z: -1 };
+  held.V = true; press("V"); run(0.3);
+  assert.ok(kit(me).lock, "ainda travando, nenhum míssil saiu");
+  assert.equal(w.projectiles.filter((p) => p.tag === "V").length, 0);
+  assert.equal(kit(me).lock!.ids.length, 2);
+  held.V = false; run(0.05);
+  assert.equal(kit(me).lock, null);
+  run(3);
+  const hit = w.damageLog.filter((d) => d.tag === "V");
+  assert.ok(hit.some((h) => h.target === "d") && hit.some((h) => h.target === "e2"), "mísseis distribuídos entre os alvos travados");
+  assert.ok(w.events.some((e) => e.kind === "lockOn"));
+});
+
+test("V: travar no máximo 0,6 s; sem segurar dispara na hora", () => {
+  const { w, me, held, press, run } = setup({ dummyZ: -12 });
+  held.V = true; press("V"); run(0.7);
+  assert.equal(kit(me).lock, null, "disparou sozinho aos 0,6 s");
+  assert.ok(w.events.some((e) => e.kind === "salvo"));
+  const q = setup({ dummyZ: -12 });
+  q.press("V"); q.run(0.1);
+  assert.equal(kit(q.me).lock, null);
+});
+
+test("Unibeam: a mira do feixe gira devagar (<= 1,3 rad/s) atrás da câmera", () => {
+  const { me, input, run } = setup();
+  me.ult = 100; input.aim = { x: 0, y: 0, z: -1 };
+  input.pressed.R = true; run(0.8);
+  assert.equal(kit(me).beam, 2);
+  input.aim = { x: -1, y: 0, z: 0 }; // 90 graus para o lado
+  run(0.5);
+  const bd = kit(me).bd;
+  const ang = Math.acos(Math.max(-1, Math.min(1, bd.z * -1)));
+  assert.ok(ang > 0.4 && ang < 0.75, `girou ${ang.toFixed(2)} rad em 0,5 s (limite 0,65)`);
 });

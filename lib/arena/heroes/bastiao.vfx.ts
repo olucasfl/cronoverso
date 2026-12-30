@@ -26,7 +26,6 @@ const SW1_S: KF = { uAL: [0.1, -0.15, 0.98], fAL: [-0.05, 0.15, 1], uAR: [-0.3, 
 const SW2_W: KF = { uAL: [0.55, -0.65, -0.3], fAL: [0.3, 0.3, 0.9], uAR: [-0.45, -0.7, -0.3], fAR: [-0.2, 0.3, 0.9], face: [0.3, 0.2, 0.9], off: 0.18, pitch: -0.1, spin: 0 };
 const SW2_S: KF = { uAL: [0.1, -0.1, 0.99], fAL: [-0.05, 0.1, 1], uAR: [-0.15, -0.2, 0.96], fAR: [-0.05, 0, 1], face: [0, 0.02, 1], off: 0.32, pitch: 0.32, spin: 0 };
 const DASH: KF = { uAL: [0.1, -0.15, 0.99], fAL: [-0.05, 0.1, 1], uAR: [-0.55, -0.7, -0.35], fAR: [-0.3, -0.45, 0.25], face: [0, 0, 1], off: 0.36, pitch: 0.5, spin: 0 };
-const WHIRL: KF = { uAL: [0.9, -0.1, 0.35], fAL: [0.95, 0.1, 0.25], uAR: [-0.9, -0.1, 0.35], fAR: [-0.95, 0.1, 0.25], face: [0.2, 0.05, 1], off: 0.5, pitch: 0.08, spin: 0 };
 const SLAM_UP: KF = { uAL: [0.25, 0.9, 0.35], fAL: [0.1, 0.85, 0.5], uAR: [-0.3, 0.8, 0.3], fAR: [-0.1, 0.85, 0.5], face: [0.1, 0.9, 0.4], off: 0.18, pitch: -0.12, spin: 0 };
 const SLAM_HIT: KF = { uAL: [0.15, -0.6, 0.8], fAL: [0, -0.9, 0.45], uAR: [-0.25, -0.55, 0.6], fAR: [-0.1, -0.8, 0.5], face: [0, -0.75, 0.66], off: 0.3, pitch: 0.4, spin: 0 };
 const ULT_UP: KF = { uAL: [0.3, 0.95, 0.15], fAL: [0.1, 0.95, 0.3], uAR: [-0.3, 0.95, 0.15], fAR: [-0.1, 0.95, 0.3], face: [0.1, 0.9, 0.4], off: 0.18, pitch: -0.2, spin: 0 };
@@ -61,7 +60,7 @@ function glowTexture(): THREE.CanvasTexture {
 }
 
 // cores saturadas: o palco é claro, então brilho aditivo some; usamos mistura normal
-const WHITE = new THREE.Color(0xf4faff), BLUE = new THREE.Color(0x1f5bff), GOLD = new THREE.Color(0xffc21a), RED = new THREE.Color(0xff3350), ICE = new THREE.Color(0x6cc4ff);
+const WHITE = new THREE.Color(0xf4faff), BLUE = new THREE.Color(0x1f5bff), GOLD = new THREE.Color(0xffc21a), RED = new THREE.Color(0xff3350), ICE = new THREE.Color(0x6cc4ff), VIOLET = new THREE.Color(0x8a5bff);
 
 // temporários de módulo (reaproveitados)
 const _pq = new THREE.Quaternion(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _n = new THREE.Vector3();
@@ -74,6 +73,13 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
   const shield = inst.shield;
   const tex = glowTexture();
 
+  // material próprio do escudo (não compartilhado com outra instância): a borda brilha azul-violeta conforme a Energia Cinética
+  const shieldMats: THREE.MeshStandardMaterial[] = [];
+  shield?.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    if (m && "emissive" in m) { const c = m.clone(); (o as THREE.Mesh).material = c; shieldMats.push(c); c.emissive.set(0x7a4dff); c.emissiveIntensity = 0; }
+  });
+  let glowK = 0;
   // ---- escudo voador (clone leve: compartilha geometria e material com o do braço) ----
   const fly = shield ? shield.clone(true) : null;
   if (fly) { fly.visible = false; fxRoot.add(fly); }
@@ -134,7 +140,7 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
 
   // ---- relógios e estado do visual ----
   let vt = 0, freeze = 0;
-  let throwVt = -9, slamVt = -9, ultVt = -9, guardW = 0, dashW = 0, whirlW = 0, whirlA = 0;
+  let throwVt = -9, slamVt = -9, ultVt = -9, guardW = 0, dashW = 0, quakeW = 0;
   const out: VisualPose & { upperArmL: V3; foreArmL: V3; upperArmR: V3; foreArmR: V3; thighL: V3; calfL: V3; thighR: V3; calfR: V3 } = {
     upperArmL: [0, 0, 0], foreArmL: [0, 0, 0], upperArmR: [0, 0, 0], foreArmR: [0, 0, 0],
     thighL: [0, -1, 0], calfL: [0, -1, 0], thighR: [0, -1, 0], calfR: [0, -1, 0], pitch: 0, spin: 0,
@@ -187,7 +193,9 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
     const kk = 1 - Math.exp(-16 * dt);
     guardW += ((s.guard ? 1 : 0) - guardW) * kk;
     dashW += ((s.dash ? 1 : 0) - dashW) * kk;
-    whirlW += ((s.whirl ? 1 : 0) - whirlW) * kk;
+    quakeW += ((s.quake && !s.quake.done ? 1 : 0) - quakeW) * kk;
+    glowK += (s.kinetic / 100 - glowK) * kk;
+    for (const m of shieldMats) m.emissiveIntensity = glowK * (1.1 + 0.25 * Math.sin(vt * 7));
     overlay(GUARD, guardW);
     if (s.swing) { const [w0, s0] = SWINGS[s.swing.step]; seq(w0, s0, (now - s.swing.t0) / SWING_DUR[s.swing.step], 0.3, 0.5); }
     const ts = vt - throwVt; if (ts < 0.45) seq(THROW_W, THROW_S, ts / 0.45, 0.25, 0.5);
@@ -195,7 +203,7 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
       overlay(DASH, dashW);
       set3(o.thighL, 0.1, -0.5, 0.85); set3(o.calfL, 0.1, -0.9, -0.45); set3(o.thighR, -0.1, -0.75, -0.65); set3(o.calfR, -0.1, -0.5, -0.85);
     }
-    if (whirlW > 0.01) { overlay(WHIRL, whirlW); acc.spin += Math.sin(vt * 11) * 0.5 * whirlW; }
+    if (quakeW > 0.01) overlay(THROW_W, quakeW); // salto do Golpe Sísmico: escudo erguido, preparado para a pancada
     if (s.ult) seq(THROW_W, THROW_S, (now - s.ult.t0) / 0.55, 0.2, 0.45);
     const ss = vt - slamVt; if (ss < 0.5) overlay(SLAM_HIT, 1 - ease(ss / 0.5));
     const us = vt - ultVt;
@@ -218,7 +226,7 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
     if (!shield || !inst.rig.foreArmL || !inst.rig.handL) return;
     const s = self.kit as unknown as BastiaoState;
     const airborne = !self.grounded && !!s.dash;
-    shield.visible = !s.thrown && !s.whirl && !airborne;
+    shield.visible = !s.thrown && !airborne;
     if (!shield.visible) return;
     inst.pivot.getWorldQuaternion(_pq);
     inst.rig.foreArmL.getWorldPosition(_e); inst.rig.handL.getWorldPosition(_h);
@@ -250,17 +258,13 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
       case "bastiao_parry":
         if (at) { burst(at.x, at.y, at.z, 16, 7, true); ring(GEO.full, ICE, at.x, 0, at.z, 0, 0.6, 6, 0.45, 1); ring(GEO.full, BLUE, at.x, 0, at.z, 0, 0.4, 8, 0.6, 0.9); }
         break;
-      case "bastiao_whirl": {
-        const rr = d.radius as number;
-        ring(GEO.full, ICE, self.pos.x, 0.1, self.pos.z, 0, 0.6, rr, 0.35, 0.9);
-        burst(self.pos.x, self.pos.y + 1.1, self.pos.z, 14, 7, true);
-        break;
-      }
-      case "bastiao_whirl_hit": {
-        const rr = d.radius as number;
-        ring(GEO.full, BLUE, self.pos.x, 0.12, self.pos.z, 0, rr * 0.55, rr, 0.3, 0.7);
-        const a = whirlA;
-        for (let i = 0; i < 4; i++) { const b = a + (i * Math.PI) / 2; spark(self.pos.x + Math.cos(b) * rr * 0.7, self.pos.y + 1.1, self.pos.z + Math.sin(b) * rr * 0.7, Math.cos(b + 1.57) * 6, 0.5, Math.sin(b + 1.57) * 6, 0.3, 0.3, i % 2 ? WHITE : ICE); }
+      case "bastiao_quake": burst(self.pos.x, self.pos.y + 0.3, self.pos.z, 8, 4); break;
+      case "bastiao_discharge": {
+        if (at) {
+          const y = d.yaw as number, r = d.range as number, k = d.k as number;
+          ring(GEO.slam, ICE, at.x, at.y + 0.1, at.z, y, 0.6, r, 0.4, 0.6 + 0.4 * k); ring(GEO.slam, VIOLET, at.x, at.y + 0.1, at.z, y, 0.4, r * 0.85, 0.5, 0.5 + 0.5 * k);
+          burst(at.x, at.y + 1.1, at.z, 10 + Math.round(18 * k), 9, true);
+        }
         break;
       }
       case "bastiao_ult_hit":
@@ -272,7 +276,7 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
       case "bastiao_slam":
         if (at) {
           slamVt = vt; const y = d.yaw as number, r = d.range as number;
-          ring(GEO.slam, ICE, at.x, at.y, at.z, y, 0.6, r, 0.45, 1); ring(GEO.slam, BLUE, at.x, at.y, at.z, y, 0.4, r * 1.1, 0.6, 0.9);
+          ring(GEO.full, ICE, at.x, 0.1, at.z, 0, 0.8, r, 0.5, 1); ring(GEO.full, BLUE, at.x, 0.12, at.z, 0, 0.5, r * 1.1, 0.65, 0.9); ring(GEO.full, GOLD, at.x, 0.14, at.z, 0, 0.3, r * 0.7, 0.4, 0.8);
           burst(at.x, at.y + 0.2, at.z, 16, 6, true);
         }
         break;
@@ -292,6 +296,7 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
           ring(GEO.ult, ICE, at.x, at.y + 0.1, at.z, y, 0.3, r, 0.28, 0.9);
           ring(GEO.ult, BLUE, at.x, at.y + 0.1, at.z, y, 0.2, r * 0.85, 0.36, 0.7);
           burst(at.x, at.y + 1, at.z, 6, 5);
+          if (d.step === 2) { ring(GEO.wave, ICE, at.x, at.y + 0.9, at.z, y, 0.4, r * 1.1, 0.4, 0.9); burst(at.x, at.y + 1, at.z, 10, 8, true); } // 3º golpe: onda de ar azul-prateada
         }
         break;
       case "bastiao_cry": {
@@ -328,7 +333,6 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
     // escudo voador + rastro
     const pr = s.thrown ? s.proj : null;
     let fp: { x: number; y: number; z: number } | null = pr && !pr.dead ? pr.pos : null;
-    if (!fp && s.whirl) { whirlA += dt * 15; fp = { x: self.pos.x + Math.cos(whirlA) * 1.6, y: self.pos.y + 1.1, z: self.pos.z + Math.sin(whirlA) * 1.6 }; }
     if (fly && fp) {
       fly.visible = true; fly.position.set(fp.x, fp.y, fp.z);
       spinA += dt * 30;
@@ -381,6 +385,7 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
       if (fly) fxRoot.remove(fly);
       for (const sp of [...trail, ...sparks]) { fxRoot.remove(sp); (sp.material as THREE.Material).dispose(); }
       for (const m of rings) { fxRoot.remove(m); (m.material as THREE.Material).dispose(); }
+      for (const m of shieldMats) m.dispose();
       for (const g of geos) g.dispose();
       tex.dispose();
     },

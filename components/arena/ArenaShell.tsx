@@ -1,5 +1,6 @@
 "use client";
 
+import { criarHoverGuard } from "@/lib/arena/audio/hoverGuard";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Difficulty, GameModeId, HeroId, ScreenState } from "@/lib/arena/core/types";
 import { HEROES } from "@/lib/arena/heroes";
@@ -101,9 +102,14 @@ export default function ArenaShell() {
   // sons de interface em qualquer tela (lobby, menus, pausa): passar o mouse e clicar em botões; escolher herói tem som próprio
   useEffect(() => {
     const alvo = (e: Event) => (e.target as HTMLElement | null)?.closest?.("button, [role=tab], [role=radio], a[href], input[type=checkbox]") as HTMLElement | null;
-    let ultimo: HTMLElement | null = null;
-    const over = (e: Event) => { const b = alvo(e); if (!b || b === ultimo || (b as HTMLButtonElement).disabled) return; ultimo = b; soundEngine().play("ui/hover", { own: true }); };
-    const out = (e: Event) => { if (alvo(e) === ultimo) ultimo = null; };
+    // um som por entrada no botão (ver hoverGuard.ts): o `relatedTarget` distingue "saiu do botão" de "mudou de filho"
+    const guard = criarHoverGuard<Node>((p, n) => p.contains(n), () => performance.now());
+    const over = (e: Event) => {
+      const b = alvo(e); if (!b || (b as HTMLButtonElement).disabled) return;
+      const pe = e as PointerEvent;
+      if (guard.over(b, pe.relatedTarget as Node | null, pe.pointerType)) soundEngine().play("ui/hover", { own: true });
+    };
+    const out = (e: Event) => { const b = alvo(e); if (b) guard.out(b, (e as PointerEvent).relatedTarget as Node | null); };
     const click = (e: Event) => { const b = alvo(e); if (!b || (b as HTMLButtonElement).disabled) return; window.setTimeout(() => { if (performance.now() - heroiEm.current > 80) soundEngine().play("ui/click", { own: true }); }, 0); };
     document.addEventListener("pointerover", over); document.addEventListener("pointerout", out); document.addEventListener("click", click);
     return () => { document.removeEventListener("pointerover", over); document.removeEventListener("pointerout", out); document.removeEventListener("click", click); };

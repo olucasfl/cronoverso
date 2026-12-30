@@ -18,16 +18,16 @@ export const ARMADURA: HeroDefinition = {
   basico: { nome: "Tiros Repulsores", dano: 28, texto: "Disparos de plasma de longo alcance." },
   danoIndice: 4,
   passiva: {
-    nome: "Propulsão Tática",
-    texto: "Toque duplo no pulo, no ar, faz um air-dash com rastro de plasma. No ar os poderes recarregam 35% mais rápido. Cada habilidade que acerta acumula Sobrecarga do Reator: +8% de dano por carga, até 3, por 4 s.",
+    nome: "Reator Adaptativo",
+    texto: "Toque duplo no pulo, no ar, faz um air-dash com rastro de plasma. No ar os poderes recarregam 35% mais rápido. Cada habilidade que acerta acumula Sobrecarga do Reator: +8% de dano por carga, até 3, por 4 s. Com 3 cargas, o próximo tiro do botão esquerdo vira um Disparo Perfurante de 42 de dano que atravessa os inimigos e gasta as cargas.",
   },
   habilidades: [
     { key: "Q", nome: "Rajada Repulsora", texto: "Disparo rápido de plasma ciano das palmas, com faíscas no impacto e um empurrão leve.", recarga: 5, numeros: "55 de dano + empurrão leve" },
-    { key: "RMB", nome: "Escudo de Energia", texto: "Segure o botão direito: cúpula holográfica hexagonal ao redor do corpo, que reduz 50% do dano enquanto durar (até 3 s). A recarga começa quando você solta.", recarga: 9, numeros: "-50% de dano, até 3 s" },
+    { key: "RMB", nome: "Escudo de Energia", texto: "Segure o botão direito: cúpula holográfica hexagonal ao redor do corpo, que reduz 50% do dano enquanto durar (até 3 s). Absorver dano dá +1 carga de Sobrecarga na hora e devolve um pulso de energia a quem estiver colado (até 3,5 m). A recarga começa quando você solta.", recarga: 9, numeros: "-50% de dano, até 3 s; +1 carga e pulso de 15" },
     { key: "E", nome: "Pulso Repulsor", texto: "Onda de choque circular ao redor da armadura: dano e empurrão em quem estiver colado.", recarga: 8, numeros: "40 de dano em 5 m + repulsão" },
-    { key: "SHIFT", nome: "Voo Supersônico", texto: "Arrancada aérea em alta velocidade, com trilhas nos propulsores. Combustível de 3,0 s; ao zerar, os propulsores superaquecem e o herói cai por 5 s. Recarrega devagar no chão.", recarga: 10, numeros: "45 de energia" },
-    { key: "V", nome: "Salva de Micro-Mísseis", texto: "Quatro mini-mísseis teleguiados dos ombros, com explosão em área.", recarga: 12, numeros: "4 x 20 de dano (80)" },
-    { key: "R", nome: "Unibeam Máximo", texto: "Carrega o reator por 0,7 s e dispara um feixe contínuo e largo que atravessa a arena.", recarga: 0, numeros: "180 de dano contínuo" },
+    { key: "SHIFT", nome: "Voo Supersônico", texto: "Arrancada aérea em alta velocidade, com trilhas nos propulsores. Combustível de 3,0 s. Desligar o voo com mais de 15% de combustível faz o reabastecimento no chão começar 2x mais rápido. Se zerar, os propulsores superaquecem: o herói despenca, faz um pouso de impacto de 30 de dano que empurra quem estiver embaixo e fica 5 s sem voar.", recarga: 10, numeros: "45 de energia; pouso de impacto: 30 de dano" },
+    { key: "V", nome: "Micro-Mísseis com Trava de Mira", texto: "Segure V por até 0,6 s para travar nos inimigos dentro do cone da mira (até 4 alvos; com um só alvo, todos os mísseis vão nele) e solte: quatro micro-mísseis saem dos ombros em arco, cada um com seu rastro de fogo e fumaça, e explodem em área.", recarga: 12, numeros: "4 x 20 de dano (80)" },
+    { key: "R", nome: "Unibeam Máximo", texto: "Carrega o reator por 0,7 s e dispara um feixe contínuo e largo. Durante o feixe a mira gira devagar, e dá para varrer vários inimigos. Anéis de choque saem do peito e o ponto de impacto deixa uma marca de calor no chão.", recarga: 0, numeros: "180 de dano contínuo" },
   ],
   dica: "Fique no ar: é lá que seus poderes voltam mais rápido e o Unibeam fica mais difícil de ser interrompido.",
   contraJogo: {
@@ -46,8 +46,21 @@ export const ARMADURA: HeroDefinition = {
     thighR: "thighr", calfR: "calfr", footR: "footr", toeR: "ballr",
   },
   materiais: {
-    armor_body: { metalness: 0.75, roughness: 0.32, emissive: "#6fd8ff", emissiveIntensity: 1.6, envMap: 1.2 },
-    armor_face: { metalness: 0.7, roughness: 0.3, emissive: "#9fe6ff", emissiveIntensity: 2.2, envMap: 1.2 },
+    // a armadura inteira é um material só: vermelho (verniz automotivo), ouro escovado e o resto saem da cor do atlas;
+    // só o ciano (reator, palmas, olhos) brilha
+    armor_body: {
+      metalness: 0.7, roughness: 0.35, envMap: 1.3, clearcoat: 0.6, clearcoatRoughness: 0.18,
+      zonas: [
+        { quando: (h, s) => (h < 14 || h > 340) && s > 0.45, metalness: 0.78, roughness: 0.28 }, // placas vermelhas
+        { quando: (h, s, v) => h >= 14 && h <= 50 && s > 0.15 && v > 0.55, metalness: 0.9, roughness: 0.22 }, // ouro das juntas
+        { quando: (_h, s) => s < 0.22, metalness: 0.6, roughness: 0.4 }, // cinza de articulação
+      ],
+      emissive: "#6fd8ff", emissiveIntensity: 1.4, emissivaQuando: (h, s, v) => h > 170 && h < 215 && s > 0.35 && v > 0.55,
+    },
+    armor_face: {
+      metalness: 0.9, roughness: 0.22, envMap: 1.3,
+      emissive: "#9fe6ff", emissiveIntensity: 1.4, emissivaQuando: (h, s, v) => h > 165 && h < 220 && s > 0.2 && v > 0.65,
+    },
   },
 };
 
@@ -66,6 +79,15 @@ export const ARMADURA_TUNING = {
   v: { cd: ab("V").recarga, count: 4, dmg: 20, gap: 0.1, splash: 1.8, speed: 30, turn: 4, life: 3 },
   r: { charge: 0.7, duration: 2.2, tickEvery: 0.1, total: 330, length: 40, width: 0.6 },
   dash: { speed: 20, seconds: 0.22, cooldown: 1.2 },
+  /** Disparo Perfurante: com 3 cargas de Sobrecarga o próximo tiro atravessa e gasta as cargas. */
+  pierce: { dmg: 42, speed: 90, radius: 0.22, life: 1.2 },
+  /** Escudo: absorver dano dá carga (no máximo uma por `gap`) e devolve um pulso a quem está colado. */
+  conv: { gap: 0.4, radius: 3.5, dmg: 15, push: 7 },
+  /** Voo: desligar com mais de `early` do combustível acelera o reabastecimento; superaquecer causa um pouso de impacto. */
+  flight: { early: 0.15, fastRegen: 2, crashDmg: 30, crashRadius: 3.5, crashPush: 8, crashFall: 14 },
+  lock: { max: 0.6, cone: 0.85, range: 60, targets: 4 },
+  /** Unibeam: velocidade máxima de giro da mira durante o feixe (rad/s). */
+  beamTurn: 1.3,
   /** No ar as habilidades recarregam 35% mais rápido. */
   airRecharge: 1.35,
   /** Sobrecarga do Reator: +8% de dano por carga (máx. 3); cada carga some 4 s depois da última que ganhou. */
@@ -90,6 +112,12 @@ export interface ArmaduraState {
   ax: number; ay: number; az: number;
   shieldUntil: number; shielding: boolean; shieldT0: number;
   lastShotT: number; lastQT: number; lastVT: number; lastET: number;
+  /** Voo desligado cedo: reabastece 2x mais rápido. `crash`: o superaquecimento pede um pouso de impacto. */
+  fastRegen: boolean; crash: boolean; convAt: number;
+  /** Trava de mira do V: `ids` dos inimigos marcados. */
+  lock: { t0: number; ids: string[] } | null;
+  /** Direção real do Unibeam, que gira devagar atrás da mira. */
+  bd: V;
 }
 
 const fresh = (): ArmaduraState => ({
@@ -100,6 +128,7 @@ const fresh = (): ArmaduraState => ({
   beam: 0, beamT: 0, beamTicks: 0, beamMult: 1, beamLen: T.r.length, beamHit: T.r.length, beamDur: T.r.duration,
   ax: 0, ay: 0, az: -1, shieldUntil: 0, shielding: false, shieldT0: 0,
   lastShotT: -9, lastQT: -9, lastVT: -9, lastET: -9,
+  fastRegen: false, crash: false, convAt: -9, lock: null, bd: v(0, 0, -1),
 });
 
 export const armaduraState = (c: Combatant) => c.kit as unknown as ArmaduraState;
@@ -165,6 +194,17 @@ function tryDash(self: Combatant, k: ArmaduraState, input: Input, w: World) {
 function fireBolt(self: Combatant, k: ArmaduraState, w: World) {
   const o = muzzle(self, k);
   const m = mult(k);
+  if (k.over >= T.overcharge.max) {
+    // Reator Adaptativo: 3 cargas viram um disparo perfurante, que atravessa todo mundo no caminho
+    k.over = 0; k.overUntil = 0;
+    w.spawnProjectile({
+      owner: self, tag: "pierce", pos: o, vel: scale(toward(self, k, o), T.pierce.speed), radius: T.pierce.radius, life: T.pierce.life,
+      onHit: (t, p, ww) => { ww.damage(t, T.pierce.dmg * m, self, { tag: "pierce", from: p.pos, knockback: v(0, 0, 0) }); ww.fx("pierceHit", self, { at: add(t.pos, v(0, t.height / 2, 0)) }); return false; },
+    });
+    w.fx("shot", self, { tag: "pierce" });
+    w.fx("pierceShot", self, {});
+    return;
+  }
   w.spawnProjectile({
     owner: self, tag: "basic", pos: o, vel: scale(toward(self, k, o), T.basic.speed), radius: T.basic.radius, life: T.basic.life,
     onHit: (t, p, ww) => { ww.damage(t, T.basic.dmg * m, self, { tag: "basic", from: p.pos }); return true; },
@@ -189,7 +229,7 @@ function explodeMissile(self: Combatant, p: { pos: V }, direct: Combatant | null
   w.fx("boom", self, { at: { ...p.pos }, r: T.v.splash });
 }
 
-function spawnMissile(self: Combatant, k: ArmaduraState, w: World, i: number) {
+function spawnMissile(self: Combatant, k: ArmaduraState, w: World, i: number, locked: Combatant | null = null) {
   const a = aimOf(k); const r = rightOf(a);
   const side = i % 2 === 0 ? -1 : 1;
   const o = add(add(self.pos, v(0, 1.55, 0)), scale(r, 0.4 * side));
@@ -199,7 +239,7 @@ function spawnMissile(self: Combatant, k: ArmaduraState, w: World, i: number) {
   const aimPoint = add(add(self.pos, v(0, 1.5, 0)), scale(a, 45));
   w.spawnProjectile({
     owner: self, tag: "V", pos: o, vel, radius: 0.22, life: T.v.life,
-    data: { age: 0, side, target: null as Combatant | null, dir: { ...a }, aimPoint },
+    data: { age: 0, side, target: locked, dir: { ...a }, aimPoint },
     onUpdate: (p, dt, ww) => {
       const d = p.data as { age: number; target: Combatant | null; dir: V; aimPoint: V };
       d.age += dt;
@@ -226,6 +266,34 @@ function spawnMissile(self: Combatant, k: ArmaduraState, w: World, i: number) {
   });
 }
 
+/** Marca os inimigos que entram no cone da mira enquanto V está segurado. */
+function scanLock(self: Combatant, k: ArmaduraState, w: World) {
+  const lock = k.lock!;
+  const eye = add(self.pos, v(0, 1.5, 0)), a = aimOf(k);
+  for (const e of w.enemiesOf(self)) {
+    if (lock.ids.length >= T.lock.targets) break;
+    if (lock.ids.includes(e.id)) continue;
+    const to = sub(add(e.pos, v(0, e.height / 2, 0)), eye), d = Math.hypot(to.x, to.y, to.z);
+    if (d > T.lock.range || d < 1) continue;
+    if ((to.x * a.x + to.y * a.y + to.z * a.z) / d < T.lock.cone) continue;
+    lock.ids.push(e.id);
+    w.fx("lockOn", self, { target: e.id, n: lock.ids.length });
+  }
+}
+
+/** Solta os 4 mísseis: cada um vai a um alvo travado (em ordem); com um alvo só, todos nele; sem trava, como antes. */
+function fireSalvo(self: Combatant, k: ArmaduraState, w: World) {
+  const lock = k.lock!; k.lock = null;
+  const targets = lock.ids.map((id) => w.combatants.find((c) => c.id === id)).filter((c): c is Combatant => !!c && c.alive);
+  k.lastVT = w.time; k.castId++; k.castOf.V = k.castId;
+  w.fx("salvo", self, { locked: targets.length });
+  for (let i = 0; i < T.v.count; i++) {
+    const tgt = targets.length ? targets[i % targets.length] : null;
+    const fire = (ww: World) => { if (self.alive && !ww.hasStatus(self, "stun")) spawnMissile(self, k, ww, i, tgt); };
+    if (i === 0) fire(w); else w.schedule(i * T.v.gap, fire);
+  }
+}
+
 function startBeam(self: Combatant, k: ArmaduraState, w: World) {
   k.flying = false; k.dashing = false;
   k.beam = 1; k.beamT = T.r.charge; k.beamTicks = 0; k.beamLen = T.r.length; k.beamHit = T.r.length; k.beamDur = T.r.duration;
@@ -235,7 +303,7 @@ function startBeam(self: Combatant, k: ArmaduraState, w: World) {
 }
 
 function beamOrigin(self: Combatant, k: ArmaduraState): V {
-  const a = aimOf(k);
+  const a = aimOf(k); // durante o feixe `ax/ay/az` já guarda a direção limitada
   return add(self.pos, v(a.x * 0.4, 1.35 + a.y * 0.4, a.z * 0.4));
 }
 
@@ -271,12 +339,21 @@ export const ARMADURA_KIT: HeroKit = {
   update(self, input, w) {
     const k = armaduraState(self);
     const dt = w.dt;
-    k.ax = input.aim.x; k.ay = input.aim.y; k.az = input.aim.z;
+    if (k.beam === 2) {
+      // varredura: a mira do feixe só gira devagar atrás da câmera
+      const want = norm(input.aim), cur = norm(k.bd);
+      const ang = Math.acos(clamp(cur.x * want.x + cur.y * want.y + cur.z * want.z, -1, 1)), maxA = T.beamTurn * dt;
+      k.bd = ang <= maxA ? want : norm(add(cur, scale(sub(want, cur), maxA / ang)));
+      k.ax = k.bd.x; k.ay = k.bd.y; k.az = k.bd.z;
+    } else {
+      k.ax = input.aim.x; k.ay = input.aim.y; k.az = input.aim.z;
+      k.bd = norm(input.aim);
+    }
 
     // stun bloqueia tudo e derruba o voo e o feixe
     if (w.hasStatus(self, "stun")) {
       if (k.flying) endFlight(self, k, w);
-      endDash(self, k); endBeam(self, k, w); endShield(self, k, w); settle(self, k);
+      endDash(self, k); endBeam(self, k, w); endShield(self, k, w); k.lock = null; settle(self, k);
       return;
     }
 
@@ -294,7 +371,9 @@ export const ARMADURA_KIT: HeroKit = {
     if (locked || rooted) { endFlight(self, k, w); endDash(self, k); }
     if (self.grounded && !k.flying) {
       k.dashUsed = false; k.groundT += dt;
-      if (k.groundT > T.shift.regenDelay && w.time >= k.heatUntil) k.fuel = Math.min(T.shift.fuel, k.fuel + T.shift.regen * dt);
+      const fast = k.fastRegen ? T.flight.fastRegen : 1;
+      if (k.groundT > T.shift.regenDelay / fast && w.time >= k.heatUntil) k.fuel = Math.min(T.shift.fuel, k.fuel + T.shift.regen * fast * dt);
+      if (k.fuel >= T.shift.fuel) k.fastRegen = false;
     } else k.groundT = 0;
 
     // air-dash: segundo toque no pulo no ar, ou `doubleJump` (adiado até sair do chão)
@@ -304,6 +383,15 @@ export const ARMADURA_KIT: HeroKit = {
       if (w.time - k.dashQueuedAt > 0.6) k.dashQueuedAt = -1;
       else if (!self.grounded && w.time - k.dashQueuedAt >= 0.1) { k.dashQueuedAt = -1; tryDash(self, k, input, w); }
     }
+    // pouso de impacto do superaquecimento: dano e empurrão em quem está embaixo
+    if (k.crash && self.grounded && !k.flying) {
+      k.crash = false;
+      for (const t of w.inCircle(self, self.pos, T.flight.crashRadius)) {
+        const away = flat(sub(t.pos, self.pos)); const d = Math.hypot(away.x, away.z) || 1;
+        w.damage(t, T.flight.crashDmg, self, { tag: "crash", from: self.pos, knockback: v((away.x / d) * T.flight.crashPush, 4, (away.z / d) * T.flight.crashPush) });
+      }
+      w.fx("crash", self, { at: { ...self.pos }, radius: T.flight.crashRadius });
+    }
     if (k.dashing) {
       self.vel = scale(k.dashDir, T.dash.speed);
       if (w.time >= k.dashUntil) endDash(self, k);
@@ -311,10 +399,10 @@ export const ARMADURA_KIT: HeroKit = {
 
     // Voo Supersônico
     if (input.pressed.SHIFT) {
-      if (k.flying && k.flightT > T.shift.minHold) endFlight(self, k, w);
+      if (k.flying && k.flightT > T.shift.minHold) { if (k.fuel > T.flight.early * T.shift.fuel) k.fastRegen = true; endFlight(self, k, w); }
       else if (!k.flying && self.cd.SHIFT <= 0 && !locked && !rooted && w.time >= k.heatUntil && k.fuel >= T.shift.minFuel) {
         endDash(self, k);
-        k.flying = true; k.flightT = 0; self.cd.SHIFT = T.shift.cd;
+        k.flying = true; k.flightT = 0; k.fastRegen = false; self.cd.SHIFT = T.shift.cd;
         if (self.grounded) { self.pos.y = 0.05; self.vel.y = 5; }
         w.fx("flightStart", self);
       }
@@ -326,7 +414,7 @@ export const ARMADURA_KIT: HeroKit = {
       const sp = T.shift.speed * (1 - 0.5 * (w.hasStatus(self, "slow") ? clamp(w.statusValue(self, "slow", 0.5), 0, 1) : 0));
       const want = scale(d, sp);
       self.vel = add(self.vel, scale(sub(want, self.vel), Math.min(1, 10 * dt)));
-      if (k.fuel <= 0) { endFlight(self, k, w); k.heatUntil = w.time + T.shift.overheat; self.vel.y = Math.min(self.vel.y, -3); w.fx("overheat", self, {}); }
+      if (k.fuel <= 0) { endFlight(self, k, w); k.heatUntil = w.time + T.shift.overheat; k.crash = true; k.fastRegen = false; self.vel.y = Math.min(self.vel.y, -T.flight.crashFall); w.fx("overheat", self, {}); }
       else if (self.grounded && k.flightT > 0.3 && self.vel.y <= 0) endFlight(self, k, w);
     }
 
@@ -353,13 +441,11 @@ export const ARMADURA_KIT: HeroKit = {
       }
       w.fx("pulse", self, { radius: T.e.radius });
     }
-    if (input.pressed.V && self.cd.V <= 0) {
-      self.cd.V = T.v.cd; k.lastVT = w.time; k.castId++; k.castOf.V = k.castId;
-      w.fx("salvo", self);
-      for (let i = 0; i < T.v.count; i++) {
-        const fire = (ww: World) => { if (self.alive && !ww.hasStatus(self, "stun")) spawnMissile(self, k, ww, i); };
-        if (i === 0) fire(w); else w.schedule(i * T.v.gap, fire);
-      }
+    // Micro-Mísseis: segurar V trava nos inimigos do cone da mira (até 0,6 s); soltar dispara
+    if (!k.lock && input.pressed.V && self.cd.V <= 0) { self.cd.V = T.v.cd; k.lock = { t0: w.time, ids: [] }; w.fx("lockStart", self, {}); }
+    if (k.lock) {
+      scanLock(self, k, w);
+      if (!input.held.V || w.time - k.lock.t0 >= T.lock.max) fireSalvo(self, k, w);
     }
     if (input.pressed.R && self.ult >= 100) startBeam(self, k, w);
     settle(self, k);
@@ -374,6 +460,20 @@ export const ARMADURA_KIT: HeroKit = {
     k.over = Math.min(T.overcharge.max, k.over + 1);
     k.overUntil = w.time + T.overcharge.decay;
     w.fx("overcharge", self, { stacks: k.over });
+  },
+  mitigate(self, amount, source, w, opts) {
+    const k = armaduraState(self);
+    // Escudo de Energia + Conversão: o dano absorvido vira carga e um pulso para quem está colado
+    if (!k.shielding || source === self || amount <= 0 || opts.tag === "shieldPulse" || w.time - k.convAt < T.conv.gap) return amount;
+    k.convAt = w.time;
+    k.over = Math.min(T.overcharge.max, k.over + 1); k.overUntil = w.time + T.overcharge.decay;
+    w.fx("overcharge", self, { stacks: k.over });
+    for (const t of w.inCircle(self, self.pos, T.conv.radius)) {
+      const away = flat(sub(t.pos, self.pos)); const d = Math.hypot(away.x, away.z) || 1;
+      w.damage(t, T.conv.dmg, self, { tag: "shieldPulse", from: self.pos, knockback: v((away.x / d) * T.conv.push, 1.5, (away.z / d) * T.conv.push) });
+    }
+    w.fx("shieldPulse", self, { radius: T.conv.radius });
+    return amount;
   },
   guarding(self) { return armaduraState(self).shielding; },
   fov(self) { return armaduraState(self).flying ? FOV.dash : FOV.base; },

@@ -16,19 +16,19 @@ export const BASTIAO: HeroDefinition = {
   hp: 375,
   velocidade: 7.9,
   velocidadePct: 105,
-  basico: { nome: "Varredura de Escudo", dano: 48, texto: "Giro amplo com o escudo: onda cinética em arco de 120° e 5,5 m, que acerta todos à frente." },
+  basico: { nome: "Combo Sentinela", dano: 48, texto: "Combo de 3 golpes de escudo (48, 52 e 64) em arco de 120° e 5,5 m. O terceiro bate o escudo e solta uma onda de ar azul-prateada com leve empurrão." },
   danoIndice: 3,
   passiva: {
-    nome: "Defesa Inabalável",
-    texto: "Segurar a guarda (botão direito) reduz o dano frontal. Ativar a guarda até 0,25 s antes de um golpe faz o Parry Perfeito: devolve o projétil teleguiado ao atacante com o dobro da velocidade e uma onda de choque azul e branca.",
+    nome: "Absorção de Vibranium e Reflexo Perfeito",
+    texto: "Bloquear dano com o escudo carrega a Energia Cinética (até 100%), que brilha azul-violeta na borda. Nos primeiros 0,35 s da guarda, o Reflexo Perfeito devolve projéteis ao atacante com 1,6x de velocidade, com estalo metálico grave e onda de choque.",
   },
   habilidades: [
-    { key: "Q", nome: "Arremesso de Escudo", texto: "Lança o escudo girando, com rastro tricolor e mira magnética, ricocheteando em até 3 alvos. Se errar, o escudo ainda acerta quem estiver no caminho de volta. Em alvo no ar, derruba por 1,5 s.", recarga: 5, numeros: "65 de dano, ricocheteia em até 3 alvos; na volta acerta quem não foi atingido (40)" },
-    { key: "RMB", nome: "Guarda de Vibranium", texto: "Segure o botão direito para erguer o escudo (até 3,5 s). Nos primeiros 0,25 s vale como Parry Perfeito. A recarga começa quando a guarda cai.", recarga: 5, numeros: "-70% de dano frontal" },
-    { key: "E", nome: "Grito de Liderança", texto: "Um brado que acelera e protege: você e os aliados próximos ganham velocidade e vida extra azul.", recarga: 9, numeros: "+25% de velocidade e +65 de escudo por 3,5 s" },
-    { key: "SHIFT", nome: "Investida de Escudo", texto: "Avança com o escudo à frente por cerca de 14 m, atravessa e empurra todos no caminho (cada um leva o golpe uma vez) e deixa você curvar a direção com a mira ou o andar durante a corrida.", recarga: 5, numeros: "50 de dano em cada inimigo + empurrão; direção controlável" },
-    { key: "V", nome: "Escudo Giratório", texto: "Gira o escudo ao redor do corpo por 2,6 s: acerta todos por perto a cada 0,3 s, empurra, destrói projéteis que chegam e reduz em 40% o dano recebido. Você continua andando.", recarga: 9, numeros: "24 de dano a cada 0,3 s em 4,2 m; -40% de dano recebido" },
-    { key: "R", nome: "Justiça de Vibranium", texto: "Arremessa o escudo contra até 3 inimigos que estiverem na sua tela: ele salta de um para o outro, causa dano alto e atordoa cada um por 2,5 s antes de voltar.", recarga: 0, numeros: "170 de dano + atordoa 2,5 s em até 3 alvos" },
+    { key: "Q", nome: "Arremesso de Escudo Ricochete", texto: "Lança o escudo girando, com rastro tricolor e mira magnética: 70 no primeiro alvo e 48 em cada ricochete (até 3 alvos, 14 m). Em alvo no ar, derruba por 1,5 s. Se errar, ainda acerta quem estiver no caminho de volta.", recarga: 5.5, numeros: "70 de dano, ricochetes de 48 em até 3 alvos" },
+    { key: "RMB", nome: "Égide de Vibranium", texto: "Segure o botão direito para erguer o escudo (até 5 s): -80% de dano frontal em arco de 150° e metade do empurrão e da lentidão. Ao soltar com energia cinética acumulada, a Descarga Cinética lança uma onda de choque de 6,5 m.", recarga: 5.5, numeros: "-80% de dano frontal; descarga de 40 a 75 de dano" },
+    { key: "E", nome: "Grito de Liderança", texto: "Um brado que acelera e protege: você e os aliados em 12 m ganham velocidade e vida extra azul, e suas recargas andam 1,5 s na hora. Pulso dourado no chão.", recarga: 10, numeros: "+25% de velocidade e +75 de escudo por 4 s" },
+    { key: "SHIFT", nome: "Salto de Supersoldado", texto: "Avança 14 m exatamente na direção da mira, inclusive para o alto contra voadores, com o escudo à frente barrando projéteis. Causa 55 de dano e empurra; quem for atingido no ar cai (1,2 s).", recarga: 6, numeros: "55 de dano + empurrão; derruba voador" },
+    { key: "V", nome: "Golpe Sísmico de Escudo", texto: "Salta curto e bate o escudo no chão: onda de choque circular de 5,5 m que causa 75 de dano, joga os inimigos para o alto por 0,4 s e destrói projéteis na área.", recarga: 8.5, numeros: "75 de dano em 5,5 m + arremesso" },
+    { key: "R", nome: "Justiça de Vibranium", texto: "Arremessa o escudo contra até 3 inimigos que estiverem na sua tela: ele salta de um para o outro em velocidade supersônica, causa dano alto e atordoa cada um por 2,2 s antes de voltar.", recarga: 0, numeros: "185 de dano + atordoa 2,2 s" },
   ],
   dica: "Guarda no tempo certo vale mais que dano: o Parry Perfeito devolve o golpe e abre espaço.",
   contraJogo: {
@@ -47,8 +47,22 @@ export const BASTIAO: HeroDefinition = {
     thighR: "mixamorigrightupleg", calfR: "mixamorigrightleg", footR: "mixamorigrightfoot", toeR: "mixamorigrighttoebase",
   },
   materiais: {
-    cap_suit: { metalness: 0.0, roughness: 0.62, envMap: 0.7 },
-    shield: { metalness: 0.9, roughness: 0.28, envMap: 1.3 },
+    // uniforme de tecido balístico fosco; couro tático e fivelas ganham acabamento próprio pela cor do atlas
+    cap_suit: {
+      metalness: 0.04, roughness: 0.84, envMap: 0.45, boost: 0.82, trama: "weave", tramaForca: 1.4,
+      zonas: [
+        { quando: (h, s, v) => h >= 14 && h <= 45 && s > 0.3 && v < 0.65, metalness: 0.08, roughness: 0.62 }, // couro marrom
+        // vermelho tático sóbrio (luvas, botas, listras), fosco como o couro do cinto
+        { quando: (h, s, v) => (h < 14 || h > 340) && s > 0.55 && v > 0.45, metalness: 0.08, roughness: 0.62, cor: "#e12222" }, // o boost 0.82 do material leva isto a #b91c1c
+        { quando: (_h, s, v) => s < 0.18 && v > 0.3 && v < 0.8, metalness: 0.25, roughness: 0.5 }, // fivelas e cinza
+      ],
+    },
+    // o único elemento com reflexo metálico de verdade
+    shield: {
+      metalness: 0.88, roughness: 0.24, envMap: 1.5, trama: "brushed", tramaForca: 0.45,
+      // a estrela central é prata metálica (#e2e8f0), não dourada
+      zonas: [{ quando: (h, s, v) => h >= 35 && h <= 65 && s > 0.3 && v > 0.55, metalness: 0.95, roughness: 0.18, cor: "#e2e8f0" }],
+    },
   },
 };
 
@@ -59,10 +73,12 @@ export interface BastiaoState {
   guard: boolean; guardT0: number; guardEnd: number; guardLeft: number;
   combo: number; comboT: number;
   swing: { t0: number; step: number; done: boolean } | null;
-  /** `dir` gira durante a investida (a mira curva a corrida); `hit` guarda quem já levou o golpe. */
-  dash: { t0: number; until: number; dir: V; go: number; hit: string[] } | null;
-  /** Escudo Giratório (V): enquanto durar, acerta em volta a cada `whirlTick`. */
-  whirl: { until: number; next: number } | null;
+  /** Investida: `dir` é o rumo horizontal fixo e `y` o seno da inclinação da mira (voa para cima ou desce); `hit` guarda quem já levou o golpe. */
+  dash: { t0: number; until: number; dir: V; y: number; go: number; hit: string[] } | null;
+  /** Energia Cinética (0 a 100), carregada pelo dano que a guarda barra; `slowSeen` evita cortar a mesma lentidão duas vezes. */
+  kinetic: number; slowSeen: unknown;
+  /** Golpe Sísmico (V): salto curto e pancada no chão. */
+  quake: { t0: number; hitAt: number; done: boolean } | null;
   /** Pose do arremesso da Ultimate; o escudo em si é o projétil `proj`. */
   ult: { t0: number; until: number } | null;
   /** O escudo está fora da mão (Q). */
@@ -72,18 +88,21 @@ export interface BastiaoState {
 
 /** Números de balanceamento (fonte: tabela do herói). */
 export const BASTIAO_TUNING = {
-  guardMax: 3.5, guardMin: 0.3, parryWindow: 0.25, guardReduce: 0.7,
-  /** cos(70°): a guarda cobre um arco frontal de 140°. */
-  frontCos: 0.34, parryReflect: 0.5, guardSpeed: 0.55,
-  swingDur: [0.45, 0.45, 0.45], swingHit: 0.16, swingRange: 5.5, swingHalf: 1.047, comboReset: 0.9,
-  cryRadius: 12, cryHaste: 1.25, cryShield: 65, crySeconds: 3.5,
-  qDamage: 65, qReturnDamage: 40, qSpeed: 30, qOut: 1.1, qBounceRange: 12, qMaxTargets: 3, qLock: 1.5, qAssist: 0.42, qRadius: 0.65,
-  dashSpeed: 26, dashTime: 0.55, dashWind: 0.12, dashRamp: 0.18, dashDamage: 50, dashKnock: 12, dashTurn: 3.4, dashProbe: 1.15,
-  whirlTime: 2.6, whirlTick: 0.3, whirlRadius: 4.2, whirlDamage: 24, whirlKnock: 3, whirlReduce: 0.4,
+  guardMax: 5, guardMin: 0.3, parryWindow: 0.35, guardReduce: 0.8, guardCc: 0.5,
+  /** cos(75°): a guarda cobre um arco frontal de 150°. */
+  frontCos: 0.259, parryReflect: 0.75, parrySpeed: 1.6, parryEnergy: 25, guardSpeed: 0.55,
+  /** Energia Cinética: pontos por ponto de dano barrado; abaixo de `kineticMin` soltar a guarda não descarrega. */
+  kineticPerBlocked: 0.9, kineticMin: 15, dischargeRange: 6.5, dischargeHalf: 0.7, dischargeMin: 40, dischargeMax: 75, dischargeKnock: 9,
+  swingDur: [0.45, 0.45, 0.45], swingHit: 0.16, swingRange: 5.5, swingHalf: 1.047, comboReset: 0.9, swingDamage: [48, 52, 64],
+  cryRadius: 12, cryHaste: 1.25, cryShield: 75, crySeconds: 4, cryRefund: 1.5,
+  qDamage: 70, qBounceDamage: 48, qReturnDamage: 40, qSpeed: 30, qOut: 1.1, qBounceRange: 14, qMaxTargets: 3, qLock: 1.5, qAssist: 0.42, qRadius: 0.65,
+  dashSpeed: 26, dashTime: 0.55, dashWind: 0.12, dashRamp: 0.18, dashDamage: 55, dashKnock: 12, dashProbe: 1.15, dashDown: 1.2, dashMaxUp: 0.87, dashMaxDown: -0.5,
+  quakeRadius: 5.5, quakeDamage: 75, quakeLeap: 7.5, quakeDelay: 0.38, quakeEnd: 0.6, quakeStun: 0.4, quakeUp: 8, quakeKnock: 3,
   /** Ultimate: o escudo salta entre até `ultMax` inimigos à vista (cone de ±`ultCone` rad na horizontal e ±`ultTilt` na vertical). */
-  ultDamage: 170, ultStun: 2.5, ultMax: 3, ultRange: 45, ultCone: 0.85, ultTilt: 1.0, ultSpeed: 52, ultPose: 0.55,
+  ultDamage: 185, ultStun: 2.2, ultMax: 3, ultRange: 45, ultCone: 0.85, ultTilt: 1.0, ultSpeed: 52, ultPose: 0.55,
 } as const;
 const T = BASTIAO_TUNING;
+const PARRY_HITSTOP_MS = 45;
 const D = BASTIAO.habilidades;
 const cdOf = (k: string) => D.find((h) => h.key === k)!.recarga;
 
@@ -92,8 +111,11 @@ const isEnemy = (a: Combatant, b: Combatant) => a !== b && (a.team === "solo" ||
 const chest = (c: Combatant, y = 1.2): V => add(c.pos, v(0, y, 0));
 const aimFlat = (input: Input): V => flat(input.aim);
 
+/** Soma Energia Cinética (0 a 100). */
+function s_addKinetic(c: Combatant, n: number) { const st = S(c); st.kinetic = Math.min(100, st.kinetic + n); }
+
 function cancelActions(self: Combatant, s: BastiaoState) {
-  s.guard = false; s.swing = null; s.dash = null; s.whirl = null; s.ult = null;
+  s.guard = false; s.swing = null; s.dash = null; s.quake = null; s.ult = null;
   self.moveLock = false;
 }
 
@@ -103,18 +125,20 @@ function parryProjectiles(self: Combatant, w: World) {
   const c0 = chest(self);
   for (const p of w.projectiles) {
     if (p.dead || p.data.reflected || !isEnemy(self, p.owner)) continue;
-    if (!p.data.homing && !/missile|homing/i.test(p.tag)) continue;
+    if (p.tag === "bastiao_shield" || p.tag === "bastiao_ult_shield") continue;
     const to = sub(p.pos, c0);
-    if (len(to) > 4.5 || dot(flat(to), f) < 0.2) continue;
+    if (len(to) > 5 || dot(flat(to), f) < 0.2) continue;
     const attacker = p.owner;
-    const speed = Math.max(len(p.vel), 12) * 2;
+    const speed = Math.max(len(p.vel), 12) * T.parrySpeed;
     p.vel = scale(norm(sub(chest(attacker, 1), p.pos)), speed);
     p.owner = self; p.hit.clear(); p.data.reflected = true; p.life = Math.max(p.life, 3);
     // se o míssil guarda o alvo, o alvo agora é quem atirou
     for (const key of ["target", "targetId", "homingTarget"]) {
       if (key in p.data) p.data[key] = typeof p.data[key] === "string" ? attacker.id : attacker;
     }
+    s_addKinetic(self, T.parryEnergy);
     w.fx("bastiao_parry", self, { at: { ...p.pos }, projectile: true });
+    w.fx("hitstop", self, { ms: PARRY_HITSTOP_MS });
   }
 }
 
@@ -155,7 +179,8 @@ function throwShield(self: Combatant, s: BastiaoState, input: Input, w: World) {
       }
       const airborne = !t.grounded || t.pos.y > 0.4;
       const dirH = flat(p.vel);
-      ww.damage(t, T.qDamage, o, { tag: "Q", knockback: v(dirH.x * 3, airborne ? -8 : 0, dirH.z * 3), from: p.pos });
+      const dmg = (p.data.hits as number) === 0 ? T.qDamage : T.qBounceDamage;
+      ww.damage(t, dmg, o, { tag: "Q", knockback: v(dirH.x * 3, airborne ? -8 : 0, dirH.z * 3), from: p.pos });
       if (airborne) ww.applyStatus(t, "flightLock", T.qLock);
       p.data.hits = (p.data.hits as number) + 1;
       ww.fx("bastiao_bounce", o, { at: chest(t, t.height / 2), air: airborne });
@@ -180,7 +205,7 @@ function swingHit(self: Combatant, step: number, w: World) {
   const targets = w.inCone(self, self.pos, dir, T.swingRange, T.swingHalf);
   for (const t of targets) {
     const kb = scale(dir, 3);
-    w.damage(t, BASTIAO.basico.dano, self, { tag: step === 2 ? "basic2" : "basic", knockback: v(kb.x, 0.5, kb.z), from: self.pos });
+    w.damage(t, T.swingDamage[step], self, { tag: step === 2 ? "basic2" : "basic", knockback: v(kb.x * (step === 2 ? 1.8 : 1), 0.5, kb.z * (step === 2 ? 1.8 : 1)), from: self.pos });
   }
   w.fx("bastiao_swing_hit", self, { step, n: targets.length, at: { ...self.pos }, yaw: self.yaw, range: T.swingRange });
 }
@@ -257,19 +282,32 @@ function throwUltShield(self: Combatant, s: BastiaoState, targets: Combatant[], 
   w.fx("bastiao_ult_start", self, { targets: queue.length });
 }
 
-/** Um giro do Escudo Giratório: dano e empurrão em volta, e projéteis inimigos que chegam são destruídos. */
-function whirlTick(self: Combatant, w: World) {
+/** Impacto do Golpe Sísmico: onda circular que machuca, joga para o alto e apaga projéteis inimigos. */
+function quakeImpact(self: Combatant, w: World) {
   let n = 0;
-  for (const t of w.inCircle(self, self.pos, T.whirlRadius)) {
+  for (const t of w.inCircle(self, self.pos, T.quakeRadius)) {
     const away = norm(flat(sub(t.pos, self.pos)));
-    if (w.damage(t, T.whirlDamage, self, { tag: "V", knockback: v(away.x * T.whirlKnock, 1.2, away.z * T.whirlKnock), from: self.pos }) > 0) n++;
+    if (w.damage(t, T.quakeDamage, self, { tag: "V", knockback: v(away.x * T.quakeKnock, T.quakeUp, away.z * T.quakeKnock), from: self.pos }) > 0) { n++; w.applyStatus(t, "stun", T.quakeStun, 1); }
   }
-  const c = chest(self, 1.1);
   for (const p of w.projectiles) {
     if (p.dead || !isEnemy(self, p.owner) || p.tag === "bastiao_shield") continue;
-    if (dist(p.pos, c) <= T.whirlRadius * 0.85) { p.dead = true; w.fx("bastiao_block", self, { at: { ...p.pos } }); }
+    if (dist(p.pos, self.pos) <= T.quakeRadius) { p.dead = true; w.fx("bastiao_block", self, { at: { ...p.pos } }); }
   }
-  w.fx("bastiao_whirl_hit", self, { at: { ...self.pos }, radius: T.whirlRadius, n });
+  w.fx("bastiao_slam", self, { at: { ...self.pos }, yaw: self.yaw, range: T.quakeRadius, n });
+  w.fx("hitstop", self, { ms: HITSTOP_MS / 2 });
+}
+
+/** Descarga Cinética: ao soltar a guarda com energia acumulada, onda frontal que escala de 40 a 75 de dano. */
+function discharge(self: Combatant, w: World) {
+  const s = S(self);
+  const k = s.kinetic / 100, dmg = T.dischargeMin + (T.dischargeMax - T.dischargeMin) * k;
+  const dir = yawDir(self.yaw);
+  let n = 0;
+  for (const t of w.inCone(self, self.pos, dir, T.dischargeRange, T.dischargeHalf)) {
+    if (w.damage(t, dmg, self, { tag: "discharge", knockback: v(dir.x * T.dischargeKnock, 2, dir.z * T.dischargeKnock), from: self.pos }) > 0) n++;
+  }
+  w.fx("bastiao_discharge", self, { at: { ...self.pos }, yaw: self.yaw, range: T.dischargeRange, k, n });
+  s.kinetic = 0;
 }
 
 export const BASTIAO_KIT: HeroKit = {
@@ -277,7 +315,7 @@ export const BASTIAO_KIT: HeroKit = {
   init(self) {
     const st: BastiaoState = {
       guard: false, guardT0: -9, guardEnd: 0, guardLeft: 0, combo: 0, comboT: -9,
-      swing: null, dash: null, whirl: null, ult: null, thrown: false, proj: null, speedMult: BASTIAO.velocidade / BODY.walk,
+      swing: null, dash: null, quake: null, ult: null, kinetic: 0, slowSeen: null, thrown: false, proj: null, speedMult: BASTIAO.velocidade / BODY.walk,
     };
     Object.assign(self.kit, st);
   },
@@ -295,42 +333,44 @@ export const BASTIAO_KIT: HeroKit = {
     // --- investida em andamento ---
     if (s.dash) {
       const d = s.dash;
-      // a mira (ou o andar) curva a corrida; a virada tem limite, então é uma curva larga e não um giro no lugar
-      if (w.time >= d.go) {
-        const mv = Math.hypot(input.move.x, input.move.z);
-        const want = mv > 0.1 ? norm(v(input.move.x, 0, input.move.z)) : aimFlat(input);
-        if (Math.hypot(want.x, want.z) > 0.01) {
-          const cur = Math.atan2(d.dir.x, d.dir.z), tgt = Math.atan2(want.x, want.z);
-          let da = tgt - cur; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
-          const na = cur + Math.max(-T.dashTurn * w.dt, Math.min(T.dashTurn * w.dt, da));
-          d.dir = v(Math.sin(na), 0, Math.cos(na)); self.yaw = yawOf(d.dir);
-        }
-      }
       // antecipação: agacha e firma o escudo (parado) antes de arrancar; depois ganha velocidade em ~0,2 s, como alguém pesado
       const sp = w.time < d.go ? 0 : T.dashSpeed * Math.min(1, 0.35 + 0.65 * ((w.time - d.go) / T.dashRamp));
-      self.vel.x = d.dir.x * sp; self.vel.z = d.dir.z * sp;
-      if (!self.grounded) self.vel.y -= GRAVITY * w.dt; else self.vel.y = 0;
+      const flatK = Math.sqrt(Math.max(0, 1 - d.y * d.y));
+      self.vel.x = d.dir.x * sp * flatK; self.vel.z = d.dir.z * sp * flatK;
+      // a investida segue a mira em 3D: para cima contra voadores, ou descendo; rente ao chão vale a gravidade normal
+      if (w.time >= d.go && (d.y > 0.05 || (d.y < -0.05 && !self.grounded))) { self.vel.y = sp * d.y; if (d.y > 0.05) self.grounded = false; }
+      else if (!self.grounded) self.vel.y -= GRAVITY * w.dt; else self.vel.y = 0;
       if (w.time < d.go) return;
+      // o escudo à frente barra projéteis que chegam de frente
+      const probe = add(add(self.pos, v(0, 1.1, 0)), scale(norm(v(d.dir.x * flatK, d.y, d.dir.z * flatK)), 1.2));
+      for (const p of w.projectiles) {
+        if (p.dead || !isEnemy(self, p.owner) || p.tag === "bastiao_shield" || p.tag === "bastiao_ult_shield") continue;
+        if (dist(p.pos, probe) <= 1.8) { p.dead = true; w.fx("bastiao_block", self, { at: { ...p.pos } }); }
+      }
       // atravessa: cada inimigo no caminho leva o golpe uma vez e a corrida segue
-      const probe = add(self.pos, scale(d.dir, 0.9));
-      for (const t of w.inCircle(self, probe, T.dashProbe)) {
+      const reach = add(self.pos, scale(d.dir, 0.9));
+      for (const t of w.inCircle(self, reach, T.dashProbe + (d.y > 0.2 ? 0.8 : 0))) {
         if (d.hit.includes(t.id)) continue;
         d.hit.push(t.id);
         const side = v(-d.dir.z, 0, d.dir.x), sgn = dot(flat(sub(t.pos, self.pos)), side) >= 0 ? 1 : -1;
-        w.damage(t, T.dashDamage, self, { tag: "SHIFT", knockback: v(d.dir.x * T.dashKnock + side.x * sgn * 4, 3, d.dir.z * T.dashKnock + side.z * sgn * 4), from: self.pos });
-        w.fx("bastiao_dashhit", self, { at: chest(t, 1) });
+        const airborne = !t.grounded || t.pos.y > 0.4;
+        w.damage(t, T.dashDamage, self, { tag: "SHIFT", knockback: v(d.dir.x * T.dashKnock + side.x * sgn * 4, airborne ? -14 : 3, d.dir.z * T.dashKnock + side.z * sgn * 4), from: self.pos });
+        if (airborne) w.applyStatus(t, "flightLock", T.dashDown); // queda forçada: o voador não consegue voltar ao ar
+        w.fx("bastiao_dashhit", self, { at: chest(t, 1), air: airborne });
       }
-      if (w.time >= d.until) { s.dash = null; self.moveLock = false; self.vel.x = d.dir.x * 9; self.vel.z = d.dir.z * 9; } // derrapa ao parar
+      if (w.time >= d.until) { s.dash = null; self.moveLock = false; self.vel.x = d.dir.x * 9; self.vel.z = d.dir.z * 9; if (self.vel.y > 4) self.vel.y = 4; } // derrapa ao parar
       return;
     }
 
-    // --- Escudo Giratório: segue andando; nada mais funciona até acabar ---
-    if (s.whirl) {
-      if (w.time >= s.whirl.until) { s.whirl = null; }
-      else {
-        if (w.time >= s.whirl.next) { s.whirl.next += T.whirlTick; whirlTick(self, w); }
-        return;
+    // --- Golpe Sísmico: salto curto e pancada; o corpo fica parado no ar até a onda sair ---
+    if (s.quake) {
+      const q = s.quake;
+      if (!q.done && w.time >= q.hitAt) {
+        q.done = true; self.vel.x = 0; self.vel.z = 0; if (!self.grounded) self.vel.y = -16;
+        quakeImpact(self, w);
       }
+      if (w.time >= q.t0 + T.quakeEnd) { s.quake = null; self.moveLock = false; }
+      else return;
     }
     if (s.ult && w.time >= s.ult.until) s.ult = null;
 
@@ -338,7 +378,14 @@ export const BASTIAO_KIT: HeroKit = {
     if (s.guard) {
       self.kit.speedMult = base * T.guardSpeed;
       s.guardLeft = Math.max(0, s.guardEnd - w.time);
-      if (w.time >= s.guardEnd || (!input.held.RMB && w.time - s.guardT0 >= T.guardMin)) { s.guard = false; s.guardLeft = 0; self.cd.RMB = cdOf("RMB"); }
+      // lentidão que chega com a guarda erguida vale metade (uma vez por efeito)
+      const sl = self.status.slow;
+      if (sl && sl !== s.slowSeen && w.hasStatus(self, "slow")) { sl.value *= T.guardCc; s.slowSeen = sl; }
+      const released = !input.held.RMB && w.time - s.guardT0 >= T.guardMin;
+      if (w.time >= s.guardEnd || released) {
+        s.guard = false; s.guardLeft = 0; self.cd.RMB = cdOf("RMB");
+        if (released && s.kinetic >= T.kineticMin) discharge(self, w);
+      }
       else if (w.time - s.guardT0 <= T.parryWindow) parryProjectiles(self, w);
     }
 
@@ -354,19 +401,21 @@ export const BASTIAO_KIT: HeroKit = {
     // --- Investida de Escudo ---
     if (input.pressed.SHIFT && self.cd.SHIFT <= 0) {
       self.cd.SHIFT = cdOf("SHIFT"); s.guard = false; s.swing = null;
-      const mv = Math.hypot(input.move.x, input.move.z);
-      const dir = mv > 0.1 ? norm(v(input.move.x, 0, input.move.z)) : aimFlat(input);
-      s.dash = { t0: w.time, until: w.time + T.dashWind + T.dashTime, dir, go: w.time + T.dashWind, hit: [] };
+      const aim = norm(input.aim);
+      const fl = norm(aimFlat(input)), dir = Math.hypot(fl.x, fl.z) > 0.01 ? fl : yawDir(self.yaw);
+      const y = Math.max(T.dashMaxDown, Math.min(T.dashMaxUp, aim.y));
+      s.dash = { t0: w.time, until: w.time + T.dashWind + T.dashTime, dir, y, go: w.time + T.dashWind, hit: [] };
       self.moveLock = true; self.yaw = yawOf(dir);
       self.vel = v(0, self.grounded ? 0 : self.vel.y * 0.2, 0);
-      w.fx("bastiao_dash", self, { dir });
+      w.fx("bastiao_dash", self, { dir, y });
       return;
     }
-    // --- Escudo Giratório ---
+    // --- Golpe Sísmico de Escudo ---
     if (input.pressed.V && self.cd.V <= 0 && !s.thrown) {
       self.cd.V = cdOf("V"); s.guard = false; s.swing = null;
-      s.whirl = { until: w.time + T.whirlTime, next: w.time + 0.12 };
-      w.fx("bastiao_whirl", self, { radius: T.whirlRadius, seconds: T.whirlTime });
+      s.quake = { t0: w.time, hitAt: w.time + T.quakeDelay, done: false };
+      self.moveLock = true; self.vel = v(0, T.quakeLeap, 0); self.grounded = false;
+      w.fx("bastiao_quake", self, { at: { ...self.pos }, delay: T.quakeDelay });
       return;
     }
     // --- Arremesso de Escudo ---
@@ -377,6 +426,8 @@ export const BASTIAO_KIT: HeroKit = {
     // --- Grito de Liderança ---
     if (input.pressed.E && self.cd.E <= 0) {
       self.cd.E = cdOf("E");
+      // o brado devolve 1,5 s de recarga das outras habilidades do Capitão
+      for (const k of Object.keys(self.cd)) if (k !== "E") self.cd[k as keyof typeof self.cd] = Math.max(0, self.cd[k as keyof typeof self.cd] - T.cryRefund);
       for (const t of [self, ...w.alliesOf(self).filter((a) => dist(a.pos, self.pos) <= T.cryRadius)]) {
         w.applyStatus(t, "haste", T.crySeconds, T.cryHaste);
         w.applyStatus(t, "tempHp", T.crySeconds, T.cryShield);
@@ -405,7 +456,6 @@ export const BASTIAO_KIT: HeroKit = {
   mitigate(self, amount, source, w, opts: DamageOpts) {
     const s = S(self);
     if (source === self) return amount;
-    if (s.whirl) return amount * (1 - T.whirlReduce); // o escudo girando cobre todos os lados
     if (!s.guard) return amount;
     const from = opts.from ?? source.pos;
     const to = flat(sub(from, self.pos));
@@ -415,11 +465,16 @@ export const BASTIAO_KIT: HeroKit = {
       // Parry Perfeito: o golpe volta ao atacante e uma onda de choque o afasta
       const away = flat(sub(source.pos, self.pos));
       w.damage(source, amount * T.parryReflect, self, { tag: "parry", pierce: true, knockback: v(away.x * 6, 1.5, away.z * 6) });
+      s_addKinetic(self, T.parryEnergy);
+      w.fx("hitstop", self, { ms: PARRY_HITSTOP_MS });
       w.fx("bastiao_parry", self, { at: add(self.pos, add(v(0, 1.2, 0), scale(yawDir(self.yaw), 1))), projectile: false });
       return 0;
     }
     w.fx("bastiao_block", self, { at: add(self.pos, add(v(0, 1.2, 0), scale(yawDir(self.yaw), 0.8))) });
-    return amount * (1 - T.guardReduce);
+    const left = amount * (1 - T.guardReduce);
+    s_addKinetic(self, (amount - left) * T.kineticPerBlocked);
+    if (opts.knockback) opts.knockback = scale(opts.knockback, T.guardCc); // a guarda também segura metade do empurrão
+    return left;
   },
 
   onHit(self, _target, _amount, w, opts) {
@@ -440,6 +495,7 @@ export const BASTIAO_KIT: HeroKit = {
     return { resources: [
       { label: "Guarda", value: s.guard ? s.guardLeft : 0, max: T.guardMax },
       { label: "Escudo", value: s.thrown ? 0 : 1, max: 1 },
+      { label: "Energia cinética", value: s.kinetic, max: 100 },
     ] };
   },
 };

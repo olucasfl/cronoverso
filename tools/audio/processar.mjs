@@ -47,6 +47,16 @@ const SONS = [
   { id: "shared/melee_swing", layers: [{ f: raw("heavy-whoosh-06"), ss: 0.15, to: 0.4 }], src: "dragon-studio heavy-whoosh-06 0.15–0.4" },
   { id: "shared/melee_hit", layers: [{ f: ken("impactPunch_medium_001.ogg") }], src: "Kenney impact: impactPunch_medium_001" },
   { id: "bastiao/melee_hit", layers: [{ f: ken("impactMetal_light_001.ogg") }, { f: ken("impactPunch_medium_000.ogg"), vol: -4 }], src: "Kenney impact: impactMetal_light_001 + impactPunch_medium_000" },
+  // Homem de Ferro (Kenney Sci-Fi): Disparo Perfurante, trava de mira, pulso do escudo, pouso de impacto e salva de mísseis
+  { id: "armadura/pierce_shot", layers: [{ f: ken("laserLarge_002.ogg") }], src: "Kenney sci-fi: laserLarge_002" },
+  { id: "armadura/lock_on", layers: [{ f: ken("computerNoise_001.ogg"), ss: 0, to: 0.25 }], src: "Kenney sci-fi: computerNoise_001 (0–0.25 s)" },
+  { id: "armadura/shield_pulse", layers: [{ f: ken("forceField_002.ogg") }], src: "Kenney sci-fi: forceField_002" },
+  { id: "armadura/crash_land", layers: [{ f: ken("lowFrequency_explosion_000.ogg") }, { f: ken("impactMetal_heavy_003.ogg"), vol: -4 }], src: "Kenney sci-fi lowFrequency_explosion_000 + impact impactMetal_heavy_003" },
+  { id: "armadura/missile_salvo", layers: [{ f: ken("thrusterFire_003.ogg") }], src: "Kenney sci-fi: thrusterFire_003" },
+  { id: "armadura/missile_boom", layers: [{ f: ken("explosionCrunch_001.ogg") }], src: "Kenney sci-fi: explosionCrunch_001" },
+  // Capitão: pancada de escudo no chão (Golpe Sísmico) e Descarga Cinética
+  { id: "bastiao/quake_slam", layers: [{ f: ken("impactPlate_heavy_003.ogg") }, { f: ken("impactMetal_heavy_002.ogg"), vol: -3 }], src: "Kenney impact: impactPlate_heavy_003 + impactMetal_heavy_002" },
+  { id: "bastiao/discharge", layers: [{ f: ken("impactMetal_heavy_004.ogg") }, { f: raw("heavy-whoosh-06"), ss: 0.1, to: 0.5, vol: -6 }], src: "Kenney impactMetal_heavy_004 + dragon-studio heavy-whoosh-06" },
   // Homem de Ferro
   { id: "armadura/repulsor_fire", layers: [{ f: ken("laserSmall_004.ogg") }], src: "Kenney sci-fi: laserSmall_004 (substitui dragon_studio-laser-sfx-570440, não enviado)" },
   { id: "armadura/pulse_blast", layers: [{ f: raw("short-energy-beam-shot-4") }], src: "yodguard short-energy-beam-shot-4" },

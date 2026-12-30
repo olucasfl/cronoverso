@@ -25,6 +25,9 @@ export const SLOTS: Record<string, SlotDef> = {
   "bastiao/shield_block_heavy": { src: f("bastiao/shield_block_heavy"), tier: 1 },
   "estrondo/mjolnir_swing": { src: f("estrondo/mjolnir_swing"), tier: 2 },
   "shared/melee_swing": { src: f("shared/melee_swing"), tier: 2, vol: 0.5 }, "shared/melee_hit": { src: f("shared/melee_hit"), tier: 1, vol: 0.85 }, "bastiao/melee_hit": { src: f("bastiao/melee_hit"), tier: 1, vol: 0.9 },
+  "armadura/pierce_shot": { src: f("armadura/pierce_shot"), tier: 1, vol: 0.8 }, "armadura/lock_on": { src: f("armadura/lock_on"), tier: 2, vol: 0.5 }, "armadura/shield_pulse": { src: f("armadura/shield_pulse"), tier: 2, vol: 0.8 },
+  "armadura/crash_land": { src: f("armadura/crash_land"), tier: 1, vol: 1 }, "armadura/missile_salvo": { src: f("armadura/missile_salvo"), tier: 2, vol: 0.7 }, "armadura/missile_boom": { src: f("armadura/missile_boom"), tier: 3, vol: 0.5 },
+  "bastiao/quake_slam": { src: f("bastiao/quake_slam"), tier: 1, vol: 1 }, "bastiao/discharge": { src: f("bastiao/discharge"), tier: 1, vol: 0.9 },
   "estrondo/mjolnir_basic": { src: f("estrondo/mjolnir_basic"), tier: 2, vol: 0.55 },
   "estrondo/mjolnir_hit": { src: f("estrondo/mjolnir_hit"), tier: 2, vol: 0.5 },
   "estrondo/lightning_call": { src: f("estrondo/lightning_call"), tier: 1 },
@@ -51,8 +54,13 @@ export function soundsForEvent(hero: string, kind: string, data: Record<string, 
   if (kind === "meleeHit") return [{ slot: hero === "bastiao" ? "bastiao/melee_hit" : "shared/melee_hit", p1: true }];
   switch (hero) {
     case "armadura":
-      if (kind === "shot") return [data.tag === "Q" ? { slot: "armadura/pulse_blast", ability: true } : { slot: "armadura/repulsor_fire" }];
+      if (kind === "shot") return [data.tag === "pierce" ? { slot: "armadura/pierce_shot", ability: true, p1: true } : data.tag === "Q" ? { slot: "armadura/pulse_blast", ability: true } : { slot: "armadura/repulsor_fire" }];
       if (kind === "pulse") return [{ slot: "armadura/pulse_blast", ability: true }];
+      if (kind === "lockOn") return [{ slot: "armadura/lock_on", p1: true }];
+      if (kind === "shieldPulse") return [{ slot: "armadura/shield_pulse" }];
+      if (kind === "crash") return [{ slot: "armadura/crash_land", ability: true, p1: true }];
+      if (kind === "salvo") return [{ slot: "armadura/missile_salvo", ability: true }];
+      if (kind === "boom") return [{ slot: "armadura/missile_boom" }];
       if (kind === "beamStart") return [{ slot: "armadura/unibeam_ult", p1: true, ability: true }];
       return [];
     case "tecelao":
@@ -66,6 +74,8 @@ export function soundsForEvent(hero: string, kind: string, data: Record<string, 
       if (kind === "bastiao_block") return [{ slot: "bastiao/shield_block" }];
       if (kind === "bastiao_parry") return [{ slot: "bastiao/shield_block_heavy", p1: true }];
       if (kind === "bastiao_dashhit" || kind === "bastiao_swing_hit") return [{ slot: "bastiao/shield_bash" }];
+      if (kind === "bastiao_slam") return [{ slot: "bastiao/quake_slam", ability: true, p1: true }];
+      if (kind === "bastiao_discharge") return [{ slot: "bastiao/discharge", ability: true, p1: true }];
       if (kind === "bastiao_ult_hit") return [{ slot: "bastiao/shield_block_heavy", ability: true }];
       return [];
     case "estrondo":

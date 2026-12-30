@@ -754,6 +754,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           }
           if (e.kind === "hit" && e.owner === player.id) { const amt = e.data.amount as number; if (amt >= 45) snd.play("shared/hit_crit", { own: true, tier: 1 }); else snd.play("shared/hit_normal", { own: true }); vibrar("acerto"); if (amt >= 45) { cam.shake = Math.max(cam.shake, Math.min(0.3, amt / 220)); cam.fovKick = Math.max(cam.fovKick, Math.min(3, amt / 40)); } }
           else if (e.kind === "bastiao_bounce" && e.owner === player.id) { cam.shake = Math.max(cam.shake, 0.12); }
+          else if (e.kind === "bastiao_ult_hit" && e.owner === player.id) { cam.shake = Math.max(cam.shake, 0.4); }
+          else if ((e.kind === "bastiao_slam" || e.kind === "bastiao_discharge") && e.owner === player.id) { cam.shake = Math.max(cam.shake, 0.3); }
           else if (e.kind === "orb" && e.owner === player.id) sfx.orb();
           else if (e.kind === "death") { const by = e.data.by === player.id; if (by) { sfx.kill(); vibrar("abate"); } }
           else if (e.kind === "hitstop") { cam.shake = Math.max(cam.shake, 0.4); sfx.boom(); }
