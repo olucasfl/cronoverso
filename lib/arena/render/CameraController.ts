@@ -42,6 +42,9 @@ export class CameraController {
   }
 
   /** Posiciona a câmera atrás do ombro. Devolve a frente e a direita da mira (a câmera livre do espectador usa). */
+  /** Só para depuração: câmera orbitando o herói (ver `place`). */
+  debugOrbit: { ang: number; dist: number } | null = null;
+
   place(f: CameraFrame) {
     const { camera, world, prefs } = this, { dt, viewed, player, pos: rpl, yaw, pitch } = f;
     const want0 = this.fov + this.fovKick + this.fovSpd;
@@ -84,6 +87,12 @@ export class CameraController {
       const b = this.introB;
       camera.position.x += (ip.x - camera.position.x) * b; camera.position.y += (ip.y - camera.position.y) * b; camera.position.z += (ip.z - camera.position.z) * b;
       look.x += (il.x - look.x) * b; look.y += (il.y - look.y) * b; look.z += (il.z - look.z) * b;
+    }
+    if (this.debugOrbit) {
+      // só depuração (varredura de locomoção): câmera em volta do herói, `ang` 0 = atrás, PI = de frente
+      const o = { x: rpl.x, y: rpl.y + 1.0, z: rpl.z }, fw = flat(yawDir(yaw)), { ang, dist } = this.debugOrbit;
+      camera.position.set(o.x - (fw.x * Math.cos(ang) - fw.z * Math.sin(ang)) * dist, o.y + 0.5, o.z - (fw.x * Math.sin(ang) + fw.z * Math.cos(ang)) * dist);
+      look.x = o.x; look.y = o.y; look.z = o.z;
     }
     camera.lookAt(look.x, look.y, look.z);
     return { fwdA, rt };

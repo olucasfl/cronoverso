@@ -82,6 +82,42 @@
     },
     "melee_kick2": {
       "f": "capoeira/pontera.fbx"
+    },
+    "mv_walk_f": {
+      "f": "magic/Standing Walk Forward.fbx",
+      "loop": true
+    },
+    "mv_walk_b": {
+      "f": "magic/Standing Walk Back.fbx",
+      "loop": true
+    },
+    "mv_walk_l": {
+      "f": "magic/Standing Walk Left.fbx",
+      "loop": true
+    },
+    "mv_walk_r": {
+      "f": "magic/Standing Walk Right.fbx",
+      "loop": true
+    },
+    "mv_run_f": {
+      "f": "magic/Standing Run Forward.fbx",
+      "loop": true
+    },
+    "mv_run_b": {
+      "f": "magic/Standing Run Back.fbx",
+      "loop": true
+    },
+    "mv_run_l": {
+      "f": "magic/Standing Run Left.fbx",
+      "loop": true
+    },
+    "mv_run_r": {
+      "f": "magic/Standing Run Right.fbx",
+      "loop": true
+    },
+    "mv_sprint_f": {
+      "f": "magic/Standing Sprint Forward.fbx",
+      "loop": true
     }
   },
   "armadura": {
@@ -145,6 +181,42 @@
     },
     "victory": {
       "f": "sword_shield/sword and shield power up.fbx"
+    },
+    "mv_walk_f": {
+      "f": "sword_shield/sword and shield walk.fbx",
+      "loop": true
+    },
+    "mv_walk_b": {
+      "f": "sword_shield/sword and shield walk (2).fbx",
+      "loop": true
+    },
+    "mv_walk_l": {
+      "f": "sword_shield/sword and shield strafe (2).fbx",
+      "loop": true
+    },
+    "mv_walk_r": {
+      "f": "sword_shield/sword and shield strafe.fbx",
+      "loop": true
+    },
+    "mv_run_f": {
+      "f": "sword_shield/sword and shield run.fbx",
+      "loop": true
+    },
+    "mv_run_b": {
+      "f": "sword_shield/sword and shield run (2).fbx",
+      "loop": true
+    },
+    "mv_run_l": {
+      "f": "sword_shield/sword and shield strafe (3).fbx",
+      "loop": true
+    },
+    "mv_run_r": {
+      "f": "sword_shield/sword and shield strafe (4).fbx",
+      "loop": true
+    },
+    "mv_sprint_f": {
+      "f": "sword_shield/sword and shield run.fbx",
+      "loop": true
     }
   },
   "estrondo": {
@@ -166,6 +238,42 @@
     },
     "victory": {
       "f": "sword_shield/sword and shield power up.fbx"
+    },
+    "mv_walk_f": {
+      "f": "sword_shield/sword and shield walk.fbx",
+      "loop": true
+    },
+    "mv_walk_b": {
+      "f": "sword_shield/sword and shield walk (2).fbx",
+      "loop": true
+    },
+    "mv_walk_l": {
+      "f": "sword_shield/sword and shield strafe (2).fbx",
+      "loop": true
+    },
+    "mv_walk_r": {
+      "f": "sword_shield/sword and shield strafe.fbx",
+      "loop": true
+    },
+    "mv_run_f": {
+      "f": "sword_shield/sword and shield run.fbx",
+      "loop": true
+    },
+    "mv_run_b": {
+      "f": "sword_shield/sword and shield run (2).fbx",
+      "loop": true
+    },
+    "mv_run_l": {
+      "f": "sword_shield/sword and shield strafe (3).fbx",
+      "loop": true
+    },
+    "mv_run_r": {
+      "f": "sword_shield/sword and shield strafe (4).fbx",
+      "loop": true
+    },
+    "mv_sprint_f": {
+      "f": "sword_shield/sword and shield run.fbx",
+      "loop": true
     }
   }
 }

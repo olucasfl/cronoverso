@@ -81,12 +81,16 @@ function mixKey(spec: Spec, key: string, to: V3, w: number) {
 }
 
 /** Aplica a camada sobre a pose já montada pelo herói (altera `spec`). */
-export function applyLoco(spec: Spec, st: LocoState, c: Combatant) {
+/**
+ * `clipDriven`: o corpo é animado por clipes em 8 direções (locoBlend.ts) e fica de frente para a mira, sem giro extra; então as
+ * pernas e os braços procedurais não levam mais a rotação de diagonal (era ela que desencontrava mão, escudo e martelo).
+ */
+export function applyLoco(spec: Spec, st: LocoState, c: Combatant, clipDriven = false) {
   if (isSpecial(c)) return;
   if (c.grounded) {
     // pernas na direção real do movimento; braços ficam apontando para a mira
-    const psi = st.theta * LOCO.bodyTurn, legs = st.theta - psi;
-    if (Math.abs(st.theta) > 0.02) {
+    const psi = clipDriven ? 0 : st.theta * LOCO.bodyTurn, legs = clipDriven ? 0 : st.theta - psi;
+    if (!clipDriven && Math.abs(st.theta) > 0.02) {
       for (const k of LEGS) { const v = spec[k] as V3 | undefined; if (v) spec[k] = rotY(v, legs); }
       for (const k of ARMS) { const v = spec[k] as V3 | undefined; if (v) spec[k] = rotY(v, -psi); }
     }

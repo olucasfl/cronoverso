@@ -1,5 +1,5 @@
 import type { Combatant, Input } from "../core/kit";
-import type { Animator } from "./Animator";
+import { GROUP, type Animator } from "./Animator";
 import type { LocoState } from "./locomotion";
 import { proximoDoSaco } from "./lobbySorteio";
 
@@ -155,27 +155,31 @@ export class LocoBrain {
       name = an.has(this.idleName) ? this.idleName : an.has("combat_idle") ? "combat_idle" : "idle";
     }
     else {
-      const a = Math.abs(this.th), left = this.th > 0;
-      if (a < 0.75) name = sp < ANIM.walkMax ? "walk" : sp < ANIM.runMax ? "run" : "sprint";
-      else if (a > 2.35) name = sp < 2.6 ? "walk_back" : "run_back";
-      else name = sp < ANIM.walkMax ? (left ? "strafe_left_walk" : "strafe_right_walk") : (left ? "strafe_left" : "strafe_right");
+      if (an.has(GROUP)) name = GROUP; // 8 direções por mistura contínua: sem trocar de clipe nem girar o corpo
+      else {
+        const a = Math.abs(this.th), left = this.th > 0;
+        if (a < 0.75) name = sp < ANIM.walkMax ? "walk" : sp < ANIM.runMax ? "run" : "sprint";
+        else if (a > 2.35) name = sp < 2.6 ? "walk_back" : "run_back";
+        else name = sp < ANIM.walkMax ? (left ? "strafe_left_walk" : "strafe_right_walk") : (left ? "strafe_left" : "strafe_right");
+      }
     }
     if (!an.has(name)) name = "idle";
 
     if (name !== this.cand) { this.cand = name; this.candT = 0; } else this.candT += dt;
     if (name !== an.base && (immediate || this.candT >= ANIM.dwell || !an.base)) {
-      const loco = (n: string | null) => !!n && /walk|run|sprint|strafe/.test(n);
+      const loco = (n: string | null) => !!n && (n === GROUP || /walk|run|sprint|strafe/.test(n));
       an.setBase(name, { fade, sync: loco(name) && loco(an.base), speed: name === "jump" ? 1.3 : name === "land" ? 2.4 : 1, restart: name === "jump" && st.airT < 0.06 });
     }
     // passada casada com a velocidade: zero escorregar
-    if (/walk|run|sprint|strafe/.test(name)) {
+    if (name === GROUP) an.setLoco(this.th, sp);
+    else if (/walk|run|sprint|strafe/.test(name)) {
       const cs = an.speedOf(name) || 1;
       an.setBaseSpeed(clamp(sp / cs, ANIM.tsMin, ANIM.tsMax));
     }
 
     // diagonais: o corpo gira o que as pernas não cobrem
     this.axis = /strafe_left/.test(name) ? Math.PI / 2 : /strafe_right/.test(name) ? -Math.PI / 2 : /back/.test(name) ? Math.sign(this.th || 1) * Math.PI : 0;
-    const off = c.grounded && sp > 1.1 ? clamp(wrap(this.th - this.axis) * 0.5, -0.5, 0.5) : 0;
+    const off = c.grounded && sp > 1.1 && name !== GROUP ? clamp(wrap(this.th - this.axis) * 0.5, -0.5, 0.5) : 0;
     this.offset += (off - this.offset) * Math.min(1, 10 * dt);
     this.yawOffset = this.offset;
 

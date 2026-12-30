@@ -40,6 +40,7 @@ import { HudBridge } from "@/lib/arena/HudBridge";
 import { CameraController } from "@/lib/arena/render/CameraController";
 import { applyRim, rimColor } from "@/lib/arena/render/rim";
 import { Ambiente, SpawnPads } from "@/lib/arena/render/Ambiente";
+import { GROUP } from "@/lib/arena/render/Animator";
 import { applyLoco, isSpecial, newLoco, stepLoco, type LocoState, type Spec } from "@/lib/arena/render/locomotion";
 import type { HeroVisual } from "@/lib/arena/render/visual";
 import "./arena.css";
@@ -457,6 +458,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
     // ---------- controle externo (menu de pausa e automação) ----------
     let freezeUntil = 0;
+    /** Só para teste/depuração: força o eixo de movimento (frente, direita) em vez das teclas, para andar em qualquer ângulo. */
+    let axisOv: { f: number; r: number } | null = null;
     const api = {
       match, world, player,
       resume: () => { if (ended) return; setPausedBoth(false); lock(); },
@@ -486,6 +489,24 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       restaurarAudio: () => { snd.restaurarPadrao(); syncLegacy(snd.prefs); return snd.prefs; },
       previewAudio: (c: Canal) => snd.preview(c),
       press: (k: AbilityKey) => { im.pressedQ[k] = true; },
+      boneNames: () => { const v = views.get(player.id); return v ? [...v.inst.bones.keys()].filter((n) => /hand|index|pinky/i.test(n)) : []; },
+      orbit: (ang: number | null, dist = 3.2) => { cam.debugOrbit = ang === null ? null : { ang, dist }; },
+      moveAxis: (f: number | null, r = 0) => { axisOv = f === null ? null : { f, r }; },
+      /** Medidas do escudo e do martelo contra a mão e o antebraço do herói que o jogador controla (varredura de locomoção). */
+      probe: () => {
+        const v = views.get(player.id); if (!v) return null;
+        const inst = v.inst, an = inst.anim;
+        const q = new THREE.Quaternion(), qi = new THREE.Quaternion(), a = new THREE.Vector3(), b = new THREE.Vector3();
+        const loc = (prop: THREE.Object3D | undefined, bone: THREE.Object3D | undefined) => {
+          if (!prop || !bone || !prop.visible) return null;
+          inst.pivot.updateMatrixWorld(true);
+          bone.getWorldPosition(a); bone.getWorldQuaternion(qi).invert();
+          prop.getWorldPosition(b); b.sub(a).applyQuaternion(qi);
+          prop.getWorldQuaternion(q); q.premultiply(qi);
+          return { p: [b.x, b.y, b.z], q: [q.x, q.y, q.z, q.w] };
+        };
+        return { base: an?.base ?? null, speed: Math.hypot(player.vel.x, player.vel.z), grounded: player.grounded, shield: loc(inst.shield, inst.rig.foreArmL), hammer: loc(inst.hammer, inst.rig.handR) };
+      },
       hold: (k: string, on: boolean) => { if (on) im.down.add(k); else im.down.delete(k); },
       lmb: (on: boolean) => { if (on && !im.lmbDown) im.lmbPressed = true; im.lmbDown = on; },
       jump: (dbl = false) => { im.jumpPressed = true; if (dbl) im.doubleJump = true; },
@@ -674,8 +695,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           if (!online || gnet!.role === "host") for (const c of world.combatants) { let q = prevPos.get(c.id); if (!q) { q = { x: 0, y: 0, z: 0 }; prevPos.set(c.id, q); } q.x = c.pos.x; q.y = c.pos.y; q.z = c.pos.z; }
           const fwd = flat(yawDir(im.yaw)); const right = { x: -fwd.z, y: 0, z: fwd.x };
           const B = state.current.binds;
-          const f = (isHeld(B, "forward", im.down) ? 1 : 0) - (isHeld(B, "back", im.down) ? 1 : 0) - (pd.connected ? pd.moveY : 0);
-          const r = (isHeld(B, "right", im.down) ? 1 : 0) - (isHeld(B, "left", im.down) ? 1 : 0) + (pd.connected ? pd.moveX : 0);
+          let f = (isHeld(B, "forward", im.down) ? 1 : 0) - (isHeld(B, "back", im.down) ? 1 : 0) - (pd.connected ? pd.moveY : 0);
+          let r = (isHeld(B, "right", im.down) ? 1 : 0) - (isHeld(B, "left", im.down) ? 1 : 0) + (pd.connected ? pd.moveX : 0);
+          if (axisOv) { f = axisOv.f; r = axisOv.r; }
           const m = Math.max(1, Math.hypot(f, r));
           input.move.x = (fwd.x * f + right.x * r) / m; input.move.z = (fwd.z * f + right.z * r) / m;
           const cp = Math.cos(im.pitch);
@@ -881,7 +903,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           const base = p ?? locoPose(c, t);
           const { pitch: pp = 0, roll = 0, spin = 0, flip = 0, ...spec } = base;
           const lo = stepLoco(v.loco, c, dt); // diagonal, pulo e pouso (só visual)
-          applyLoco(spec as Spec, v.loco, c);
+          applyLoco(spec as Spec, v.loco, c, !!v.inst.anim?.has(GROUP));
           // animações do Mixamo: máquina de estados (base) + sobreposição de ataque (tronco e braços); sem elas vale a pose procedural
           const an = v.inst.anim, special = isSpecial(c);
           if (an) {

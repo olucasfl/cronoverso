@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { HeroInstance } from "./AssetPipeline";
 import type { HeroId } from "../core/types";
 import { footContacts } from "../audio/mix.ts";
+import { alignPhase, dirWeights, LOCO_MEMBERS, memberWeights } from "./locoBlend.ts";
 
 /**
  * Animações do Mixamo para os 4 heróis.
@@ -14,6 +15,7 @@ import { footContacts } from "../audio/mix.ts";
  *   então animar o osso real direto falharia em poses paradas.
  */
 
+export const GROUP = "mv";
 const CLIPS_URL = "/models/arena/anims/clips.json";
 
 interface RawClip { dur: number; n: number; fps: number; loop: boolean; speed: number; q: string; hy?: string }
@@ -209,6 +211,9 @@ export class Animator {
   aimPitch = 0; private kick = 0; private kickV = 0;
   lookYaw = 0; lookPitch = 0; private lookY = 0; private lookP = 0;
   private aimS = 0;
+  /** Mistura de locomoção em 8 direções (ver locoBlend.ts): todos os clipes `mv_*` tocam juntos, com pesos contínuos. */
+  private grp: { acts: THREE.AnimationAction[]; dur: number[]; stride: number[]; align: number[]; phase: number; dir: { f: number; b: number; l: number; r: number }; theta: number; sp: number; w: number[] } | null = null;
+  private gW = 0; private gT = 0; private gRate = 5;
 
   constructor(private inst: HeroInstance, lib: ClipLib) {
     const rt = new Retargeter(inst, lib), hero = inst.def.id;
@@ -234,9 +239,48 @@ export class Animator {
     const byCanon = new Map(this.bones.map((x) => [x.canon, x.bone]));
     for (const [c, k] of TILT) { const b = byCanon.get(c); if (b) { this.tilt.push(b); this.tiltK.push(k); } }
     const sum = this.tiltK.reduce((a, b) => a + b, 0) || 1; this.tiltK = this.tiltK.map((k) => k / sum);
+    this.buildGroup(lib);
   }
 
-  has(name: string) { return this.baseAct.has(name); }
+  private buildGroup(lib: ClipLib) {
+    if (!LOCO_MEMBERS.every((n) => this.baseAct.has(n))) return;
+    const K = lib.raw.ossos.length;
+    const legs = ["LeftUpLeg", "LeftLeg", "RightUpLeg", "RightLeg"].map((c) => lib.raw.ossos.indexOf(c)).filter((i) => i >= 0);
+    const hero = this.inst.def.id, key = (n: string) => (lib.raw.clips[`${hero}/${n}`] ? `${hero}/${n}` : n); // o herói pode ter o próprio conjunto
+    const ref = lib.q.get(key("mv_run_f"))!, nRef = lib.raw.clips[key("mv_run_f")].n;
+    const acts: THREE.AnimationAction[] = [], dur: number[] = [], stride: number[] = [], align: number[] = [];
+    for (const n of LOCO_MEMBERS) {
+      const a = this.baseAct.get(n)!, rc = lib.raw.clips[key(n)];
+      a.enabled = false; a.timeScale = 0; a.weight = 0; a.play();
+      acts.push(a); dur.push(this.clipDur.get(n) ?? rc.dur); stride.push(Math.max(0.2, rc.speed * rc.dur));
+      align.push(n === "mv_run_f" ? 0 : alignPhase(ref, nRef, lib.q.get(key(n))!, rc.n, K, legs));
+    }
+    this.grp = { acts, dur, stride, align, phase: 0, dir: { f: 1, b: 0, l: 0, r: 0 }, theta: 0, sp: 0, w: LOCO_MEMBERS.map(() => 0) };
+  }
+
+  /** Direção (rad, 0 = frente, + = esquerda, ±PI = trás) e velocidade (m/s) do movimento, para a mistura de locomoção. */
+  setLoco(theta: number, sp: number) { if (this.grp) { this.grp.theta = theta; this.grp.sp = sp; } }
+
+  private stepGroup(dt: number) {
+    const g = this.grp; if (!g) return;
+    this.gW += Math.sign(this.gT - this.gW) * Math.min(Math.abs(this.gT - this.gW), this.gRate * dt);
+    if (this.gW <= 0.001 && this.gT === 0) { this.gW = 0; for (const a of g.acts) { a.enabled = false; a.weight = 0; } return; }
+    // direção suavizada: apertar/soltar uma tecla troca os pesos em ~70 ms, sem salto
+    const want = dirWeights(g.theta), k = Math.min(1, dt * 14);
+    g.dir.f += (want.f - g.dir.f) * k; g.dir.b += (want.b - g.dir.b) * k; g.dir.l += (want.l - g.dir.l) * k; g.dir.r += (want.r - g.dir.r) * k;
+    const t = g.dir.f + g.dir.b + g.dir.l + g.dir.r || 1; const d = { f: g.dir.f / t, b: g.dir.b / t, l: g.dir.l / t, r: g.dir.r / t };
+    g.w = memberWeights(d, g.sp);
+    // passada: a mistura percorre `sp` metros por segundo, então a fase avança sp / (comprimento médio da passada)
+    let stride = 0; for (let i = 0; i < g.w.length; i++) stride += g.w[i] * g.stride[i];
+    g.phase = (g.phase + Math.min(2.6, Math.max(0, g.sp) / Math.max(0.3, stride)) * dt) % 1;
+    for (let i = 0; i < g.acts.length; i++) {
+      const a = g.acts[i], w = g.w[i] * this.gW;
+      a.weight = w; a.enabled = w > 0.002;
+      if (a.enabled) a.time = ((g.phase + g.align[i]) % 1) * g.dur[i];
+    }
+  }
+
+  has(name: string) { return name === GROUP ? !!this.grp : this.baseAct.has(name); }
   get base() { return this.cur; }
   get overlay() { return this.ov?.name ?? null; }
   /** Há um clipe de uma vez só (ataque, reação) tocando por cima da base. */
@@ -247,9 +291,9 @@ export class Animator {
   durationOf(name: string) { return this.clipDur.get(name) ?? 0; }
   /** Clipe de base tocando agora e as fases de contato do pé dele (vazio se não for ciclo de andar/correr). */
   get clipName() { return this.cur; }
-  contactsOf(name: string | null) { return (name && this.contacts.get(name)) || [];}
+  contactsOf(name: string | null) { return (name && this.contacts.get(name === GROUP ? "mv_run_f" : name)) || [];}
   /** Tempo normalizado (0..1) do clipe de base. */
-  get phase() { const a = this.cur ? this.baseAct.get(this.cur) : null; return a ? (a.time % a.getClip().duration) / a.getClip().duration : 0; }
+  get phase() { if (this.cur === GROUP && this.grp) return this.grp.phase; const a = this.cur ? this.baseAct.get(this.cur) : null; return a ? (a.time % a.getClip().duration) / a.getClip().duration : 0; }
 
   /** 1 = o animador manda no corpo; 0 = poses procedurais do herói (voo, investida, teia). */
   setMaster(w: number) { this.masterT = w; if (w > 0 && this.masterW === 0) this.masterW = Math.min(1, this.masterW); }
@@ -260,17 +304,24 @@ export class Animator {
 
   /** Máquina de estados da base: `crossFadeTo` com casamento de fase entre ciclos de passada. */
   setBase(name: string, o: { fade?: number; speed?: number; sync?: boolean; restart?: boolean } = {}) {
-    const next = this.baseAct.get(name); if (!next) return;
     const fade = o.fade ?? 0.18;
-    if (this.cur === name) { next.timeScale = o.speed ?? 1; if (o.restart) { next.reset().play(); } return; }
-    const prev = this.cur ? this.baseAct.get(this.cur)! : null;
+    const prevName = this.cur;
+    const prev = prevName && prevName !== GROUP ? this.baseAct.get(prevName)! : null;
+    if (name === GROUP) {
+      if (!this.grp || prevName === GROUP) return;
+      if (prev) prev.fadeOut(fade);
+      this.gT = 1; this.gRate = 1 / Math.max(0.02, fade); this.cur = GROUP; return;
+    }
+    const next = this.baseAct.get(name); if (!next) return;
+    if (prevName === name) { next.timeScale = o.speed ?? 1; if (o.restart) { next.reset().play(); } return; }
     next.reset(); next.enabled = true; next.timeScale = o.speed ?? 1; next.setEffectiveWeight(1);
     if (prev && o.sync) next.time = (prev.time % prev.getClip().duration) / prev.getClip().duration * next.getClip().duration;
     next.play();
-    if (prev) prev.crossFadeTo(next, fade, false); else next.setEffectiveWeight(1);
+    if (prev) prev.crossFadeTo(next, fade, false);
+    else if (prevName === GROUP) { next.setEffectiveWeight(0); next.fadeIn(fade); this.gT = 0; this.gRate = 1 / Math.max(0.02, fade); }
     this.cur = name;
   }
-  setBaseSpeed(s: number) { const a = this.cur ? this.baseAct.get(this.cur) : null; if (a) a.timeScale = s; }
+  setBaseSpeed(s: number) { const a = this.cur && this.cur !== GROUP ? this.baseAct.get(this.cur) : null; if (a) a.timeScale = s; }
 
   /** Clipe de uma vez só por cima da base (tronco e braços, ou o corpo todo). */
   playOver(name: string, o: OverOpts = {}) {
@@ -307,6 +358,7 @@ export class Animator {
     this.masterW += Math.sign(this.masterT - this.masterW) * Math.min(Math.abs(this.masterT - this.masterW), k);
     this.armsOv += Math.sign(this.armsOvT - this.armsOv) * Math.min(Math.abs(this.armsOvT - this.armsOv), Math.min(1, dt / (this.armsOvT > this.armsOv ? 0.08 : 0.22)));
     if (this.masterW <= 0.001) { this.masterW = 0; return; }
+    this.stepGroup(dt);
     if (this.cur) this.baseMix.update(dt);
     const w = this.masterW, armKeep = 1 - this.armsOv;
     for (const x of this.bones) x.bone.quaternion.slerp(x.b.quaternion, w * (x.arm ? armKeep : 1));
