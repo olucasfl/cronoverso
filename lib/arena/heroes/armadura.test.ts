@@ -194,7 +194,7 @@ test("root e slow não impedem mirar, atirar nem usar RMB/Q/V", () => {
   assert.equal(kit(me).flying, false);
 });
 
-test("R: só com 100 de carga; carrega 0,7 s, causa 330 ao longo do feixe, paira e zera a carga", () => {
+test("R: só com 100 de carga; carrega 0,7 s, causa 210 ao longo do feixe, paira e zera a carga", () => {
   const { w, me, dz, input, press, run } = setup({ air: 5 });
   me.ult = 99; press("R"); run(0.2);
   assert.equal(kit(me).beam, 0, "99 não basta");
@@ -210,7 +210,7 @@ test("R: só com 100 de carga; carrega 0,7 s, causa 330 ao longo do feixe, paira
   assert.ok(Math.abs(me.pos.y - y0) < 0.01, "paira");
   run(2);
   assert.equal(kit(me).beam, 0);
-  assert.ok(Math.abs(dmgBy(w, "R") - 330) < 1e-6, `dano do feixe ${dmgBy(w, "R")}`);
+  assert.ok(Math.abs(dmgBy(w, "R") - 210) < 1e-6, `dano do feixe ${dmgBy(w, "R")}`);
   assert.ok(me.ult < 5, "o feixe não recarrega a própria Ultimate");
   assert.ok(dz.hp < 5000);
 });
@@ -224,7 +224,7 @@ test("stun interrompe o Unibeam no meio", () => {
   w.applyStatus(me, "stun", 1); run(0.2);
   assert.equal(kit(me).beam, 0);
   assert.ok(dmgBy(w, "R") - before < 25);
-  assert.ok(dmgBy(w, "R") < 330);
+  assert.ok(dmgBy(w, "R") < 210);
 });
 
 test("air-dash: segundo toque no pulo no ar, uma vez por salto; reseta no chão", () => {

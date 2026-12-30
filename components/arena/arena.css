@@ -849,6 +849,7 @@
 .tc-fire { right: calc(env(safe-area-inset-right) + 1.4 * var(--u)); bottom: calc(env(safe-area-inset-bottom) + 1.4 * var(--u)); width: calc(6 * var(--u)); height: calc(6 * var(--u)); border-color: #ff4057cc; background: #ff40573d; }
 .tc-fire b { font-size: calc(1.1 * var(--u)); }
 .tc-jump { right: calc(env(safe-area-inset-right) + 2 * var(--u)); bottom: calc(env(safe-area-inset-bottom) + 8.4 * var(--u)); }
+.tc-melee { right: calc(env(safe-area-inset-right) + 2 * var(--u)); bottom: calc(env(safe-area-inset-bottom) + 13.2 * var(--u)); border-color: #2fc4ffcc; }
 .tc-V { right: calc(env(safe-area-inset-right) + 6.6 * var(--u)); bottom: calc(env(safe-area-inset-bottom) + 8.6 * var(--u)); border-color: #ffc21acc; }
 .tc-Q { right: calc(env(safe-area-inset-right) + 8.4 * var(--u)); bottom: calc(env(safe-area-inset-bottom) + 1.2 * var(--u)); }
 .tc-E { right: calc(env(safe-area-inset-right) + 9.4 * var(--u)); bottom: calc(env(safe-area-inset-bottom) + 5.6 * var(--u)); }

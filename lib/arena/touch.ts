@@ -7,7 +7,7 @@ export interface TouchState {
   moveX: number; moveY: number;
   /** Arrasto de mira acumulado desde o último quadro (pixels); o jogo consome e zera. */
   lookDX: number; lookDY: number;
-  fire: boolean; jump: boolean; Q: boolean; E: boolean; SHIFT: boolean; V: boolean; R: boolean; RMB: boolean;
+  fire: boolean; jump: boolean; /** Golpe rápido (F no teclado). */ melee: boolean; Q: boolean; E: boolean; SHIFT: boolean; V: boolean; R: boolean; RMB: boolean;
   /** Mira assistida: puxa a mira para o inimigo mais próximo do centro. */
   assist: boolean;
   /** Tiro automático: atira sozinho quando há inimigo na mira. */
@@ -16,7 +16,7 @@ export interface TouchState {
 
 export const touch: TouchState = {
   active: false, moveX: 0, moveY: 0, lookDX: 0, lookDY: 0,
-  fire: false, jump: false, Q: false, E: false, SHIFT: false, V: false, R: false, RMB: false,
+  fire: false, jump: false, melee: false, Q: false, E: false, SHIFT: false, V: false, R: false, RMB: false,
   assist: true, autoFire: true,
 };
 
@@ -29,7 +29,7 @@ export function isTouchDevice(): boolean {
 
 export function resetTouch() {
   touch.moveX = touch.moveY = touch.lookDX = touch.lookDY = 0;
-  touch.fire = touch.jump = touch.Q = touch.E = touch.SHIFT = touch.V = touch.R = touch.RMB = false;
+  touch.fire = touch.jump = touch.melee = touch.Q = touch.E = touch.SHIFT = touch.V = touch.R = touch.RMB = false;
 }
 
 const KEY = "cronoverso.arena.toque";

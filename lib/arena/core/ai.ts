@@ -91,7 +91,7 @@ export class BotController {
     const prof = PROFILE[self.hero as HeroId];
     if (!prof || !self.alive) return emptyInput();
     const inp = b.input;
-    inp.pressed = {}; inp.lmbPressed = false; inp.jumpPressed = false; inp.doubleJump = false;
+    inp.pressed = {}; inp.lmbPressed = false; inp.jumpPressed = false; inp.doubleJump = false; inp.melee = false;
     const R = (a = 1) => (w.rng() - 0.5) * 2 * a;
 
     // ---- decisão (tempo de reação): alvo, erro de mira, lado do strafe ----
@@ -281,6 +281,8 @@ export class BotController {
       inp.lmb = w.time < b.burstUntil;
     }
     if (inp.lmb && !inp.lmbPressed && decide) inp.lmbPressed = true;
+    // inimigo colado (a menos de 2,8 m, à vista): golpe rápido; a recarga do próprio golpe (≥ 0,9 s) já limita a cadência
+    if (d2 < 2.8 && los && (self.meleeCd ?? 0) <= 0 && !self.melee) inp.melee = true;
     if (b.guardUntil > w.time && prof.guardKey) inp.held[prof.guardKey] = true;
 
     // ---- habilidades (uma por decisão, na ordem de prioridade de cada personalidade) ----

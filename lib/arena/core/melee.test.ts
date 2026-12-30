@@ -73,3 +73,23 @@ test("tonto não golpeia", () => {
   run(20, { melee: true });
   assert.equal(foe.hp, 1000);
 });
+
+test("bot: golpeia com F quando o inimigo cola a menos de 2,8 m e não de longe", async () => {
+  const { BotController } = await import("./ai.ts");
+  const { SimWorld, makeCombatant } = await import("./world.ts");
+  const { v } = await import("./math.ts");
+  const perto = new SimWorld(5);
+  const bot = perto.add(makeCombatant("bot", "bastiao", "b", 500, v(0, 0, 0), "bot"));
+  perto.add(makeCombatant("p", "armadura", "a", 500, v(0, 0, -2), "player"));
+  const ctl = new BotController("medio");
+  let usou = false;
+  for (let i = 0; i < 30 && !usou; i++) { usou = ctl.think(bot, perto).melee; perto.step(); }
+  assert.equal(usou, true, "perto: usa F");
+  const longe = new SimWorld(5);
+  const bot2 = longe.add(makeCombatant("bot", "bastiao", "b", 500, v(0, 0, 0), "bot"));
+  longe.add(makeCombatant("p", "armadura", "a", 500, v(0, 0, -9), "player"));
+  const ctl2 = new BotController("medio");
+  let usou2 = false;
+  for (let i = 0; i < 60; i++) { usou2 = usou2 || ctl2.think(bot2, longe).melee; longe.step(); }
+  assert.equal(usou2, false, "longe: não usa");
+});

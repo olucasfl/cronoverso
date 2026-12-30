@@ -55,11 +55,11 @@ export const ARMADURA: HeroDefinition = {
         { quando: (h, s, v) => h >= 14 && h <= 50 && s > 0.15 && v > 0.55, metalness: 0.9, roughness: 0.22 }, // ouro das juntas
         { quando: (_h, s) => s < 0.22, metalness: 0.6, roughness: 0.4 }, // cinza de articulação
       ],
-      emissive: "#6fd8ff", emissiveIntensity: 1.4, emissivaQuando: (h, s, v) => h > 170 && h < 215 && s > 0.35 && v > 0.55,
+      emissive: "#6fd8ff", emissiveIntensity: 1.6, emissivaQuando: (h, s, v) => h > 170 && h < 215 && s > 0.35 && v > 0.55,
     },
     armor_face: {
       metalness: 0.9, roughness: 0.22, envMap: 1.3,
-      emissive: "#9fe6ff", emissiveIntensity: 1.4, emissivaQuando: (h, s, v) => h > 165 && h < 220 && s > 0.2 && v > 0.65,
+      emissive: "#9fe6ff", emissiveIntensity: 1.6, emissivaQuando: (h, s, v) => h > 165 && h < 220 && s > 0.2 && v > 0.65,
     },
   },
 };
@@ -77,7 +77,7 @@ export const ARMADURA_TUNING = {
   /** Voo: 3 s de combustível; zerar = superaquecimento (cai e fica sem voo). No chão recarrega devagar, depois de uma pausa. */
   shift: { cd: ab("SHIFT").recarga, fuel: 3, speed: 19, lock: 1.5, minHold: 0.25, regen: 0.6, regenDelay: 1, minFuel: 0.9, overheat: 5 },
   v: { cd: ab("V").recarga, count: 4, dmg: 20, gap: 0.1, splash: 1.8, speed: 30, turn: 4, life: 3 },
-  r: { charge: 0.7, duration: 2.2, tickEvery: 0.1, total: 330, length: 40, width: 0.6 },
+  r: { charge: 0.7, duration: 2.2, tickEvery: 0.1, total: 210, length: 40, width: 0.6 },
   dash: { speed: 20, seconds: 0.22, cooldown: 1.2 },
   /** Disparo Perfurante: com 3 cargas de Sobrecarga o próximo tiro atravessa e gasta as cargas. */
   pierce: { dmg: 42, speed: 90, radius: 0.22, life: 1.2 },

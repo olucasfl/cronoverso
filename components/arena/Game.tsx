@@ -609,6 +609,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       return { x: q.x + dx * alpha, y: q.y + dy * alpha, z: q.z + dz * alpha };
     };
 
+    let touchMeleePrev = false;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const raw = (now - last) / 1000;
@@ -631,6 +632,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       const pd: PadState = touch.active
         ? { ...EMPTY_PAD, connected: true, moveX: touch.moveX, moveY: touch.moveY, fire: touch.fire || autoFire, jump: touch.jump, Q: touch.Q, E: touch.E, SHIFT: touch.SHIFT, V: touch.V, R: touch.R, RMB: touch.RMB }
         : real;
+      // golpe rápido no toque: um toque = um golpe (borda de subida)
+      if (touch.active && touch.melee && !touchMeleePrev && !paused && !ended) im.meleePressed = true;
+      touchMeleePrev = touch.active && touch.melee;
 
       // pausa pelo controle
       if (pd.pause && !im.padPrev.pause && !ended) { if (paused) api.resume(); else api.pause(); }

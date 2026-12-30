@@ -555,7 +555,7 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
     chestMat.opacity = 0.35 + heat * 0.35 + (k.beam > 0 ? 0.3 : 0);
     chestMat.color.setHex(heat > 0.5 ? 0xffc27a : CYAN);
     // emissão ciano limpa do traje (reator, palmas, olhos): pulsa mais forte a cada carga de Sobrecarga
-    const em = 1.4 * (0.85 + 0.18 * k.over + (0.08 + 0.05 * k.over) * Math.sin(t * (3 + k.over * 2)) + (k.beam > 0 ? 0.5 : 0));
+    const em = 1.6 * (0.85 + 0.18 * k.over + (0.08 + 0.05 * k.over) * Math.sin(t * (3 + k.over * 2)) + (k.beam > 0 ? 0.5 : 0));
     for (const m of emMats) m.emissiveIntensity = em;
   }
 

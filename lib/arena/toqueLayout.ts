@@ -2,8 +2,8 @@
  * Posição e tamanho dos botões de toque, ajustáveis pelo jogador. Cada botão guarda só a diferença para o lugar de fábrica:
  * deslocamento em fração da largura/altura da tela (serve em qualquer aparelho e ao girar) e escala.
  */
-export type BotaoId = "fire" | "jump" | "Q" | "E" | "SHIFT" | "V" | "R" | "RMB";
-export const BOTOES: readonly BotaoId[] = ["fire", "jump", "Q", "E", "SHIFT", "V", "R", "RMB"];
+export type BotaoId = "fire" | "jump" | "melee" | "Q" | "E" | "SHIFT" | "V" | "R" | "RMB";
+export const BOTOES: readonly BotaoId[] = ["fire", "jump", "melee", "Q", "E", "SHIFT", "V", "R", "RMB"];
 export interface Ajuste { dx: number; dy: number; s: number }
 export type Layout = Partial<Record<BotaoId, Ajuste>>;
 

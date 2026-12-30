@@ -57,7 +57,7 @@ export default function TouchControls({ abilities, ult, onPause, hidden, editing
 
   useEffect(() => {
     touch.active = true;
-    return () => { touch.active = false; touch.moveX = touch.moveY = 0; for (const k of ["fire", "jump", "Q", "E", "SHIFT", "V", "R", "RMB"] as const) touch[k] = false; };
+    return () => { touch.active = false; touch.moveX = touch.moveY = 0; for (const k of ["fire", "jump", "melee", "Q", "E", "SHIFT", "V", "R", "RMB"] as const) touch[k] = false; };
   }, []);
 
   /** Tela cheia e paisagem: só funcionam depois de um toque do jogador, então tenta no primeiro. */
@@ -128,11 +128,12 @@ export default function TouchControls({ abilities, ult, onPause, hidden, editing
 
       <Btn k="fire" className="tc-btn tc-fire" look aj={layout.fire} edit={edit("fire")}><b>Atirar</b></Btn>
       <Btn k="jump" className="tc-btn tc-jump" aj={layout.jump} edit={edit("jump")}><b>Pular</b></Btn>
+      <Btn k="melee" className="tc-btn tc-melee" aj={layout.melee} edit={edit("melee")}><b>Golpe</b></Btn>
       {slot("V", "V")}{slot("Q", "Q")}{slot("E", "E")}{slot("SHIFT", "SHIFT")}{slot("R", "R")}{slot("RMB", "RMB")}
 
       {editing && (
         <div className="tc-edit" role="dialog" aria-label="Ajustar botões">
-          <p>Toque num botão e arraste. Selecionado: <b>{sel === "fire" ? "Atirar" : sel === "jump" ? "Pular" : sel}</b></p>
+          <p>Toque num botão e arraste. Selecionado: <b>{sel === "fire" ? "Atirar" : sel === "jump" ? "Pular" : sel === "melee" ? "Golpe" : sel}</b></p>
           <div>
             <button type="button" className="tc-chip" onClick={() => tamanho(-1)} aria-label="Diminuir botão">Menor</button>
             <button type="button" className="tc-chip" onClick={() => tamanho(1)} aria-label="Aumentar botão">Maior</button>
