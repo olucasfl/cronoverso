@@ -1,3 +1,4 @@
+import { contarParticulas } from "../vfxBudget.ts";
 import * as THREE from "three";
 import { prenderMartelo } from "../render/hammerGrip.ts";
 import type { Combatant, FxEvent } from "../core/kit";
@@ -211,6 +212,7 @@ class Sparks {
     this.pts.frustumCulled = false; this.pts.renderOrder = 22; parent.add(this.pts);
   }
   emit(p: { x: number; y: number; z: number }, n: number, speed: number, up = 0.5) {
+    n = contarParticulas(n); // orçamento por qualidade
     for (let k = 0; k < n; k++) {
       const i = this.head; this.head = (this.head + 1) % SPARKS;
       _a.set(rnd(-1, 1), rnd(-0.2, 1) + up, rnd(-1, 1)).normalize().multiplyScalar(speed * rnd(0.4, 1));

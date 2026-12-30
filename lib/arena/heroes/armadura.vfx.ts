@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Combatant, FxEvent } from "../core/kit";
 import type { V } from "../core/math";
+import { contarParticulas } from "../vfxBudget.ts";
 import type { V3 } from "../render/Rig";
 import type { HeroVisual, VisualCtx, VisualFactory, VisualPose } from "../render/visual";
 import type { ArmaduraState } from "./armadura";
@@ -54,9 +55,10 @@ class Pool {
   private cur = 0;
   private age: Float32Array; private life: Float32Array; private s0: Float32Array; private s1: Float32Array; private a0: Float32Array;
   private p: Float32Array; private vel: Float32Array; private drag: Float32Array; private grav: Float32Array; private col: Float32Array;
-  private n: number;
-  constructor(parent: THREE.Object3D, tex: THREE.Texture, n: number, additive: boolean) {
-    this.n = n;
+  private n: number; private deco: boolean;
+  /** Enfeite (fumaça, brilho): sujeito ao corte do orçamento. Anéis de aviso (`deco = false`) passam sempre. */
+  constructor(parent: THREE.Object3D, tex: THREE.Texture, n: number, additive: boolean, deco = true) {
+    this.n = n; this.deco = deco;
     this.age = new Float32Array(n).fill(9); this.life = new Float32Array(n).fill(1);
     this.s0 = new Float32Array(n); this.s1 = new Float32Array(n); this.a0 = new Float32Array(n);
     this.p = new Float32Array(n * 3); this.vel = new Float32Array(n * 3); this.drag = new Float32Array(n); this.grav = new Float32Array(n); this.col = new Float32Array(n * 6);
@@ -67,6 +69,7 @@ class Pool {
     }
   }
   emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, s0: number, s1: number, a0: number, c0: number, c1 = c0, drag = 0, grav = 0) {
+    if (this.deco && contarParticulas(1) === 0) return; // orçamento por qualidade: só enfeite é cortado
     const i = this.cur; this.cur = (this.cur + 1) % this.n;
     this.age[i] = 0; this.life[i] = life; this.s0[i] = s0; this.s1[i] = s1; this.a0[i] = a0; this.drag[i] = drag; this.grav[i] = grav;
     this.p[i * 3] = x; this.p[i * 3 + 1] = y; this.p[i * 3 + 2] = z; this.vel[i * 3] = vx; this.vel[i * 3 + 1] = vy; this.vel[i * 3 + 2] = vz;
@@ -153,7 +156,7 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
   const root = new THREE.Group(); root.name = "armadura-fx"; fxRoot.add(root);
   const tGlow = glowTex(), tRing = ringTex(), tSmoke = smokeTex();
   const glowP = new Pool(root, tGlow, 120, false);
-  const ringP = new Pool(root, tRing, 14, false);
+  const ringP = new Pool(root, tRing, 14, false, false); // anéis são aviso de área: nunca cortados
   const smokeP = new Pool(root, tSmoke, 56, false);
   let seed = 12345;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };

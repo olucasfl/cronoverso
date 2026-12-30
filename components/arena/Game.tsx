@@ -7,6 +7,7 @@ import { emptyInput, type Combatant, type Input } from "@/lib/arena/core/kit";
 import { EscMenu, type SalaInfo } from "./EscMenu";
 import { Eye, Users } from "lucide-react";
 import type { OpcoesBase } from "./Opcoes";
+import { definirOrcamento } from "@/lib/arena/vfxBudget";
 import { PRESETS, bloomAtivo, criarEscalador, pixelRatioDe, type Qualidade } from "@/lib/arena/graficos";
 import { qualidadeSalva } from "./Opcoes";
 import { soundEngine } from "@/lib/arena/audio/SoundEngine";
@@ -476,7 +477,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       // Relê o preset salvo e as Opções: escala de resolução, tamanho e ritmo da sombra, e o brilho (bloom).
       aplicarGraficos: () => {
         const q: Qualidade = qualidadeSalva();
-        gfx = PRESETS[q];
+        gfx = PRESETS[q]; definirOrcamento(q);
         baseRatio = pixelRatioDe(window.devicePixelRatio, q, prefs.escalaRes); escalador.reset();
         renderer.setPixelRatio(baseRatio); fit();
         scene.traverse((o) => {
