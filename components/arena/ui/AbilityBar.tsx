@@ -6,11 +6,11 @@ import { HEROES } from "@/lib/arena/heroes";
 import { shortLabel, type Action, type Bindings } from "@/lib/arena/core/keybinds";
 import { AbilityGlyph } from "./Glyph";
 
-const ACTION_OF: Record<AbilityKey, Action> = { Q: "Q", E: "E", SHIFT: "SHIFT", V: "V", R: "R", RMB: "rmb" };
+export const ACTION_OF: Record<AbilityKey, Action> = { Q: "Q", E: "E", SHIFT: "SHIFT", V: "V", R: "R", RMB: "rmb" };
 const R_PX = 21, CIRC = 2 * Math.PI * R_PX;
 
 /** Um poder: ícone, anel de recarga que se enche, número de segundos e selo da tecla; faz um clarão quando volta a ficar pronto. */
-function Slot({ hero, k, remaining, total, label, name }: { hero: HeroId; k: AbilityKey | "melee"; remaining: number; total: number; label: string; name: string }) {
+function Slot({ hero, k, remaining, total, label, name, charges }: { hero: HeroId; k: AbilityKey | "melee"; remaining: number; total: number; label: string; name: string; charges?: { n: number; max: number } }) {
   const ready = remaining <= 0.05;
   const was = useRef(ready);
   const [flash, setFlash] = useState(0);
@@ -27,6 +27,7 @@ function Slot({ hero, k, remaining, total, label, name }: { hero: HeroId; k: Abi
         {!ready && <b className="ux-ab-cd">{remaining >= 10 ? Math.ceil(remaining) : remaining.toFixed(1)}</b>}
         {flash > 0 && <em key={flash} className="ux-ab-flash" aria-hidden="true" />}
       </span>
+      {charges && <span className="ux-ab-pips" aria-label={`${charges.n} de ${charges.max} cargas`}>{Array.from({ length: charges.max }, (_, i) => <i key={i} data-on={i < charges.n ? "1" : "0"} />)}</span>}
       <kbd>{label}</kbd>
     </div>
   );
@@ -41,7 +42,7 @@ export function AbilityBar({ hero, snap, binds }: { hero: HeroId; snap: HudSnap;
     <div className="ux-abs" style={{ ["--hc" as string]: h.cor }}>
       <div className="ux-abs-row">
         {snap.abilities.map((a) => (
-          <Slot key={a.key} hero={hero} k={a.key} remaining={a.remaining} total={a.total} label={shortLabel(binds[ACTION_OF[a.key]])} name={h.habilidades.find((x) => x.key === a.key)?.nome ?? ""} />
+          <Slot key={a.key} hero={hero} k={a.key} remaining={a.remaining} total={a.total} label={shortLabel(binds[ACTION_OF[a.key]])} name={h.habilidades.find((x) => x.key === a.key)?.nome ?? ""} charges={snap.charges.find((c) => c.key === a.key)} />
         ))}
         <Slot hero={hero} k="melee" remaining={snap.melee.remaining} total={snap.melee.total} label={shortLabel(binds.melee)} name="Golpe rápido" />
       </div>

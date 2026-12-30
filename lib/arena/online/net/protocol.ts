@@ -13,7 +13,7 @@ export interface BodyState {
   hp: number; maxHp: number; alive: boolean; grounded: boolean; ult: number;
   cd: Record<string, number>;
   /** nome -> [segundos restantes, valor] */
-  st: Record<string, [number, number]>;
+  st: Record<string, [number, number] | [number, number, number]>;
 }
 export interface Snapshot {
   t: "snap"; tick: number; time: number;
@@ -35,7 +35,7 @@ const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
 export function bodyOf(c: Combatant, now: number, withKit = false): BodyState {
   const st: BodyState["st"] = {};
-  for (const [k, s] of Object.entries(c.status)) if (s.until > now) st[k] = [r3(s.until - now), r3(s.value)];
+  for (const [k, s] of Object.entries(c.status)) if (s.until > now) st[k] = s.decay ? [r3(s.until - now), r3(s.value), r3(s.decay)] : [r3(s.until - now), r3(s.value)];
   const cd: Record<string, number> = {};
   for (const [k, n] of Object.entries(c.cd)) cd[k] = r3(n);
   return { id: c.id, hero: c.hero, team: c.team, ctrl: c.ctrl, cls: c.cls, boss: c.boss, elite: c.elite, scale: c.scale, k: withKit ? jsonSafe(c.kit) : undefined, x: r3(c.pos.x), y: r3(c.pos.y), z: r3(c.pos.z), vx: r3(c.vel.x), vy: r3(c.vel.y), vz: r3(c.vel.z), yaw: r3(c.yaw), hp: Math.round(c.hp * 10) / 10, maxHp: c.maxHp, alive: c.alive, grounded: c.grounded, ult: r3(c.ult), cd, st };
@@ -47,7 +47,7 @@ export function applyBody(c: Combatant, b: BodyState, now: number) {
   c.hp = b.hp; c.maxHp = b.maxHp; c.alive = b.alive; c.grounded = b.grounded; c.ult = b.ult;
   c.cd = { ...c.cd, ...b.cd } as Combatant["cd"];
   c.status = {};
-  for (const [k, [left, value]] of Object.entries(b.st)) c.status[k] = { until: now + left, value };
+  for (const [k, [left, value, decay]] of Object.entries(b.st) as [string, number[]][]) c.status[k] = decay ? { until: now + left, value, decay } : { until: now + left, value };
 }
 
 const CHAVES = ["Q", "E", "SHIFT", "V", "R", "RMB"] as const;

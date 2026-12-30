@@ -512,6 +512,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       jump: (dbl = false) => { im.jumpPressed = true; if (dbl) im.doubleJump = true; },
       look: (y: number, p: number) => { im.yaw = y; im.pitch = p; },
       fillUlt: () => { player.ult = 100; },
+      bonus: (n: number) => { world.giveBonus(player, n, { seconds: 60, cap: 300 }); },
       resetCd: () => { for (const k of ABS) player.cd[k] = 0; },
       finish: (r: "win" | "lose") => match.finish(r),
       skip: () => { if (match.phase === "countdown") match.phaseT = 0.02; },

@@ -36,7 +36,7 @@ export interface Beacon { id: number; victim: string; team: Team; pos: V; expire
 
 export interface HudSnap {
   phase: Phase; mode: GameModeId; hero: HeroId; time: number; timer: number | null; countdown: number;
-  hp: number; maxHp: number; ult: number; alive: boolean; respawnIn: number; shielded: boolean;
+  hp: number; maxHp: number; /** Vida bônus (faixa azul): absorve dano antes da vida. */ bonus: number; ult: number; alive: boolean; respawnIn: number; shielded: boolean;
   abilities: { key: AbilityKey; remaining: number; total: number }[];
   /** Golpe rápido (F): recarga restante e total. */
   melee: { remaining: number; total: number };
@@ -1176,7 +1176,7 @@ export class Match {
     const bb = (b: Beacon) => ({ id: b.id, mine: b.team === this.teams.player, progress: Math.min(1, b.progress / RULES.revive.hold), left: Math.max(0, b.expires - w.time) });
     return {
       phase: this.phase, mode: M, hero: this.hero, time: w.time, timer, countdown: Math.max(0, Math.ceil(this.phaseT)),
-      hp: p.hp, maxHp: p.maxHp, ult: p.ult, alive: p.alive, respawnIn: Math.max(0, (this.respawnAt.get(p.id) ?? 0) - w.time), shielded: w.hasStatus(p, "intangible") && M !== "treino",
+      hp: p.hp, maxHp: p.maxHp, bonus: w.bonusOf(p), ult: p.ult, alive: p.alive, respawnIn: Math.max(0, (this.respawnAt.get(p.id) ?? 0) - w.time), shielded: w.hasStatus(p, "intangible") && M !== "treino",
       abilities, melee: { remaining: p.meleeCd ?? 0, total: MELEE[this.hero].cd }, resources: KITS[this.hero].hud?.(p).resources ?? [], charges: KITS[this.hero].hud?.(p).charges ?? [], statuses: Object.keys(p.status).filter((s) => w.hasStatus(p, s)),
       round: this.round, scoreA: this.scores.a, scoreB: this.scores.b, scoreLabel: M === "horda" ? `ONDA ${Math.max(1, this.wave)}` : M === "treino" ? "TREINO LIVRE" : "", target,
       overtime: this.overtime, zone: this.zoneRadius,

@@ -4,7 +4,7 @@ import type { V } from "./math";
 /** Contrato entre a simulação (SimWorld) e a lógica de cada herói. Só dados simples: roda igual no navegador e no `node --test`. */
 export type Team = "a" | "b" | "solo";
 
-export interface Status { until: number; value: number }
+export interface Status { until: number; value: number; /** Só para `tempHp`: quanto a vida bônus perde por segundo (0 = só expira pelo tempo). */ decay?: number }
 
 export interface Combatant {
   id: string;

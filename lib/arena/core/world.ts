@@ -78,6 +78,17 @@ export class SimWorld implements World {
   statusValue(c: Combatant, name: string, fallback = 0) { return this.hasStatus(c, name) ? c.status[name].value : fallback; }
   clearStatus(c: Combatant, name: string) { delete c.status[name]; }
 
+  /**
+   * Vida bônus (a faixa azul da barra): absorve dano antes da vida de verdade, some com o tempo e nunca passa de `cap`.
+   * `decay` = quanto perde por segundo; sem `decay`, vale inteira até `seconds`. Quem dá mais por cima soma até o teto.
+   */
+  giveBonus(t: Combatant, amount: number, o: { seconds?: number; cap?: number; decay?: number } = {}) {
+    if (!t.alive || amount <= 0) return;
+    const value = Math.min(o.cap ?? 150, this.statusValue(t, "tempHp", 0) + amount);
+    t.status.tempHp = { until: this.time + (o.seconds ?? 8), value, decay: o.decay ?? 0 };
+  }
+  bonusOf(t: Combatant) { return this.statusValue(t, "tempHp", 0); }
+
   damage(target: Combatant, amount: number, source: Combatant, opts: DamageOpts = {}) {
     if (!target.alive || amount <= 0) return 0;
     if (this.hasStatus(target, "intangible") && !opts.pierce) { this.stat(target).blocked += amount; return 0; }
@@ -166,6 +177,8 @@ export class SimWorld implements World {
       if (!c.alive) continue;
       for (const k of ABILITY_KEYS) if (c.cd[k] > 0) c.cd[k] = Math.max(0, c.cd[k] - this.dt);
       if (c.ctrl !== "dummy" && !c.cls) c.ult = clamp(c.ult + ULT_CHARGE.perSecond * this.dt, 0, 100);
+      const bonus = c.status.tempHp;
+      if (bonus?.decay && bonus.until > this.time) { bonus.value -= bonus.decay * this.dt; if (bonus.value <= 0) delete c.status.tempHp; }
       const input = this.stepMelee(c, this.inputs.get(c.id) ?? emptyInput());
       this.kits.get(c.id)?.update(c, input, this);
       this.physics(c, input);
