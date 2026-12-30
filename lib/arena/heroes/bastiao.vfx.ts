@@ -64,7 +64,9 @@ const WHITE = new THREE.Color(0xf4faff), BLUE = new THREE.Color(0x1f5bff), GOLD 
 
 // temporários de módulo (reaproveitados)
 const _pq = new THREE.Quaternion(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _n = new THREE.Vector3();
-const _e = new THREE.Vector3(), _h = new THREE.Vector3(), _p = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3();
+const _e = new THREE.Vector3(), _h = new THREE.Vector3(), _p = new THREE.Vector3(), _f = new THREE.Vector3();
+/** Escudo no antebraço esquerdo, no espaço do osso (medido uma vez com o herói parado; tools/arena/locoSweep.cjs confere que não muda). */
+const SHIELD_SOCKET = { p: new THREE.Vector3(0.0164, 0.1572, -0.1656), q: new THREE.Quaternion(-0.8255, 0.5622, -0.035, 0.036) };
 const UP = new THREE.Vector3(0, 1, 0), ZERO = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
 const FLAT_Q = new THREE.Quaternion().setFromUnitVectors(Z, UP);
 
@@ -86,7 +88,7 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
   const spinQ = new THREE.Quaternion();
   let spinA = 0;
   const shieldBase = shield ? shield.scale.clone() : null;
-  const sQ = new THREE.Quaternion(), sQb = new THREE.Quaternion(), sP = new THREE.Vector3(), sPb = new THREE.Vector3(), sOut = new THREE.Vector3(), sSmooth = new THREE.Quaternion();
+  const sQ = new THREE.Quaternion(), sQb = new THREE.Quaternion(), sP = new THREE.Vector3(), sPb = new THREE.Vector3(), sSmooth = new THREE.Quaternion();
   let sInit = false, blockVt = -9;
 
   // ---- rastro do escudo: sprites aditivos em tricolor (branco, azul, vermelho) ----
@@ -230,6 +232,7 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
    * O escudo acompanha o braço de verdade. Com o braço vindo do clipe (andar, correr, parado), ele fica no lado de FORA do antebraço,
    * longe do tronco, então nunca atravessa o corpo; com a guarda procedural, ele sobe à frente do peito. A transição é suave.
    */
+  const _bq = new THREE.Quaternion();
   function placeShield(self: Combatant, dt: number) {
     if (!shield || !shieldBase || !inst.rig.foreArmL || !inst.rig.handL) return;
     const s = self.kit as unknown as BastiaoState;
@@ -249,24 +252,18 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
     sPb.copy(_p).addScaledVector(_n, offAcc);
     _m.lookAt(_n, ZERO, UP); sQb.setFromRotationMatrix(_m);
 
-    // --- pose do clipe: lado de fora do antebraço, com leve inclinação para a frente (aparece de trás sem ficar de perfil) ---
-    inst.pivot.getWorldPosition(_g);
-    sOut.set(_p.x - _g.x, 0, _p.z - _g.z);
-    if (sOut.lengthSq() < 1e-4) sOut.set(1, 0, 0).applyQuaternion(_pq);
-    sOut.normalize();
-    _n.set(0, 0, 1).applyQuaternion(_pq); // frente do herói
-    sOut.addScaledVector(_n, 0.45).normalize();
-    sOut.addScaledVector(_f, -sOut.dot(_f));
-    if (sOut.lengthSq() < 1e-4) sOut.set(1, 0, 0).applyQuaternion(_pq);
-    sOut.normalize();
-    sP.copy(_p).addScaledVector(sOut, 0.17);
-    _m.lookAt(sOut, ZERO, UP); sQ.setFromRotationMatrix(_m);
+    // --- pose do clipe: soquete fixo no osso do antebraço ---
+    // Posição e giro LOCAIS do antebraço (SHIELD_SOCKET), iguais em qualquer direção, velocidade ou clipe: mão e escudo não se
+    // desencontram. (A pose antiga era uma heurística de mundo, "para fora do tronco e inclinado para a frente", que quebrava na diagonal.)
+    inst.rig.foreArmL.getWorldQuaternion(_bq);
+    sP.copy(SHIELD_SOCKET.p).applyQuaternion(_bq).add(_e); sQ.copy(_bq).multiply(SHIELD_SOCKET.q);
 
     // mistura: w = quanto do braço está procedural agora
     const w = inst.anim ? inst.anim.armsBlend : 1;
     sP.lerp(sPb, w); sQ.slerp(sQb, w);
     // movimento secundário: o escudo segue com um pequeno atraso (mola amortecida) em vez de colar duro no osso
-    if (!sInit) { sSmooth.copy(sQ); sInit = true; } else sSmooth.slerp(sQ, 1 - Math.exp(-dt * 22));
+    // com o braço do clipe o escudo é colado ao soquete (sem atraso: qualquer atraso desencontra a mão no balanço da corrida); a mola só vale na pose procedural
+    if (!sInit || w < 0.02) { sSmooth.copy(sQ); sInit = true; } else sSmooth.slerp(sQ, 1 - Math.exp(-dt * 40));
     // impacto de bloqueio: aperta o escudo para trás e dá um pulso de escala
     const bs = vt - blockVt, punch = bs < 0.25 ? Math.exp(-bs * 16) : 0;
     if (punch > 0.01) { _n.set(0, 0, 1).applyQuaternion(sSmooth); sP.addScaledVector(_n, -0.07 * punch); }

@@ -17,7 +17,8 @@ const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _m = new THREE.Matrix4();
-const _f = new THREE.Vector3(), _g = new THREE.Vector3(), _pi = new THREE.Quaternion();
+/** Martelo na mão direita, no espaço do osso (medido uma vez com o herói parado; tools/arena/locoSweep.cjs confere que não muda). */
+const HAMMER_SOCKET = { p: new THREE.Vector3(-0.0806, 0.1759, 0.0376), q: new THREE.Quaternion(-0.1189, 0.7933, 0.1941, 0.5647) };
 const Y = new THREE.Vector3(0, 1, 0);
 const X = new THREE.Vector3(1, 0, 0);
 
@@ -731,16 +732,19 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
         if (carry && prenderMartelo(inst)) {
           // parado, andando ou correndo: o martelo está preso ao punho, acompanha o braço do clipe
           hammer.updateWorldMatrix(true, true);
-        } else if (inst.rig.handR) {
+        } else if (carry && inst.rig.handR) {
+          // soquete fixo na mão: posição e giro LOCAIS do osso, iguais em qualquer direção, velocidade ou clipe
           piv.getWorldQuaternion(_pq);
-          if (carry && inst.rig.foreArmR) {
-            _pi.copy(_pq).invert();
-            inst.rig.foreArmR.getWorldPosition(_f); inst.rig.handR.getWorldPosition(_g);
-            _f.copy(_g).sub(_f).normalize().applyQuaternion(_pi);
-            const run = Math.min(1, Math.hypot(self.vel.x, self.vel.z) / 7);
-            // meio caminho entre o antebraço e "cabeça para baixo e um pouco para trás"; ao correr a cabeça vai para trás
-            tgt[0] = _f.x * 0.45 - 0.05; tgt[1] = _f.y * 0.45 - 0.5; tgt[2] = _f.z * 0.45 + 0.28 - run * 0.62;
-          }
+          inst.rig.handR.getWorldQuaternion(_hq); inst.rig.handR.getWorldPosition(_c);
+          _c.add(_hp.copy(HAMMER_SOCKET.p).applyQuaternion(_hq));
+          _q.copy(_hq).multiply(HAMMER_SOCKET.q);
+          piv.worldToLocal(_c);
+          hammer.position.copy(_c);
+          hammer.quaternion.copy(_pq).invert().multiply(_q);
+          hammer.updateWorldMatrix(true, true);
+        } else if (inst.rig.handR) {
+          // pose procedural (ataque, voo, campo): a direção do martelo vem dos keyframes, suavizada
+          piv.getWorldQuaternion(_pq);
           inst.rig.handR.getWorldPosition(_c);
           _d.copy(hd).applyQuaternion(_pq);
           _q.setFromUnitVectors(Y, _d);
@@ -916,3 +920,4 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
   };
   return api;
 };
+  const _hq = new THREE.Quaternion(), _hp = new THREE.Vector3();
