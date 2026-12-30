@@ -124,6 +124,66 @@ export class NavGrid {
     return { x: dx / l, z: dz / l };
   }
 
+  /** Centro do vizinho de menor distância (o próximo passo do caminho); null sem caminho. */
+  private next(x: number, z: number): { x: number; z: number } | null {
+    const i = this.ix(x), j = this.iz(z), here = this.dist[j * this.n + i];
+    let bi = -1, bj = -1, bd = here;
+    for (let q = 0; q < 8; q++) {
+      const ii = i + DI[q], jj = j + DJ[q]; if (ii < 0 || jj < 0 || ii >= this.n || jj >= this.n) continue;
+      const kk = jj * this.n + ii; if (this.blocked[kk]) continue;
+      if (q >= 4 && (this.blocked[j * this.n + ii] || this.blocked[jj * this.n + i])) continue;
+      if (this.dist[kk] < bd) { bd = this.dist[kk]; bi = ii; bj = jj; }
+    }
+    return bi < 0 ? null : { x: this.cx(bi), z: this.cz(bj) };
+  }
+
+  /**
+   * Rotas diferentes de `start` até `goals`: a mais curta e, depois, outras que fogem dela (cada rota nova não pode passar a menos de
+   * `corredor` metros das anteriores, exceto perto da saída e da chegada). Devolve cada rota como poucos pontos de passagem, com linha
+   * reta livre entre eles; os últimos metros ficam de fora (ali o inimigo já enxerga o alvo). Rotas mais de `maxRazao` vezes mais
+   * longas que a curta, ou que quase repetem outra, não entram. Determinístico.
+   */
+  routes(start: { x: number; z: number }, goals: { x: number; z: number }[], count = 3, corredor = 5, maxRazao = 1.9): { x: number; z: number }[][] {
+    const g = this.fork(); g.blocked = this.blocked.slice();
+    const out: { x: number; z: number }[][] = []; let shortest = 0;
+    const gate = (x: number, z: number) => Math.hypot(x - start.x, z - start.z) < 16 || goals.some((q) => Math.hypot(x - q.x, z - q.z) < 14);
+    for (let r = 0; r < count; r++) {
+      g.flow(goals);
+      const path: { x: number; z: number }[] = [{ x: start.x, z: start.z }];
+      let cur = { x: start.x, z: start.z }, len = 0;
+      for (let step = 0; step < 600; step++) {
+        const nx = g.next(cur.x, cur.z); if (!nx) break;
+        len += Math.hypot(nx.x - cur.x, nx.z - cur.z); path.push(nx); cur = nx;
+        if (g.cost(cur.x, cur.z) === 0) break; // chegou na célula do alvo
+      }
+      if (g.cost(cur.x, cur.z) !== 0) break; // sem caminho
+      if (r === 0) shortest = len;
+      // fecha o corredor desta rota para a próxima
+      const rr = Math.ceil(corredor / this.cell);
+      for (const p of path) {
+        if (gate(p.x, p.z)) continue;
+        const ci = this.ix(p.x), cj = this.iz(p.z);
+        for (let dj = -rr; dj <= rr; dj++) for (let di = -rr; di <= rr; di++) {
+          const ii = ci + di, jj = cj + dj; if (ii < 0 || jj < 0 || ii >= this.n || jj >= this.n || di * di + dj * dj > rr * rr) continue;
+          if (!gate(this.cx(ii), this.cz(jj))) g.blocked[jj * this.n + ii] = 1;
+        }
+      }
+      if (r > 0 && len > shortest * maxRazao) break;
+      // pontos de passagem: o mais longe que ainda se enxerga a partir do anterior
+      const wps: { x: number; z: number }[] = [];
+      let i = 0;
+      const last = path.length - 1;
+      while (i < last) {
+        let j = last; while (j > i + 1 && !this.clear(path[i].x, path[i].z, path[j].x, path[j].z)) j--;
+        wps.push(path[j]); i = j;
+      }
+      // os últimos 14 m não precisam de ponto: o inimigo já vê o alvo
+      while (wps.length && goals.some((q) => Math.hypot(wps[wps.length - 1].x - q.x, wps[wps.length - 1].z - q.z) < 14)) wps.pop();
+      out.push(wps);
+    }
+    return out;
+  }
+
   /** Distância de caminho (em células) da posição até o alvo mais perto. */
   cost(x: number, z: number) { return this.dist[this.iz(z) * this.n + this.ix(x)]; }
 }
