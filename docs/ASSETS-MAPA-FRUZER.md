@@ -36,3 +36,10 @@ Mudou o FBX ou os parâmetros: rode os dois, nessa ordem (o conversor usa a mesm
 ## Planta
 
 `docs/mapa-fruzer-planta.png`: chão livre em preto, sólido baixo em cinza, lajes e telhados em verde, prédios altos em amarelo. A1-A3 e B1-B3 são os nascimentos do 1v1 e do 2v2, F1-F8 os do todos contra todos; os círculos coloridos são os pedestais (verde cura, amarelo ultimate, azul recarga). Regerar com `node tools/mapa/mapa-png.mjs saida.png marcadores.json`.
+
+## Retoques feitos direto no GLB (31/12/2026)
+
+Depois da conversão, o `fruzer.glb` recebeu dois acertos que o conversor **não** refaz sozinho (se rodar `convert.mjs` de novo, repita-os):
+
+- 18 triângulos soltos removidos: quatro quadrados de 4 m flutuando a 37,8 m de altura (pareciam folhas pretas no céu, um em cada canto da cidade) e uma peça de 10 triângulos a 30 m, perto de (5,7; -3,2).
+- Atlas mais claro: os texels abaixo de 120 (0-255) foram levantados para 64-120. O preto puro do atlas virava mancha preta nos telhados e nas peças de ar-condicionado.
