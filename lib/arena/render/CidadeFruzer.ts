@@ -28,6 +28,9 @@ export function loadFruzer(): Promise<THREE.Object3D> {
       if (src.name === "LowPolyFPS_Glass") { m.material = glass; m.renderOrder = 2; m.receiveShadow = false; }
       else { if (src.map && !atlas.map) { atlas.map = src.map; atlas.map.colorSpace = THREE.SRGBColorSpace; atlas.map.anisotropy = 4; } m.material = atlas; m.receiveShadow = true; }
       m.castShadow = false; // sombra só dos corpos em movimento: mais barato e o sol é fixo
+      // o arquivo guarda posições em int16 normalizado (KHR_mesh_quantization) com min/max [-1,1]: o GLTFLoader reescala esse limite de novo e o bloco ficava com
+      // uma esfera de ~1 mm no centro, então o three o descartava assim que o CENTRO saía da tela (metade da cidade piscando). Recalcula pelos vértices.
+      m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere();
       m.matrixAutoUpdate = false; m.updateMatrix();
     });
     return g.scene;

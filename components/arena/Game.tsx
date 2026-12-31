@@ -532,6 +532,12 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       foes: () => world.combatants.filter((c) => c.team !== player.team && c.alive).map((c) => ({ id: c.id, x: c.pos.x, y: c.pos.y, z: c.pos.z, hp: c.hp, max: c.maxHp })),
       crowdOn: (on: boolean) => { minions.crowd.enabled = on; },
       crowdStats: () => ({ n: minions.crowd.count(), ms: minions.crowd.lastMs, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
+      cityProbe: () => { // quantos blocos da cidade a câmera enxerga e o tamanho das esferas de corte (depuração)
+        const f = new THREE.Frustum(), pm = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); f.setFromProjectionMatrix(pm);
+        let total = 0, vis = 0, rMin = Infinity, rMax = 0; const sp = new THREE.Sphere();
+        scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !/^fruzer_/.test(m.name)) return; total++; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); sp.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld); rMin = Math.min(rMin, sp.radius); rMax = Math.max(rMax, sp.radius); if (f.intersectsSphere(sp)) vis++; });
+        return { total, vis, rMin: +rMin.toFixed(2), rMax: +rMax.toFixed(2) };
+      },
       camPos: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
       convergir: (on: boolean) => { convergir = on; },
       bonus: (n: number) => { world.giveBonus(player, n, { seconds: 60, cap: 300 }); },
