@@ -11,7 +11,7 @@ import { shortName } from "./ui/abilityIcons";
 
 type BtnKey = BotaoId;
 export interface TouchAbility { key: string; remaining: number; total: number; nome: string }
-interface Props { hero: HeroId; abilities: TouchAbility[]; ult: number; onPause(): void; onGestos?(): void; hidden?: boolean; editing?: boolean; onDoneEditing?(): void }
+interface Props { hero: HeroId; abilities: TouchAbility[]; ult: number; onPause(): void; onGestos?(): void; /** Treino livre: os atalhos H, U e T viram botões. */ treino?: { cdFast: boolean; onHero(): void; onUlt(): void; onCd(): void }; hidden?: boolean; editing?: boolean; onDoneEditing?(): void }
 
 const RING = 2 * Math.PI * 21;
 
@@ -56,7 +56,7 @@ function Btn({ k, className, children, look, aj, edit, cap, ...rest }: { cap?: s
   );
 }
 
-export default function TouchControls({ hero, abilities, ult, onPause, onGestos, hidden, editing, onDoneEditing }: Props) {
+export default function TouchControls({ hero, abilities, ult, onPause, onGestos, treino, hidden, editing, onDoneEditing }: Props) {
   const [stick, setStick] = useState<{ bx: number; by: number; tx: number; ty: number } | null>(null);
   const stickRef = useRef<{ bx: number; by: number; tx: number; ty: number } | null>(null);
   const soltarStick = () => { moveId.current = null; stickRef.current = null; touch.moveX = touch.moveY = 0; setStick(null); };
@@ -161,6 +161,13 @@ export default function TouchControls({ hero, abilities, ult, onPause, onGestos,
             <button type="button" className="tc-chip" onClick={restaurar} disabled={!Object.values(layout).some(mudou)}>Restaurar</button>
             <button type="button" className="tc-chip" data-on="1" onClick={() => onDoneEditing?.()}>Pronto</button>
           </div>
+        </div>
+      )}
+      {treino && !editing && (
+        <div className="tc-train" role="group" aria-label="Atalhos do treino">
+          <button type="button" className="tc-chip" onClick={() => { vibrar("botao"); treino.onHero(); }}>Trocar herói</button>
+          <button type="button" className="tc-chip" onClick={() => { vibrar("botao"); treino.onUlt(); }}>Ult 100%</button>
+          <button type="button" className="tc-chip" data-on={treino.cdFast ? "1" : "0"} onClick={() => { vibrar("botao"); treino.onCd(); }}>Recarga rápida</button>
         </div>
       )}
       <div className="tc-top" hidden={editing}>

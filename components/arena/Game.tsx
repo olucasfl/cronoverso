@@ -191,7 +191,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const tags = useRef<HTMLDivElement>(null);
   const fpsEl = useRef<HTMLSpanElement>(null);
   const tipEl = useRef<HTMLDivElement>(null);
-  const ctl = useRef<{ resume(): void; pause(): void; setAudio(p: Partial<AudioPrefs>): void; restaurarAudio(): AudioPrefs; previewAudio(c: Canal): void; setQualidade(q: Qualidade): void; aplicarGraficos(): void; finalizar(): void; emote(i: number): void } | null>(null);
+  const ctl = useRef<{ resume(): void; pause(): void; setAudio(p: Partial<AudioPrefs>): void; restaurarAudio(): AudioPrefs; previewAudio(c: Canal): void; setQualidade(q: Qualidade): void; aplicarGraficos(): void; finalizar(): void; emote(i: number): void; treino(a: "hero" | "ult" | "cd"): void } | null>(null);
   const [snap, setSnap] = useState<HudSnap | null>(null);
   const [tab, setTab] = useState(false);
   /** Roda de gestos (B): null = fechada; número = vaga em destaque (-1 = nenhuma). */
@@ -528,6 +528,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const api = {
       match, world, player,
       emote: (i: number) => usarEmote(i),
+      treino: (a: "hero" | "ult" | "cd") => { if (cfg.mode !== "treino") return; if (a === "hero") match.cycleHero(); else if (a === "ult") match.fillUlt(); else match.toggleCdFast(); },
       resume: () => { if (ended) return; setPausedBoth(false); lock(); },
       // líder: termina agora, valendo o placar de agora (a tela final sobe para todos pelo estado da partida)
       finalizar: () => { match.finishNow(); if (!ended) { setPausedBoth(false); lock(); } },
@@ -1311,6 +1312,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           ult={snap.ult} onPause={() => ctl.current?.pause()} hidden={paused && !ajustandoToque}
           editing={ajustandoToque} onDoneEditing={() => setAjustandoToque(false)}
           onGestos={() => setRodaToque(-1)}
+          treino={cfg.mode === "treino" ? { cdFast: !!snap.cdFast, onHero: () => ctl.current?.treino("hero"), onUlt: () => ctl.current?.treino("ult"), onCd: () => ctl.current?.treino("cd") } : undefined}
         />
       )}
       {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}

@@ -189,6 +189,7 @@ export function Lobby3D({ emoteReq, onGesto, gesto, perfil = false, coberto = fa
       });
     };
     const proj = new THREE.Vector3();
+    let bigK = 0; // 0..1: tem Hulk (1,3x) no grupo; a câmera recua e sobe um pouco para ele caber com a etiqueta acima da cabeça
     const place = (i: number, y: number) => {
       const el = tagRefs.current[i]; if (!el) return;
       proj.set(slotX[i], y, slotZ[i]).project(camera);
@@ -279,8 +280,10 @@ export function Lobby3D({ emoteReq, onGesto, gesto, perfil = false, coberto = fa
           const srcZ = portrait ? SLOT_ZP : SLOT_Z;
           src.forEach((x, i) => { slotX[i] = x; slotZ[i] = srcZ[i]; ped[i].g.position.set(x, 0, srcZ[i]); const m = members[i]; if (m) m.inst.pivot.position.set(x, 0.12, srcZ[i]); });
         }
-        const d = Math.max((portrait ? 7.4 : 10.6) / (2 * tt * camera.aspect), 4.4);
-        camera.position.set(Math.sin(t * 0.13) * 0.5, (portrait ? 1.7 : 1.35) + Math.sin(t * 0.09) * 0.06, d); camera.lookAt(0, portrait ? 0.45 : 1.0, 0);
+        const hasBig = squadRef.current?.some((q) => q?.hero === "colosso") ? 1 : 0;
+        bigK += (hasBig - bigK) * Math.min(1, dt * 3);
+        const d = Math.max((portrait ? 7.4 : 10.6) / (2 * tt * camera.aspect), 4.4) * (1 + 0.28 * bigK);
+        camera.position.set(Math.sin(t * 0.13) * 0.5, (portrait ? 1.7 : 1.35) + 0.25 * bigK + Math.sin(t * 0.09) * 0.06, d); camera.lookAt(0, (portrait ? 0.45 : 1.0) + 0.3 * bigK, 0);
         ped.forEach((p, i) => { p.glowM.opacity = 0.2 + 0.08 * Math.sin(t * 2 + i); });
         members.forEach((m, i) => {
           if (!m) return;
@@ -292,7 +295,7 @@ export function Lobby3D({ emoteReq, onGesto, gesto, perfil = false, coberto = fa
           placeProps(m.inst);
           capeSimDe(m.inst)?.update(dt, NO_VEL); // capa do Thor: tecido simulado também no lobby
         });
-        for (let i = 0; i < 4; i++) place(i, squadRef.current?.[i]?.hero ? 2.45 : portrait ? 0.7 : 1.0);
+        for (let i = 0; i < 4; i++) { const hh = squadRef.current?.[i]?.hero; place(i, hh === "colosso" ? 3.05 : hh ? 2.45 : portrait ? 0.7 : 1.0); } // o Hulk tem 2,3 m: a etiqueta sobe junto
       } else {
         // volta ao enquadramento do perfil (o modo esquadrão afasta a câmera e ela não voltava)
         camera.position.set((1 - es) * 0.9 + Math.sin(t * 0.13) * 0.45, (camera.aspect < 1 ? 0.7 : 0.55) + Math.sin(t * 0.09) * 0.05, camDist);

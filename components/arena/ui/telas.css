@@ -419,3 +419,35 @@
 .ux-conv-t span { font-size: 0.9rem; color: rgba(248, 250, 252, 0.72); }
 .ux-conv .ux-btn-main { display: inline-flex; align-items: center; gap: 0.4rem; flex: none; }
 @media (max-width: 640px) { .ux-conv { flex-direction: column; align-items: stretch; } }
+
+/* ---------- Aba Heróis no celular ---------- */
+/* nada na grade passa da largura do painel: o seletor de classe estourava a borda no retrato */
+.ar-hgrid > * { min-width: 0; }
+.ar-hgrid > header { flex-wrap: wrap; }
+@media (max-width: 760px) and (min-height: 461px) {
+  .ar-lobby[data-tab="herois"] .ar-hgrid { left: max(0.5rem, env(safe-area-inset-left)); right: max(0.5rem, env(safe-area-inset-right)); padding: 0.7rem; gap: 0.7rem; }
+  .ar-hgrid-filter select { max-width: 100%; }
+  .ar-hgrid .ar-hgrid-list { align-content: flex-start; gap: 0.6rem; justify-content: center; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  /* três por fila: cabem todos os heróis sem rolar, e com mais heróis a lista rola */
+  .ar-hgrid .ar-hcard { width: calc(33.333% - 0.45rem); flex: none; align-self: flex-start; }
+  .ar-hcard-label { padding: 0.7rem 0.4rem 0.4rem; } .ar-hcard-label b { font-size: 0.78rem; line-height: 1.05; letter-spacing: 0.03em; } .ar-hcard-label i { display: none; }
+}
+/* deitado: uma faixa de cartas que rola de lado, em toda a largura; "Voltar" sobe para o cabeçalho (escolher um herói já volta ao lobby) */
+@media (max-height: 460px) and (min-width: 600px) {
+  .ar-lobby[data-tab="herois"] .ar-hgrid {
+    top: 3.9rem; left: max(0.5rem, env(safe-area-inset-left)); right: max(0.5rem, env(safe-area-inset-right)); bottom: max(0.5rem, env(safe-area-inset-bottom));
+    padding: 0.5rem 0.8rem; gap: 0.4rem 0.6rem; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr; grid-template-areas: "h b" "l l";
+  }
+  .ar-lobby[data-tab="herois"] .ar-hgrid > header { grid-area: h; }
+  .ar-lobby[data-tab="herois"] .ar-hgrid-back { grid-area: b; align-self: center; min-height: 44px; padding: 0 1.1rem; }
+  .ar-lobby[data-tab="herois"] .ar-hgrid-list { grid-area: l; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; justify-content: flex-start; align-content: stretch; gap: 0.7rem; padding: 0.3rem 0.4rem 0.2rem; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .ar-lobby[data-tab="herois"] .ar-hcard { flex: none; height: 100%; width: auto; scroll-snap-align: start; }
+  .ar-lobby[data-tab="herois"] .ar-hgrid-filter select { min-height: 40px; }
+}
+/* toque: o realce de "passar o mouse" não deve ficar preso no cartão depois do dedo sair */
+@media (hover: none) { .ar-hcard:hover { transform: skewX(-3deg); box-shadow: 0 8px 22px #0006; } }
+
+/* ---------- Treino no celular: sem dicas de teclado, os mesmos atalhos viram botões ---------- */
+.ar-game[data-touch="1"] .ar-score[data-mode="treino"] .ar-score-target, .ar-game[data-touch="1"] .ar-chips { display: none; }
+.tc-train { pointer-events: none; position: absolute; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 5.4 * var(--u, 16px)); display: flex; gap: calc(.5 * var(--u, 16px)); }
+.tc-train .tc-chip { pointer-events: auto; }
