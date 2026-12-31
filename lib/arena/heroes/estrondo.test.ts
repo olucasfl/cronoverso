@@ -102,11 +102,11 @@ test("Q: martelo atravessa, 60 na ida e 40 na volta, e volta à mão", () => {
   assert.equal(w.damageLog.length, 4);
 });
 
-test("Q: recarga de 7 s e sem segundo arremesso com o martelo fora", () => {
-  const { w, me } = setup();
+test("Q: gasta 1 das 2 cargas (volta em 5 s) e sem segundo arremesso com o martelo fora", () => {
+  const { w, me, k } = setup();
   act(w, (i) => { i.pressed.Q = true; });
-  assert.ok(me.cd.Q > 6.9);
-  me.cd.Q = 0;
+  assert.equal(k.q.n, 1); assert.ok(k.q.t > 4.9 && k.q.t <= 5);
+  assert.ok(me.cd.Q <= 0.25, "ainda tem carga: o ícone só espera o intervalo");
   act(w, (i) => { i.pressed.Q = true; });
   assert.equal(w.projectiles.length, 1);
 });
@@ -136,7 +136,9 @@ test("Shift: voo em linha reta com 45 de dano no caminho, uma vez por alvo", () 
   assert.equal(dmg(w, "d0", "Shift").length, 1);
   assert.equal(dmg(w, "d0", "Shift")[0].amount, 45);
   assert.equal(ds[1].hp, 5000);
-  assert.ok(me.cd.SHIFT > 6);
+  assert.equal(k.shift.n, 2, "gastou uma das 3 cargas");
+  assert.ok(me.cd.SHIFT <= 0.4, "com carga sobrando o ícone só espera o intervalo entre voos");
+  assert.ok(k.shift.t > 7 && k.shift.t <= 8, "a carga gasta volta em 8 s");
   assert.equal(k.flightT, -1);
 });
 
@@ -365,7 +367,7 @@ test("Q de novo chama o martelo de volta na hora (fase 'back')", () => {
   assert.equal((k.qProj!.data as { phase: string }).phase, "back");
   idle(w, 90);
   assert.equal(k.hammerOut, false, "voltou à mão");
-  assert.ok(me.cd.Q > 0);
+  assert.equal(k.q.n, 1, "o lançamento gastou uma carga");
 });
 
 test("Shift: a trilha elétrica soma 1 pilha em quem encosta (uma por 0,9 s)", () => {
@@ -423,3 +425,36 @@ test("R: detona todas as pilhas no centro (+30% cada) e atordoa; a cratera deixa
   assert.equal(k.crater, null, "some depois de 3 s");
 });
 
+test("Shift tem 3 cargas: três voos seguidos, o quarto só quando uma carga volta (8 s); abate/coleta e Treino chegam às cargas", () => {
+  const { w, me, k } = setup([]);
+  let n = 0; const voo = () => { const d = n++ % 2 ? 1 : -1; act(w, (i) => { i.pressed.SHIFT = true; i.aim = v(0, 0, d); }); idle(w, 50); }; // alterna o lado para não bater na borda do mapa
+  voo(); voo(); voo();
+  assert.equal(k.shift.n, 0);
+  assert.ok(me.cd.SHIFT > 4, "sem cargas o ícone mostra o tempo até a próxima");
+  const z = me.pos.z; voo();
+  assert.ok(Math.abs(me.pos.z - z) < 0.5 && k.shift.n === 0, "quarto voo não sai sem carga");
+  idle(w, 60 * 8);
+  assert.equal(k.shift.n, 1, "uma carga volta depois de 8 s");
+  voo(); assert.ok(Math.abs(me.pos.z - z) > 3 && k.shift.n === 0, "e dá um voo");
+  const kit = ESTRONDO_KIT;
+  kit.cutCd!(me, "SHIFT", 20); assert.ok(k.shift.n >= 2, "encurtar a recarga devolve cargas");
+  kit.refillCd!(me); assert.equal(k.shift.n, 3);
+  assert.equal(kit.hud!(me).charges?.find((c) => c.key === "SHIFT")?.max, 3);
+});
+
+test("Q tem 2 cargas: dois arremessos sem esperar, o terceiro só quando uma carga volta (5 s); chamar de volta continua valendo", () => {
+  const { w, me, k } = setup([]);
+  const joga = () => { act(w, (i) => { i.pressed.Q = true; i.aim = v(0, 0, -1); }); };
+  joga(); assert.equal(k.hammerOut, true); assert.equal(k.q.n, 1);
+  joga(); // martelo fora: Q de novo chama de volta e não gasta carga
+  assert.equal(k.q.n, 1);
+  const ate = () => { for (let t = 0; t < 240 && k.hammerOut; t++) idle(w, 1); };
+  ate(); assert.equal(k.hammerOut, false, "martelo voltou");
+  idle(w, 20); // intervalo de 0,25 s entre dois arremessos
+  joga(); assert.equal(k.q.n, 0, "segunda carga");
+  ate(); assert.equal(k.hammerOut, false);
+  joga(); assert.equal(k.hammerOut, false, "sem carga não lança"); assert.ok(me.cd.Q > 0.5 && me.cd.Q <= 5);
+  idle(w, 60 * 5);
+  assert.ok(k.q.n >= 1, "uma carga volta em 5 s");
+  joga(); assert.equal(k.hammerOut, true);
+});

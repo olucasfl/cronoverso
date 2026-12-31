@@ -1,4 +1,5 @@
 import { BODY } from "../core/constants.ts";
+import { canSpend, cutRecharge, fillCharges, iconCooldown, newCharges, spendCharge, stepCharges, type ChargePool } from "../core/charges.ts";
 import type { Combatant, HeroKit, HudInfo, Input, Projectile, World } from "../core/kit.ts";
 import { ARENA_RADIUS } from "../core/world.ts";
 import { add, clamp, dist2D, dot, flat, norm, scale, sub, v, yawDir, yawOf, type V } from "../core/math.ts";
@@ -25,9 +26,9 @@ export const ESTRONDO: HeroDefinition = {
   },
   habilidades: [
     { key: "RMB", nome: "Barreira de Tempestade", texto: "Segure o botão direito: gira o Mjölnir à frente do corpo por até 2,5 s, bloqueando 65% do dano frontal e queimando quem encostar. Quanto mais dano absorve, maior o raio elétrico e mais forte a onda que sai ao soltar (ou quando o tempo acaba). A recarga começa ao soltar.", recarga: 8, numeros: "-65% de dano frontal; onda de 35 a 90" },
-    { key: "Q", nome: "Arremesso do Mjölnir", texto: "Lança o martelo em linha reta com rastro de relâmpagos, atravessa inimigos e volta à mão. Aperte Q de novo para chamá-lo de volta na hora. Detona as pilhas de Carga Estática de quem acertar: +30% de dano por pilha.", recarga: 7, numeros: "60 de dano na ida + 40 na volta; +30% por pilha" },
+    { key: "Q", nome: "Arremesso do Mjölnir", texto: "Lança o martelo em linha reta com rastro de relâmpagos, atravessa inimigos e volta à mão. Aperte Q de novo para chamá-lo de volta na hora. Detona as pilhas de Carga Estática de quem acertar: +30% de dano por pilha. Guarda 2 cargas (um lançamento de cada vez, o martelo é um só): cada carga volta sozinha em 5 s.", recarga: 5, numeros: "2 cargas, 5 s por carga · 60 de dano na ida + 40 na volta; +30% por pilha" },
     { key: "E", nome: "Campo Eletromagnético", texto: "Aura de tempestade de 5 m por 3 s: dano contínuo, repulsão e derruba quem voa (Homem de Ferro e Aranha ficam sem voo). Soma 1 pilha de Carga Estática por segundo em quem estiver dentro.", recarga: 10, numeros: "25 de dano/s + 1 pilha/s; bloqueia o voo" },
-    { key: "SHIFT", nome: "Voo do Martelo", texto: "Gira o Mjölnir e arranca em voo longo, em linha quase reta, com rastro elétrico. Quem for atingido leva 45 e ganha 1 pilha; o caminho deixa uma trilha de eletricidade no chão que também soma pilhas.", recarga: 7, numeros: "Arrancada longa + 45 de dano e 1 pilha" },
+    { key: "SHIFT", nome: "Voo do Martelo", texto: "Gira o Mjölnir e arranca em voo longo, em linha quase reta, com rastro elétrico. Quem for atingido leva 45 e ganha 1 pilha; o caminho deixa uma trilha de eletricidade no chão que também soma pilhas. Guarda até 3 cargas: cada voo gasta uma e cada carga volta sozinha em 8 s.", recarga: 8, numeros: "3 cargas, 8 s por carga · arrancada longa + 45 de dano e 1 pilha" },
     { key: "V", nome: "Golpe Trovão", texto: "Invoca um relâmpago vertical no ponto mirado. Um círculo no chão avisa 0,6 s antes do impacto. Detona as pilhas de quem estiver dentro: +30% de dano por pilha.", recarga: 8, numeros: "75 de dano em 4 m; +30% por pilha" },
     { key: "R", nome: "Despertar do Trovão", texto: "Ergue o Mjölnir por 0,6 s, salta cercado por raios do céu e desaba como meteoro elétrico. Um círculo no chão avisa 0,6 s antes do impacto. Detona todas as pilhas e atordoa quem estiver no centro; os raios ao redor e a cratera deixam o chão perigoso por 3 s.", recarga: 0, numeros: "200 no centro (+30% por pilha) + 9 raios de 60 + cratera" },
 
@@ -102,7 +103,13 @@ export interface EstrondoState {
   /** Ultimate: tempo desde a conjuração (-1 = nenhuma), id para cancelar, ponto de impacto e origem do salto. */
   ultT: number; ultId: number; ultFrom: V; ultTo: V; ultLanded: number;
   speedMult: number;
+  /** Voo do Martelo em cargas: até 3 voos seguidos, cada carga volta em SHIFT_CHARGES.regen s. */
+  shift: ChargePool;
+  /** Arremesso do Mjölnir em cargas: 2 lançamentos (um de cada vez, o martelo é um só); cada carga volta em Q_CHARGES.regen s. */
+  q: ChargePool;
 }
+export const SHIFT_CHARGES = { max: 3, regen: 8, gap: 0.4 };
+export const Q_CHARGES = { max: 2, regen: 5, gap: 0.25 };
 const BASE_SPEED = ESTRONDO.velocidade / BODY.walk;
 
 const cdOf = (k: string) => ESTRONDO.habilidades.find((h) => h.key === k)!.recarga;
@@ -188,7 +195,7 @@ function fireBolt(self: Combatant, input: Input, k: EstrondoState, w: World) {
 }
 
 function castQ(self: Combatant, input: Input, k: EstrondoState, w: World) {
-  self.cd.Q = cdOf("Q");
+  spendCharge(k.q, w.time); self.cd.Q = iconCooldown(k.q, w.time);
   k.attackId++; k.hammerOut = true; k.throwT = 0;
   const dir = norm(v(input.aim.x, clamp(input.aim.y, -0.4, 0.5), input.aim.z));
   self.yaw = yawOf(input.aim);
@@ -259,7 +266,7 @@ function tickTrail(self: Combatant, k: EstrondoState, w: World) {
 }
 
 function castShift(self: Combatant, input: Input, k: EstrondoState, w: World) {
-  self.cd.SHIFT = cdOf("SHIFT");
+  spendCharge(k.shift, w.time); self.cd.SHIFT = iconCooldown(k.shift, w.time);
   k.attackId++; k.swingT = -1;
   const dir = norm(v(input.aim.x, clamp(input.aim.y, -0.4, 0.6), input.aim.z));
   k.flightT = 0; k.flightDir = dir; k.flightHit = new Set();
@@ -384,13 +391,22 @@ export const ESTRONDO_KIT: HeroKit = {
       hammerOut: false, throwT: -1, qProj: null, fieldT: 0, fieldTick: 0,
       flightT: -1, flightDir: v(0, 0, -1), flightHit: new Set<string>(), flightEnd: -9, castVT: -1, barrier: false, barrierT0: 0, absorbed: 0, trail: [], trailAt: 0, crater: null,
       ultT: -1, ultId: 0, ultFrom: v(), ultTo: v(), ultLanded: -1,
-      speedMult: BASE_SPEED,
+      speedMult: BASE_SPEED, shift: newCharges(SHIFT_CHARGES.max, SHIFT_CHARGES.regen, SHIFT_CHARGES.gap), q: newCharges(Q_CHARGES.max, Q_CHARGES.regen, Q_CHARGES.gap),
     });
   },
+  // bônus de recarga de fora (Treino, coleta, Sobrecarga, abates): chegam às cargas do voo
+  cutCd(self, key, seconds) {
+    const k = st(self), pool = key === "SHIFT" ? k.shift : key === "Q" ? k.q : null;
+    if (!pool) return;
+    cutRecharge(pool, seconds); self.cd[key] = pool.n > 0 ? 0 : pool.t; // o próximo quadro refaz o ícone
+  },
+  refillCd(self) { const k = st(self); fillCharges(k.shift); fillCharges(k.q); self.cd.SHIFT = 0; self.cd.Q = 0; },
   update(self, input, w) {
     const k = st(self);
     const dt = w.dt;
     k.lmbCd = Math.max(0, k.lmbCd - dt);
+    stepCharges(k.q, dt); self.cd.Q = iconCooldown(k.q, w.time);
+    stepCharges(k.shift, dt); self.cd.SHIFT = iconCooldown(k.shift, w.time); // o ícone mostra o tempo até a próxima carga (ou a espera entre dois voos)
     if (k.throwT >= 0) { k.throwT += dt; if (k.throwT > 0.5) k.throwT = -1; }
     if (k.castVT >= 0) { k.castVT += dt; if (k.castVT > 0.6) k.castVT = -1; }
     if (k.boltT >= 0) { k.boltT += dt; if (k.boltT > 0.6) k.boltT = -1; }
@@ -416,8 +432,8 @@ export const ESTRONDO_KIT: HeroKit = {
     const rooted = w.hasStatus(self, "root");
 
     if (input.pressed.R && self.ult >= 100 && !noFlight) { castR(self, input, k, w); return; }
-    if (input.pressed.SHIFT && self.cd.SHIFT <= 0 && !noFlight && !rooted && !k.hammerOut) { castShift(self, input, k, w); return; }
-    if (input.pressed.Q && self.cd.Q <= 0 && !k.hammerOut) castQ(self, input, k, w);
+    if (input.pressed.SHIFT && canSpend(k.shift, w.time) && !noFlight && !rooted && !k.hammerOut) { castShift(self, input, k, w); return; }
+    if (input.pressed.Q && canSpend(k.q, w.time) && !k.hammerOut) castQ(self, input, k, w);
     else if (input.pressed.Q && k.hammerOut && k.qProj && !k.qProj.dead && (k.qProj.data as { phase: string }).phase === "out") {
       // Retorno sob comando: chama o martelo de volta na hora
       (k.qProj.data as { phase: string }).phase = "back"; k.qProj.hit.clear();
@@ -475,7 +491,7 @@ export const ESTRONDO_KIT: HeroKit = {
   },
   hud(self): HudInfo {
     const k = st(self);
-    return { resources: [
+    return { charges: [{ key: "Q", n: k.q.n, max: k.q.max, t: k.q.t }, { key: "SHIFT", n: k.shift.n, max: k.shift.max, t: k.shift.t }], resources: [
       { label: "Tempestade", value: k.stacksNear, max: EST.stackMax },
       { label: "Mjölnir", value: k.hammerOut ? 0 : 1, max: 1 },
     ] };
