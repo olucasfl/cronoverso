@@ -126,7 +126,7 @@
   },
   "armadura": {
     "lobby_idle": {
-      "f": "magic/Standing Idle 04.fbx",
+      "f": "locomotion/idle.fbx",
       "fps": 15,
       "loop": true
     },
@@ -200,7 +200,7 @@
   },
   "bastiao": {
     "lobby_idle": {
-      "f": "sword_shield/sword and shield idle (3).fbx",
+      "f": "locomotion/idle.fbx",
       "fps": 15,
       "loop": true
     },

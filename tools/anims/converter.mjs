@@ -10,7 +10,7 @@ import { FBXLoader } from "./FBXLoaderTolerante.js";
 
 const RAW = "public/models/arena/anims_raw/";
 const OUT = "public/models/arena/anims/clips.json";
-const sel = JSON.parse(fs.readFileSync("tools/anims/selecao.json", "utf8"));
+const sel = JSON.parse(fs.readFileSync(process.env.SELECAO ?? "tools/anims/selecao.json", "utf8"));
 const loader = new FBXLoader();
 const lerFbx = (f) => { const b = fs.readFileSync(f); return loader.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), ""); };
 

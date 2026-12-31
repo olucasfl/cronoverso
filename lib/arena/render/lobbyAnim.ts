@@ -97,8 +97,10 @@ const EXTRA_CLIPS = ["melee_punch", "melee_kick", "melee_kick2"];
 const RARO_MIN = IDLE_POLICY.lobbyGestoMin, RARO_VAR = IDLE_POLICY.lobbyGestoVar;
 /** Posturas de espera: alternam muito de vez em quando, com fusão lenta. */
 /** Paradas longas do corpo todo (Mixamo, ~14 s): entram no lugar da troca de postura, de vez em quando. */
-const IDLES_LONGOS = ["idle_extra_a", "idle_extra_b"];
-const STANCES = ["lobby_idle", "combat_idle", "lobby_idle_b", "lobby_idle_c"]; // as `_b`/`_c` só existem no Estrondo (martelo para cima)
+// As paradas longas "Standing W Briefcase Idle" (idle_extra_a/b) saíram: o herói segurava uma maleta que não existe, braços colados ao corpo.
+// Parado, ele sempre fica numa espera em pé natural do próprio pacote (lobby_idle / combat_idle).
+const IDLES_LONGOS: string[] = [];
+const STANCES = ["lobby_idle", "lobby_idle_b", "lobby_idle_c"]; // só esperas em pé naturais: `combat_idle` é guarda de combate (agachada) e não entra no lobby; // as `_b`/`_c` só existem no Estrondo (martelo para cima)
 
 
 export class LobbyActor {

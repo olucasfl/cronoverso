@@ -62,11 +62,11 @@ export function inputBusy(i: Input | undefined | null): boolean {
 const REST_MIN = IDLE_POLICY.partidaGestoMin, REST_VAR = IDLE_POLICY.partidaGestoVar, REST_MAX_PLAY = 3.5;
 /** Gestos de descanso (parte de cima do corpo); o sorteio nunca repete o último e só usa o que o herói tem. */
 /** Heróis que ficam na postura relaxada quando parados (o clipe `combat_idle` deles é uma guarda armada). */
-const REST_IDLE = new Set(["bastiao"]);
+const REST_IDLE = new Set(["bastiao", "armadura"]); // armadura: o `combat_idle` dele é uma pose agachada de mago, não de espera
 // as variações `_b` e `_c` só existem no Estrondo (martelo no ombro / pronto à frente)
 const REST_CLIPS = ["lobby_idle", "victory", "ability_acrobatic", "combat_idle", "lobby_idle_b", "lobby_idle_c", "combat_idle_b", "combat_idle_c"];
 /** Paradas longas do corpo todo (~14 s, do Mixamo): tocam inteiras, com fusão lenta; os gestos de cima do corpo acima são cortados em REST_MAX_PLAY. */
-const REST_LONG = new Set(["idle_extra_a", "idle_extra_b"]);
+const REST_LONG = new Set<string>(); // vazio de propósito: as paradas "com maleta" deixavam os braços colados ao corpo
 /** Parado por tanto tempo (s) no jogo, o herói passa para a parada longa em vez de ficar na guarda de combate. */
 const LONG_IDLE_AFTER = 3.5;
 

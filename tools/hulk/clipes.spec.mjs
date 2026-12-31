@@ -7,7 +7,7 @@ const M = (mixamo, extra = {}) => ({ mixamo, ...extra });
 export const CLIPES = [
   // ---- parada e deslocamento ----
   { nome: "combat_idle", de: [J("amb_a")], loop: true },
-  { nome: "lobby_idle", de: [M("MutantIdle2.fbx")], loop: true },
+  { nome: "lobby_idle", de: [J("amb_a")], loop: true },
   { nome: "mv_walk_f", de: [J("loco_grap_hmn_walk_n")], loop: true, medeVelocidade: true },
   { nome: "mv_walk_b", de: [J("loco_grap_hmn_walk_s")], loop: true, medeVelocidade: true },
   { nome: "mv_walk_l", de: [J("loco_grap_hmn_walk_w")], loop: true, medeVelocidade: true },
