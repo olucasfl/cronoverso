@@ -33,16 +33,18 @@ export function lerQualidade(raw: string | null, aparelhoFraco: boolean): Qualid
 }
 
 /**
- * Escalador de resolução dinâmico: a média dos últimos 30 quadros decide. Abaixo de 55 FPS por mais de 1,5 s a escala interna cai 10%
- * (piso 0,75x); com 58 FPS ou mais por 3 s ela volta 5% por vez, até 1x. Puro: recebe só o tempo de cada quadro.
+ * Escalador de resolução dinâmico: a média dos últimos 30 quadros decide. Abaixo de 57 FPS por mais de 1 s a escala interna cai 12%
+ * (piso 0,6x); com 59 FPS ou mais por 3 s ela volta 5% por vez, até 1x. Puro: recebe só o tempo de cada quadro.
  */
-export const ESCALADOR = { janela: 30, baixo: 55, alto: 58, esperaBaixo: 1.5, esperaAlto: 3, passoBaixo: 0.9, passoAlto: 1.05, min: 0.75, max: 1 } as const;
+export const ESCALADOR = { janela: 30, baixo: 57, alto: 59, esperaBaixo: 1, esperaAlto: 3, passoBaixo: 0.88, passoAlto: 1.05, min: 0.6, max: 1 } as const;
 export function criarEscalador() {
   const buf = new Float32Array(ESCALADOR.janela);
-  let n = 0, i = 0, soma = 0, escala = 1, abaixo = 0, acima = 0;
+  let n = 0, i = 0, soma = 0, escala = 1, abaixo = 0, acima = 0, fundo = 0, corte = false;
   return {
     get escala() { return escala; },
-    reset() { n = 0; i = 0; soma = 0; abaixo = 0; acima = 0; escala = 1; },
+    reset() { n = 0; i = 0; soma = 0; abaixo = 0; acima = 0; escala = 1; fundo = 0; corte = false; },
+    /** Verdadeiro uma vez a cada 2 s que a escala já está no piso e o FPS continua baixo: hora de cortar outra coisa (brilho, sombra, multidão). */
+    cortar(): boolean { const r = corte; corte = false; return r; },
     /** Devolve a nova escala se mudou, senão null. */
     quadro(dt: number): number | null {
       if (!(dt > 0) || dt > 0.25) { abaixo = 0; acima = 0; return null; } // pausa, aba em segundo plano ou travada de carga: não conta
@@ -50,6 +52,7 @@ export function criarEscalador() {
       if (n < ESCALADOR.janela) return null;
       const fps = n / soma;
       if (fps < ESCALADOR.baixo) { abaixo += dt; acima = 0; } else if (fps >= ESCALADOR.alto) { acima += dt; abaixo = 0; } else { abaixo = 0; acima = 0; }
+      if (escala <= ESCALADOR.min && fps < ESCALADOR.baixo) { fundo += dt; if (fundo > 2) { fundo = 0; corte = true; } } else fundo = 0;
       if (abaixo > ESCALADOR.esperaBaixo && escala > ESCALADOR.min) { escala = Math.max(ESCALADOR.min, +(escala * ESCALADOR.passoBaixo).toFixed(3)); abaixo = 0; n = 0; i = 0; soma = 0; buf.fill(0); return escala; }
       if (acima > ESCALADOR.esperaAlto && escala < ESCALADOR.max) { escala = Math.min(ESCALADOR.max, +(escala * ESCALADOR.passoAlto).toFixed(3)); acima = 0; return escala; }
       return null;

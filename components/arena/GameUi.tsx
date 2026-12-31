@@ -86,7 +86,7 @@ function ScoreBoard({ snap }: { snap: HudSnap }) {
     case "horda":
       return (
         <div className="ar-score" data-mode="horda">
-          <p className="ar-score-wave">{snap.breakIn !== undefined ? `Onda ${(snap.wave ?? 0) + 1} em ${snap.breakIn}s` : `Onda ${snap.wave}`}</p>
+          <p className="ar-score-wave">{snap.breakIn !== undefined ? `Onda ${(snap.wave ?? 0) + 1}` : `Onda ${snap.wave}`}</p>
           <p className="ar-score-target">{snap.breakIn !== undefined ? "Intervalo tático: pegue as orbes" : `${snap.enemiesLeft} inimigos`} · {snap.kills} abates</p>
         </div>
       );
@@ -187,7 +187,25 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab, 
           <u>{snap.objective.detail}</u>
         </div>
       )}
-      {snap.mode === "horda" && !snap.objective && snap.nextMission && snap.breakIn !== undefined && (
+      {snap.mode === "horda" && snap.preview && snap.breakIn !== undefined && (<>
+        <div className="ar-pre" data-boss={snap.preview.boss ? "1" : "0"} role="status" aria-live="polite">
+          <div className="ar-pre-wave" key={snap.preview.wave}>
+            <small>{snap.preview.boss ? "Prepare-se · chefe a caminho" : "Próxima onda"}</small>
+            <h2>Onda {snap.preview.wave}</h2>
+            <p><b>{snap.preview.total}</b> inimigos · Horda {snap.preview.theme}</p>
+            <div className="ar-pre-count"><span>Começa em</span><b key={snap.breakIn}>{snap.breakIn}</b><em>pegue as orbes</em></div>
+          </div>
+        </div>
+        {snap.preview.mission && (
+          <div key={`pre${snap.preview.mission.idx}`} className={`ar-mis ar-mis-pre ar-obj-${snap.preview.mission.kind}`} role="status">
+            <small>Missão nova · {snap.preview.mission.rounds === 1 ? "esta rodada" : `${snap.preview.mission.rounds} rodadas`}</small>
+            <b>{snap.preview.mission.title}</b>
+            <i style={{ ["--p" as string]: "0" }} aria-hidden="true" />
+            <u>{snap.preview.mission.detail}</u>
+          </div>
+        )}
+      </>)}
+      {snap.mode === "horda" && !snap.objective && !snap.preview && snap.nextMission && snap.breakIn !== undefined && (
         <p className="ar-mis-next">Próxima missão na onda {snap.nextMission}</p>
       )}
       {snap.portals && snap.portals.length > 0 && snap.mode === "horda" && (

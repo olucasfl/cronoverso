@@ -30,15 +30,17 @@ test("presets: resolução máxima 1.0 / 1.25 / 1.5 e sombra a 15, 20 e 30 Hz (6
   assert.ok(Object.values(PRESETS).every((p) => p.escala <= 1.5), "nunca 2x ou 3x");
 });
 
-test("escalador: abaixo de 55 FPS por 1,5 s cai 10% por vez até 0,75; com 60 FPS estáveis volta até 1", () => {
+test("escalador: abaixo de 57 FPS por 1 s cai 12% por vez até 0,6; com 60 FPS estáveis volta até 1", () => {
   const e = criarEscalador();
   const feed = (dt: number, s: number) => { let ult: number | null = null; for (let t = 0; t < s; t += dt) { const r = e.quadro(dt); if (r !== null) ult = r; } return ult; };
   assert.equal(feed(1 / 60, 5), null, "60 FPS não mexe");
   const a = feed(1 / 40, 2.2); // 40 FPS
-  assert.equal(a, 0.9);
+  assert.equal(a, 0.88);
   feed(1 / 40, 20);
-  assert.equal(e.escala, 0.75, "nunca passa do piso");
-  feed(1 / 60, 30);
+  assert.equal(e.escala, 0.6, "nunca passa do piso");
+  let cortes = 0; for (let k = 0; k < 600; k++) { e.quadro(1 / 40); if (e.cortar()) cortes++; }
+  assert.ok(cortes >= 3, "no piso e ainda lento, pede outros cortes");
+  feed(1 / 60, 60);
   assert.equal(e.escala, 1, "recupera até o teto");
 });
 
@@ -48,8 +50,8 @@ test("escalador: um engasgo isolado (carregamento, aba oculta) não derruba a re
   assert.equal(e.escala, 1);
 });
 
-test("escalador: oscilar entre 55 e 58 FPS não faz a escala ficar subindo e descendo", () => {
+test("escalador: oscilar entre 57 e 59 FPS não faz a escala ficar subindo e descendo", () => {
   const e = criarEscalador();
-  for (let k = 0; k < 2000; k++) e.quadro(1 / 56.5);
+  for (let k = 0; k < 2000; k++) e.quadro(1 / 58);
   assert.equal(e.escala, 1);
 });

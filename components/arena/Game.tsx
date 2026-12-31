@@ -433,6 +433,14 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const escalador = criarEscalador(); let baseRatio = 1;
     // Personagens animados dos inimigos: ficam só em Médio e Alto; se mesmo na resolução mínima o aparelho não segura, voltam os robôs (até recarregar).
     let multidaoSemFolego = false;
+    // Escada de cortes quando a resolução já está no piso e o FPS segue abaixo de 57 (cada passo a cada 2 s): brilho, sombra mais leve e por fim a multidão de personagens com pele.
+    let cortes = 0;
+    const cortarMais = () => {
+      cortes++; api.perf.cortes = cortes;
+      if (cortes === 1 && bloom) { bloom.dispose(); bloom = null; return; }
+      if (cortes <= 2) { gfx = { ...gfx, sombra: Math.min(gfx.sombra, 512), sombraACada: Math.max(gfx.sombraACada, 4) }; scene.traverse((o) => { const l = o as THREE.DirectionalLight; if (l.isDirectionalLight && l.castShadow && l.shadow.mapSize.x !== gfx.sombra) { l.shadow.mapSize.set(gfx.sombra, gfx.sombra); l.shadow.map?.dispose(); l.shadow.map = null; } }); return; }
+      if (minions.crowd.enabled) { multidaoSemFolego = true; minions.crowd.enabled = false; }
+    };
     // Culling de animação: fora da tela o esqueleto anima a 10 Hz; no campo de visão e longe (> 20 m), a 30 Hz. Perto e visível: todo quadro.
     const frustum = new THREE.Frustum(), projView = new THREE.Matrix4(), cullSph = new THREE.Sphere(), poseAcc = new Map<string, number>();
     const fit = () => { const w = el.clientWidth || 1, h = el.clientHeight || 1; renderer.setSize(w, h, false); bloom?.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
@@ -495,7 +503,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           if (!l.isDirectionalLight || !l.castShadow) return;
           if (l.shadow.mapSize.x !== gfx.sombra) { l.shadow.mapSize.set(gfx.sombra, gfx.sombra); l.shadow.map?.dispose(); l.shadow.map = null; }
         });
-        shadowTick = 0;
+        shadowTick = 0; cortes = 0; multidaoSemFolego = false;
         if (!bloomAtivo(q, prefs.bloom)) { bloom?.dispose(); bloom = null; }
         else if (!bloom) { try { bloom = new SelectiveBloom(renderer, scene, camera, el.clientWidth || 1, el.clientHeight || 1); } catch { bloom = null; } }
         fit();
@@ -561,7 +569,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       /** Medição da animação do jogador (corpo, tronco e pés em relação à mira): usada pelos scripts de verificação. */
       animProbe: () => { const v = views.get(player.id); return v ? probeBody(v.inst, player, v.brain) : null; },
       clipHeadings: () => (views.get(player.id)?.inst.anim as unknown as { headings?: () => unknown } | undefined)?.headings?.() ?? null,
-      perf: { fps: 0, min: 999, samples: [] as number[], escala: 1 },
+      perf: { fps: 0, min: 999, samples: [] as number[], escala: 1, cortes: 0, /** ms médios por quadro em cada trecho do laço (depuração): sim+entrada, corpos, multidão, resto, desenho */ ms: { sim: 0, corpos: 0, multidao: 0, resto: 0, desenho: 0 } },
       /** Auditoria de draw calls: malhas visíveis do cenário agrupadas por tipo de geometria e material (ignora personagens e efeitos). */
       /** Heróis com visual na cena e quantos corpos com esqueleto existem de fato (se for maior que os heróis, há clone). */
       viewsInfo: () => { let skinned = 0; scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned++; }); return { views: [...views.values()].map((x) => x.hero), loading: [...loading], skinned, elapsed: match.snapshot().elapsed, phase: match.snapshot().phase, guard: !!(player.kit as { guard?: boolean } | undefined)?.guard }; },
@@ -690,11 +698,13 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     };
 
     let touchMeleePrev = false;
+    const tm = { a: 0, b: 0, c: 0, d: 0, e: 0, f: 0, n: 0 };
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
+      const tA = performance.now();
       const raw = (now - last) / 1000;
       const dt = (window as unknown as { __arenaFixedDt?: number }).__arenaFixedDt ?? Math.min(0.05, raw) * ((window as unknown as { __arenaSlow?: number }).__arenaSlow ?? 1) * fimSlow; last = now; // __arenaSlow: câmera lenta só para capturas
-      if (!paused && !ended) { const ne = escalador.quadro(raw); if (ne !== null) { renderer.setPixelRatio(Math.max(0.5, baseRatio * ne)); fit(); api.perf.escala = ne; if (ne <= ESCALADOR.min + 1e-6 && minions.crowd.enabled) { multidaoSemFolego = true; minions.crowd.enabled = false; } } }
+      if (!paused && !ended) { const ne = escalador.quadro(raw); if (ne !== null) { renderer.setPixelRatio(Math.max(0.5, baseRatio * ne)); fit(); api.perf.escala = ne; } if (escalador.cortar()) cortarMais(); }
       if (!paused) t += dt;
       const real = readPad();
       setPad((p) => (p === real.connected ? p : real.connected));
@@ -912,6 +922,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       // visuais dos combatantes
       world.magnetismoLocal = prefs.magnetismo;
       camera.updateMatrixWorld(); projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(projView);
+      const tB = performance.now();
       const hide = new Set(views.keys());
       for (const c of world.combatants) {
         let v = views.get(c.id);
@@ -1004,7 +1015,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
       // orbes e ponto
       if (!ended) { arena.syncPedestals(match.orbs, world.time, dt); syncObj(world.time); arena.setPortals(match.waveSpawn); }
+      const tC = performance.now();
       if (!ended) minions.update(world.combatants, t, world.time, camera); else minions.update([], t, world.time, camera);
+      const tD = performance.now();
       // inimigos comuns da Horda: etiquetas de vida só nos 10 mais próximos
       const near = ended ? [] : world.combatants.filter((c) => c.cls && c.alive).map((c) => ({ c, d: Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) })).sort((a, b) => a.d - b.d).slice(0, mtags.length);
       mtags.forEach((mt, i) => {
@@ -1154,11 +1167,15 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       snd.setHealth(player.alive ? player.hp / Math.max(1, player.maxHp) : 1);
       renderer.info.reset(); // autoReset desligado: o contador soma todas as passadas do quadro (sombra, bloom, cena)
       if (shadowTick++ % gfx.sombraACada === 0) renderer.shadowMap.needsUpdate = true;
+      const tE = performance.now();
       if (bloom) bloom.render(); else renderer.render(scene, camera);
+      const tF = performance.now();
+      tm.a += tB - tA; tm.b += tC - tB; tm.c += tD - tC; tm.d += tE - tD; tm.e += tF - tE; tm.n++;
 
       frames++; fpsT += dt;
       if (fpsT >= 0.5) {
         const fps = Math.round(frames / fpsT); frames = 0; fpsT = 0;
+        if (tm.n) { const k = 1 / tm.n; api.perf.ms = { sim: +(tm.a * k).toFixed(2), corpos: +(tm.b * k).toFixed(2), multidao: +(tm.c * k).toFixed(2), resto: +(tm.d * k).toFixed(2), desenho: +(tm.e * k).toFixed(2) }; tm.a = tm.b = tm.c = tm.d = tm.e = tm.n = 0; }
         api.perf.fps = fps; api.perf.samples.push(fps); if (api.perf.samples.length > 600) api.perf.samples.shift(); api.perf.min = Math.min(api.perf.min, fps);
         if (fpsEl.current) fpsEl.current.textContent = gnet ? `${fps} FPS · ${gnet.label()}` : `${fps} FPS`;
       }

@@ -383,7 +383,8 @@ test("horda: intervalo de 8 s ao limpar, com 4 suprimentos táticos e aliados ca
   assert.equal(m.snapshot().breakIn, 8);
   assert.equal(ally.alive, true, "revive no intervalo");
   assert.equal(m.orbs.filter((o) => o.active && o.kind === "supply").length, 4);
-  assert.ok(m.banners.some((b) => /ONDA 2 EM 8s/.test(b.text)));
+  const pv = m.snapshot().preview; // o aviso grande do intervalo vem no snapshot (não é mais um banner)
+  assert.ok(pv && pv.wave === 2 && pv.total > 0, "intervalo anuncia a onda 2");
   run(m, 8.2);
   assert.equal(m.wave, 2);
   assert.equal(m.orbs.some((o) => o.active), false, "orbes somem quando a onda começa");
@@ -759,4 +760,18 @@ test("snapshot(subject): vida e herói saem de quem está sendo espectado", () =
   const s = m.snapshot(ally);
   assert.equal(s.hp, ally.hp); assert.equal(s.maxHp, ally.maxHp); assert.equal(s.hero, ally.hero);
   assert.equal(m.snapshot().hp, m.player.hp);
+});
+
+test("horda: o aviso da missão aparece no intervalo, antes de a onda começar, e some quando ela começa", () => {
+  const m = new Match({ mode: "horda", hero: "armadura", difficulty: "medio", seed: 3, auto: true });
+  run(m, RULES.countdown + 0.3);
+  const pv = m.snapshot().preview;
+  assert.ok(pv && pv.wave === 1, "primeiro intervalo anuncia a onda 1");
+  assert.ok(pv.mission && pv.mission.rounds >= 1 && pv.mission.title.length > 0, "a onda 1 já traz a missão");
+  assert.equal(m.snapshot().objective, undefined, "ainda sem missão ativa nem inimigos");
+  assert.equal(m.world.combatants.filter((c) => c.team === "b").length, 0, "nenhum inimigo antes da onda");
+  run(m, RULES.horda.firstBreak + 0.5);
+  const s = m.snapshot();
+  assert.equal(s.preview, undefined, "o aviso grande some quando a onda começa");
+  assert.equal(s.objective?.title, pv.mission.title, "o cartão do canto tem o mesmo texto do aviso");
 });

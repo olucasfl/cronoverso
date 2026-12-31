@@ -3,7 +3,7 @@ import { MELEE } from "./melee.ts";
 import { clearCooldowns, cutCooldown, KITS } from "../kits.ts";
 import { BotController, TUNING } from "./ai.ts";
 import { ULT_CHARGE } from "./constants.ts";
-import { makeMission, missionStartingAt, objectiveSnap, type ObjSnap, tickGenerators, type Objective } from "./objective.ts";
+import { makeMission, missionStartingAt, objectiveSnap, type ObjKind, type ObjSnap, tickGenerators, type Objective } from "./objective.ts";
 import { BOSS_HP_MULT, DIRECTOR, directorBeat, directorOpen, directorOrder, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, partyScale, sizeHp, sizeOf, sizeSpeed, themeOf, variantOf, pickSpawnSet, eliteCount, ELITE, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
 import { emptyInput, type Combatant, type FxEvent, type Input, type Team } from "./kit.ts";
 import { DEFAULT_MAP, PORTAL_INFO, layoutFor, type MapLayout, type PedestalKind, type Spawn } from "./maps.ts";
@@ -55,6 +55,8 @@ export interface HudSnap {
   portals?: string[]; supremeIn?: number; objective?: ObjSnap;
   /** Horda: onda em que começa a próxima missão (quando nenhuma está ativa). */
   nextMission?: number;
+  /** Horda, no intervalo: a próxima onda e a missão que começa nela, para o aviso grande no centro (some quando a onda começa). */
+  preview?: { wave: number; boss: boolean; theme: string; total: number; mission?: { kind: ObjKind; title: string; detail: string; rounds: number; idx: number } };
   control?: { team: Team | null; progress: number; contested: boolean; overtime: boolean; pctA: number; pctB: number };
   beacons: { id: number; mine: boolean; progress: number; left: number }[];
   /** Treino: recarga rápida ligada. */ cdFast: boolean;
@@ -72,7 +74,7 @@ export const RULES = {
   revive: { life: 6, hold: 2.5, hp: 0.5, radius: 3 },
   dom: { time: 240, rate: 1.5, capture: 3, respawn: 5, shield: 2, goal: 100, hold: 99, otCap: 90 },
   caos: { kills: 12, time: 180, respawn: 3, heal: 60, cdCut: 2, leaderUlt: 15, shield: 1, otCap: 90 },
-  horda: { firstBreak: 5, breakTime: WAVE_BREAK, orbHeal: 100, orbUlt: 25 },
+  horda: { firstBreak: 8, breakTime: WAVE_BREAK, orbHeal: 100, orbUlt: 25 },
   treino: { regenAfter: 2, regenRate: 160, dummyRespawn: 1.2 },
 } as const;
 
@@ -1036,6 +1038,18 @@ export class Match {
     }
   }
   /** Onda em que começa a próxima missão (para o aviso "próxima missão"). */
+  private previewKey = ""; private previewVal: HudSnap["preview"];
+  /** Aviso do intervalo: onda que vem aí + missão que começa nela (texto igual ao do cartão do canto; não gasta sorteio). */
+  private wavePreview(): HudSnap["preview"] {
+    if (this.hs.phase !== "break") return undefined;
+    const n = this.wave + 1, party = this.party(), key = `${n}|${party.n}|${this.obj ? 1 : 0}|${this.missionN}`;
+    if (key === this.previewKey) return this.previewVal;
+    const plan = wavePlan(n, party), slot = this.obj ? undefined : missionStartingAt(n);
+    let mission: NonNullable<HudSnap["preview"]>["mission"];
+    if (slot) { const m = makeMission(slot, this.missionN, () => 0.5, party.n, plan.hpScale); mission = { kind: m.kind, title: m.title, detail: m.detail, rounds: slot.rounds, idx: this.missionN }; }
+    this.previewKey = key; this.previewVal = { wave: n, boss: plan.isBoss, theme: themeOf(n).nome, total: planTotal(plan), mission };
+    return this.previewVal;
+  }
   private nextMissionWave(): number | undefined { for (let w = Math.max(1, this.wave + (this.hs.phase === "break" ? 1 : 0)); w < this.wave + 12; w++) if (missionStartingAt(w)) return w; return undefined; }
   /** Começa a missão desta onda, se for onde uma começa. A torre nasce como um inimigo parado e alto e fica até a missão acabar. */
   private startMissionIfDue(plan: ReturnType<typeof wavePlan>) {
@@ -1049,7 +1063,7 @@ export class Match {
       c.cls = "tower"; c.radius = MINION.tower.radius; c.height = MINION.tower.height; this.names.set(id, MINION.tower.nome);
       c.yaw = yawOf(v(-n.x, 0, -n.z)); o.towerId = id;
     }
-    this.banner("point", `MISSÃO: ${o.title.toUpperCase()}`, `${slot.rounds === 1 ? "Vocês têm esta rodada" : `Vocês têm ${slot.rounds} rodadas`} · ${o.detail}`);
+    // o aviso grande da missão já saiu no intervalo (snapshot.preview); aqui o cartão só voar para o canto
   }
   private tickObjective(dt: number, foes: Combatant[]) {
     const o = this.obj, w = this.world;
@@ -1111,7 +1125,6 @@ export class Match {
     if (this.wave > 0) {
       for (const o of this.orbs) { o.active = true; o.readyAt = 0; o.total = 0; }
       for (const c of this.friendlies()) if (!c.alive) { this.resetCombatant(c); w.applyStatus(c, "intangible", 2, 1); }
-      this.banner("wave", `ONDA ${this.wave + 1} EM ${RULES.horda.breakTime}s`, `Horda ${themeOf(this.wave + 1).nome} · orbes liberadas, aliados de volta`);
       this.alert("Intervalo tático", "info");
     }
   }
@@ -1142,7 +1155,7 @@ export class Match {
         const plan = wavePlan(this.wave, this.party());
         this.hordeSpawn(plan);
         this.startMissionIfDue(plan);
-        this.banner(plan.isBoss ? "boss" : "wave", plan.isBoss ? `ONDA ${this.wave}: CHEFE` : `ONDA ${this.wave}`, `${planTotal(plan)} inimigos`);
+        if (plan.isBoss) this.banner("boss", `ONDA ${this.wave}: CHEFE`, `${planTotal(plan)} inimigos`);
       }
     } else if (!foes.length && !this.reserve.length) this.beginBreak();
     else { this.tickObjective(dt, foes); this.directorTick(dt, foes.length); }
@@ -1326,6 +1339,7 @@ export class Match {
       portals: M === "horda" ? this.waveSpawn : undefined,
       objective: M === "horda" && this.obj ? { ...objectiveSnap(this.obj), rounds: (this.obj.endWave ?? this.wave) - (this.obj.startWave ?? this.wave) + 1, roundsLeft: Math.max(0, (this.obj.endWave ?? this.wave) - this.wave + (this.hs.phase === "wave" ? 1 : 0)) } : undefined,
       nextMission: M === "horda" && !this.obj ? this.nextMissionWave() : undefined,
+      preview: M === "horda" ? this.wavePreview() : undefined,
       supremeIn: (() => { const o = this.orbs.find((q) => q.every && q.active && isFinite(q.readyAt) && q.readyAt - w.time > 0 && q.readyAt - w.time <= 5); return o ? Math.ceil(o.readyAt - w.time) : undefined; })(),
       control: M === "dominacao" ? { team: this.control.team, progress: this.control.capTeam ? this.control.cap : this.control.team ? 1 : 0, contested: this.control.contested, overtime: this.domOvertime || this.overtime, pctA: this.control.pctA, pctB: this.control.pctB } : undefined,
       beacons: this.beacons.map(bb),
