@@ -1,6 +1,7 @@
 import { contarParticulas } from "../vfxBudget.ts";
 import * as THREE from "three";
 import { HAMMER_SOCKET, prenderMartelo, socketDe } from "../render/hammerGrip.ts";
+import { CapeSim } from "../render/capeSim.ts";
 import type { Combatant, FxEvent } from "../core/kit";
 import type { HeroVisual, VisualCtx, VisualFactory, VisualPose } from "../render/visual.ts";
 import type { V3 } from "../render/Rig";
@@ -425,13 +426,17 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
   // ---- capa: deslocamento de vértices na GPU (nada de simulação de tecido na CPU)
   const capeU = { uTime: { value: 0 }, uWind: { value: new THREE.Vector3() }, uTop: { value: 1.8 }, uBot: { value: 0.1 }, uAmp: { value: 0.02 } };
   // a capa ganha uma cópia própria do material para o shader não alterar outras peças
+  let capeSrc: THREE.SkinnedMesh | null = null;
   let capeMesh: THREE.Mesh | null = null, capeOrig: THREE.Material | THREE.Material[] | null = null, capeMat: THREE.Material | null = null;
   inst.model.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (capeMesh || !m.isMesh) return;
+    if (capeSrc || !m.isMesh) return;
     const mats = Array.isArray(m.material) ? m.material : [m.material];
-    if (mats.some((x) => x.name === "thor_cape")) capeMesh = m;
+    if (mats.some((x) => x.name === "thor_cape") && (m as THREE.SkinnedMesh).isSkinnedMesh) capeSrc = m as THREE.SkinnedMesh;
   });
+  // a capa é tecido simulado (capeSim.ts): grade de partículas com colisão no corpo e no chão; a malha original some
+  const capeSim = capeSrc ? new CapeSim(inst, capeSrc) : null;
+  const capeVel = new THREE.Vector3();
   if (capeMesh) {
     const mesh = capeMesh as THREE.Mesh;
     capeOrig = mesh.material;
@@ -910,24 +915,8 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
         }
       }
 
-      // ---- capa: mola em espaço do mundo (vento oposto à velocidade + virada + brisa), depois levada ao espaço do mesh
-      if (capeMesh) {
-        capeU.uTime.value = clock;
-        let dy = self.yaw - lastYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
-        lastYaw = self.yaw; yawRate += ((dt > 0 ? dy / dt : 0) - yawRate) * Math.min(1, dt * 10);
-        const fx = Math.sin(self.yaw), fz = Math.cos(self.yaw); // frente do personagem (xz)
-        const turn = Math.max(-6, Math.min(6, yawRate)) * 0.035; // a capa fica para trás de quem vira
-        capeT.set(-self.vel.x * 0.06 + fz * turn - fx * 0.02 * Math.sin(clock * 1.3), -self.vel.y * 0.04 + 0.02, -self.vel.z * 0.06 - fx * turn - fz * 0.02 * Math.sin(clock * 1.3));
-        const step = Math.min(dt, 1 / 30);
-        capeV.x += ((capeT.x - capeW.x) * 70 - capeV.x * 7.5) * step; capeV.y += ((capeT.y - capeW.y) * 70 - capeV.y * 7.5) * step; capeV.z += ((capeT.z - capeW.z) * 70 - capeV.z * 7.5) * step;
-        capeW.addScaledVector(capeV, step);
-        _m.copy((capeMesh as THREE.Mesh).matrixWorld).invert();
-        _a.copy(capeW);
-        const l = _a.length();
-        if (l > 1e-5) _a.transformDirection(_m).multiplyScalar(l / Math.max(0.2, inst.scale));
-        capeU.uWind.value.copy(_a);
-        capeU.uAmp.value = 0.026 + Math.min(0.06, Math.hypot(self.vel.x, self.vel.z) * 0.007);
-      }
+      // ---- capa: tecido simulado (ver capeSim.ts)
+      if (capeSim) { capeVel.set(self.vel.x, self.vel.y, self.vel.z); capeSim.update(dt, capeVel, inst.pivot.userData.camDist as number | undefined); }
 
       for (const b of bolts) b.tick(dt);
       for (const t of teles) t.tick(dt);
@@ -958,6 +947,7 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
       if (hammer) hammer.visible = true;
       if (capeMesh && capeOrig) (capeMesh as THREE.Mesh).material = capeOrig;
       (capeMat as THREE.Material | null)?.dispose();
+      capeSim?.dispose();
       bolts.forEach((b) => b.dispose()); teles.forEach((t) => t.dispose()); shocks.forEach((s) => s.dispose()); columns.forEach((c) => c.dispose());
       sparks.dispose();
       crack.geometry.dispose(); (crack.material as THREE.Material).dispose(); crackTex.dispose();
