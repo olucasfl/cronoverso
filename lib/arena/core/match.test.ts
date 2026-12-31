@@ -123,6 +123,8 @@ test("duelo: tempo esgotado com os dois vivos ativa a Morte Súbita; o anel fech
   const r0 = m.zoneRadius!;
   assert.ok(r0 <= m.map.radius && r0 > m.map.radius - 3, "começa quase do tamanho da arena");
   m.player.pos = { x: 0, y: 0, z: 0 };
+  const far = [...m.map.spawnsA, ...m.map.spawnsB].reduce((a, b) => (Math.hypot(a.x, a.z) > Math.hypot(b.x, b.z) ? a : b)); // o ponto de nascimento mais longe do centro
+  bots(m)[0].pos = { x: far.x, y: 0, z: far.z };
   run(m, 8);
   // o rival fica fora do anel e cai antes dos 15 s; por isso conferimos o anel no meio do caminho
   const k = Math.min(1, (m.world.time - m.overtimeAt) / RULES.overtime.ring);
@@ -141,7 +143,7 @@ test("duelo: pedestais de cura ficam bloqueados nos 15 s iniciais, dão +100 HP 
   m.player.hp = 100; m.player.pos = { ...orb.pos };
   m.step(emptyInput());
   assert.equal(m.player.hp, 100, "trancado no começo do round");
-  m.player.pos = { x: 5, y: 0, z: 22 };
+  m.player.pos = { ...m.map.spawnsA[0] }; // longe dos dois pedestais
   run(m, 15.2);
   m.player.hp = 100; m.player.pos = { ...orb.pos };
   m.step(emptyInput());
@@ -149,7 +151,7 @@ test("duelo: pedestais de cura ficam bloqueados nos 15 s iniciais, dão +100 HP 
   assert.ok(Math.abs(orb.readyAt - m.world.time - 20) < 0.05);
   m.player.hp = 100; m.step(emptyInput());
   assert.equal(m.player.hp, 100, "em recarga");
-  m.player.pos = { x: 15, y: 0, z: 15 };
+  m.player.pos = { ...m.map.spawnsA[0] };
   run(m, 20.1); m.player.hp = 100; m.player.pos = { ...orb.pos }; m.step(emptyInput());
   assert.equal(m.player.hp, 200);
 });

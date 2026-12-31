@@ -8,6 +8,7 @@ import { dominationStructure } from "./mapas/dominacao.ts";
 import { chaosStructure } from "./mapas/caos.ts";
 import { hordeStructure } from "./mapas/horda.ts";
 import { treinoStructure } from "./mapas/treino.ts";
+import { fruzerStructure } from "./mapas/fruzer.ts";
 
 
 export type PedestalKind = "health" | "ult" | "cdr" | "haste" | "supreme" | "supply";
@@ -22,6 +23,8 @@ export interface PedestalDef {
   every?: number;
 }
 export interface Portal { x: number; z: number; label: string }
+/** Ponto de nascimento; `yaw` (rad) é para onde o herói olha ao nascer (mapas de malha: de frente para o caminho do rival). */
+export type Spawn = V & { yaw?: number };
 /** Identidade de cada portão da Horda: nome, cor e o tipo de inimigo que mais sai dele. */
 export const PORTAL_INFO: Record<string, { nome: string; cor: string; prefere: string }> = {
   N: { nome: "Portão Norte", cor: "#ff5a3c", prefere: "scout" },
@@ -34,7 +37,7 @@ export const PORTAL_INFO: Record<string, { nome: string; cor: string; prefere: s
 export interface MapLayout {
   id: ArenaMapId; nome: string; resumo: string;
   radius: number;
-  spawnsA: V[]; spawnsB: V[]; ffa: V[];
+  spawnsA: Spawn[]; spawnsB: Spawn[]; ffa: Spawn[];
   orbs: { pos: V; kind: "health" | "ult" }[];
   obstacles: { x: number; z: number; r: number; h?: number }[];
   point: { x: number; z: number; r: number };
@@ -47,7 +50,11 @@ export interface MapLayout {
   /** Cenário próprio (substitui o visual do tema): a Praça Velha da Horda. */
   /** Planta sinuosa (ruas e salas, sem linha reta entre as bases): os bots seguem caminhos de verdade. */
   winding?: boolean;
-  scenery?: "praca" | "ilha" | "cidade" | "palacio" | "terraco";
+  scenery?: "praca" | "ilha" | "cidade" | "palacio" | "terraco" | "fruzer";
+  /** Limites retangulares do mundo (mapas de malha, que não são redondos): paredes invisíveis e teto de voo. Sem isto vale o círculo `radius`. */
+  bounds?: { minX: number; maxX: number; minZ: number; maxZ: number; maxY: number };
+  /** Raio do desenho do minimapa quando ele precisa ser maior que o anel da Morte Súbita (`radius`). */
+  viewRadius?: number;
   /** Enfeites sem colisão (árvores, postes). */
   decor?: { kind: "tree" | "lamp" | "sign" | "light"; x: number; z: number; /** Só placa: altura, direção da face (rad) e texto. */ y?: number; ry?: number; label?: string; w?: number }[];
 }
@@ -110,17 +117,24 @@ export const DEFAULT_MAP: Record<GameModeId, ArenaMapId> = {
 /** Nome e resumo mostrados no menu: o mapa de cada modo tem identidade própria, não a do tema-base. */
 const NOMES: Record<GameModeId, Pick<MapLayout, "nome" | "resumo">> = {
   treino: { nome: "Terraço Celeste", resumo: "Pavilhões de ardósia e bronze em vários andares, com um pátio de treino no meio." },
-  duelo: { nome: "Palácio Dourado", resumo: "Salões, corredores e pátios dourados num só caminho sinuoso." },
-  arena2v2: { nome: "Palácio Dourado", resumo: "Salões, corredores e pátios dourados num só caminho sinuoso." },
+  duelo: { nome: "Cidade Fruzer", resumo: "Ruas, cercas e telhados de uma cidade pequena: um circuito em volta da igreja, com rotas largas e becos." },
+  arena2v2: { nome: "Cidade Fruzer", resumo: "Ruas, cercas e telhados de uma cidade pequena: um circuito em volta da igreja, com rotas largas e becos." },
   dominacao: { nome: "Cidade Neon", resumo: "Ruas, túnel e galeria levam à praça da zona; telhados baixos por pad." },
-  caos: { nome: "Praça das Cúpulas", resumo: "Ilha aberta com plataforma central e quatro torres-moinho." },
+  caos: { nome: "Cidade Fruzer", resumo: "Ruas, cercas e telhados de uma cidade pequena: todo mundo a uma esquina do próximo rival." },
   horda: { nome: "Praça Velha", resumo: "Quatro avenidas largas até a fonte, com terraços e cobertura baixa." },
 };
+
+/** Mapas antigos de duelo, 2v2 e caos (Palácio Dourado e Praça das Cúpulas): saíram dos modos, a estrutura continua testável e reativável. */
+export function layoutLegacy(mode: "duelo" | "arena2v2" | "caos", theme: ArenaMapId): MapLayout {
+  const base = MAPS[theme];
+  const s = mode === "caos" ? chaosStructure() : duelStructure(mode);
+  return { ...base, ...NOMES[mode], ...s, orbs: [] } as MapLayout;
+}
 
 /** Layout final de uma partida: o tema escolhido pinta, o modo define a geometria. */
 export function layoutFor(mode: GameModeId, theme: ArenaMapId): MapLayout {
   const base = MAPS[theme];
-  const s = mode === "duelo" || mode === "arena2v2" ? duelStructure(mode) : mode === "dominacao" ? dominationStructure() : mode === "caos" ? chaosStructure() : mode === "horda" ? hordeStructure() : mode === "treino" ? treinoStructure() : null;
+  const s = mode === "duelo" || mode === "arena2v2" || mode === "caos" ? fruzerStructure(mode) : mode === "dominacao" ? dominationStructure() : mode === "horda" ? hordeStructure() : mode === "treino" ? treinoStructure() : null;
   if (!s) return { ...base, pedestals: [], orbs: [] };
   return { ...base, ...NOMES[mode], ...s, orbs: [] } as MapLayout;
 }

@@ -36,7 +36,9 @@ function conferir(m: Match, ctx: string) {
     assert.ok(finito(c.ult) && c.ult >= 0 && c.ult <= 100 + 1e-6, `${w}: ultimate fora do limite ${c.ult}`);
     for (const k of Object.keys(c.cd) as (keyof typeof c.cd)[]) assert.ok(finito(c.cd[k]) && c.cd[k] >= -1e-6, `${w}: recarga inválida ${k}=${c.cd[k]}`);
     assert.ok(c.pos.y > -2, `${w}: caiu para fora do mapa (y=${c.pos.y})`);
-    assert.ok(Math.hypot(c.pos.x, c.pos.z) <= raio + 6, `${w}: saiu do mapa (${c.pos.x.toFixed(1)},${c.pos.z.toFixed(1)}) raio ${raio}`);
+    const b = m.map.bounds;
+    if (b) assert.ok(c.pos.x >= b.minX - 0.01 && c.pos.x <= b.maxX + 0.01 && c.pos.z >= b.minZ - 0.01 && c.pos.z <= b.maxZ + 0.01 && c.pos.y + c.height <= b.maxY + 0.01, `${w}: saiu do mapa (${c.pos.x.toFixed(1)},${c.pos.y.toFixed(1)},${c.pos.z.toFixed(1)})`);
+    else assert.ok(Math.hypot(c.pos.x, c.pos.z) <= raio + 6, `${w}: saiu do mapa (${c.pos.x.toFixed(1)},${c.pos.z.toFixed(1)}) raio ${raio}`);
   }
 }
 

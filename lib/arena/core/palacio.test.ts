@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { layoutFor } from "./maps.ts";
+import { layoutLegacy } from "./maps.ts";
 import { lineClear } from "./terrain.ts";
 import { NavGrid } from "./nav.ts";
 
 for (const mode of ["duelo", "arena2v2"] as const) {
-  const map = layoutFor(mode, "santuario");
+  const map = layoutLegacy(mode, "santuario");
   const nav = new NavGrid(map.terrain, map.obstacles, map.radius);
   test(`${mode}: palácio com planta sinuosa, spawns livres e pedestais alcançáveis`, () => {
     assert.equal(map.scenery, "palacio");

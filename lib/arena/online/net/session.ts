@@ -91,7 +91,7 @@ export class HostSession {
 
 export interface ClientWorldSpec {
   seed?: number;
-  obstacles: SimWorld["obstacles"]; terrain: SimWorld["terrain"]; arenaRadius: number;
+  obstacles: SimWorld["obstacles"]; terrain: SimWorld["terrain"]; arenaRadius: number; bounds?: SimWorld["bounds"];
 }
 
 /**
@@ -122,7 +122,7 @@ export class ClientSession {
     this.act = actFirst; this.myId = myId; this.net = net; this.hostId = hostId;
     this.pred = new SimWorld(spec.seed ?? 1);
     this.pred.obstacles = spec.obstacles.map((o) => ({ ...o }));
-    this.pred.terrain = spec.terrain; this.pred.arenaRadius = spec.arenaRadius;
+    this.pred.terrain = spec.terrain; this.pred.arenaRadius = spec.arenaRadius; this.pred.bounds = spec.bounds ?? null;
     this.me = this.pred.add(makeCombatant(myId, hero, team, 1, { x: 0, y: 0, z: 0 }, "player"), kit);
     net.onMessage((_from, msg) => { if (snapshotValido(msg)) this.onSnapshot(msg, this.nowFn()); });
   }

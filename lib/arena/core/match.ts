@@ -6,7 +6,7 @@ import { ULT_CHARGE } from "./constants.ts";
 import { makeMission, missionStartingAt, objectiveSnap, type ObjSnap, tickGenerators, type Objective } from "./objective.ts";
 import { BOSS_HP_MULT, DIRECTOR, directorBeat, directorOpen, directorOrder, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, partyScale, sizeHp, sizeOf, sizeSpeed, themeOf, variantOf, pickSpawnSet, eliteCount, ELITE, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
 import { emptyInput, type Combatant, type FxEvent, type Input, type Team } from "./kit.ts";
-import { DEFAULT_MAP, PORTAL_INFO, layoutFor, type MapLayout, type PedestalKind } from "./maps.ts";
+import { DEFAULT_MAP, PORTAL_INFO, layoutFor, type MapLayout, type PedestalKind, type Spawn } from "./maps.ts";
 import { add, dist2D, flat, norm, scale, sub, v, yawOf, type V } from "./math.ts";
 import { NavGrid } from "./nav.ts";
 import { AttackTokens, angleAround, arriveFactor, ringPoint, separation, smoothNoise, turnToward } from "./steer.ts";
@@ -162,7 +162,7 @@ export class Match {
   private botNavs = new Map<string, { g: NavGrid; at: number; gx: number; gz: number }[]>();
   private botNavTpl: NavGrid | null = null;
   private botPath = (c: Combatant, goal: { x: number; z: number }): { x: number; z: number } | null => {
-    const tpl = (this.botNavTpl ??= new NavGrid(this.map.terrain, this.map.obstacles, this.map.radius));
+    const tpl = (this.botNavTpl ??= NavGrid.forMap(this.map));
     if (tpl.clear(c.pos.x, c.pos.z, goal.x, goal.z)) return null;
     // O mesmo bot pede caminho para destinos diferentes no mesmo quadro (perseguir um rival e ir a um pedestal). Com um campo só,
     // cada pedido invalidava o anterior e a busca refazia a cada passo; por isso cada bot guarda até 3 campos, um por destino.
@@ -199,7 +199,9 @@ export class Match {
     this.world = new SimWorld(cfg.seed ?? 11);
     this.world.obstacles = this.map.obstacles.map((o) => ({ ...o }));
     this.world.terrain = this.map.terrain;
-    this.world.arenaRadius = this.map.radius;
+    this.world.arenaRadius = this.map.bounds ? Infinity : this.map.radius;
+    this.world.bounds = this.map.bounds ? { ...this.map.bounds } : null;
+    if (this.map.bounds) this.world.fallbackSpawn = { ...this.map.spawnsA[0] };
     this.ai = new BotController(cfg.difficulty);
     const ffa = cfg.mode === "caos";
     this.teams = { player: ffa ? "solo" : "a", foe: ffa ? "solo" : "b" };
@@ -308,7 +310,7 @@ export class Match {
   }
 
   /** Ponto de nascimento: por time/vaga, e no Caos o ponto mais longe de quem está vivo. */
-  private spawnFor(c: Combatant): V {
+  private spawnFor(c: Combatant): Spawn {
     const M = this.cfg.mode;
     if (M === "treino") return v(0, 0, 14);
     if (M === "horda") { const i = this.slot.get(c.id) ?? 0; return [v(0, 0, 0), v(-3, 0, 2.5), v(3, 0, 2.5), v(0, 0, 5)][i % 4]; }
@@ -333,8 +335,9 @@ export class Match {
     for (const k of Object.keys(c.cd) as AbilityKey[]) c.cd[k] = 0;
     c.kit = {};
     this.world.kitOf(c)?.init(c);
-    c.pos = this.spawnFor(c);
-    c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
+    const sp = this.spawnFor(c);
+    c.pos = v(sp.x, sp.y, sp.z);
+    c.yaw = sp.yaw ?? yawOf(v(-c.pos.x, 0, -c.pos.z));
     this.world.fx("respawn", c, { yaw: c.yaw, at: { ...c.pos } });
   }
   private placeAll() {
@@ -1116,7 +1119,7 @@ export class Match {
     const w = this.world, H = this.hs;
     for (const [id, at] of [...this.deadAt]) if (w.time - at > 2.5) { this.deadAt.delete(id); w.remove(id); this.minInputs.delete(id); this.minRoute.delete(id); }
     if (this.friendlies().every((c) => !c.alive) && this.wave > 0 && H.phase === "wave") { this.finish("end", `Onda ${this.wave}`); return; }
-    if (!this.nav && !this.replica && this.map.terrain.boxes.length) this.nav = new NavGrid(this.map.terrain, this.map.obstacles, this.map.radius);
+    if (!this.nav && !this.replica && this.map.terrain.boxes.length) this.nav = NavGrid.forMap(this.map);
     if (this.nav && w.time - this.navAt >= 0.4) { this.navAt = w.time; this.nav.flow(this.friendlies().filter((f) => f.alive).map((f) => f.pos)); }
     const foes = w.combatants.filter((c) => c.team === "b" && c.alive && c.cls !== "tower"); // a torre da missão não segura o fim da onda
     for (const f of this.friendlies()) if (f.alive && w.hasStatus(f, "overcharge")) for (const k of CD_KEYS) cutCooldown(f, k, dt * VICTORY_OVERCHARGE.cdrate);

@@ -14,33 +14,44 @@ export function Minimap({ source }: { source: { current: (() => MiniData) | null
     cv.width = SIZE * dpr; cv.height = SIZE * dpr;
     const g = cv.getContext("2d"); if (!g) return;
     g.scale(dpr, dpr);
-    let n = 0;
+    let n = 0, layer: HTMLCanvasElement | null = null, layerKey: unknown = null, layerRadius = 0;
     const draw = () => {
       const d = source.current?.(); if (!d) return;
       n++;
       const k = (SIZE / 2 - 6) / d.radius, c = SIZE / 2;
       const X = (x: number) => c + x * k, Z = (z: number) => c + z * k;
       g.clearRect(0, 0, SIZE, SIZE);
-      // arena
-      g.fillStyle = "rgba(14,22,40,0.92)"; g.beginPath(); g.arc(c, c, d.radius * k, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = "rgba(120,170,255,0.55)"; g.lineWidth = 1.5; g.stroke();
+      // a planta (disco, terreno, rampas, pilares, jump-pads) não muda durante a partida: desenhada uma vez numa camada e só copiada a 15 Hz
+      // (a Cidade Fruzer tem milhares de caixas; refazer todas a cada quadro custaria mais que o resto do HUD junto)
+      if (!layer || layerKey !== d.terrain || layerRadius !== d.radius) {
+        layer ??= document.createElement("canvas");
+        layer.width = SIZE * dpr; layer.height = SIZE * dpr;
+        const l = layer.getContext("2d"); if (!l) return;
+        l.scale(dpr, dpr);
+        l.fillStyle = "rgba(14,22,40,0.92)"; l.beginPath(); l.arc(c, c, d.radius * k, 0, Math.PI * 2); l.fill();
+        l.save(); l.beginPath(); l.arc(c, c, d.radius * k, 0, Math.PI * 2); l.clip();
+        // terreno: lajes mais claras, muretas escuras, rampas em degradê
+        for (const b of d.terrain.boxes) {
+          l.fillStyle = b.y0 > 0 ? "rgba(130,170,255,0.30)" : "rgba(170,190,230,0.55)";
+          l.fillRect(X(b.x - b.hx), Z(b.z - b.hz), b.hx * 2 * k, b.hz * 2 * k);
+          if (b.y0 > 0) { l.strokeStyle = "rgba(140,190,255,0.8)"; l.lineWidth = 1; l.strokeRect(X(b.x - b.hx), Z(b.z - b.hz), b.hx * 2 * k, b.hz * 2 * k); }
+        }
+        for (const r of d.terrain.ramps) {
+          const x0 = X(r.x - r.hx), z0 = Z(r.z - r.hz), w = r.hx * 2 * k, h = r.hz * 2 * k;
+          const gr = r.axis === "z" ? l.createLinearGradient(0, r.dir === 1 ? z0 : z0 + h, 0, r.dir === 1 ? z0 + h : z0) : l.createLinearGradient(r.dir === 1 ? x0 : x0 + w, 0, r.dir === 1 ? x0 + w : x0, 0);
+          gr.addColorStop(0, "rgba(120,160,255,0.1)"); gr.addColorStop(1, "rgba(180,210,255,0.8)");
+          l.fillStyle = gr; l.fillRect(x0, z0, w, h);
+        }
+        l.fillStyle = "rgba(210,225,255,0.85)";
+        for (const p of d.pillars) { l.beginPath(); l.arc(X(p.x), Z(p.z), Math.max(1.6, p.r * k), 0, Math.PI * 2); l.fill(); }
+        l.fillStyle = "#33e6ff";
+        for (const p of d.terrain.pads) { l.beginPath(); l.arc(X(p.x), Z(p.z), Math.max(2, p.r * k), 0, Math.PI * 2); l.fill(); }
+        l.restore();
+        layerKey = d.terrain; layerRadius = d.radius;
+      }
+      g.drawImage(layer, 0, 0, SIZE, SIZE);
+      g.strokeStyle = "rgba(120,170,255,0.55)"; g.lineWidth = 1.5; g.beginPath(); g.arc(c, c, d.radius * k, 0, Math.PI * 2); g.stroke();
       if (d.point) { g.strokeStyle = "rgba(255,255,255,0.7)"; g.lineWidth = 1.2; g.beginPath(); g.arc(X(d.point.x), Z(d.point.z), d.point.r * k, 0, Math.PI * 2); g.stroke(); }
-      // terreno: lajes mais claras, muretas escuras, rampas em degradê
-      for (const b of d.terrain.boxes) {
-        g.fillStyle = b.y0 > 0 ? "rgba(130,170,255,0.30)" : "rgba(170,190,230,0.55)";
-        g.fillRect(X(b.x - b.hx), Z(b.z - b.hz), b.hx * 2 * k, b.hz * 2 * k);
-        if (b.y0 > 0) { g.strokeStyle = "rgba(140,190,255,0.8)"; g.lineWidth = 1; g.strokeRect(X(b.x - b.hx), Z(b.z - b.hz), b.hx * 2 * k, b.hz * 2 * k); }
-      }
-      for (const r of d.terrain.ramps) {
-        const x0 = X(r.x - r.hx), z0 = Z(r.z - r.hz), w = r.hx * 2 * k, h = r.hz * 2 * k;
-        const gr = r.axis === "z" ? g.createLinearGradient(0, r.dir === 1 ? z0 : z0 + h, 0, r.dir === 1 ? z0 + h : z0) : g.createLinearGradient(r.dir === 1 ? x0 : x0 + w, 0, r.dir === 1 ? x0 + w : x0, 0);
-        gr.addColorStop(0, "rgba(120,160,255,0.1)"); gr.addColorStop(1, "rgba(180,210,255,0.8)");
-        g.fillStyle = gr; g.fillRect(x0, z0, w, h);
-      }
-      g.fillStyle = "rgba(210,225,255,0.85)";
-      for (const p of d.pillars) { g.beginPath(); g.arc(X(p.x), Z(p.z), Math.max(1.6, p.r * k), 0, Math.PI * 2); g.fill(); }
-      g.fillStyle = "#33e6ff";
-      for (const p of d.terrain.pads) { g.beginPath(); g.arc(X(p.x), Z(p.z), Math.max(2, p.r * k), 0, Math.PI * 2); g.fill(); }
       if (d.zone !== null) { g.strokeStyle = "rgba(255,64,87,0.9)"; g.lineWidth = 1.5; g.beginPath(); g.arc(c, c, d.zone * k, 0, Math.PI * 2); g.stroke(); }
       // portais da Horda: o que está liberando a onda pisca em vermelho
       g.font = "700 9px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";

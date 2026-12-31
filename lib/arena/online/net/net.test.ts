@@ -138,7 +138,7 @@ test("Match online: humano remoto anda pelos comandos da rede, os bots jogam e o
   const net = new SimNet({ oneWay: 0.07, jitter: 0.01, loss: 0.03, seed: 9 });
   const host = new HostSession(matchAuthority(m), net.endpoint("host"));
   host.addClient("u2");
-  const spec = { obstacles: m.world.obstacles, terrain: m.world.terrain, arenaRadius: m.world.arenaRadius };
+  const spec = { obstacles: m.world.obstacles, terrain: m.world.terrain, arenaRadius: m.world.arenaRadius, bounds: m.world.bounds ?? undefined };
   const cl = new ClientSession("u2", "tecelao", "a", KITS.tecelao, spec, net.endpoint("u2"));
   cl.setClock(() => net.now);
   const remote = m.world.combatants.find((c) => c.id === "u2")!;
@@ -181,7 +181,7 @@ test("réplica: o convidado vê a mesma partida (corpos, fase, placar, eventos) 
   net.deliver = (f, to, msg) => { if (msg.t === "snap") { const n = JSON.stringify(msg).length; maxPkt = Math.max(maxPkt, n); sumPkt += n; nPkt++; } dl(f, to, msg); };
   const hs = new HostSession(matchAuthority(host, () => ({ ...emptyInput(), move: { x: 0, z: -0.3 }, lmb: true })), net.endpoint("host"));
   hs.addClient("u2");
-  const spec = { obstacles: host.world.obstacles, terrain: host.world.terrain, arenaRadius: host.world.arenaRadius };
+  const spec = { obstacles: host.world.obstacles, terrain: host.world.terrain, arenaRadius: host.world.arenaRadius, bounds: host.world.bounds ?? undefined };
   const cs = new ClientSession("u2", "tecelao", "a", KITS.tecelao, spec, net.endpoint("u2"));
   cs.setClock(() => net.now);
   cs.me.pos = { ...host.world.combatants.find((c) => c.id === "u2")!.pos };
@@ -196,7 +196,8 @@ test("réplica: o convidado vê a mesma partida (corpos, fase, placar, eventos) 
     if (host.phase !== lastPhase) { lastPhase = host.phase; phaseAt = host.world.time; }
     evSeen += rep.drainFx().length; rep.drainUi();
     for (const c of host.world.combatants) { const h = hist.get(c.id) ?? []; h.push({ t: host.world.time, x: c.pos.x, z: c.pos.z }); hist.set(c.id, h); }
-    if (i > 400) for (const c of host.world.combatants) {
+    // na troca de round todos voltam ao ponto de nascimento de uma vez (teleporte de dezenas de metros, que a réplica só mostra depois do atraso de rede): fora da comparação por 1 s
+    if (i > 400 && host.world.time - phaseAt > 1) for (const c of host.world.combatants) {
       if (c.id === "u2" || c.hero === "dummy") continue;
       const r = rep.world.combatants.find((o) => o.id === c.id);
       // compara com onde o servidor estava no instante que a réplica está desenhando (agora - 100 ms de interpolação)
