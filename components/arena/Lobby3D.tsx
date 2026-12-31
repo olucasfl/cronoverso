@@ -282,8 +282,11 @@ export function Lobby3D({ emoteReq, onGesto, gesto, perfil = false, coberto = fa
         }
         const hasBig = squadRef.current?.some((q) => q?.hero === "colosso") ? 1 : 0;
         bigK += (hasBig - bigK) * Math.min(1, dt * 3);
-        const d = Math.max((portrait ? 7.4 : 10.6) / (2 * tt * camera.aspect), 4.4) * (1 + 0.28 * bigK);
-        camera.position.set(Math.sin(t * 0.13) * 0.5, (portrait ? 1.7 : 1.35) + 0.25 * bigK + Math.sin(t * 0.09) * 0.06, d); camera.lookAt(0, (portrait ? 0.45 : 1.0) + 0.3 * bigK, 0);
+        // celular deitado: o painel de ação cobre o terço direito da tela; a câmera recua e desliza para as 4 vagas caberem na parte livre (antes a 4ª ficava atrás do painel)
+        const painelDireita = !portrait && el.clientHeight < 460 && el.clientWidth >= 600;
+        const d = Math.max((portrait ? 7.4 : 10.6) / (2 * tt * camera.aspect), 4.4) * (1 + 0.28 * bigK) * (painelDireita ? 1.32 : 1);
+        const deslocaX = painelDireita ? 0.3 * d * tt * camera.aspect : 0;
+        camera.position.set(deslocaX + Math.sin(t * 0.13) * 0.5, (portrait ? 1.7 : 1.35) + 0.25 * bigK + Math.sin(t * 0.09) * 0.06, d); camera.lookAt(deslocaX, (portrait ? 0.45 : painelDireita ? 1.55 : 1.0) + 0.3 * bigK, 0);
         ped.forEach((p, i) => { p.glowM.opacity = 0.2 + 0.08 * Math.sin(t * 2 + i); });
         members.forEach((m, i) => {
           if (!m) return;
@@ -295,7 +298,7 @@ export function Lobby3D({ emoteReq, onGesto, gesto, perfil = false, coberto = fa
           placeProps(m.inst);
           capeSimDe(m.inst)?.update(dt, NO_VEL); // capa do Thor: tecido simulado também no lobby
         });
-        for (let i = 0; i < 4; i++) { const hh = squadRef.current?.[i]?.hero; place(i, hh === "colosso" ? 3.05 : hh ? 2.45 : portrait ? 0.7 : 1.0); } // o Hulk tem 2,3 m: a etiqueta sobe junto
+        for (let i = 0; i < 4; i++) { const hh = squadRef.current?.[i]?.hero; place(i, hh === "colosso" ? (painelDireita ? 2.75 : 3.05) : hh ? (painelDireita ? 2.25 : 2.45) : portrait ? 0.7 : 1.0); } // o Hulk tem 2,3 m: a etiqueta sobe junto; no celular deitado ela desce para não cobrir a barra do topo
       } else {
         // volta ao enquadramento do perfil (o modo esquadrão afasta a câmera e ela não voltava)
         camera.position.set((1 - es) * 0.9 + Math.sin(t * 0.13) * 0.45, (camera.aspect < 1 ? 0.7 : 0.55) + Math.sin(t * 0.09) * 0.05, camDist);

@@ -34,9 +34,9 @@ export function Announcer({ banners }: { banners: Banner[] }) {
 export function ToastStack({ items, className = "" }: { items: { id: number; text: string; tone?: Alert["tone"] }[]; className?: string }) {
   return (
     <ul className={`ux-toasts ${className}`} role="status" aria-live="polite">
-      <AnimatePresence initial={false}>
+      <AnimatePresence initial={false} mode="popLayout">
         {items.map((t) => (
-          <motion.li key={t.id} layout data-tone={t.tone ?? "info"} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>{t.text}</motion.li>
+          <motion.li key={t.id} data-tone={t.tone ?? "info"} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>{t.text}</motion.li>
         ))}
       </AnimatePresence>
     </ul>

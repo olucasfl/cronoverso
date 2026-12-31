@@ -52,8 +52,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Sincronia />
         <EscolherUsername />
         <PresencaSite />
-        <ConviteToast />
-        <AvisosSociais />
+        {/* uma coluna só: convite e pedido de amizade nunca ficam um por cima do outro */}
+        <div className="avisos-globais">
+          <ConviteToast />
+          <AvisosSociais />
+        </div>
       </body>
     </html>
   );

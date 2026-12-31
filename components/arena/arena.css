@@ -101,7 +101,7 @@
 .ar-squad, .ar-action { transition: opacity 0.3s, transform 0.3s; }
 
 /* Seletor de modo */
-.ar-drawer-bg { position: absolute; inset: 0; z-index: 20; display: flex; justify-content: flex-end; background: rgba(3, 8, 16, 0.55); backdrop-filter: blur(3px); }
+.ar-drawer-bg { position: absolute; inset: 0; z-index: 40; display: flex; justify-content: flex-end; background: rgba(3, 8, 16, 0.55); backdrop-filter: blur(3px); }
 .ar-drawer { width: min(28rem, 100%); height: 100%; overflow-y: auto; padding: 1.2rem; display: grid; gap: 0.7rem; align-content: start; background: rgba(8, 16, 30, 0.92); animation: ar-in 0.25s ease-out; }
 .ar-drawer header { display: flex; justify-content: space-between; align-items: center; }
 .ar-drawer h2 { font: 900 italic 1.9rem "Saira Condensed", sans-serif; text-transform: uppercase; }
@@ -805,6 +805,7 @@
 .tc-chip { pointer-events: auto; min-height: 44px; padding: 0 calc(.9 * var(--u)); border-radius: 999px; border: 1.5px solid #ffffff44; background: #0b0f1acc; color: #ffffff99; font-size: calc(.8 * var(--u)); text-transform: uppercase; letter-spacing: .04em; }
 .tc-chip[data-on="1"] { color: #0b0f1a; background: var(--cor, #ffc21a); border-color: transparent; font-weight: 700; }
 .tc-pause { pointer-events: auto; width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid #ffffff55; background: #0b0f1acc; display: flex; gap: 5px; align-items: center; justify-content: center; }
+.tc-dance { color: #ffffffcc; }
 .tc-pause span { width: 4px; height: 16px; background: #fff; border-radius: 2px; }
 .tc-rotate { display: none; position: fixed; inset: 0; z-index: 50; background: #070b14f2; color: #fff; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; text-align: center; pointer-events: auto; padding: 1rem; }
 .tc-rotate p { font-size: 1.4rem; font-weight: 800; margin: 0; text-transform: uppercase; }

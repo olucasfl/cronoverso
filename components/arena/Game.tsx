@@ -248,7 +248,12 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const netProp = useRef(net); netProp.current = net;
   const netRef = useRef<ReturnType<typeof createGameNet> | null>(null);
   const [netWait, setNetWait] = useState(!!net && net.role !== "host");
+  // esperando o anfitrião por mais de 10 s: a tela preta ganha uma saída (antes não havia botão nenhum)
+  const [netLento, setNetLento] = useState(false);
+  useEffect(() => { if (!netWait) { setNetLento(false); return; } const t = window.setTimeout(() => setNetLento(true), 10000); return () => window.clearTimeout(t); }, [netWait]);
   const [semSinal, setSemSinal] = useState(false);
+  // overlays com botão (sem sinal, espera longa, fim de partida): com o mouse travado na mira o clique não chega ao botão, então solta o ponteiro
+  useEffect(() => { if ((semSinal || netLento || summary) && document.pointerLockElement) document.exitPointerLock(); }, [semSinal, netLento, summary]);
   const [gpuPerdida, setGpuPerdida] = useState(false);
   const [semGrafico, setSemGrafico] = useState(false);
   const [spec, setSpec] = useState<{ nome: string; modo: "jogador" | "livre"; papel: string } | null>(null);
@@ -379,7 +384,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       }
       if (d) im.down.add(e.code); else im.down.delete(e.code);
       if (route(e.code, d) && !paused) e.preventDefault();
-      if (d && !paused && e.code === "KeyC") definirPref("ombro", prefs.ombro === "direita" ? "esquerda" : "direita");
+      // C segurado = espiar pelo outro ombro; ao soltar (ou sair da janela) a câmera volta ao ombro escolhido nas Opções
+      if (e.code === "KeyC") cam.peek = d && !paused && !e.repeat ? true : d ? cam.peek : false;
       if (d && !paused && cfg.mode === "treino") { if (e.code === "KeyH") match.cycleHero(); else if (e.code === "KeyU") match.fillUlt(); }
       if (d && specActive && !paused) {
         if (!freeCam && (e.code === "KeyA" || e.code === "ArrowLeft")) cycleFollow(-1);
@@ -390,7 +396,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     };
     const kd = (e: KeyboardEvent) => { if (e.code === "Tab") { e.preventDefault(); if (!paused) setTab(true); return; } onKey(e, true); };
     const ku = (e: KeyboardEvent) => { if (e.code === "Tab") { e.preventDefault(); setTab(false); return; } onKey(e, false); };
-    const tabOff = () => { setTab(false); if (rodaOn) fecharRoda(); };
+    const tabOff = () => { setTab(false); cam.peek = false; if (rodaOn) fecharRoda(); };
     window.addEventListener("keydown", kd); window.addEventListener("keyup", ku); window.addEventListener("blur", tabOff);
     const canvas = renderer.domElement;
     // gancho de automação: sem pointer lock a partida roda igual (a mira vem de __arenaGame.look)
@@ -659,6 +665,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     let netWaitOn = !!netBoot && netBoot.role !== "host";
     let semSinalOn = false;
     let fimSlow = 1; // 1 = tempo normal; cai para ~0,18 quando a partida acaba (câmera lenta)
+    let idleIn: Input | null = null;
     let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, stepD = 0, wasGround = true, fallV = 0, podiumT = 0, overT = 0;
     let wasCd: Record<string, number> = {}, prevPhase = match.phase, prevCount = 99, prevHp = player.hp, prevAlive = true;
     const podiumGroup = new THREE.Group(); scene.add(podiumGroup);
@@ -761,8 +768,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
     let touchMeleePrev = false;
     const tm = { a: 0, b: 0, c: 0, d: 0, e: 0, f: 0, n: 0 };
-    const loop = (now: number) => {
-      raf = requestAnimationFrame(loop);
+    // `bg`: quadro movido pelo relógio do Worker com a aba escondida (o navegador não chama requestAnimationFrame lá): só simula e fala com a rede, sem desenhar
+    const loop = (now: number, bg = false) => {
+      if (!bg) raf = requestAnimationFrame(loop);
       const tA = performance.now();
       const raw = (now - last) / 1000;
       const dt = (window as unknown as { __arenaFixedDt?: number }).__arenaFixedDt ?? Math.min(0.05, raw) * ((window as unknown as { __arenaSlow?: number }).__arenaSlow ?? 1) * fimSlow; last = now; // __arenaSlow: câmera lenta só para capturas
@@ -833,6 +841,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           const frameInput: Input = { ...input, move: { ...input.move }, aim: { ...input.aim }, pressed: { ...input.pressed }, held: { ...input.held } };
           // menu Esc aberto: online a partida não para; o corpo só fica parado
           if (paused) { frameInput.move = { x: 0, z: 0 }; frameInput.jump = frameInput.jumpPressed = frameInput.doubleJump = frameInput.lmb = frameInput.lmbPressed = frameInput.melee = false; frameInput.pressed = {}; frameInput.held = {}; }
+          idleIn = { ...frameInput, move: { x: 0, z: 0 }, jump: false, jumpPressed: false, doubleJump: false, lmb: false, lmbPressed: false, melee: false, pressed: {}, held: {} };
           if (gnet) gnet.tick(frameInput);
           else {
             match.step(frameInput);
@@ -860,6 +869,11 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           if (r) { let mapa: Pick<MiniData, "radius" | "terrain" | "point"> | null = null; try { const d = miniData(match); mapa = { radius: d.radius, terrain: d.terrain, point: d.point }; } catch { mapa = null; } setMorte({ rep: r, mapa, fechada: true }); }
         } else if (!estavaVivo && player.alive) setMorte(null);
         estavaVivo = player.alive;
+      } else if (gnet && gnet.role === "host" && ended && idleIn) {
+        // fim de partida: o anfitrião vai ao pódio, mas continua servindo a rede (parado). Antes a simulação parava na hora e o último snapshot, que trazia
+        // a morte e o fim, podia nunca chegar: o convidado seguia "vivo" e depois via "sem sinal do anfitrião".
+        acc += Math.min(0.05, raw); // relógio real: a câmera lenta do fim não pode atrasar os snapshots
+        while (acc >= world.dt) { acc -= world.dt; gnet.tick(idleIn); }
       }
 
       if (gnet) {
@@ -1259,7 +1273,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       if (shadowTick++ % gfx.sombraACada === 0) renderer.shadowMap.needsUpdate = true;
       const tE = performance.now();
       tracers.update(world, paused ? 0 : dt);
-      if (bloom) bloom.render(); else renderer.render(scene, camera);
+      if (bg) { /* aba escondida: nada a desenhar */ } else if (bloom) bloom.render(); else renderer.render(scene, camera);
       const tF = performance.now();
       tm.a += tB - tA; tm.b += tC - tB; tm.c += tD - tC; tm.d += tE - tD; tm.e += tF - tE; tm.n++;
 
@@ -1273,11 +1287,21 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       hud.flush(dt, ui, match, paused, specActive && viewed !== player ? viewed : undefined); // interface a ~15 Hz ou na hora quando há eventos
     };
     raf = requestAnimationFrame(loop);
+    // partida online: quem dá alt-tab (aba escondida) não pode derrubar a partida dos outros. O requestAnimationFrame para, mas um Worker
+    // não é congelado: ele bate o relógio e o jogo segue simulando e falando com a rede (o anfitrião continua servindo os convidados).
+    let bgWorker: Worker | null = null;
+    if (gnet) {
+      try {
+        const url = URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),16)"], { type: "text/javascript" }));
+        bgWorker = new Worker(url); URL.revokeObjectURL(url);
+        bgWorker.onmessage = () => { if (document.hidden && alive) loop(performance.now(), true); };
+      } catch { bgWorker = null; }
+    }
 
     const stopGc = hud.startGc();
 
     return () => {
-      alive = false; ended = true; cancelAnimationFrame(raf); ro.disconnect(); stopGc();
+      bgWorker?.terminate(); alive = false; ended = true; cancelAnimationFrame(raf); ro.disconnect(); stopGc();
       snd.stopAllLoops();
       window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); window.removeEventListener("blur", tabOff);
       canvas.removeEventListener("contextmenu", noMenu); canvas.removeEventListener("mousedown", md); window.removeEventListener("mouseup", mu); window.removeEventListener("mousemove", mm);
@@ -1305,7 +1329,14 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       <span className="ar-fps" ref={fpsEl} aria-hidden="true" hidden={!showFps} />
       {roda !== null && <RodaGestos sel={roda} onUsar={() => undefined} onFechar={() => undefined} />}
       {rodaToque !== null && <RodaGestos livre sel={rodaToque} onSel={setRodaToque} onUsar={(i) => { setRodaToque(null); ctl.current?.emote(i); }} onFechar={() => setRodaToque(null)} />}
-      {netWait && <div className="ar-netwait" role="status">Conectando à partida…</div>}
+      {netWait && (
+        <div className="ar-netwait" role="status">
+          <div style={{ display: "grid", gap: "0.8rem", justifyItems: "center", textAlign: "center", padding: "1rem" }}>
+            <span>Conectando à partida…</span>
+            {netLento && <><small style={{ font: "600 1rem Rajdhani, sans-serif", letterSpacing: "0.02em", textTransform: "none", opacity: 0.75 }}>O anfitrião ainda não respondeu. Se ele saiu ou a internet caiu, você pode voltar ao lobby.</small><button type="button" className="ar-btn" onClick={onExit}><span>Voltar ao lobby</span></button></>}
+          </div>
+        </div>
+      )}
       {semSinal && !summary && (
         <div className="ar-netwait ar-netlost" role="alert">
           <div><b>Sem sinal do anfitrião</b><small>Tentando reconectar. Se a internet caiu, dá para voltar ao lobby.</small><button type="button" className="ar-btn" onClick={onExit}><span>Voltar ao lobby</span></button></div>

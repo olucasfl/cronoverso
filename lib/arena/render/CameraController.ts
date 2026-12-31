@@ -49,6 +49,8 @@ export class CameraController {
   debugOrbit: { ang: number; dist: number; dy: number } | null = null;
   /** -1 = ombro esquerdo, +1 = direito (anima entre os dois). */
   private shoulder = 1;
+  /** Tecla C segurada: espia pelo outro ombro e volta sozinha ao soltar (o ombro das Opções nunca muda de verdade). */
+  peek = false;
 
   place(f: CameraFrame) {
     const { camera, world, prefs } = this, { dt, viewed, player, pos: rpl, yaw, pitch } = f;
@@ -68,7 +70,7 @@ export class CameraController {
     const sho = world.rayEnd({ ...head }, { x: head.x + rt.x * 0.8 * sc, y: head.y, z: head.z + rt.z * 0.8 * sc });
     const px = sho.blocked ? sho.end.x - rt.x * 0.15 : sho.end.x, pz = sho.blocked ? sho.end.z - rt.z * 0.15 : sho.end.z;
     // distância e ombro vêm das Opções; o ombro troca de lado com suavidade (a tecla C), sem teleportar a câmera
-    const back = (CAM_DIST[prefs.distanciaCamera] ?? CAM_DIST.media) * sc, side = prefs.ombro === "esquerda" ? -1 : 1;
+    const back = (CAM_DIST[prefs.distanciaCamera] ?? CAM_DIST.media) * sc, side = (prefs.ombro === "esquerda" ? -1 : 1) * (this.peek ? -1 : 1);
     this.shoulder += (side - this.shoulder) * (1 - Math.exp(-12 * dt));
     const lat = SHOULDER * sc * this.shoulder;
     const want = { x: head.x - fwdA.x * back + rt.x * lat, y: Math.max(0.4, head.y - fwdA.y * back + 0.2 * sc), z: head.z - fwdA.z * back + rt.z * lat };

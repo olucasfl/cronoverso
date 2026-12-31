@@ -818,10 +818,10 @@ fieldset.ajuste .modos { margin: 0; width: auto; display: inline-flex; }
 .privacidade-perfil select { min-height: 44px; }
 
 /* ---- convite de sala e pedido de amizade (avisos globais) ---- */
-.convite-toast, .aviso-toast { position: fixed; z-index: 5000; display: grid; gap: 0.7rem; padding: 0.9rem 1rem; background: #0d1424; border: 1px solid #2fc4ff; border-left: 4px solid #ffc21a; border-radius: 0.6rem; box-shadow: 0 12px 36px #000c; color: #fff; animation: convite-in 0.45s var(--mola) both; }
-.convite-toast { right: max(1rem, env(safe-area-inset-right)); top: max(1rem, env(safe-area-inset-top)); width: min(23rem, calc(100vw - 2rem)); }
-.aviso-toast { left: 50%; top: max(1rem, env(safe-area-inset-top)); width: min(24rem, calc(100vw - 2rem)); margin-left: calc(min(24rem, calc(100vw - 2rem)) / -2); border-left-color: #2fc4ff; }
-.convite-toast ~ .aviso-toast { top: calc(max(1rem, env(safe-area-inset-top)) + 11rem); }
+.avisos-globais { position: fixed; z-index: 5000; top: max(1rem, env(safe-area-inset-top)); right: max(1rem, env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: flex-end; gap: 0.6rem; width: min(23rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: hidden; pointer-events: none; }
+.avisos-globais > * { pointer-events: auto; }
+.convite-toast, .aviso-toast { position: relative; width: 100%; box-sizing: border-box; display: grid; gap: 0.7rem; padding: 0.9rem 1rem; background: #0d1424; border: 1px solid #2fc4ff; border-left: 4px solid #ffc21a; border-radius: 0.6rem; box-shadow: 0 12px 36px #000c; color: #fff; animation: convite-in 0.45s var(--mola) both; }
+.aviso-toast { border-left-color: #2fc4ff; }
 .ct-quem { display: flex; align-items: center; gap: 0.8rem; }
 .ct-av { position: relative; flex: none; display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border-radius: 50%; background: #1d2a4a; font-family: var(--font-titulo); font-size: 1.4rem; font-weight: 800; }
 .ct-av::after { content: ""; position: absolute; inset: 0; border: 2px solid #ffc21a; border-radius: 50%; animation: ct-onda 1.6s ease-out infinite; }
@@ -835,6 +835,16 @@ fieldset.ajuste .modos { margin: 0; width: auto; display: inline-flex; }
 .convite-sim { background: #ffc21a; color: #0b0f19; } .convite-nao { background: transparent; border: 1px solid #ffffff44; color: #fff; }
 @keyframes convite-in { from { transform: translateY(-14px) scale(0.97); opacity: 0; } }
 @keyframes ct-onda { to { transform: scale(1.5); opacity: 0; } }
+/* celular: aviso compacto (só o essencial, botões lado a lado) e no canto, para não cobrir o jogo nem o lobby */
+@media (max-width: 760px), (max-height: 460px) {
+  .avisos-globais { width: min(17.5rem, calc(100vw - 1.4rem)); top: max(0.5rem, env(safe-area-inset-top)); right: max(0.7rem, env(safe-area-inset-right)); gap: 0.4rem; }
+  .convite-toast, .aviso-toast { gap: 0.4rem; padding: 0.5rem 0.65rem; font-size: 0.82rem; border-radius: 0.5rem; }
+  .ct-quem { gap: 0.5rem; } .ct-av { width: 2rem; height: 2rem; font-size: 1rem; }
+  .ct-txt small { display: none; }
+  .convite-toast div.ct-acoes, .aviso-toast div.ct-acoes { flex-wrap: nowrap; }
+  .convite-toast button, .aviso-toast button { flex: 1; min-height: 40px; padding: 0 0.6rem; font-size: 0.85rem; }
+  .ct-mais { font-size: 0.7rem; }
+}
 @media (prefers-reduced-motion: reduce) { .convite-toast, .aviso-toast, .ct-av::after { animation: none; } }
 
 /* ---- aba Social ---- */

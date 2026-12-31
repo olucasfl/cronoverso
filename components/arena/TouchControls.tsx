@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronsUp, Crosshair, HandFist } from "lucide-react";
+import { ChevronsUp, Crosshair, HandFist, PersonStanding } from "lucide-react";
 import { saveTouchPrefs, touch, type TouchState } from "@/lib/arena/touch";
 import { carregarLayout, escalar, manterNaTela, mover, mudou, salvarLayout, varsCss, type Ajuste, type BotaoId, type Layout } from "@/lib/arena/toqueLayout";
 import { vibrar } from "@/lib/arena/vibrar";
@@ -170,7 +170,7 @@ export default function TouchControls({ hero, abilities, ult, onPause, onGestos,
       <div className="tc-top" hidden={editing}>
         <button type="button" className="tc-chip" data-on={prefs.autoFire ? "1" : "0"} onClick={() => flip("autoFire")}>{corpo ? "Golpe auto" : "Tiro auto"}</button>
         <button type="button" className="tc-chip" data-on={prefs.assist ? "1" : "0"} onClick={() => flip("assist")}>Mira assistida</button>
-        {onGestos && <button type="button" className="tc-chip" onClick={onGestos} aria-label="Abrir gestos">Gestos</button>}
+        {onGestos && <button type="button" className="tc-pause tc-dance" aria-label="Gestos e danças" onClick={() => { vibrar("botao"); onGestos(); }}><PersonStanding size={20} aria-hidden="true" /></button>}
         <button type="button" className="tc-pause" aria-label="Pausar" onClick={onPause}><span /><span /></button>
       </div>
 

@@ -38,7 +38,7 @@ const DICAS: Record<string, { t: string; d: string }> = {
   vibracao: { t: "Vibração", d: "O aparelho vibra ao acertar, abater e levar dano. Só existe no celular." },
   conta: { t: "Conta", d: "O usuário com que você aparece para os amigos. Para trocar, abra o seu perfil." },
   distcam: { t: "Distância da câmera", d: "Quão atrás do herói a câmera fica. Perto deixa a mira e o corpo maiores; longe mostra mais ao redor." },
-  ombro: { t: "Ombro da câmera", d: "Em qual ombro a câmera fica. Durante a partida, a tecla C troca de lado na hora (útil para espiar uma quina)." },
+  ombro: { t: "Ombro da câmera", d: "Em qual ombro a câmera fica. Durante a partida, segurar a tecla C espia pelo outro ombro e, ao soltar, a câmera volta a este lado." },
   convites: { t: "Convites", d: "Quem pode mandar convite de sala para você. Em Amigos, só quem está na sua lista de amigos." },
 };
 

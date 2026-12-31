@@ -128,7 +128,8 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
     },
     perfil: () => { if (alvo && alvo.a.tipo !== "vazio") setPerfilAberto(alvo.a.s); },
   };
-  const faltam = jogadores.filter((x) => !x.ready).length;
+  // bot nunca fica "pronto" sozinho (trocar modo ou dificuldade zera o pronto de todos): só as pessoas contam
+  const faltam = jogadores.filter((x) => !x.ready && !x.bot_name).length;
 
   async function criar() {
     // o Treino é solo e o banco não aceita esse modo numa sala: convidar do Treino cria a sala em Caos

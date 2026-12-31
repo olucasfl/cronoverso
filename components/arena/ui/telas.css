@@ -309,8 +309,6 @@
 @media (max-width: 900px), (max-height: 460px) { .ux-gsala .ux-gs-col { padding-bottom: 1.2rem; } }
 /* seletor de herói sobe um pouco para não encostar na etiqueta do primeiro slot */
 .ar-lobby .ar-left { top: 4.4rem; } .ar-lobby .ar-pick-cur { min-height: 3rem; }
-/* celular deitado: a 4ª vaga fica atrás do painel de ação; o botão "+" dela some (convidar fica em "Gerenciar sala / times") */
-@media (max-height: 460px) and (min-width: 600px) { .ar-lobby .ar-slot-tag[data-i="3"] .ar-plus { display: none; } }
 /* retrato: o botão de sair da sala e o chat ficam numa faixa própria, abaixo do painel de ação */
 @media (max-width: 760px) and (min-height: 461px) {
   .ar-lobby:not([data-tab="herois"]):has(.ar-leave-sala) .ar-action { bottom: calc(3.8rem + max(0.5rem, env(safe-area-inset-bottom))); }
@@ -440,8 +438,10 @@
   }
   .ar-lobby[data-tab="herois"] .ar-hgrid > header { grid-area: h; }
   .ar-lobby[data-tab="herois"] .ar-hgrid-back { grid-area: b; align-self: center; min-height: 44px; padding: 0 1.1rem; }
-  .ar-lobby[data-tab="herois"] .ar-hgrid-list { grid-area: l; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; justify-content: flex-start; align-content: stretch; gap: 0.7rem; padding: 0.3rem 0.4rem 0.2rem; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-  .ar-lobby[data-tab="herois"] .ar-hcard { flex: none; height: 100%; width: auto; scroll-snap-align: start; }
+  /* os 5 heróis cabem numa fileira; se vierem mais, a lista quebra de linha e rola para BAIXO (antes era uma faixa lateral e o último herói ficava cortado) */
+  .ar-lobby[data-tab="herois"] .ar-hgrid-list { grid-area: l; flex-wrap: wrap; overflow-x: hidden; overflow-y: auto; justify-content: flex-start; align-content: flex-start; gap: 0.5rem; padding: 0.3rem 0.2rem; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
+  .ar-lobby[data-tab="herois"] .ar-hcard { flex: none; width: calc((100% - 2rem) / 5); height: 100%; min-height: 7.5rem; }
+  .ar-lobby[data-tab="herois"] .ar-leave, .ar-lobby[data-tab="herois"] .ar-leave-sala, .ar-lobby[data-tab="herois"] .ar-chat-btn { opacity: 0; pointer-events: none; }
   .ar-lobby[data-tab="herois"] .ar-hgrid-filter select { min-height: 40px; }
 }
 /* toque: o realce de "passar o mouse" não deve ficar preso no cartão depois do dedo sair */
@@ -458,3 +458,19 @@
 .ar-pick-heroi button[data-on="1"] { background: #17233d; border-color: var(--cor); }
 .ar-pick-heroi b { font: 900 1.05rem "Saira Condensed", sans-serif; letter-spacing: 0.06em; text-transform: uppercase; }
 .ar-pick-heroi small { color: #9fb0cf; font: 600 0.8rem "Rajdhani", sans-serif; }
+/* celular deitado: seletor de herói mais baixo e fino, para as etiquetas dos jogadores não ficarem atrás dele */
+@media (max-height: 460px) and (min-width: 600px) {
+  .ar-lobby .ar-left { top: 3.3rem; }
+  .ar-lobby .ar-pick-cur { min-height: 2.5rem; }
+}
+/* menu da vaga (adicionar bot, convidar): nunca passa da tela; rola por dentro e, no celular deitado, a grade de heróis ocupa 3 colunas */
+.ar-root .ar-slot-menu { max-height: calc(100dvh - 1.2rem); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+@media (max-height: 460px) {
+  .ar-root .ar-slot-menu { width: min(34rem, 94vw); padding: 0.7rem 0.9rem; gap: 0.4rem; }
+  .ar-root .ar-slot-menu h2 { font-size: 1rem; }
+  .ar-root .ar-slot-menu .ar-bot-heroes { grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
+  .ar-root .ar-slot-menu .ar-bot-heroes button { padding: 0.25rem 0.45rem; min-height: 44px; font-size: 0.82rem; }
+  .ar-root .ar-slot-menu .ar-bot-heroes .ar-chip-foto { width: 1.7rem; height: 1.7rem; }
+  .ar-root .ar-slot-menu .ar-mgr-row { gap: 0.3rem; } .ar-root .ar-slot-menu .ar-mgr-row button { min-height: 40px; padding: 0.25rem 0.8rem; }
+  .ar-root .ar-slot-menu p, .ar-root .ar-slot-menu small { font-size: 0.76rem; }
+}

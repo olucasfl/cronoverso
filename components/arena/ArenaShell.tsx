@@ -35,8 +35,9 @@ export default function ArenaShell() {
     if (!text) return;
     const id = ++avisoSeq.current;
     registrar(text, tipoDoAviso(text));
-    setAvisos((l) => [...l.filter((x) => x.text !== text).slice(-2), { id, text, tone: tomDoAviso(text) }]);
-    window.setTimeout(() => setAvisos((l) => l.filter((x) => x.id !== id)), 2500);
+    // um aviso por vez: o novo troca o anterior (antes até três ficavam empilhados e se mexiam juntos)
+    setAvisos([{ id, text, tone: tomDoAviso(text) }]);
+    window.setTimeout(() => setAvisos((l) => l.filter((x) => x.id !== id)), 2600);
   }, []);
   const [match, setMatch] = useState<MatchConfig | null>(null);
   const [round, setRound] = useState(0);
