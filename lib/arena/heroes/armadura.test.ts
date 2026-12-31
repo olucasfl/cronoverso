@@ -33,20 +33,20 @@ test("dados: vida 250 e tabela de números", () => {
   const { me } = setup();
   assert.equal(me.maxHp, 250);
   assert.equal(ARMADURA.hp, 250);
-  assert.equal(T.basic.dmg, 28);
+  assert.equal(T.basic.dmg, 22);
   assert.equal(T.q.cd, 6); assert.equal(T.rmb.cd, 9); assert.equal(T.e.cd, 18); assert.equal(T.shift.cd, 10); assert.equal(T.v.cd, 12);
   assert.equal(kit(me).fuel, 4);
   assert.equal(T.r.total / T.r.duration, 180, "Unibeam a 180 por segundo");
 });
 
-test("LMB: tiros de 28 com cadência de 0,24 s, mãos alternadas e todo 3º tiro duplo", () => {
+test("LMB: tiros de 22 com cadência de 0,24 s, mãos alternadas e todo 3º tiro duplo", () => {
   const { w, dz, input, run } = setup();
   input.lmb = true;
   run(1);
   const shots = w.damageLog.filter((d) => d.tag === "basic");
   assert.ok(shots.length >= 5 && shots.length <= 7, `balas que acertaram: ${shots.length}`);
-  assert.ok(shots.every((s) => s.amount === 28));
-  assert.ok(dz.hp <= 5000 - 28 * shots.length);
+  assert.ok(shots.every((s) => s.amount === 22));
+  assert.ok(dz.hp <= 5000 - 22 * shots.length);
   const ev = w.events.filter((e) => e.kind === "shot" && e.data.tag === "basic");
   assert.ok(ev.length >= 4 && ev.length <= 5, `disparos em 1 s: ${ev.length}`);
   assert.deepEqual(ev.slice(0, 2).map((e) => e.data.side), [-1, 1], "alterna as mãos");
@@ -146,7 +146,7 @@ test("E: Modo Overdrive dura 8 s: +30% de cadência e dano, combustível infinit
   assert.ok(Math.abs(w.statusValue(me, "dmgBoost", 1) - 1.3) < 1e-9);
   input.lmb = true; run(1);
   const dano = w.damageLog.filter((d) => d.tag === "basic");
-  assert.ok(Math.abs(dano[0].amount - 28 * 1.3) < 1e-6, `tiro ${dano[0].amount}`);
+  assert.ok(Math.abs(dano[0].amount - 22 * 1.3) < 1e-6, `tiro ${dano[0].amount}`);
   const antes = setup(); antes.input.lmb = true; antes.run(1);
   assert.ok(dano.length > antes.w.damageLog.filter((d) => d.tag === "basic").length, "mais tiros por segundo");
   // voo sem gastar combustível
@@ -255,7 +255,7 @@ test("root e slow não impedem mirar, atirar nem usar RMB/Q/V", () => {
   w.applyStatus(me, "root", 3); w.applyStatus(me, "slow", 3, 0.6);
   input.lmb = true; held.RMB = true;
   press("Q", "RMB", "V"); run(1.5);
-  assert.ok(dmgBy(w, "basic") >= 28);
+  assert.ok(dmgBy(w, "basic") >= 22);
   assert.equal(dmgBy(w, "Q"), 40);
   assert.ok(w.hasStatus(me, "dmgReduce"));
   assert.ok(dmgBy(w, "V") > 0);
@@ -403,7 +403,7 @@ test("Reator Adaptativo: com 3 cargas o próximo LMB atravessa todos os inimigos
   held.RMB = false; void press;
   // sem cargas volta ao tiro comum
   input.lmb = true; run(0.05); input.lmb = false; run(0.6);
-  assert.ok(w.damageLog.some((d) => d.tag === "basic" && d.amount === 28));
+  assert.ok(w.damageLog.some((d) => d.tag === "basic" && d.amount === 22));
 });
 
 test("Escudo + Conversão: absorver dano dá +1 carga na hora (no máximo uma por 0,4 s) e acumula para o pulso final", () => {

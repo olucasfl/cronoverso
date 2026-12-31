@@ -169,7 +169,7 @@ Para cada um: o que fica, o que muda, o que sai, e o kit alvo (números iniciais
 
 | Pilar | Habilidade | O que faz |
 |---|---|---|
-| Ataque | Botão esquerdo: **Tiros Repulsores** | Mais cadência e **alternando as mãos** com recuo, projétil com explosão pequena (28 + 8 em 2 m). Cada 3º tiro é duplo. |
+| Ataque | Botão esquerdo: **Tiros Repulsores** | Mais cadência e **alternando as mãos** com recuo, projétil com explosão pequena (22 + 8 em 2 m; era 28, reduzido a pedido do Lucas). Cada 3º tiro é duplo. |
 | **Defesa** | Botão direito: **Escudo de Energia** | Cúpula hexagonal ao redor: **-60% de dano por até 3 s**, absorver dano soma Sobrecarga, **solta um pulso ao final** com empurrão proporcional ao que absorveu (é o antigo Pulso Repulsor, agora integrado). |
 | **Passiva** | **Reator Adaptativo** | Sobrecarga: **+8% de dano por carga, até 3**, cargas por acerto e por absorção no escudo. No ar, as habilidades recarregam 35% mais rápido (já existe). |
 | **Poder (era fraco)** | Q: **Canhão de Palma** (troca "Rajada Repulsora", que não tinha sal) | **Carregável**: segurar 0,2–1,0 s e soltar. De 40 a 120 de dano, **atravessa**, derruba voadores (Homem de Ferro vs Homem de Ferro). 6 s. Dá habilidade: carregar vale mais. |

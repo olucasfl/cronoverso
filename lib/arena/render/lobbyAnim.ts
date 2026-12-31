@@ -85,7 +85,7 @@ const EXTRA_CLIPS = ["melee_punch", "melee_kick", "melee_kick2"];
 /** Intervalo entre gestos espontâneos (s): raros de propósito, o herói parado só respira. */
 const RARO_MIN = IDLE_POLICY.lobbyGestoMin, RARO_VAR = IDLE_POLICY.lobbyGestoVar;
 /** Posturas de espera: alternam muito de vez em quando, com fusão lenta. */
-const STANCES = ["lobby_idle", "combat_idle"];
+const STANCES = ["lobby_idle", "combat_idle", "lobby_idle_b", "lobby_idle_c"]; // as `_b`/`_c` só existem no Estrondo (martelo para cima)
 
 
 export class LobbyActor {
@@ -170,7 +170,7 @@ export class LobbyActor {
       if (this.stanceIn <= 0) {
         this.stanceIn = IDLE_POLICY.lobbyPosturaMin + Math.random() * IDLE_POLICY.lobbyPosturaVar; this.stance = (this.stance + 1) % STANCES.length;
         const nome = STANCES[this.stance];
-        if (an.has(nome)) an.setBase(nome, { fade: 0.7, speed: 0.6 + Math.random() * 0.2 });
+        if (an.has(nome)) { an.setBase(nome, { fade: 0.7, speed: 0.6 + Math.random() * 0.2 }); this.inst.pivot.userData.hammerPose = /_([bc])$/.exec(nome)?.[1] ?? "a"; }
       }
     }
     if (this.g) { this.gt += dt; if (this.gt >= this.g.dur) this.g = null; }

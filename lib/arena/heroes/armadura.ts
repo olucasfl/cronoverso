@@ -15,7 +15,7 @@ export const ARMADURA: HeroDefinition = {
   hp: 250,
   velocidade: 7.5,
   velocidadePct: 100,
-  basico: { nome: "Tiros Repulsores", dano: 28, texto: "Disparos de plasma de longo alcance, alternando as mãos, com explosão pequena no impacto (28 no alvo e 8 em quem estiver a 2 m). Todo 3º tiro sai duplo." },
+  basico: { nome: "Tiros Repulsores", dano: 22, texto: "Disparos de plasma de longo alcance, alternando as mãos, com explosão pequena no impacto (22 no alvo e 8 em quem estiver a 2 m). Todo 3º tiro sai duplo." },
   danoIndice: 4,
   passiva: {
     nome: "Reator Adaptativo",

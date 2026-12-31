@@ -1,6 +1,6 @@
 import { contarParticulas } from "../vfxBudget.ts";
 import * as THREE from "three";
-import { prenderMartelo } from "../render/hammerGrip.ts";
+import { HAMMER_SOCKET, prenderMartelo } from "../render/hammerGrip.ts";
 import type { Combatant, FxEvent } from "../core/kit";
 import type { HeroVisual, VisualCtx, VisualFactory, VisualPose } from "../render/visual.ts";
 import type { V3 } from "../render/Rig";
@@ -19,7 +19,6 @@ const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _m = new THREE.Matrix4();
 /** Martelo na mão direita, no espaço do osso (medido uma vez com o herói parado; tools/arena/locoSweep.cjs confere que não muda). */
-const HAMMER_SOCKET = { p: new THREE.Vector3(-0.0806, 0.1759, 0.0376), q: new THREE.Quaternion(-0.1189, 0.7933, 0.1941, 0.5647) };
 const Y = new THREE.Vector3(0, 1, 0);
 const X = new THREE.Vector3(1, 0, 0);
 

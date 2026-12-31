@@ -5,11 +5,20 @@ import type { HeroInstance } from "./AssetPipeline.ts";
  * Pegada do martelo: prende o Mjölnir ao punho de verdade, em qualquer clipe.
  * O eixo do punho (do nó do mindinho ao do indicador, no espaço do osso da mão) é a linha em que os dedos fecham sobre o cabo.
  */
+/** Soquete fixo na mão (modelos sem ossos de dedos, como o do Estrondo): posição e giro locais do osso da mão. */
+export const HAMMER_SOCKET = { p: new THREE.Vector3(-0.0806, 0.1759, 0.0376), q: new THREE.Quaternion(-0.1189, 0.7933, 0.1941, 0.5647) };
 /** +1/-1: de que lado do punho fica a cabeça do martelo. */
 export const GRIP_SIGN = -1;
 
 const eixos = new WeakMap<HeroInstance, THREE.Vector3 | null>();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _hq = new THREE.Quaternion();
+
+/** Eixo do cabo no espaço do osso da mão (rumo à cabeça), para poses que decidem para onde o martelo aponta. Null sem ossos de dedos. */
+export function eixoDoCabo(inst: HeroInstance): THREE.Vector3 | null {
+  const a = eixoDoPunho(inst);
+  // sem dedos: a cabeça do martelo fica em +Y do modelo, girado pelo soquete fixo da mão
+  return a ? a.clone().multiplyScalar(GRIP_SIGN) : new THREE.Vector3(0, 1, 0).applyQuaternion(HAMMER_SOCKET.q);
+}
 
 function eixoDoPunho(inst: HeroInstance): THREE.Vector3 | null {
   if (eixos.has(inst)) return eixos.get(inst)!;
