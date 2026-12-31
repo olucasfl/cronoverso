@@ -8,7 +8,7 @@ export type MinionCls = "scout" | "gunner" | "tank" | "leaper" | "sniper" | "tow
 /** Números das 3 classes comuns da Horda (vida base; cresce 6% por onda). */
 export const MINION = {
   scout: { nome: "Batedor", hp: 90, speed: 11, radius: 0.4, height: 1.6, dmg: 14, range: 2.3, cooldown: 0.8 },
-  gunner: { nome: "Atirador", hp: 140, speed: 5.2, radius: 0.42, height: 1.7, dmg: 12, range: 30, cooldown: 3.2, hover: 3 },
+  gunner: { nome: "Atirador", hp: 140, speed: 5.2, radius: 0.42, height: 1.7, dmg: 12, range: 30, cooldown: 3.2 },
   tank: { nome: "Blindado", hp: 520, speed: 4.2, radius: 0.62, height: 2.2, dmg: 32, range: 3.2, cooldown: 2.6, shieldArc: 100, shieldCut: 0.75 },
   /** Salta por cima de muros e cai em cima de você: aviso no chão de 0,5 s, dano em área ao pousar. */
   leaper: { nome: "Saltador", hp: 115, speed: 7.5, radius: 0.42, height: 1.6, dmg: 16, range: 2.3, cooldown: 0.9, leapMin: 6, leapMax: 17, leapCd: 5, leapWind: 0.5, leapDmg: 26, leapRadius: 2.5 },
@@ -27,20 +27,31 @@ export const MINION = {
  * `alt` = altura em metros do modelo com tamanho 1; `tam` = faixa do tamanho; `hp` e `vel` multiplicam a classe.
  */
 export interface Variant {
-  id: string; nome: string; cls: "scout" | "leaper" | "tank";
+  id: string; nome: string; cls: "scout" | "leaper" | "tank" | "gunner" | "sniper";
   /** Peso em cada estilo de horda, na ordem de `TEMAS` (Infectados, Presídio, Circo). Peso baixo, mas não zero, é a "mistura" entre estilos. */
   peso: readonly [number, number, number];
   tam: [number, number]; hp: number; vel: number; dmg: number; alt: number;
   /** Clipes do `clips.json`: jeito de andar, correr, disparar (acima de ~5 m/s) e o golpe. `golpe` = ritmo da animação do golpe. */
-  anim: { walk: string; run: string; sprint: string; atk: string; golpe: number };
+  anim: { walk: string; run: string; sprint: string; atk: string; golpe: number; idle?: string; death?: string; back?: string; left?: string; right?: string; leap?: string; tell?: string };
+  /** Só atiradores: arma na mão do modelo (o pacote de humanos vem sem arma). */
+  arma?: "fuzil" | "sniper";
 }
+/** Animações dos humanos armados (pacote Shooter): mira parada, anda/corre com o fuzil, anda de costas e de lado, tiro e morte. */
+const ATIRADOR = { walk: "atirador/walk", run: "atirador/run", sprint: "atirador/run", atk: "atirador/fire", golpe: 1, idle: "atirador/idle", death: "atirador/die", back: "atirador/back", left: "atirador/strafe_l", right: "atirador/strafe_r" } as const;
 export const VARIANTS: readonly Variant[] = [
-  { id: "prisioneiro", nome: "Prisioneiro", cls: "scout", peso: [1, 4, 0.5], tam: [0.92, 1.1], hp: 1, vel: 1, dmg: 1, alt: 1.78, anim: { walk: "horda/walk", run: "horda/injured_run", sprint: "horda/zombie_run", atk: "horda/zombie_punch", golpe: 1.2 } },
-  { id: "escoteira", nome: "Escoteira Infectada", cls: "scout", peso: [4, 0.5, 1], tam: [0.8, 0.95], hp: 0.8, vel: 1.1, dmg: 0.85, alt: 1.62, anim: { walk: "horda/walk", run: "horda/zombie_run", sprint: "horda/zombie_run", atk: "horda/zombie_attack", golpe: 1.2 } },
-  { id: "palhaco", nome: "Palhaço Pálido", cls: "scout", peso: [0.5, 1.5, 4], tam: [0.95, 1.12], hp: 1.1, vel: 1.06, dmg: 1.1, alt: 1.86, anim: { walk: "walk", run: "horda/injured_run", sprint: "run", atk: "horda/zombie_punch", golpe: 1.3 } },
-  { id: "parasita", nome: "Parasita", cls: "leaper", peso: [1, 1, 1], tam: [0.9, 1.1], hp: 1, vel: 1, dmg: 1.05, alt: 1.74, anim: { walk: "horda/walk", run: "horda/zombie_run", sprint: "horda/zombie_run", atk: "horda/zombie_attack", golpe: 1.3 } },
-  { id: "abobora", nome: "Abóbora Brutal", cls: "tank", peso: [3, 1, 2], tam: [1.05, 1.25], hp: 1, vel: 1, dmg: 1.1, alt: 2.35, anim: { walk: "horda/walk", run: "horda/injured_run", sprint: "horda/injured_run", atk: "horda/mutant_punch", golpe: 1 } },
-  { id: "warrok", nome: "Warrok", cls: "tank", peso: [1, 3, 1], tam: [1.08, 1.3], hp: 1.4, vel: 0.9, dmg: 1.35, alt: 2.7, anim: { walk: "horda/walk", run: "horda/zombie_run", sprint: "horda/zombie_run", atk: "horda/mutant_punch", golpe: 1 } },
+  { id: "prisioneiro", nome: "Prisioneiro", cls: "scout", peso: [1, 4, 0.5], tam: [0.92, 1.1], hp: 1, vel: 1, dmg: 1, alt: 1.78, anim: { walk: "horda/walk", run: "horda/injured_run", sprint: "horda/zombie_run", atk: "horda/zombie_punch", golpe: 1.2, idle: "horda/idle", death: "horda/death" } },
+  { id: "escoteira", nome: "Escoteira Infectada", cls: "scout", peso: [4, 0.5, 1], tam: [0.8, 0.95], hp: 0.8, vel: 1.1, dmg: 0.85, alt: 1.62, anim: { walk: "horda/walk", run: "horda/zombie_run", sprint: "horda/zombie_run", atk: "horda/zombie_attack", golpe: 1.2, idle: "horda/idle", death: "horda/death" } },
+  { id: "palhaco", nome: "Palhaço Pálido", cls: "scout", peso: [0.5, 1.5, 4], tam: [0.95, 1.12], hp: 1.1, vel: 1.06, dmg: 1.1, alt: 1.86, anim: { walk: "walk", run: "horda/injured_run", sprint: "run", atk: "horda/zombie_punch", golpe: 1.3, idle: "horda/idle", death: "horda/death" } },
+  { id: "parasita", nome: "Parasita", cls: "leaper", peso: [1, 1, 1], tam: [0.9, 1.1], hp: 1, vel: 1, dmg: 1.05, alt: 1.74, anim: { walk: "horda/walk", run: "horda/zombie_run", sprint: "horda/zombie_run", atk: "horda/zombie_attack", golpe: 1.3, idle: "horda/idle", death: "horda/death", leap: "horda/leap", tell: "horda/scream" } },
+  { id: "zumbia", nome: "Soldada Infectada", cls: "leaper", peso: [1, 3, 1], tam: [0.92, 1.05], hp: 1.1, vel: 1.05, dmg: 1.1, alt: 1.8, anim: { walk: "horda/walk", run: "horda/zombie_run", sprint: "horda/zombie_run", atk: "horda/zombie_attack", golpe: 1.3, idle: "horda/idle", death: "horda/death", leap: "horda/leap", tell: "horda/scream" } },
+  { id: "ch10", nome: "Rastejante", cls: "leaper", peso: [4, 0.5, 1.5], tam: [0.72, 0.88], hp: 0.75, vel: 1.25, dmg: 0.9, alt: 1.77, anim: { walk: "horda/crawl", run: "horda/crawl_run", sprint: "horda/crawl_run", atk: "horda/bite", golpe: 1.3, idle: "horda/crawl", death: "horda/death", leap: "horda/leap", tell: "horda/scream" } },
+  { id: "abobora", nome: "Abóbora Brutal", cls: "tank", peso: [3, 1, 2], tam: [1.05, 1.25], hp: 1, vel: 1, dmg: 1.1, alt: 2.35, anim: { walk: "horda/walk", run: "horda/injured_run", sprint: "horda/injured_run", atk: "horda/mutant_punch", golpe: 1, idle: "horda/idle", death: "horda/death" } },
+  { id: "warrok", nome: "Warrok", cls: "tank", peso: [1, 3, 1], tam: [1.08, 1.3], hp: 1.4, vel: 0.9, dmg: 1.35, alt: 2.7, anim: { walk: "horda/walk", run: "horda/zombie_run", sprint: "horda/zombie_run", atk: "horda/mutant_punch", golpe: 1, idle: "horda/idle", death: "horda/death" } },
+  // humanos armados: o atirador (que antes era um drone que pairava) e o franco-atirador agora andam no chão
+  { id: "soldado", nome: "Soldado", cls: "gunner", peso: [2, 3, 1], tam: [0.96, 1.06], hp: 1, vel: 1, dmg: 1, alt: 1.79, anim: ATIRADOR, arma: "fuzil" },
+  { id: "exo", nome: "Exo", cls: "gunner", peso: [2, 1, 3], tam: [0.98, 1.1], hp: 1.15, vel: 0.95, dmg: 1.1, alt: 1.8, anim: ATIRADOR, arma: "fuzil" },
+  { id: "arqueira", nome: "Caçadora", cls: "sniper", peso: [3, 1, 2], tam: [0.94, 1.02], hp: 0.9, vel: 1.05, dmg: 1, alt: 1.8, anim: ATIRADOR, arma: "sniper" },
+  { id: "vanguarda", nome: "Vanguarda", cls: "sniper", peso: [1, 3, 2], tam: [1, 1.1], hp: 1.1, vel: 0.95, dmg: 1.1, alt: 1.82, anim: ATIRADOR, arma: "sniper" },
 ];
 /**
  * Estilos de horda: cada onda sorteia os inimigos pesando um estilo (as ondas vêm em pares: 1-2 Infectados, 3-4 Presídio, 5-6 Circo, e repete).
@@ -57,7 +68,7 @@ export function hashId(id: string): number {
   return h >>> 0;
 }
 export function variantOf(cls: string | undefined, id: string): Variant | null {
-  if (cls !== "scout" && cls !== "leaper" && cls !== "tank") return null;
+  if (cls !== "scout" && cls !== "leaper" && cls !== "tank" && cls !== "gunner" && cls !== "sniper") return null;
   const list = VARIANTS.filter((x) => x.cls === cls), ti = themeIdx(id);
   const w = (x: Variant) => (ti >= 0 ? x.peso[ti] : (x.peso[0] + x.peso[1] + x.peso[2]) / 3); // id sem estilo (réplicas antigas, testes): média
   const tot = list.reduce((a, x) => a + w(x), 0);
@@ -187,7 +198,7 @@ export function minionKit(cls: MinionCls): HeroKit {
   const M = MINION[cls];
   return {
     id: FAKE_ID,
-    init(self) { self.kit = { speedMult: M.speed / 7.5, next: 0, winding: false, air: false, airAt: 0, leapNext: 0 }; if (cls === "gunner" || cls === "drone") self.gravityScale = 0; },
+    init(self) { self.kit = { speedMult: M.speed / 7.5, next: 0, winding: false, air: false, airAt: 0, leapNext: 0 }; if (cls === "drone") self.gravityScale = 0; },
     update(self: Combatant, input: Input, w: World) {
       const k = self.kit as { next: number; winding: boolean; air: boolean; airAt: number; leapNext: number };
       const dm = (self.kit as { dmgMult?: number }).dmgMult ?? 1; // rosto e tamanho do inimigo (shapeMinion)
@@ -204,7 +215,6 @@ export function minionKit(cls: MinionCls): HeroKit {
         return;
       }
       if (cls === "drone") { const hy = k.winding ? 1 : MINION.drone.hover; self.pos.y += (hy - self.pos.y) * Math.min(1, 4 * w.dt); self.vel.y = 0; self.grounded = false; }
-      if (cls === "gunner") { const hy = (self.kit as { hoverY?: number }).hoverY ?? MINION.gunner.hover; self.pos.y += (hy - self.pos.y) * Math.min(1, 3 * w.dt); self.vel.y = 0; self.grounded = false; }
       if (w.hasStatus(self, "stun")) return;
       if (!input.lmb || k.winding || w.time < k.next) return;
       const aim = norm(flat(input.aim)); // golpe sempre no plano
@@ -264,7 +274,7 @@ export function minionKit(cls: MinionCls): HeroKit {
           k.winding = false;
           if (!self.alive) return;
           ww.fx("minion_shot", self, { heavy: true });
-          ww.spawnProjectile({ owner: self, tag: "sniper", pos: origin(), vel: scale(dir, 70), radius: 0.2, life: 1.0, onHit: (t, p, w4) => { w4.damage(t, MINION.sniper.dmg, p.owner, { tag: "sniper", from: p.pos }); return true; } });
+          ww.spawnProjectile({ owner: self, tag: "sniper", pos: origin(), vel: scale(dir, 70), radius: 0.2, life: 1.0, onHit: (t, p, w4) => { w4.damage(t, MINION.sniper.dmg * dm, p.owner, { tag: "sniper", from: p.pos }); return true; } });
         });
         return;
       }
@@ -294,7 +304,7 @@ export function minionKit(cls: MinionCls): HeroKit {
           for (let i = 0; i < 3; i++) ww.schedule(i * 0.12, (w3) => {
             if (!self.alive) return;
             w3.fx("minion_shot", self, {});
-            w3.spawnProjectile({ owner: self, tag: "gunner", pos: origin(), vel: scale(dir, 26), radius: 0.22, life: 1.8, onHit: (t, p, w4) => { w4.damage(t, MINION.gunner.dmg, p.owner, { tag: "gunner", from: p.pos }); return true; } });
+            w3.spawnProjectile({ owner: self, tag: "gunner", pos: origin(), vel: scale(dir, 26), radius: 0.22, life: 1.8, onHit: (t, p, w4) => { w4.damage(t, MINION.gunner.dmg * dm, p.owner, { tag: "gunner", from: p.pos }); return true; } });
           });
           ww.schedule(0.4, () => { k.winding = false; });
         });

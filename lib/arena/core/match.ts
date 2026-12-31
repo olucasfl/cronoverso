@@ -456,7 +456,7 @@ export class Match {
     let dir = flat(sub(target.pos, c.pos));
     let want = minionWants(c.cls, bd);
     // sem linha reta (prédio, muro): segue o caminho calculado em vez de bater na parede
-    if (c.cls !== "gunner" && c.cls !== "drone" && this.nav && !this.nav.clear(c.pos.x, c.pos.z, target.pos.x, target.pos.z)) {
+    if (c.cls !== "drone" && this.nav && !this.nav.clear(c.pos.x, c.pos.z, target.pos.x, target.pos.z)) {
       const nd = this.nav.dir(c.pos.x, c.pos.z);
       if (nd) { dir = v(nd.x, 0, nd.z); want = { move: 1, attack: false }; }
     }
@@ -1019,13 +1019,6 @@ export class Match {
     if (c.cls === "scout" || c.cls === "leaper") {
       const n = Math.hypot(c.pos.x, c.pos.z) || 1, px = -c.pos.z / n, pz = c.pos.x / n, s = w.rng() < 0.5 ? -1 : 1;
       this.minWp.set(c.id, { x: c.pos.x * 0.55 + px * s * 20, z: c.pos.z * 0.55 + pz * s * 20, until: w.time + 7 });
-    } else if (c.cls === "gunner") {
-      const spots = this.map.highSpots;
-      if (!spots.length) return;
-      let best = spots[0], bd = Infinity;
-      for (const sp of spots) { const d = dist2D(sp, c.pos) + w.rng() * 12; if (d < bd) { bd = d; best = sp; } }
-      this.minWp.set(c.id, { x: best.x, z: best.z, until: w.time + 14 });
-      (c.kit as { hoverY?: number }).hoverY = best.y + 1.8;
     }
   }
   /** Cria o objetivo da onda; a torre nasce como um inimigo parado e alto. */
