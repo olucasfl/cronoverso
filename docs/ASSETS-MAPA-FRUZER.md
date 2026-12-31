@@ -32,3 +32,7 @@ Tudo em `tools/mapa/`, rodando a partir do FBX (não versionado):
 | Malha visual (blocos de 28 m, sem miolo de cômodo, simplificada, quantizada) | `node tools/mapa/convert.mjs <saída.glb> <erro perto> <erro longe>` | `public/models/arena/mapas/fruzer/fruzer.glb` |
 
 Mudou o FBX ou os parâmetros: rode os dois, nessa ordem (o conversor usa a mesma grade para tirar o miolo dos prédios).
+
+## Planta
+
+`docs/mapa-fruzer-planta.png`: chão livre em preto, sólido baixo em cinza, lajes e telhados em verde, prédios altos em amarelo. A1-A3 e B1-B3 são os nascimentos do 1v1 e do 2v2, F1-F8 os do todos contra todos; os círculos coloridos são os pedestais (verde cura, amarelo ultimate, azul recarga). Regerar com `node tools/mapa/mapa-png.mjs saida.png marcadores.json`.
