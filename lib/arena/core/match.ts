@@ -1189,13 +1189,13 @@ export class Match {
     this.banner("point", "MISSÃO CUMPRIDA", "Todos recuperam vida · +30% de Ultimate");
     this.alert("Missão cumprida", "good");
   }
-  /** Prazo estourado: a partida acaba em derrota. */
+  /** Prazo estourado: sem recompensa e um tombo na Ultimate. A Horda segue (antes a partida acabava em derrota e parecia um erro). */
   private failMission() {
     const o = this.obj; if (!o || o.done || o.failed || this.phase === "over") return;
     o.failed = true;
+    for (const c of this.friendlies()) if (c.alive) c.ult = Math.max(0, c.ult - 40);
     this.alert("Missão falhou", "bad");
-    this.banner("defeat", "MISSÃO FALHOU", `O prazo acabou · Onda ${this.wave}`);
-    this.finish("end", `Onda ${this.wave}`);
+    this.banner("defeat", "MISSÃO FALHOU", "Sem recompensa · −40% de Ultimate · a Horda continua");
   }
   /** Classe + rosto + tamanho do inimigo: vida, velocidade, raio e altura saem da classe, do personagem sorteado (`variantOf`) e do tamanho. */
   private shapeMinion(c: Combatant, cls: Exclude<MinionCls, "tower">, hpScale: number) {

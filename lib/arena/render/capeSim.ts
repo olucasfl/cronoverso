@@ -10,6 +10,7 @@ import type { HeroInstance } from "./AssetPipeline.ts";
  */
 const C = 6, R = 10; // colunas x linhas da grade
 const GRAV = 9.0, DAMP = 0.982, STEP = 1 / 60, ITER = 7;
+const VMAX = 0.06; // m por passo (3,6 m/s)
 const PIN_ROWS = 2; // linha 0 presa nos ombros; linha 1 presa de leve (ombros caem em curva em vez de a capa ficar em pé)
 
 const CAPS: { a: string; b: string; r: number }[] = [
@@ -140,6 +141,16 @@ export class CapeSim {
     inst.pivot.updateMatrixWorld(true);
     inst.pivot.getWorldPosition(_v);
     if (!this.primed || _v.distanceToSquared(this.lastPiv) > 25) this.reset(); // nasceu agora ou teleportou
+    else {
+      // o corpo andou: a capa vai junto, como corpo rígido. Sem isso a âncora (ombros) corria 12 cm por passo (7,5 m/s a 60 Hz), mais que um segmento da
+      // capa (~11 cm), e as restrições não davam conta: a capa era arremessada para cima e para os lados a cada quadro ("pisca" em todas as direções).
+      // O atraso do ar fica por conta do arrasto (-vel) abaixo, que é estável.
+      const dx = _v.x - this.lastPiv.x, dy = _v.y - this.lastPiv.y, dz = _v.z - this.lastPiv.z;
+      if (dx || dy || dz) for (let i = 1; i < R; i++) for (let j = 0; j < C; j++) {
+        const p = idx(i, j) * 3;
+        this.pos[p] += dx; this.pos[p + 1] += dy; this.pos[p + 2] += dz; this.prev[p] += dx; this.prev[p + 1] += dy; this.prev[p + 2] += dz;
+      }
+    }
     this.lastPiv.copy(_v);
     const ws = Math.abs(inst.pivot.matrixWorld.elements[0]) > 0 ? _w.setFromMatrixColumn(inst.pivot.matrixWorld, 0).length() : 1;
     if (Math.abs(ws / this.ws - 1) > 0.02) { this.ws = ws; this.reset(); } // escala mudando rápido: refaz a capa no lugar em vez de esticar
@@ -169,7 +180,7 @@ export class CapeSim {
       const ax = -vel.x * (0.15 + 0.55 * f) + this.back.x * bk + this.side.x * sd, az = -vel.z * (0.15 + 0.55 * f) + this.back.z * bk + this.side.z * sd;
       const ay = -GRAV - vel.y * 0.2 * f + this.back.y * bk + this.side.y * sd;
       for (let k = 0; k < 3; k++) {
-        const cur = pos[p + k], v = (cur - prev[p + k]) * DAMP;
+        const cur = pos[p + k], v = Math.max(-VMAX, Math.min(VMAX, (cur - prev[p + k]) * DAMP)); // velocidade por passo limitada: nunca "dispara"
         prev[p + k] = cur;
         pos[p + k] = cur + v + (k === 0 ? ax : k === 1 ? ay : az) * h2;
       }

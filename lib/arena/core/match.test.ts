@@ -630,7 +630,7 @@ test("missões da Horda: calendário, geradores enchem com aliado em cima, torre
   assert.ok(m.player.hp > 10 + m.player.maxHp * 0.3, "recompensa cura");
 });
 
-test("missão que estoura o prazo termina a partida em derrota; dentro do prazo, não", () => {
+test("missão que estoura o prazo falha sem acabar a partida (tira Ultimate e a Horda segue); dentro do prazo, nada acontece", () => {
   const m = mk("horda");
   m.wave = 0; m.hs.phase = "break"; m.hs.timer = 0.01; m.phase = "live"; run(m, 0.2);
   assert.equal(m.wave, 1); assert.equal(m.obj?.kind, "generators"); assert.equal(m.obj?.endWave, 3);
@@ -640,9 +640,13 @@ test("missão que estoura o prazo termina a partida em derrota; dentro do prazo,
   m.hs.timer = 0.01; run(m, 0.2); assert.equal(m.wave, 2);
   killAll(); m.hs.timer = 0.01; run(m, 0.2); assert.equal(m.wave, 3);
   assert.equal(m.snapshot().objective?.roundsLeft, 1);
+  m.player.ult = 80;
   killAll(); // fim do prazo sem cumprir
-  assert.equal(m.phase, "over");
-  assert.equal(m.summary().label, "Onda 3");
+  assert.equal(m.phase, "live", "a partida continua");
+  assert.equal(m.hs.phase, "break");
+  assert.ok(m.player.ult <= 60.5, "perde 40 de Ultimate (a barra enche um pouco sozinha: 80 virou 100 antes de cair)");
+  assert.equal(m.obj, null, "a missão falha some no intervalo");
+  m.hs.timer = 0.01; run(m, 0.2); assert.equal(m.wave, 4, "a onda 4 começa normalmente");
 });
 
 test("Drone Bombardeiro: voa até o alvo, avisa 0,7 s, explode em área e morre; portões têm nome e cor", async () => {

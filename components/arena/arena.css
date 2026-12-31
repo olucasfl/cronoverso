@@ -921,7 +921,10 @@
 .ar-hud[data-hit="2"] .ar-cross u { background: #ffc21a; transform: scale(2.4); }
 
 /* Horda: a missão da vez aparece grande no centro e encolhe para o canto de cima */
-.ar-mis { position: absolute; top: 3.4rem; left: 50%; z-index: 3; display: grid; gap: 0.2rem; justify-items: center; min-width: 16rem; padding: 0.45rem 1.1rem 0.55rem; background: #0b1220d9; border-top: 3px solid #ffc21a; transform: translateX(-50%); transform-origin: 50% 0; animation: ar-mis-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* coluna do modo Horda: tudo o que fica no topo (aviso da onda, missão, chefe) empilha aqui, sem posição própria */
+.ar-hz { position: absolute; z-index: 4; top: 4.4rem; left: 50%; transform: translateX(-50%); width: min(26rem, calc(100vw - 1rem)); display: grid; gap: 0.4rem; justify-items: center; pointer-events: none; }
+.ar-hz > * { position: relative; max-width: 100%; }
+.ar-mis { z-index: 3; display: grid; gap: 0.2rem; justify-items: center; width: min(20rem, 100%); box-sizing: border-box; padding: 0.45rem 1.1rem 0.55rem; background: #0b1220d9; border-top: 3px solid #ffc21a; animation: ar-mis-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .ar-mis small { font: 700 0.7rem "Saira Condensed", sans-serif; letter-spacing: 0.22em; text-transform: uppercase; color: #ffc21a; }
 .ar-mis b { font: 800 1rem "Saira Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.1em; color: #fff; }
 .ar-mis i { display: block; width: 100%; height: 5px; background: #ffffff22; position: relative; overflow: hidden; }
@@ -932,19 +935,19 @@
 .ar-mis.ar-obj-tower { border-top-color: #ff4057; } .ar-mis.ar-obj-tower i::after { background: #ff4057; }
 .ar-mis.ar-obj-purge { border-top-color: #ff7a1a; } .ar-mis.ar-obj-purge i::after { background: #ff7a1a; }
 .ar-mis.is-failed { opacity: 0.7; }
-.ar-mis-next { position: absolute; top: 3.4rem; left: 50%; transform: translateX(-50%); z-index: 3; margin: 0; padding: 0.2rem 0.8rem; background: #0b1220a0; font: 600 0.78rem "Saira Condensed", sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #a9b8d2; }
+.ar-mis-next { z-index: 3; margin: 0; padding: 0.2rem 0.8rem; background: #0b1220a0; font: 600 0.78rem "Saira Condensed", sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #a9b8d2; }
 /* grande no meio da tela por ~3,6 s, depois vai para o lugar (só transform e opacity) */
 @keyframes ar-mis-in {
-  0% { transform: translate(-50%, 24vh) scale(2.1); }
-  100% { transform: translate(-50%, 0) scale(1); }
+  0% { opacity: 0; transform: translateY(-10px); }
+  100% { opacity: 1; transform: none; }
 }
 /* aviso do intervalo (antes da onda): aparece com os inimigos ainda parados; ao começar, o cartão da missão voa para o canto */
-.ar-pre { position: absolute; top: 3.2rem; left: 50%; z-index: 4; transform: translateX(-50%); display: grid; justify-items: center; gap: 0.25rem; pointer-events: none; }
-.ar-pre-wave { position: relative; display: grid; justify-items: center; gap: 0.1rem; padding: 0.7rem 3.2rem 0.8rem; background: linear-gradient(180deg, #0b1220f2, #0b1220c8); border-top: 4px solid #ffc21a; clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 100%, 0 100%); animation: ar-pre-in 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.2) both; }
+.ar-pre { display: grid; justify-items: center; gap: 0.25rem; pointer-events: none; }
+.ar-pre-wave { position: relative; display: grid; justify-items: center; gap: 0.1rem; padding: 0.5rem 2.4rem 0.6rem; background: linear-gradient(180deg, #0b1220f2, #0b1220e6); border-top: 4px solid #ffc21a; clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 100%, 0 100%); animation: ar-pre-in 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.2) both; }
 .ar-pre[data-boss="1"] .ar-pre-wave { border-top-color: #ff4057; background: linear-gradient(180deg, #2a0a12f2, #12060ac8); }
 .ar-pre-wave small { font: 700 0.78rem "Saira Condensed", sans-serif; letter-spacing: 0.3em; text-transform: uppercase; color: #ffc21a; }
 .ar-pre[data-boss="1"] .ar-pre-wave small { color: #ff7a8a; }
-.ar-pre-wave h2 { margin: 0; font: 900 italic 3.4rem/0.95 "Saira Condensed", sans-serif; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; text-shadow: 0 3px 0 #000a, 0 0 24px #ffc21a55; }
+.ar-pre-wave h2 { margin: 0; font: 900 italic 2.6rem/0.95 "Saira Condensed", sans-serif; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; text-shadow: 0 3px 0 #000a, 0 0 24px #ffc21a55; }
 .ar-pre[data-boss="1"] .ar-pre-wave h2 { text-shadow: 0 3px 0 #000a, 0 0 28px #ff405788; }
 .ar-pre-wave p { margin: 0; font: 600 0.95rem "Barlow", sans-serif; color: #d6e0f2; } .ar-pre-wave p b { color: #fff; font-weight: 800; }
 .ar-pre-count { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.35rem; font: 800 0.85rem "Saira Condensed", sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: #a9b8d2; }
@@ -953,8 +956,8 @@
 @keyframes ar-pre-in { from { opacity: 0; transform: translateY(-14px) scale(0.92); } to { opacity: 1; transform: none; } }
 @keyframes ar-pre-tick { from { transform: scale(1.5); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
 /* o cartão da missão no aviso fica já no tamanho e no lugar de onde o cartão do canto parte */
-.ar-mis.ar-mis-pre { animation: ar-pre-mis-in 0.6s 0.25s cubic-bezier(0.2, 0.9, 0.25, 1) both; transform: translate(-50%, 24vh) scale(2.1); }
-@keyframes ar-pre-mis-in { from { opacity: 0; transform: translate(-50%, calc(24vh + 24px)) scale(1.9); } to { opacity: 1; transform: translate(-50%, 24vh) scale(2.1); } }
+/* a missão nova do intervalo entra logo abaixo do aviso da onda, no mesmo tamanho do cartão que ela vira durante a onda */
+.ar-mis.ar-mis-pre { animation: ar-mis-in 0.5s 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @media (prefers-reduced-motion: reduce) { .ar-mis, .ar-mis.ar-mis-pre, .ar-pre-wave, .ar-pre-count b { animation: none; } }
 @media (max-width: 760px) { .ar-mis { min-width: 13rem; } }
 
@@ -995,3 +998,13 @@
 .ar-roda-dica kbd { padding: 0.05rem 0.4rem; background: #ffffff1a; border: 1px solid #ffffff33; font: 800 0.74rem "Saira Condensed", sans-serif; color: #fff; }
 @keyframes ar-roda-in { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ar-roda { animation: none; } }
+
+/* Horda no celular: a coluna sobe e encolhe para não cobrir a mira (deitado) nem o minimapa */
+.ar-hz > .ar-boss { position: relative; top: auto; left: auto; transform: none; width: min(24rem, 100%); }
+@media (max-height: 460px) {
+  .ar-hz { top: 3.6rem; width: min(21rem, calc(100vw - 14rem)); gap: 0.25rem; }
+  .ar-pre-wave { padding: 0.3rem 1.6rem 0.4rem; } .ar-pre-wave h2 { font-size: 1.7rem; } .ar-pre-wave p { font-size: 0.8rem; } .ar-pre-wave small { font-size: 0.65rem; }
+  .ar-pre-count { margin-top: 0.1rem; } .ar-pre-count b { font-size: 1.2rem; } .ar-pre-count em { display: none; }
+  .ar-mis { padding: 0.3rem 0.8rem 0.4rem; gap: 0.1rem; } .ar-mis b { font-size: 0.85rem; } .ar-mis u { display: none; }
+}
+@media (max-width: 760px) and (min-height: 461px) { .ar-hz { top: 4rem; width: calc(100vw - 1rem); } .ar-mis { width: min(18rem, 100%); } }

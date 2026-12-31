@@ -175,43 +175,54 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab, 
       <ScoreBoard snap={snap} />
       {tab && <TabBoard snap={snap} />}
       {snap.supremeIn !== undefined && <p className="ar-supreme" key={snap.supremeIn}>Orbe Supremo abre em <b>{snap.supremeIn}</b></p>}
-      {snap.objective && snap.mode === "horda" && (
-        <div key={snap.objective.idx ?? snap.objective.kind} className={`ar-mis ar-obj-${snap.objective.kind}${snap.objective.failed ? " is-failed" : ""}`} role="status">
-          <small>Missão{snap.objective.rounds && snap.objective.rounds > 0 ? ` · ${snap.objective.rounds === 1 ? "esta rodada" : `${snap.objective.rounds} rodadas`}` : ""}</small>
-          <b>{snap.objective.title}</b>
-          <i style={{ ["--p" as string]: String(Math.max(0, Math.min(1, snap.objective.pct))) }} aria-hidden="true" />
-          <span>
-            {snap.objective.kind === "purge" ? `${snap.objective.count ?? 0}/${snap.objective.target ?? 0} abatidos` : snap.objective.kind === "generators" ? `${snap.objective.nodes.filter((n) => n.pct >= 1).length}/${snap.objective.nodes.length} ativados` : `Torre: ${Math.round(snap.objective.pct * 100)}%`}
-            {snap.objective.roundsLeft !== undefined && <em data-urgent={snap.objective.roundsLeft <= 1 ? "1" : "0"}>{snap.objective.roundsLeft <= 1 ? "Última rodada" : `${snap.objective.roundsLeft} rodadas restantes`}</em>}
-          </span>
-          <u>{snap.objective.detail}</u>
-        </div>
-      )}
-      {snap.mode === "horda" && snap.preview && snap.breakIn !== undefined && (<>
-        <div className="ar-pre" data-boss={snap.preview.boss ? "1" : "0"} role="status" aria-live="polite">
-          <div className="ar-pre-wave" key={snap.preview.wave}>
-            <small>{snap.preview.boss ? "Prepare-se · chefe a caminho" : "Próxima onda"}</small>
-            <h2>Onda {snap.preview.wave}</h2>
-            <p><b>{snap.preview.total}</b> inimigos · Horda {snap.preview.theme}</p>
-            <div className="ar-pre-count"><span>Começa em</span><b key={snap.breakIn}>{snap.breakIn}</b><em>pegue as orbes</em></div>
-          </div>
-        </div>
-        {snap.preview.mission && (
-          <div key={`pre${snap.preview.mission.idx}`} className={`ar-mis ar-mis-pre ar-obj-${snap.preview.mission.kind}`} role="status">
-            <small>Missão nova · {snap.preview.mission.rounds === 1 ? "esta rodada" : `${snap.preview.mission.rounds} rodadas`}</small>
-            <b>{snap.preview.mission.title}</b>
-            <i style={{ ["--p" as string]: "0" }} aria-hidden="true" />
-            <u>{snap.preview.mission.detail}</u>
+      {/* modo Horda: onda, missão e chefe numa coluna só, de cima para baixo. Antes cada um tinha posição própria e se sobrepunham */}
+      {snap.mode === "horda" && (
+        <div className="ar-hz">
+        {snap.objective && !snap.preview && (
+          <div key={snap.objective.idx ?? snap.objective.kind} className={`ar-mis ar-obj-${snap.objective.kind}${snap.objective.failed ? " is-failed" : ""}`} role="status">
+            <small>Missão{snap.objective.rounds && snap.objective.rounds > 0 ? ` · ${snap.objective.rounds === 1 ? "esta rodada" : `${snap.objective.rounds} rodadas`}` : ""}</small>
+            <b>{snap.objective.title}</b>
+            <i style={{ ["--p" as string]: String(Math.max(0, Math.min(1, snap.objective.pct))) }} aria-hidden="true" />
+            <span>
+              {snap.objective.kind === "purge" ? `${snap.objective.count ?? 0}/${snap.objective.target ?? 0} abatidos` : snap.objective.kind === "generators" ? `${snap.objective.nodes.filter((n) => n.pct >= 1).length}/${snap.objective.nodes.length} ativados` : `Torre: ${Math.round(snap.objective.pct * 100)}%`}
+              {snap.objective.roundsLeft !== undefined && <em data-urgent={snap.objective.roundsLeft <= 1 ? "1" : "0"}>{snap.objective.roundsLeft <= 1 ? "Última rodada" : `${snap.objective.roundsLeft} rodadas restantes`}</em>}
+            </span>
+            <u>{snap.objective.detail}</u>
           </div>
         )}
-      </>)}
-      {snap.mode === "horda" && !snap.objective && !snap.preview && snap.nextMission && snap.breakIn !== undefined && (
-        <p className="ar-mis-next">Próxima missão na onda {snap.nextMission}</p>
+        {snap.preview && snap.breakIn !== undefined && (<>
+          <div className="ar-pre" data-boss={snap.preview.boss ? "1" : "0"} role="status" aria-live="polite">
+            <div className="ar-pre-wave" key={snap.preview.wave}>
+              <small>{snap.preview.boss ? "Prepare-se · chefe a caminho" : "Próxima onda"}</small>
+              <h2>Onda {snap.preview.wave}</h2>
+              <p><b>{snap.preview.total}</b> inimigos · Horda {snap.preview.theme}</p>
+              <div className="ar-pre-count"><span>Começa em</span><b key={snap.breakIn}>{snap.breakIn}</b><em>pegue as orbes</em></div>
+            </div>
+          </div>
+          {snap.preview.mission && (
+            <div key={`pre${snap.preview.mission.idx}`} className={`ar-mis ar-mis-pre ar-obj-${snap.preview.mission.kind}`} role="status">
+              <small>Missão nova · {snap.preview.mission.rounds === 1 ? "esta rodada" : `${snap.preview.mission.rounds} rodadas`}</small>
+              <b>{snap.preview.mission.title}</b>
+              <i style={{ ["--p" as string]: "0" }} aria-hidden="true" />
+              <u>{snap.preview.mission.detail}</u>
+            </div>
+          )}
+        </>)}
+        {!snap.objective && !snap.preview && snap.nextMission && snap.breakIn !== undefined && (
+          <p className="ar-mis-next">Próxima missão na onda {snap.nextMission}</p>
+        )}
+        {snap.boss && (
+          <div className="ar-boss" data-fury={snap.boss.fury ? "1" : "0"} aria-label={`Chefe: ${snap.boss.nome}`}>
+            <b>{snap.boss.nome}<em>{snap.boss.fury ? "Fase 2 · Fúria" : "Fase 1"}</em></b>
+            <i><u style={{ transform: `scaleX(${Math.max(0, snap.boss.hp / snap.boss.max)})` }} /></i>
+          </div>
+        )}
+        </div>
       )}
       {snap.portals && snap.portals.length > 0 && snap.mode === "horda" && (
         <p className="ar-portals" aria-label="Portais da onda">Invasão: {snap.portals.map((p) => <b key={p} title={PORTAL_INFO[p]?.nome} style={PORTAL_INFO[p] ? { background: PORTAL_INFO[p].cor, color: "#10131c" } : undefined}>{p}</b>)}</p>
       )}
-      {snap.boss && (
+      {snap.boss && snap.mode !== "horda" && (
         <div className="ar-boss" data-fury={snap.boss.fury ? "1" : "0"} aria-label={`Chefe: ${snap.boss.nome}`}>
           <b>{snap.boss.nome}<em>{snap.boss.fury ? "Fase 2 · Fúria" : "Fase 1"}</em></b>
           <i><u style={{ transform: `scaleX(${Math.max(0, snap.boss.hp / snap.boss.max)})` }} /></i>
@@ -245,7 +256,7 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab, 
       {pops.map((p) => <span key={p.id} className="ar-pop" data-kill={p.kill ? "1" : "0"} data-kind={p.kind ?? ""} style={{ left: p.x, top: p.y }}>{p.kind === "back" && <small>CRÍTICO!</small>}{p.amount}</span>)}
 
       <Announcer banners={banners} />
-      {snap.phase === "countdown" && snap.countdown > 0 && <div className="ar-count" key={snap.countdown}>{snap.countdown}</div>}
+      {snap.phase === "countdown" && snap.countdown > 0 && !(snap.mode === "horda" && snap.preview) && <div className="ar-count" key={snap.countdown}>{snap.countdown}</div>}
       {lutem && <div className="ar-count" data-go="1" key="go">LUTEM!</div>}
       {!snap.alive && snap.phase !== "over" && <DeathBanner kills={kills} respawnIn={snap.respawnIn} onReplay={onReplay} />}
 
