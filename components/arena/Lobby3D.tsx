@@ -30,7 +30,7 @@ interface Squad { key: string; hero: HeroId; inst: HeroInstance; actor: LobbyAct
 // você no centro (índice 0), os outros três ao redor
 /** Ponto (x, z) do mapa onde o palco "fica em pé" para cada modo e, no terceiro valor, para onde a câmera olha (giro em radianos; 0 = para -z).
  * Cada ponto fica num espaço aberto com vários planos de profundidade (a lente é estreita: parede colada na frente vira cenário chapado). */
-const ANCHOR: Partial<Record<GameModeId, [number, number, number?, number?]>> = { horda: [2, 3], treino: [0, 14], dominacao: [-17, 1, -Math.PI / 2], caos: [0, 1, 0, 4.4], duelo: [-10, 4, -Math.PI / 2], arena2v2: [-13, 5, -Math.PI / 2] };
+const ANCHOR: Partial<Record<GameModeId, [number, number, number?, number?]>> = { horda: [2, 3], treino: [0, 14], dominacao: [-17, 1, -Math.PI / 2], caos: [0, 1, 0, 4.4], duelo: [-6, 13, 0], arena2v2: [-2, -5, Math.PI] };
 // grupo compacto e escalonado em arco: você na frente, os outros um pouco atrás, cada um numa profundidade
 // simétrico em torno de x = 0: a fila inteira fica centralizada na tela (antes ia de -2,3 a 4,3 e o primeiro herói saía do quadro)
 const SLOT_X = [-1.15, 1.15, -3.45, 3.45];
