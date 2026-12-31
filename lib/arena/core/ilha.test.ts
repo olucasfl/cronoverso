@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { layoutFor } from "./maps.ts";
+import { layoutLegacy } from "./maps.ts";
 import { groundAt, padAt, solidAt } from "./terrain.ts";
 import { NavGrid } from "./nav.ts";
 import { GRAVITY } from "./constants.ts";
 
-const map = layoutFor("caos", "bifrost");
+const map = layoutLegacy("caos", "bifrost");
 
 test("ilha: raio 46 e pedestais assentados em superfície real", () => {
   assert.equal(map.radius, 46);

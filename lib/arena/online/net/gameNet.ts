@@ -23,7 +23,7 @@ export function createGameNet(match: Match, boot: NetBoot) {
   } else {
     const me = boot.role === "guest" ? match.me : null;
     const hero = (me?.hero ?? "armadura") as HeroId;
-    client = new ClientSession(boot.myId, hero, me?.team ?? "a", KITS[hero], { obstacles: w.obstacles, terrain: w.terrain, arenaRadius: w.arenaRadius }, transport, "host");
+    client = new ClientSession(boot.myId, hero, me?.team ?? "a", KITS[hero], { obstacles: w.obstacles, terrain: w.terrain, arenaRadius: w.arenaRadius, bounds: w.bounds }, transport, "host");
     client.setClock(() => performance.now() / 1000);
     if (me) client.me.pos = { ...me.pos };
     driver = new ReplicaDriver(match, client, boot.role === "guest" ? boot.myId : null);

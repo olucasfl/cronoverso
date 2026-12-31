@@ -42,6 +42,11 @@ function indexOf(t: Terrain): Index | null {
   INDEXES.set(t, made);
   return made;
 }
+/** Chama `fn` para cada caixa que pode tocar o retângulo (todas, se o terreno é pequeno e não tem índice). Ordem crescente. */
+export function forEachBoxNear(t: Terrain, x0: number, z0: number, x1: number, z1: number, fn: (b: Box) => void): void {
+  const ix = indexOf(t);
+  if (ix) { for (const k of near(ix, x0, z0, x1, z1).slice()) fn(t.boxes[k]); } else for (const b of t.boxes) fn(b);
+}
 /** O terreno tem índice espacial (muitas caixas): consultas de projétil e visão usam o teste exato por segmento. */
 export const isIndexed = (t: Terrain) => indexOf(t) !== null;
 const cellIdx = (ix: Index, x: number, z: number) => { const i = Math.floor((x - ix.ox) / CELL), j = Math.floor((z - ix.oz) / CELL); return i < 0 || j < 0 || i >= ix.nx || j >= ix.nz ? -1 : j * ix.nx + i; };
@@ -150,8 +155,8 @@ export function bodyBlocked(t: Terrain, pos: { x: number; y: number; z: number }
   return false;
 }
 
-/** Segmento (a->b) contra a caixa, pelo método das lajes. */
-function segHitsBox(b: Box, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+/** Fração (0..1) em que o segmento (a->b) entra na caixa, pelo método das lajes; Infinity se não entra. */
+function segHitsBox(b: Box, ax: number, ay: number, az: number, bx: number, by: number, bz: number): number {
   let t0 = 0, t1 = 1;
   const slab = (p: number, d: number, lo: number, hi: number) => {
     if (Math.abs(d) < 1e-12) return p >= lo && p <= hi;
@@ -159,7 +164,7 @@ function segHitsBox(b: Box, ax: number, ay: number, az: number, bx: number, by: 
     if (u > t0) t0 = u; if (v < t1) t1 = v;
     return t0 <= t1;
   };
-  return slab(ax, bx - ax, b.x - b.hx, b.x + b.hx) && slab(ay, by - ay, b.y0, b.top) && slab(az, bz - az, b.z - b.hz, b.z + b.hz);
+  return slab(ax, bx - ax, b.x - b.hx, b.x + b.hx) && slab(ay, by - ay, b.y0, b.top) && slab(az, bz - az, b.z - b.hz, b.z + b.hz) ? t0 : Infinity;
 }
 
 /**
@@ -167,15 +172,20 @@ function segHitsBox(b: Box, ax: number, ay: number, az: number, bx: number, by: 
  * saltar paredes finas); nos mapas pequenos mantém a amostragem de sempre.
  */
 export function segmentBlocked(t: Terrain, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+  return segmentFirstHit(t, ax, ay, az, bx, by, bz) < Infinity;
+}
+
+/** Fração (0..1) do segmento a->b em que ele toca o sólido pela primeira vez; Infinity se não toca. */
+export function segmentFirstHit(t: Terrain, ax: number, ay: number, az: number, bx: number, by: number, bz: number): number {
   const ix = indexOf(t);
   if (!ix) {
     const d = Math.hypot(bx - ax, by - ay, bz - az), n = Math.max(1, Math.ceil(d / 0.5));
-    for (let i = 1; i < n; i++) { const k = i / n; if (solidAt(t, ax + (bx - ax) * k, ay + (by - ay) * k, az + (bz - az) * k)) return true; }
-    return false;
+    for (let i = 1; i < n; i++) { const k = i / n; if (solidAt(t, ax + (bx - ax) * k, ay + (by - ay) * k, az + (bz - az) * k)) return k; }
+    return Infinity;
   }
   for (const r of t.ramps) { // rampas (poucas) por amostragem
     const d = Math.hypot(bx - ax, by - ay, bz - az), n = Math.max(1, Math.ceil(d / 0.5));
-    for (let i = 1; i < n; i++) { const k = i / n, x = ax + (bx - ax) * k, z = az + (bz - az) * k; if (inRamp(r, x, z) && ay + (by - ay) * k <= rampHeight(r, x, z)) return true; }
+    for (let i = 1; i < n; i++) { const k = i / n, x = ax + (bx - ax) * k, z = az + (bz - az) * k; if (inRamp(r, x, z) && ay + (by - ay) * k <= rampHeight(r, x, z)) return k; }
   }
   // DDA em 2D sobre a grade (Amanatides e Woo)
   let i = Math.floor((ax - ix.ox) / CELL), j = Math.floor((az - ix.oz) / CELL);
@@ -187,12 +197,14 @@ export function segmentBlocked(t: Terrain, ax: number, ay: number, az: number, b
   for (let guard = 0; guard < 4096; guard++) {
     if (i >= 0 && j >= 0 && i < ix.nx && j < ix.nz) {
       const c = j * ix.nx + i;
-      for (let q = ix.start[c]; q < ix.start[c + 1]; q++) if (segHitsBox(t.boxes[ix.items[q]], ax, ay, az, bx, by, bz)) return true;
+      let best = Infinity;
+      for (let q = ix.start[c]; q < ix.start[c + 1]; q++) { const f = segHitsBox(t.boxes[ix.items[q]], ax, ay, az, bx, by, bz); if (f < best) best = f; }
+      if (best < Infinity) return best;
     }
     if (i === ei && j === ej) break;
     if (tx < tz) { i += si; tx += tdx; } else { j += sj; tz += tdz; }
   }
-  return false;
+  return Infinity;
 }
 
 /** Linha de visão livre entre dois pontos (amostragem de 0,5 m; exata nos terrenos com índice). */
