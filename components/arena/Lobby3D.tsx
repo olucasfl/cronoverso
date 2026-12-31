@@ -10,6 +10,7 @@ import { HEROES } from "@/lib/arena/heroes";
 import { HeroPhoto } from "./HeroPhoto";
 import { instantiateHero, type HeroInstance } from "@/lib/arena/render/AssetPipeline";
 import { placeProps } from "@/lib/arena/render/lobbyPoses";
+import { capeSimDe } from "@/lib/arena/render/capeSim";
 import { LobbyActor } from "@/lib/arena/render/lobbyAnim";
 import { buildStage } from "@/lib/arena/render/StageScene";
 
@@ -251,6 +252,7 @@ export function Lobby3D({ emoteReq, onGesto, gesto, perfil = false, coberto = fa
     };
     api.current = { setHero, setModo, setTitulo, setSquad, setPerfil, playFor, playEmote };
 
+    const NO_VEL = new THREE.Vector3();
     let raf = 0, last = performance.now(), t = 0, frames = 0, fpsT = 0;
     (window as unknown as { __lobbyStats?: () => unknown }).__lobbyStats = () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length ?? 0, pixelRatio: renderer.getPixelRatio() });
     const loop = (now: number) => {
@@ -288,6 +290,7 @@ export function Lobby3D({ emoteReq, onGesto, gesto, perfil = false, coberto = fa
           m.inst.pivot.rotation.y = -slotX[i] * 0.09 + Math.sin(t * 0.6 + i) * 0.05; // todos viram um pouco para o centro
           m.actor.lookAt(curX, curY); m.actor.update(dt, t + i * 3.7);
           placeProps(m.inst);
+          capeSimDe(m.inst)?.update(dt, NO_VEL); // capa do Thor: tecido simulado também no lobby
         });
         for (let i = 0; i < 4; i++) place(i, squadRef.current?.[i]?.hero ? 2.45 : portrait ? 0.7 : 1.0);
       } else {
@@ -305,6 +308,7 @@ export function Lobby3D({ emoteReq, onGesto, gesto, perfil = false, coberto = fa
         inst.pivot.scale.setScalar(0.92 + 0.08 * e);
         actor.lookAt(curX, curY); actor.update(dt, t);
         placeProps(inst);
+        capeSimDe(inst)?.update(dt, NO_VEL);
       }
 
       // luz de contorno com a cor do herói e poeira subindo

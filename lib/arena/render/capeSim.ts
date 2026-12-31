@@ -41,6 +41,10 @@ export class CapeSim {
   private readonly lastPiv = new THREE.Vector3();
   private readonly mat: THREE.Material;
   private fade = 1;
+  private ws = 1; // escala do pivô no mundo (o lobby faz o herói "crescer" ao entrar): comprimentos e raios acompanham
+  private readonly back = new THREE.Vector3(0, 0, -1); private readonly side = new THREE.Vector3(1, 0, 0); private readonly _pq = new THREE.Quaternion();
+  /** Brisa: sempre há um vento leve (a capa nunca fica dura, nem parada no lobby); correndo, o arrasto do ar soma por cima. */
+  private breeze = 1;
 
   constructor(inst: HeroInstance, cape: THREE.SkinnedMesh) {
     this.inst = inst; this.src = cape;
@@ -137,6 +141,10 @@ export class CapeSim {
     inst.pivot.getWorldPosition(_v);
     if (!this.primed || _v.distanceToSquared(this.lastPiv) > 25) this.reset(); // nasceu agora ou teleportou
     this.lastPiv.copy(_v);
+    const ws = Math.abs(inst.pivot.matrixWorld.elements[0]) > 0 ? _w.setFromMatrixColumn(inst.pivot.matrixWorld, 0).length() : 1;
+    if (Math.abs(ws / this.ws - 1) > 0.02) { this.ws = ws; this.reset(); } // escala mudando rápido: refaz a capa no lugar em vez de esticar
+    inst.pivot.getWorldQuaternion(this._pq);
+    this.back.set(0, 0, -1).applyQuaternion(this._pq); this.side.set(1, 0, 0).applyQuaternion(this._pq);
     const floor = _v.y + 0.03;
     const M = this.attachBone.matrixWorld;
     for (let p = 0; p < C * R; p++) { _w.set(this.attachLocal[p * 3], this.attachLocal[p * 3 + 1], this.attachLocal[p * 3 + 2]).applyMatrix4(M); this.tgt.set([_w.x, _w.y, _w.z], p * 3); }
@@ -155,15 +163,16 @@ export class CapeSim {
       const p = idx(i, j) * 3;
       if (i === 0) { for (let k = 0; k < 3; k++) { prev[p + k] = pos[p + k]; pos[p + k] = this.tgt[p + k]; } continue; }
       const f = i / (R - 1);
-      const ax = -vel.x * (0.15 + 0.55 * f), az = -vel.z * (0.15 + 0.55 * f), ay = -GRAV - vel.y * 0.2 * f;
-      // adejo: vai e volta na direção da face da capa, mais forte correndo
-      const fl = Math.sin(this.t * 5.2 + i * 0.9 + j * 1.7) * 0.9 * Math.min(1, speed / 4) * f;
+      // brisa em rajadas que correm pela largura e pela altura da capa: empurra para trás e para os lados, mais forte na barra
+      const gust = 0.5 + 0.5 * Math.sin(this.t * 0.55), wave = 0.5 + 0.5 * Math.sin(this.t * 1.9 + j * 1.15 + i * 0.6);
+      const bk = (0.7 + 2.6 * gust * wave) * f * this.breeze, sd = Math.sin(this.t * 1.3 + i * 0.45 + j * 0.9) * 1.3 * f * this.breeze;
+      const ax = -vel.x * (0.15 + 0.55 * f) + this.back.x * bk + this.side.x * sd, az = -vel.z * (0.15 + 0.55 * f) + this.back.z * bk + this.side.z * sd;
+      const ay = -GRAV - vel.y * 0.2 * f + this.back.y * bk + this.side.y * sd;
       for (let k = 0; k < 3; k++) {
         const cur = pos[p + k], v = (cur - prev[p + k]) * DAMP;
         prev[p + k] = cur;
         pos[p + k] = cur + v + (k === 0 ? ax : k === 1 ? ay : az) * h2;
       }
-      pos[p + 2] += 0 * fl; // (o adejo entra como deslocamento da normal na malha; ver write)
     }
     for (let it = 0; it < ITER; it++) {
       for (const l of this.links) {
@@ -186,7 +195,7 @@ export class CapeSim {
           const ab = _w.subVectors(c.pb, c.pa), t = Math.max(0, Math.min(1, _v.clone().sub(c.pa).dot(ab) / (ab.lengthSq() || 1)));
           const cx = c.pa.x + ab.x * t, cy = c.pa.y + ab.y * t, cz = c.pa.z + ab.z * t;
           const dx = pos[p] - cx, dy = pos[p + 1] - cy, dz = pos[p + 2] - cz, d = Math.hypot(dx, dy, dz);
-          if (d < c.r) { const s = d > 1e-5 ? (c.r - d) / d : 0; if (d > 1e-5) { pos[p] += dx * s; pos[p + 1] += dy * s; pos[p + 2] += dz * s; } else pos[p + 2] -= c.r; }
+          const cr = c.r * this.ws; if (d < cr) { const s = d > 1e-5 ? (cr - d) / d : 0; if (d > 1e-5) { pos[p] += dx * s; pos[p + 1] += dy * s; pos[p + 2] += dz * s; } else pos[p + 2] -= cr; }
         }
       }
     }
@@ -228,4 +237,21 @@ function segDist(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3): number {
   _ab.subVectors(b, a); _ap.subVectors(p, a);
   const t = Math.max(0, Math.min(1, _ap.dot(_ab) / (_ab.lengthSq() || 1)));
   return _ap.sub(_ab.multiplyScalar(t)).length();
+}
+
+/** Capa simulada do herói (só o Estrondo tem): uma por instância, criada na primeira vez que alguém pede (partida, lobby, perfil). */
+export function capeSimDe(inst: HeroInstance): CapeSim | null {
+  const ud = inst.pivot.userData as { capeSim?: CapeSim | null };
+  if (ud.capeSim !== undefined) return ud.capeSim;
+  let src: THREE.SkinnedMesh | null = null;
+  inst.model.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (src || !m.isSkinnedMesh) return;
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    if (mats.some((x) => x.name === "thor_cape")) src = m;
+  });
+  const sim = src ? new CapeSim(inst, src) : null;
+  ud.capeSim = sim;
+  if (sim) { const od = inst.dispose.bind(inst); inst.dispose = () => { sim.dispose(); od(); }; }
+  return sim;
 }

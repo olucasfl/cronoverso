@@ -1,7 +1,7 @@
 import { contarParticulas } from "../vfxBudget.ts";
 import * as THREE from "three";
 import { HAMMER_SOCKET, prenderMartelo, socketDe } from "../render/hammerGrip.ts";
-import { CapeSim } from "../render/capeSim.ts";
+import { capeSimDe } from "../render/capeSim.ts";
 import type { Combatant, FxEvent } from "../core/kit";
 import type { HeroVisual, VisualCtx, VisualFactory, VisualPose } from "../render/visual.ts";
 import type { V3 } from "../render/Rig";
@@ -424,15 +424,7 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
   }
 
   // ---- capa
-  let capeSrc: THREE.SkinnedMesh | null = null;
-  inst.model.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (capeSrc || !m.isMesh) return;
-    const mats = Array.isArray(m.material) ? m.material : [m.material];
-    if (mats.some((x) => x.name === "thor_cape") && (m as THREE.SkinnedMesh).isSkinnedMesh) capeSrc = m as THREE.SkinnedMesh;
-  });
-  // a capa é tecido simulado (capeSim.ts): grade de partículas com colisão no corpo e no chão; a malha original some
-  const capeSim = capeSrc ? new CapeSim(inst, capeSrc) : null;
+  const capeSim = capeSimDe(inst);
   const capeVel = new THREE.Vector3();
 
   // ---- campo elétrico
@@ -916,7 +908,6 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
 
     dispose() {
       if (hammer) hammer.visible = true;
-      capeSim?.dispose();
       bolts.forEach((b) => b.dispose()); teles.forEach((t) => t.dispose()); shocks.forEach((s) => s.dispose()); columns.forEach((c) => c.dispose());
       sparks.dispose();
       crack.geometry.dispose(); (crack.material as THREE.Material).dispose(); crackTex.dispose();

@@ -19,7 +19,7 @@ let loading: Promise<THREE.Object3D> | null = null;
 /** Baixa a cidade uma vez só e a guarda: o lobby e a partida reaproveitam a mesma malha na GPU. */
 export function loadFruzer(): Promise<THREE.Object3D> {
   loading ??= new GLTFLoader().loadAsync(FRUZER_URL).then((g) => {
-    const atlas = new THREE.MeshLambertMaterial({ flatShading: true });
+    const atlas = new THREE.MeshLambertMaterial({ flatShading: true, side: THREE.DoubleSide }); // faces de caixas de telhado ficaram de fora na conversão: sem isso a caixa fica aberta
     const glass = new THREE.MeshLambertMaterial({ color: "#7fb4e0", transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, flatShading: true });
     g.scene.traverse((o) => {
       const m = o as THREE.Mesh;
