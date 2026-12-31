@@ -58,18 +58,20 @@ export class CameraController {
     const fwdA = { x: -Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp };
     const fl = flat(yawDir(yaw)); const rt = { x: -fl.z, z: fl.x };
     // degraus de escada levantam o corpo de 0,49 em 0,49; a câmera sobe suave em vez de dar trancos (queda e pulo seguem direto)
-    const rawY = rpl.y + 1.6;
+    // corpos maiores (Hulk 1,3x, chefes) levam a câmera junto: olho, recuo e ombro crescem com a escala, para o herói caber no quadro como os outros
+    const sc = viewed.scale ?? 1;
+    const rawY = rpl.y + 1.6 * sc;
     this.camY = !viewed.grounded || !Number.isFinite(this.camY) || Math.abs(rawY - this.camY) > 0.9 ? rawY : this.camY + (rawY - this.camY) * (1 - Math.exp(-16 * dt));
     const head = { x: rpl.x, y: this.camY, z: rpl.z };
     const sh = prefs.efeitosCamera ? this.shake * this.shake * 0.35 : 0;
     // colisão: o ombro e a câmera nunca passam de parede, laje ou pilar; encurta na hora e volta devagar
-    const sho = world.rayEnd({ ...head }, { x: head.x + rt.x * 0.8, y: head.y, z: head.z + rt.z * 0.8 });
+    const sho = world.rayEnd({ ...head }, { x: head.x + rt.x * 0.8 * sc, y: head.y, z: head.z + rt.z * 0.8 * sc });
     const px = sho.blocked ? sho.end.x - rt.x * 0.15 : sho.end.x, pz = sho.blocked ? sho.end.z - rt.z * 0.15 : sho.end.z;
     // distância e ombro vêm das Opções; o ombro troca de lado com suavidade (a tecla C), sem teleportar a câmera
-    const back = CAM_DIST[prefs.distanciaCamera] ?? CAM_DIST.media, side = prefs.ombro === "esquerda" ? -1 : 1;
+    const back = (CAM_DIST[prefs.distanciaCamera] ?? CAM_DIST.media) * sc, side = prefs.ombro === "esquerda" ? -1 : 1;
     this.shoulder += (side - this.shoulder) * (1 - Math.exp(-12 * dt));
-    const lat = SHOULDER * this.shoulder;
-    const want = { x: head.x - fwdA.x * back + rt.x * lat, y: Math.max(0.4, head.y - fwdA.y * back + 0.2), z: head.z - fwdA.z * back + rt.z * lat };
+    const lat = SHOULDER * sc * this.shoulder;
+    const want = { x: head.x - fwdA.x * back + rt.x * lat, y: Math.max(0.4, head.y - fwdA.y * back + 0.2 * sc), z: head.z - fwdA.z * back + rt.z * lat };
     const pv = { x: px, y: head.y, z: pz };
     const arm = world.rayEnd(pv, want);
     const full = Math.hypot(want.x - pv.x, want.y - pv.y, want.z - pv.z) || 1;
