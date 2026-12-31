@@ -133,6 +133,20 @@ function pack(segs, opt) {
   const lim = opt.hyMax ?? 9, lo = opt.hyMin ?? -9;
   for (let i = 0; i < hy.length; i++) hy[i] = Math.max(lo, Math.min(lim, hy[i])) * (opt.hyScale ?? 1);
   if (opt.hyFlat) for (let i = 0; i < hy.length; i++) hy[i] = opt.hyFlat;
+  // suavizar: filtro gaussiano no tempo (σ em quadros, circular se o clipe repete). O ambiente do Hulk 2003 vem tremido (mãos e antebraços saltam 25° entre quadros).
+  if (opt.suavizar) {
+    const sg = opt.suavizar, R = Math.ceil(sg * 3), M = frames.length, w = []; for (let d = -R; d <= R; d++) w.push(Math.exp(-(d * d) / (2 * sg * sg)));
+    const src = frames.map((f) => f.map((qq) => qq.clone()));
+    frames.forEach((f, i) => f.forEach((qq, k) => {
+      const ref = src[i][k], acc = new THREE.Quaternion(0, 0, 0, 0); let tw = 0;
+      for (let d = -R; d <= R; d++) {
+        let jx = i + d; if (opt.loop) jx = ((jx % M) + M) % M; else jx = Math.max(0, Math.min(M - 1, jx));
+        const o = src[jx][k], sgn = o.dot(ref) < 0 ? -1 : 1, ww = w[d + R]; tw += ww;
+        acc.set(acc.x + o.x * sgn * ww, acc.y + o.y * sgn * ww, acc.z + o.z * sgn * ww, acc.w + o.w * sgn * ww);
+      }
+      qq.copy(acc.normalize());
+    }));
+  }
   const N = frames.length, q = new Int16Array(N * ORDER.length * 4), hyI = new Int16Array(N), tmp = new THREE.Quaternion();
   for (let i = 0; i < N; i++) {
     ORDER.forEach((o, k) => {
@@ -163,12 +177,33 @@ function speed2003(clip) {
   return { v: d.length() / clip.duration / YRATIO, fwd: fwd / clip.duration / YRATIO, side: side / clip.duration / YRATIO };
 }
 
+/** Reamostra um trecho por um fator de tempo (>1 = mais lento), com slerp entre quadros. */
+function esticar(seg, f) {
+  const N = seg.frames.length, M = Math.max(2, Math.round((N - 1) * f) + 1), frames = [], hy = [];
+  for (let i = 0; i < M; i++) {
+    const u = (i / (M - 1)) * (N - 1), a = Math.floor(u), b = Math.min(N - 1, a + 1), k = u - a;
+    frames.push(seg.frames[a].map((qa, j) => qa.clone().slerp(seg.frames[b][j], k)));
+    hy.push(seg.hy[a] * (1 - k) + seg.hy[b] * k);
+  }
+  return { ...seg, frames, hy };
+}
+/** `n` quadros que levam o último quadro de `a` ao primeiro de `b` (transição entre dois trechos de origem diferente). */
+function ponte(a, b, n) {
+  const fa = a.frames.at(-1), fb = b.frames[0], frames = [], hy = [];
+  for (let i = 1; i <= n; i++) { const k = i / (n + 1); frames.push(fa.map((qa, j) => qa.clone().slerp(fb[j], k))); hy.push(a.hy.at(-1) * (1 - k) + b.hy[0] * k); }
+  return { frames, hy, dur: n / FPS };
+}
+
 const report = [];
 for (const spec of CLIPES) {
   const segs = [];
   for (const s of spec.de) {
-    if (s.mixamo) segs.push(sampleMixamo(path.join(MIX, s.mixamo), s.t0 ?? 0, s.t1 ?? mixClip(lerFbx(path.join(MIX, s.mixamo))).duration, s.hips));
-    else { const c = clipOf(s.clip); segs.push(sample2003(c, s.t0 === "crouch" ? crouchTime(c) : s.t0 ?? 0, s.t1 ?? c.duration)); }
+    let seg;
+    if (s.mixamo) seg = sampleMixamo(path.join(MIX, s.mixamo), s.t0 ?? 0, s.t1 ?? mixClip(lerFbx(path.join(MIX, s.mixamo))).duration, s.hips);
+    else { const c = clipOf(s.clip); seg = sample2003(c, s.t0 === "crouch" ? crouchTime(c) : s.t0 ?? 0, s.t1 ?? c.duration); }
+    if (s.estica) seg = esticar(seg, s.estica);
+    if (s.ponte && segs.length) segs.push(ponte(segs.at(-1), seg, s.ponte));
+    segs.push(seg);
   }
   let speed = spec.speed ?? 0, info = "";
   if (spec.medeVelocidade) { const m = speed2003(clipOf(spec.de[0].clip)); speed = +(m.v * CORPO).toFixed(3); info = ` frente ${m.fwd.toFixed(2)} lado(+x=esq) ${m.side.toFixed(2)} m/s`; }

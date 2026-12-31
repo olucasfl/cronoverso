@@ -103,7 +103,7 @@ test("Embalo: correr reto enche; parar zera; virar de lado derruba", () => {
   void h;
 });
 
-test("Palmada Sônica: cone de 7,5 m com dano, empurrão, atordoamento; atrás não acerta", () => {
+test("Palmada Sônica: cone de 10 m com dano, empurrão, atordoamento; atrás não acerta", () => {
   const { w, foe, run } = setup();
   const a = foe("a", v(0, 0, -5)), b = foe("b", v(0, 0, 5));
   run(sec(0.7), ["Q"]);
@@ -143,7 +143,28 @@ test("Investida de Touro: imparável, joga para o lado, e bater na parede atordo
   assert.ok(Math.abs(d.vel.x) > 0 || Math.abs(d.pos.x) > 0.3, "foi para o lado");
   assert.equal(st().charge, null);
   assert.ok(h.pos.z < -8, `avançou até z=${h.pos.z}`);
-  assert.ok(h.cd.SHIFT > 0);
+  assert.equal(st().charges.n, 2, "gastou uma das 3 cargas");
+});
+
+test("Investida de Touro: 3 cargas seguidas, e a mira para cima leva o Hulk para o alto e derruba quem voa", () => {
+  const { w, h, foe, st, run } = setup();
+  assert.equal(st().charges.n, 3);
+  const bird = foe("b", v(0, 5, -9)); // voador
+  bird.grounded = false; bird.gravityScale = 0; // paira no ar
+  run(1, ["SHIFT"], { aim: v(0, 0.55, -0.83) });
+  let locked = false, top = 0;
+  for (let i = 0; i < sec(1.1); i++) { run(1, [], { aim: v(0, 0.55, -0.83) }); locked ||= w.hasStatus(bird, "flightLock"); top = Math.max(top, h.pos.y); }
+  assert.ok(top > 3, `subiu até y=${top.toFixed(1)}`);
+  assert.ok(bird.hp < 2000, "acertou o voador");
+  assert.ok(locked, "o voador perde o voo");
+  // gastar as 3 em sequência (com o intervalo mínimo entre elas)
+  st().charges.n = 3; h.cd.SHIFT = 0; h.pos = v(0, 0, 0); h.vel = v(0, 0, 0);
+  let used = 0;
+  for (let i = 0; i < 3; i++) { run(sec(1.2), ["SHIFT"], { aim: FWD }); used++; h.pos = v(0, 0, 0); h.vel = v(0, 0, 0); }
+  assert.equal(st().charges.n, 0);
+  assert.equal(used, 3);
+  run(1, ["SHIFT"]);
+  assert.equal(st().charge, null, "sem carga não investe");
 });
 
 test("Agarrar e Arremessar: pega quem está na frente, esquivar de lado anula, e o arremesso machuca quem está no caminho", () => {
@@ -153,14 +174,40 @@ test("Agarrar e Arremessar: pega quem está na frente, esquivar de lado anula, e
   assert.equal(side.hp, 2000, "quem está de lado não é pego");
   run(sec(0.4)); h.cd.V = 0;
   const t = foe("t", v(0, 0, -3)), path = foe("p", v(0, 0, -9));
-  run(1, ["V"]);
-  run(sec(T.grabReach) + 3);
+  const down = v(0, -0.17, -0.985); // mira o chão a uns 12 m
+  run(1, ["V"], { aim: down });
+  run(sec(T.grabReach) + 3, [], { aim: down });
   assert.equal(st().grab?.phase, "hold");
-  run(sec(T.grabHold) + 4);
+  run(sec(T.grabHold) + 4, [], { aim: down });
   assert.ok(t.hp < 2000 - 50, `arremessado ${t.hp}`);
-  run(sec(1.5));
+  run(sec(1.5), [], { aim: down });
   assert.ok(path.hp < 2000, "o alvo arremessado atingiu quem estava no caminho");
   void w;
+});
+
+test("Agarrar e Arremessar: o arremesso cai onde a mira aponta, perto ou bem longe", () => {
+  for (const [aim, lo, hi] of [[v(0, -0.17, -0.985), 9, 15], [v(0, 0, -1), 28, 46]] as [V, number, number][]) {
+    const { h, foe, st, run } = setup();
+    const t = foe("t", v(0, 0, -3));
+    run(1, ["V"], { aim });
+    run(sec(T.grabReach + T.grabHold) + 6, [], { aim });
+    run(sec(3), [], { aim });
+    const d = dist2D(t.pos, h.pos);
+    assert.ok(d > lo && d < hi, `caiu a ${d.toFixed(1)} m (esperado ${lo}-${hi})`);
+    void st;
+  }
+});
+
+test("Salto Esmagador: alcança até 34 m e lança quem está no chão para o alto", () => {
+  const { h, foe, st, run } = setup();
+  const t = foe("t", v(0, 0, -30));
+  run(1, ["E"], { aim: v(0, 0, -1) });
+  let top = 0;
+  for (let i = 0; i < sec(2.5); i++) { run(1, [], { aim: v(0, 0, -1) }); top = Math.max(top, t.pos.y); }
+  assert.equal(st().leap, null);
+  assert.ok(h.pos.z < -28 && h.pos.z > -36, `caiu em z=${h.pos.z.toFixed(1)}`);
+  assert.ok(t.hp < 2000, "o alvo foi atingido");
+  assert.ok(top > 1.2, `lançado até y=${top.toFixed(1)}`);
 });
 
 test("Fúria Total: ruge, empurra sem dano relevante, enche a Fúria por 12 s e reduz o dano recebido", () => {
@@ -185,4 +232,6 @@ test("hud: Fúria e Embalo como recursos; cargas do Salto", () => {
   assert.ok(hud.resources.some((r) => r.label === "Fúria") && hud.resources.some((r) => r.label === "Embalo"));
   assert.equal(hud.charges?.[0].key, "E");
   assert.equal(hud.charges?.[0].max, 2);
+  assert.equal(hud.charges?.[1].key, "SHIFT");
+  assert.equal(hud.charges?.[1].max, 3);
 });

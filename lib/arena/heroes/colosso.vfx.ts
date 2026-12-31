@@ -19,7 +19,7 @@ const GUARD_UAL: V3 = [0.55, -0.55, 0.62], GUARD_FAL: V3 = [-0.62, 0.55, 0.56];
 const GUARD_UAR: V3 = [-0.55, -0.55, 0.62], GUARD_FAR: V3 = [0.62, 0.55, 0.56];
 const set3 = (o: V3, a: V3) => { o[0] = a[0]; o[1] = a[1]; o[2] = a[2]; };
 
-const SPARKS = 48, RINGS = 10, WARNS = 2, DUST = 28;
+const SPARKS = 64, RINGS = 12, WARNS = 2, DUST = 40;
 const GREEN = new THREE.Color(0x4cff62), LIME = new THREE.Color(0xc4ff3a), BONE = new THREE.Color(0xd6c9a6), DARK = new THREE.Color(0x7a6a4a), WHITE = new THREE.Color(0xf4fff0), PURPLE = new THREE.Color(0x9a4dff);
 
 function glowTexture(): THREE.CanvasTexture {
@@ -114,6 +114,52 @@ export function createColossoVisualImpl(ctx: VisualCtx): HeroVisual {
   const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: GREEN, depthWrite: false, transparent: true, opacity: 0, toneMapped: false, blending: THREE.AdditiveBlending }));
   aura.visible = false; aura.frustumCulled = false; fxRoot.add(aura);
 
+  // ---- aura verde: casca de brilho colada ao corpo (mesma malha com pele, empurrada para fora, com borda luminosa), anéis no chão e fios de energia subindo ----
+  const AURA_VERT = `
+    #include <common>
+    #include <skinning_pars_vertex>
+    uniform float uShell;
+    varying vec3 vN; varying vec3 vV; varying float vH;
+    void main() {
+      #include <beginnormal_vertex>
+      #include <skinbase_vertex>
+      #include <skinnormal_vertex>
+      #include <begin_vertex>
+      #include <skinning_vertex>
+      transformed += normalize(objectNormal) * uShell;
+      vec4 mv = modelViewMatrix * vec4(transformed, 1.0);
+      vN = normalize(normalMatrix * objectNormal); vV = normalize(-mv.xyz); vH = transformed.y;
+      gl_Position = projectionMatrix * mv;
+    }`;
+  const AURA_FRAG = `
+    uniform vec3 uColor; uniform float uOpacity; uniform float uTime;
+    varying vec3 vN; varying vec3 vV; varying float vH;
+    void main() {
+      float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);
+      float wave = 0.65 + 0.35 * sin(vH * 5.0 - uTime * 6.0);   // ondas de energia subindo pelo corpo
+      float a = (0.12 + f * 1.05) * wave * uOpacity;
+      gl_FragColor = vec4(uColor * (0.7 + f * 1.3), clamp(a, 0.0, 1.0));
+    }`;
+  const shells: THREE.SkinnedMesh[] = [];
+  const shellUni = { uShell: { value: 0.045 }, uColor: { value: new THREE.Color(0x58ff6a) }, uOpacity: { value: 0 }, uTime: { value: 0 } };
+  let shellMat: THREE.ShaderMaterial | null = null;
+  function ensureShell() {
+    if (shells.length || !inst.skinned.length) return;
+    shellMat = new THREE.ShaderMaterial({ uniforms: shellUni, vertexShader: AURA_VERT, fragmentShader: AURA_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    for (const sm of inst.skinned) {
+      if (!sm.parent) continue;
+      const sh = new THREE.SkinnedMesh(sm.geometry, shellMat);
+      sh.bind(sm.skeleton, sm.bindMatrix); sh.frustumCulled = false; sh.castShadow = false; sh.receiveShadow = false; sh.renderOrder = 5; sh.visible = false;
+      sm.parent.add(sh); sh.position.copy(sm.position); sh.quaternion.copy(sm.quaternion); sh.scale.copy(sm.scale); shells.push(sh);
+    }
+  }
+  // anéis no chão debaixo dos pés, em fase trocada: respiram o tempo todo enquanto a aura está acesa
+  const auraRings = [0, 1].map(() => {
+    const m = new THREE.Mesh(geoFull, new THREE.MeshBasicMaterial({ color: GREEN, depthWrite: false, transparent: true, opacity: 0, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending }));
+    m.rotation.x = -Math.PI / 2; m.visible = false; m.frustumCulled = false; fxRoot.add(m); return m;
+  });
+  let wispT = 0;
+
   function pose(self: Combatant, t: number, dt: number): VisualPose | null {
     void t;
     if (freeze > 0) return last;
@@ -160,8 +206,12 @@ export function createColossoVisualImpl(ctx: VisualCtx): HeroVisual {
       case "colosso_leap_go": dustRing(self.pos.x, y, self.pos.z, 3, 12); burst(self.pos.x, y + 0.4, self.pos.z, 10, 6); break;
       case "colosso_slam": if (at) {
         const r = d.radius as number;
-        ring(false, LIME, at.x, at.y, at.z, 0, 0.8, r, 0.55, 1); ring(false, GREEN, at.x, at.y + 0.02, at.z, 0, 0.4, r * 0.75, 0.45, 0.9); ring(false, WHITE, at.x, at.y + 0.04, at.z, 0, 0.3, r * 0.45, 0.3, 0.8);
-        burst(at.x, at.y + 0.6, at.z, 30, 11); dustRing(at.x, at.y, at.z, r * 0.9, 22);
+        // pancada pesada: três anéis, o maior passa da área de dano; poeira e faíscas em coluna
+        ring(false, LIME, at.x, at.y, at.z, 0, 0.8, r * 1.25, 0.65, 1); ring(false, GREEN, at.x, at.y + 0.02, at.z, 0, 0.4, r * 0.9, 0.5, 0.95); ring(false, WHITE, at.x, at.y + 0.04, at.z, 0, 0.3, r * 0.5, 0.3, 0.85);
+        burst(at.x, at.y + 0.6, at.z, 44, 13); dustRing(at.x, at.y, at.z, r * 1.05, 32);
+        for (let i = 0; i < 8; i++) spark(at.x + Math.cos(i) * 0.6, at.y + 0.3, at.z + Math.sin(i) * 0.6, Math.cos(i * 2.1) * 2, 11 + (i % 3) * 2.5, Math.sin(i * 2.1) * 2, 0.7, 0.45, i % 2 ? LIME : WHITE, 14);
+        spark(at.x, at.y + 0.5, at.z, 0, 0, 0, 0.3, 2.4, WHITE, 0, 5);
+        shakeSkin = 1;
         for (let i = 0; i < WARNS; i++) if (wT[i] >= 0) { wT[i] = -1; warnDisc[i].visible = false; warnRim[i].visible = false; } // some o aviso no impacto
       } break;
       case "colosso_charge": dustRing(self.pos.x, y, self.pos.z, 2, 8); break;
@@ -192,15 +242,34 @@ export function createColossoVisualImpl(ctx: VisualCtx): HeroVisual {
     if (freeze > 0) { freeze = Math.max(0, freeze - dt); dt = 0; }
     vt += dt;
     const s = self.kit as unknown as ColossoState;
-    // brilho da Fúria: sobe com a barra; no modo Fúria Total pulsa
-    const raging = s.rageUntil > 0 && s.fury >= 100;
-    rageW += ((raging ? 1 : s.fury / 100 * 0.35) - rageW) * (1 - Math.exp(-4 * dt));
-    if (rageW > 0.03 && self.alive) {
-      aura.visible = true; aura.position.set(self.pos.x, self.pos.y + 1.5 * (self.scale ?? 1), self.pos.z);
-      const sc = (3.4 + (raging ? Math.sin(vt * 9) * 0.35 : 0)) * (self.scale ?? 1);
-      aura.scale.setScalar(sc); (aura.material as THREE.SpriteMaterial).opacity = 0.32 * rageW;
+    // aura da Fúria: com a barra cheia fica leve; na Fúria Total é a aura completa (casca de brilho, anéis no chão, fios subindo e halo)
+    const raging = s.rageUntil > 0 && s.fury >= 100, sc = self.scale ?? 1;
+    rageW += ((raging ? 1 : s.fury / 100 * 0.3) - rageW) * (1 - Math.exp(-(raging ? 6 : 3) * dt));
+    const on = rageW > 0.03 && self.alive;
+    if (on) ensureShell();
+    const pulse = raging ? 0.82 + 0.18 * Math.sin(vt * 9) : 1;
+    shellUni.uOpacity.value = rageW * pulse; shellUni.uTime.value = vt; shellUni.uShell.value = 0.035 + 0.02 * rageW;
+    shellUni.uColor.value.copy(raging ? LIME : GREEN).lerp(GREEN, raging ? 0.35 : 0);
+    for (const sh of shells) sh.visible = on;
+    if (on) {
+      aura.visible = true; aura.position.set(self.pos.x, self.pos.y + 1.4 * sc, self.pos.z);
+      aura.scale.setScalar((4.6 + (raging ? Math.sin(vt * 9) * 0.4 : 0)) * sc); (aura.material as THREE.SpriteMaterial).opacity = 0.3 * rageW;
       (aura.material as THREE.SpriteMaterial).color.copy(raging ? LIME : GREEN);
-    } else aura.visible = false;
+      auraRings.forEach((m, i) => {
+        const ph = (vt * 0.9 + i * 0.5) % 1, r = (1.1 + ph * 1.5) * sc;
+        m.visible = true; m.position.set(self.pos.x, self.pos.y + 0.07, self.pos.z); m.scale.set(r, r, 1);
+        (m.material as THREE.MeshBasicMaterial).opacity = rageW * 0.4 * (1 - ph) * (raging ? 1 : 0.5);
+      });
+      // fios de energia: sobem do corpo, mais densos na Fúria Total
+      wispT -= dt;
+      if (wispT <= 0) {
+        wispT = raging ? 0.035 : 0.14;
+        for (let k = 0; k < (raging ? 2 : 1); k++) {
+          const a = Math.random() * Math.PI * 2, rr = (0.45 + Math.random() * 0.35) * sc;
+          spark(self.pos.x + Math.cos(a) * rr, self.pos.y + (0.15 + Math.random() * 1.9) * sc, self.pos.z + Math.sin(a) * rr, Math.cos(a) * 0.25, 1.5 + Math.random() * 1.2, Math.sin(a) * 0.25, 0.8, 0.4 * sc, Math.random() < 0.5 ? LIME : GREEN, -1.2);
+        }
+      }
+    } else { aura.visible = false; for (const m of auraRings) m.visible = false; }
     void PURPLE;
 
     // aviso do Salto: o disco enche até a borda no ritmo do tempo que falta
@@ -246,6 +315,9 @@ export function createColossoVisualImpl(ctx: VisualCtx): HeroVisual {
       for (const sp of sparks) { fxRoot.remove(sp); (sp.material as THREE.Material).dispose(); }
       for (const m of [...rings, ...warnDisc, ...warnRim]) { fxRoot.remove(m); (m.material as THREE.Material).dispose(); }
       fxRoot.remove(aura); (aura.material as THREE.Material).dispose();
+      for (const sh of shells) sh.parent?.remove(sh);
+      shellMat?.dispose();
+      for (const m of auraRings) { fxRoot.remove(m); (m.material as THREE.Material).dispose(); }
       geoFull.dispose(); geoCone.dispose(); geoDisc.dispose(); tex.dispose();
     },
   };

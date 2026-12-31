@@ -923,6 +923,13 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           else if (e.kind === "bastiao_ult_hit" && e.owner === player.id) { cam.shake = Math.max(cam.shake, 0.4); }
           else if ((e.kind === "bastiao_slam" || e.kind === "bastiao_discharge") && e.owner === player.id) { cam.shake = Math.max(cam.shake, e.kind === "bastiao_slam" ? 0.5 : 0.3); }
           else if (e.kind === "bastiao_shatter" && e.owner === player.id) { cam.shake = Math.max(cam.shake, 0.35); }
+          else if (e.kind === "colosso_slam" || e.kind === "colosso_finisher" || e.kind === "colosso_vslam" || e.kind === "colosso_wall" || e.kind === "colosso_roar") {
+            // tremor de pancada do Hulk: forte para quem bate, e cai com a distância para quem está por perto
+            const at = (e.data.at as { x: number; z: number } | undefined) ?? player.pos, d = Math.hypot(player.pos.x - at.x, player.pos.z - at.z);
+            const base = e.kind === "colosso_slam" ? 0.8 : e.kind === "colosso_roar" ? 0.6 : 0.55, mine = e.owner === player.id;
+            const k = mine ? base : base * Math.max(0, 1 - d / 28);
+            if (k > 0.05) { cam.hit(Math.min(1, k), mine && e.kind === "colosso_slam" ? 6 : 0); if (mine || d < 12) sfx.boom(); }
+          }
           else if (e.kind === "orb" && e.owner === player.id) sfx.orb();
           else if (e.kind === "death") { const by = e.data.by === player.id; if (by) { sfx.kill(); vibrar("abate"); } }
           else if (e.kind === "hitstop") { cam.shake = Math.max(cam.shake, 0.4); sfx.boom(); }

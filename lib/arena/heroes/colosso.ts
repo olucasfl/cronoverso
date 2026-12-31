@@ -30,12 +30,12 @@ export const COLOSSO: HeroDefinition = {
   habilidades: [
     { key: "RMB", nome: "Guarda Cruzada", texto: "Segure o botão direito: os braços cruzados à frente barram 50% do dano que vem de frente (de perto ou de longe) e metade do empurrão. O dano barrado enche a Fúria e a Ultimate. Andar fica 40% mais lento.", recarga: 1.5, numeros: "-50% de dano frontal, +Fúria" },
     { key: "Q", nome: "Palmada Sônica", texto: "Bate as palmas e solta uma onda em cone de 10 m: 55 de dano, empurra 16 m/s, atordoa por 0,7 s, derruba quem voa (sem voo por 1,6 s) e destrói os projéteis inimigos no caminho.", recarga: 9, numeros: "55 de dano, 10 m, derruba voadores" },
-    { key: "E", nome: "Salto Esmagador", texto: "Duas cargas. Agacha (0,3 s), salta até 22 m e cai esmagando o chão: 130 de dano no centro (65 na borda) em 7,5 m, joga os inimigos para o alto e atordoa por 0,5 s. A onda sobe até 8 m: quem voa e é pego perde o voo por 1,5 s. Um círculo no chão mostra onde ele cai, desde o começo do salto.", recarga: 10, numeros: "130 de dano, 7,5 m, 2 cargas" },
-    { key: "SHIFT", nome: "Investida de Touro", texto: "Agacha (0,2 s) e corre cerca de 11 m em linha reta, imune a controle, jogando para o lado quem encontra (55 de dano). Bater numa parede machuca quem estiver perto (40) e deixa o Hulk atordoado por 0,7 s.", recarga: 8, numeros: "55 de dano, 11 m, imune a controle" },
-    { key: "V", nome: "Agarrar e Arremessar", texto: "Agarra o inimigo mais perto na frente (até 4,6 m) e o segura por 0,6 s. Mirando para a frente, arremessa: 60 de dano nele e 45 em quem for atingido no caminho. Mirando para baixo, bate com ele no chão: 85 de dano em 4,2 m. Dá para esquivar do agarrão; quem tem Imparável ou Intangível não é agarrado.", recarga: 10, numeros: "60 de arremesso, 85 de pancada" },
+    { key: "E", nome: "Salto Esmagador", texto: "Duas cargas. Agacha (0,3 s), salta até 34 m e cai esmagando o chão com um tremor: 130 de dano no centro (65 na borda) em 7,5 m, lança os inimigos para o alto e atordoa por 0,8 s. A onda sobe até 8 m: quem voa e é pego perde o voo por 1,5 s. Um círculo no chão mostra onde ele cai, desde o começo do salto.", recarga: 10, numeros: "130 de dano, 7,5 m, 2 cargas" },
+    { key: "SHIFT", nome: "Investida de Touro", texto: "Três cargas. Agacha (0,2 s) e investe cerca de 13 m exatamente na direção da mira, inclusive para o alto, imune a controle, jogando para o lado quem encontra (55 de dano); quem voa e é atingido cai e fica sem voar por 1,2 s. Bater numa parede machuca quem estiver perto (40) e deixa o Hulk atordoado por 0,7 s.", recarga: 8, numeros: "55 de dano, 13 m, 3 cargas" },
+    { key: "V", nome: "Agarrar e Arremessar", texto: "Agarra o inimigo mais perto na frente (até 4,6 m), ergue acima da cabeça e o arremessa até onde a mira apontar (até 45 m): 60 de dano nele e 45 em quem for atingido no caminho. Mirando quase reto para baixo, bate com ele no chão: 85 de dano em 4,2 m. Dá para esquivar do agarrão; quem tem Imparável ou Intangível não é agarrado.", recarga: 10, numeros: "60 de arremesso, até 45 m, 85 de pancada" },
     { key: "R", nome: "Fúria Total", texto: "Ruge (0,9 s, empurra todos em 9 m sem dano) e entra no modo Fúria por 12 s: Fúria sempre cheia, 20% menos dano recebido, +15% de velocidade, golpes 25% mais rápidos e o Salto Esmagador com 30% mais área. Devolve uma carga do salto.", recarga: 0, numeros: "12 s de Fúria máxima" },
   ],
-  dica: "Corra em linha reta para ganhar Embalo (até +30% de velocidade). Feche a distância com a Investida ou o Salto, termine o combo e use a Palmada para se livrar de quem encosta.",
+  dica: "Corra em linha reta para ganhar Embalo (até +30% de velocidade). Feche a distância com a Investida (três cargas, mire para cima contra quem voa) ou o Salto, termine o combo e use a Palmada para se livrar de quem encosta.",
   contraJogo: {
     vantagem: "Vida enorme, dano em área e controle de quem chega perto",
     desvantagem: "Sem ataque à distância: sofre de quem atira e se afasta",
@@ -81,9 +81,10 @@ export interface ColossoState {
   leap: { phase: "wind" | "air" | "rec"; t0: number; go: number; until: number; from: V; target: V; T: number; hitDone: boolean } | null;
   leaps: ChargePool;
   /** Investida de Touro (Shift). */
-  charge: { t0: number; go: number; until: number; dir: V; hit: string[]; slow: number; walled: boolean; px: number; pz: number } | null;
+  charge: { t0: number; go: number; until: number; dir: V; y: number; hit: string[]; slow: number; walled: boolean; px: number; py: number; pz: number } | null;
+  charges: ChargePool;
   /** Agarrar e Arremessar (V): alcança, segura e solta (arremesso ou pancada no chão). */
-  grab: { phase: "reach" | "hold" | "rec"; t0: number; at: number; until: number; victim: string | null; slam: boolean; dir: V } | null;
+  grab: { phase: "reach" | "hold" | "rec"; t0: number; at: number; until: number; victim: string | null; slam: boolean; dir: V; pickT: number } | null;
   /** Inimigos no ar depois do arremesso: quem eles atravessam leva dano uma vez. */
   flying: { id: string; until: number; t0: number; hit: string[] }[];
   /** Embalo: 0 a 1, cresce correndo reto e cai ao parar ou virar. */
@@ -91,6 +92,8 @@ export interface ColossoState {
   speedMult: number;
 }
 export const LEAP_CHARGES = { max: 2, regen: 10, gap: 1 };
+/** Investida de Touro em cargas (como o Capitão e o Thor): três seguidas, cada uma volta em `regen` s. */
+export const CHARGE_CHARGES = { max: 3, regen: 8, gap: 0.6 };
 
 /** Números de balanceamento (valores iniciais; ajuste fino depois de jogar com os bots). */
 export const COLOSSO_TUNING = {
@@ -104,14 +107,14 @@ export const COLOSSO_TUNING = {
   /** Guarda: parte barrada, velocidade, ângulo frontal (cos 75°). */
   guardBlock: 0.5, guardSpeed: 0.6, frontCos: 0.259, guardMin: 0.3,
   /** Palmada. */
-  clapWind: 0.28, clapEnd: 0.55, clapRange: 10, clapLock: 1.6, clapHalf: 0.75, clapDamage: 55, clapKnock: 16, clapStun: 0.7,
+  clapWind: 0.48, clapEnd: 0.78, clapRange: 10, clapLock: 1.6, clapHalf: 0.75, clapDamage: 55, clapKnock: 16, clapStun: 0.7,
   /** Salto Esmagador: preparo, alcance, tempo de voo base, queda, raio, dano (centro e borda), empurrão e recuperação. */
-  leapWind: 0.3, leapMin: 5, leapMax: 22, leapDefault: 14, leapFlight: 0.6, leapPerM: 0.015, leapRec: 0.45,
-  leapReach: 8, leapLock: 1.5, leapRadius: 7.5, leapDamage: 130, leapEdge: 0.5, leapKnock: 7, leapUp: 9, leapStun: 0.5,
+  leapWind: 0.3, leapMin: 5, leapMax: 34, leapDefault: 18, leapFlight: 0.65, leapPerM: 0.018, leapRec: 0.5,
+  leapReach: 8, leapLock: 1.5, leapRadius: 7.5, leapDamage: 130, leapEdge: 0.5, leapKnock: 10, leapUp: 12, leapStun: 0.8, leapShake: 1,
   /** Investida: preparo, velocidade, duração, dano, empurrão lateral, e a batida na parede. */
-  chargeWind: 0.2, chargeSpeed: 20, chargeTime: 0.55, chargeDamage: 55, chargeKnock: 10, chargeProbe: 1.7, wallDamage: 40, wallRadius: 4, wallStun: 0.4, selfStun: 0.7,
+  chargeWind: 0.2, chargeSpeed: 24, chargeTime: 0.55, chargeUp: 0.87, chargeDown: -0.5, chargeDown2: 1.2, chargeDamage: 55, chargeKnock: 10, chargeProbe: 1.7, wallDamage: 40, wallRadius: 4, wallStun: 0.4, selfStun: 0.7,
   /** Agarrão: preparo, alcance, abertura, tempo segurando, recuperação, arremesso, dano no caminho, pancada no chão. */
-  grabReach: 0.3, grabRange: 4.6, grabHalf: 0.8, grabHold: 0.6, grabRec: 0.45, grabMiss: 0.5, throwSpeed: 20, throwUp: 6, throwDamage: 60, pathDamage: 45, landDamage: 35, slamAim: -0.45, slamDamage: 85, slamRadius: 4.2,
+  grabReach: 0.38, grabRange: 4.6, grabHalf: 0.8, grabHold: 0.67, grabRec: 0.35, grabMiss: 0.5, grabLift: 0.3, throwMax: 45, throwMin: 6, throwDamage: 60, pathDamage: 45, landDamage: 35, slamAim: -0.45, slamDamage: 85, slamRadius: 4.2,
   /** Fúria Total. */
   roarTime: 0.9, roarAt: 0.4, roarRadius: 9, roarKnock: 8, rageSeconds: 12, rageReduce: 0.2, rageSpeed: 0.15, rageSwing: 0.8, rageRadius: 1.3,
 } as const;
@@ -232,11 +235,12 @@ function leapImpact(self: Combatant, s: ColossoState, w: World) {
   for (const t of hit) {
     const dd = dist2D(t.pos, self.pos), k = 1 - (1 - T.leapEdge) * clamp(dd / R, 0, 1);
     const away = norm(flat(sub(t.pos, self.pos))), air = !t.grounded && t.pos.y > self.pos.y + 0.8;
-    const dealt = w.damage(t, T.leapDamage * k * mul, self, { tag: "E", knockback: v(away.x * T.leapKnock, air ? -4 : T.leapUp, away.z * T.leapKnock), from: self.pos });
+    // quem está no chão é lançado para o alto (mais forte no centro); quem voa é derrubado
+    const dealt = w.damage(t, T.leapDamage * k * mul, self, { tag: "E", knockback: v(away.x * T.leapKnock * (0.6 + 0.4 * k), air ? -4 : T.leapUp * (0.7 + 0.3 * k), away.z * T.leapKnock * (0.6 + 0.4 * k)), from: self.pos });
     if (dealt > 0) { n++; w.applyStatus(t, "stun", T.leapStun, 1); if (air) { w.applyStatus(t, "flightLock", T.leapLock); t.vel.y = Math.min(t.vel.y, -8); } }
   }
   w.fx("colosso_slam", self, { at: { ...self.pos }, radius: R, n });
-  w.fx("hitstop", self, { ms: HITSTOP_MS * 1.5 });
+  w.fx("hitstop", self, { ms: HITSTOP_MS * 2.5 });
 }
 
 function runLeap(self: Combatant, s: ColossoState, w: World) {
@@ -272,20 +276,23 @@ function runCharge(self: Combatant, s: ColossoState, w: World) {
   const c = s.charge!;
   self.moveLock = true;
   const gravity = () => { if (!self.grounded) self.vel.y -= GRAVITY * w.dt; else self.vel.y = 0; };
-  if (w.time < c.go) { self.vel.x = 0; self.vel.z = 0; gravity(); c.px = self.pos.x; c.pz = self.pos.z; return; }
-  self.vel.x = c.dir.x * T.chargeSpeed; self.vel.z = c.dir.z * T.chargeSpeed; gravity();
-  // quem está no caminho vai para o lado, uma vez cada
+  if (w.time < c.go) { self.vel.x = 0; self.vel.z = 0; gravity(); c.px = self.pos.x; c.py = self.pos.y; c.pz = self.pos.z; return; }
+  // a investida segue a mira em 3D: para cima contra voadores, ou descendo; rente ao chão vale a gravidade normal
+  const flatK = Math.sqrt(Math.max(0, 1 - c.y * c.y)), sp = T.chargeSpeed;
+  self.vel.x = c.dir.x * sp * flatK; self.vel.z = c.dir.z * sp * flatK;
+  if (c.y > 0.05 || (c.y < -0.05 && !self.grounded)) { self.vel.y = sp * c.y; if (c.y > 0.05) self.grounded = false; } else gravity();
+  // quem está no caminho vai para o lado, uma vez cada; quem voa cai e perde o voo
   const mul = dmgMul(s), side = v(-c.dir.z, 0, c.dir.x);
-  for (const t of w.inCircle(self, add(self.pos, scale(c.dir, 1.0)), T.chargeProbe)) {
+  for (const t of w.inCircle(self, add(add(self.pos, v(0, 0.9, 0)), scale(norm(v(c.dir.x * flatK, c.y, c.dir.z * flatK)), 1.0)), T.chargeProbe + (c.y > 0.2 ? 0.8 : 0))) {
     if (c.hit.includes(t.id)) continue;
     c.hit.push(t.id);
-    const sg = dot(flat(sub(t.pos, self.pos)), side) >= 0 ? 1 : -1;
-    const dealt = w.damage(t, T.chargeDamage * mul, self, { tag: "SHIFT", knockback: v(c.dir.x * 6 + side.x * sg * T.chargeKnock, 3, c.dir.z * 6 + side.z * sg * T.chargeKnock), from: self.pos });
-    if (dealt > 0) w.fx("colosso_charge_hit", self, { at: chest(t, 1), });
+    const sg = dot(flat(sub(t.pos, self.pos)), side) >= 0 ? 1 : -1, airborne = !t.grounded && t.pos.y > self.pos.y + 0.6;
+    const dealt = w.damage(t, T.chargeDamage * mul, self, { tag: "SHIFT", knockback: v(c.dir.x * 6 + side.x * sg * T.chargeKnock, airborne ? -12 : 3, c.dir.z * 6 + side.z * sg * T.chargeKnock), from: self.pos });
+    if (dealt > 0) { if (airborne) w.applyStatus(t, "flightLock", T.chargeDown2); w.fx("colosso_charge_hit", self, { at: chest(t, 1) }); }
   }
   // parede: o corpo andou menos de 35% do esperado neste passo
-  const moved = Math.hypot(self.pos.x - c.px, self.pos.z - c.pz), want = T.chargeSpeed * w.dt;
-  c.px = self.pos.x; c.pz = self.pos.z;
+  const moved = Math.hypot(self.pos.x - c.px, self.pos.y - c.py, self.pos.z - c.pz), want = sp * w.dt;
+  c.px = self.pos.x; c.py = self.pos.y; c.pz = self.pos.z;
   c.slow = moved < want * 0.35 && w.time - c.go > 0.12 ? c.slow + 1 : 0;
   if (c.slow >= 3 && !c.walled) {
     c.walled = true;
@@ -297,9 +304,24 @@ function runCharge(self: Combatant, s: ColossoState, w: World) {
     w.applyStatus(self, "stun", T.selfStun, 1);
     w.fx("colosso_wall", self, { at: add(self.pos, scale(c.dir, 1.2)) });
     w.fx("hitstop", self, { ms: HITSTOP_MS * 1.5 });
-    s.charge = null; self.moveLock = false; self.vel.x = 0; self.vel.z = 0; return;
+    s.charge = null; self.moveLock = false; self.vel.x = 0; self.vel.z = 0; if (self.vel.y > 2) self.vel.y = 2; return;
   }
-  if (w.time >= c.until) { s.charge = null; self.moveLock = false; self.vel.x = c.dir.x * 9; self.vel.z = c.dir.z * 9; }
+  if (w.time >= c.until) { s.charge = null; self.moveLock = false; self.vel.x = c.dir.x * 9; self.vel.z = c.dir.z * 9; if (self.vel.y > 4) self.vel.y = 4; } // derrapa ao parar
+}
+
+/** Onde o arremesso cai: o ponto que a mira encosta (chão ou parede), até `throwMax` m; mirando no horizonte ou no céu, o mais longe possível. */
+function throwTarget(self: Combatant, input: Input, w: World): V {
+  const sc = self.scale ?? 1, eye = add(self.pos, v(0, 1.6 * sc, 0)), aim = norm(input.aim);
+  const fl = flat(input.aim), dir = Math.hypot(fl.x, fl.z) > 0.01 ? norm(fl) : yawDir(self.yaw);
+  const ray = w.rayEnd(eye, add(eye, scale(aim, 70)));
+  let x = ray.end.x, z = ray.end.z, d = Math.hypot(x - self.pos.x, z - self.pos.z);
+  if (aim.y < -0.02) {
+    const t = (eye.y - self.pos.y) / -aim.y, gx = eye.x + aim.x * t, gz = eye.z + aim.z * t, gd = Math.hypot(gx - self.pos.x, gz - self.pos.z);
+    if (!ray.blocked || gd < d) { x = gx; z = gz; d = gd; }
+  } else if (!ray.blocked) { d = T.throwMax; x = self.pos.x + dir.x * d; z = self.pos.z + dir.z * d; }
+  else d = Math.max(0, d - 1); // parede: o corpo cai rente a ela, não dentro
+  d = clamp(d, T.throwMin, T.throwMax);
+  return leapGround(self, w, self.pos.x + (x - self.pos.x) * (d / Math.max(0.01, Math.hypot(x - self.pos.x, z - self.pos.z))), self.pos.z + (z - self.pos.z) * (d / Math.max(0.01, Math.hypot(x - self.pos.x, z - self.pos.z))), d);
 }
 
 /** Escolhe quem o agarrão pega: o mais perto na frente, que não seja imparável nem intangível. */
@@ -323,7 +345,7 @@ function runGrab(self: Combatant, s: ColossoState, input: Input, w: World) {
     if (w.time >= g.at) {
       const t = pickVictim(self, g.dir, w);
       if (!t) { g.phase = "rec"; g.until = w.time + T.grabMiss; w.fx("colosso_grab_miss", self, {}); return; }
-      g.victim = t.id; g.phase = "hold"; g.until = w.time + T.grabHold;
+      g.victim = t.id; g.phase = "hold"; g.until = w.time + T.grabHold; g.pickT = w.time;
       w.applyStatus(t, "stun", T.grabHold + 0.3, 1);
       w.fx("colosso_grab", self, { victim: t.id });
     }
@@ -331,8 +353,9 @@ function runGrab(self: Combatant, s: ColossoState, input: Input, w: World) {
   }
   if (g.phase === "hold") {
     if (!victim || !victim.alive) { g.victim = null; g.phase = "rec"; g.until = w.time + 0.2; return; }
-    // o inimigo fica na frente do peito
-    const hold = add(self.pos, add(scale(yawDir(self.yaw), 1.5 * (self.scale ?? 1)), v(0, 0.5, 0)));
+    // o inimigo sobe da frente do peito até acima da cabeça (o clipe ergue os braços) e fica lá até o arremesso
+    const sc = self.scale ?? 1, lift = clamp((w.time - g.pickT) / T.grabLift, 0, 1), e = lift * lift * (3 - 2 * lift);
+    const hold = add(self.pos, add(scale(yawDir(self.yaw), (1.5 - 0.8 * e) * sc), v(0, (0.5 + 2.1 * e) * sc, 0)));
     victim.pos = hold; victim.vel = v(0, 0, 0);
     g.slam = input.aim.y < T.slamAim;
     if (w.time >= g.until) {
@@ -350,11 +373,17 @@ function runGrab(self: Combatant, s: ColossoState, input: Input, w: World) {
         w.fx("colosso_vslam", self, { at, radius: T.slamRadius, n });
         w.fx("hitstop", self, { ms: HITSTOP_MS * 1.5 });
       } else {
-        victim.pos = add(hold, v(0, 0.3, 0));
-        const dealt = w.damage(victim, T.throwDamage * mul, self, { tag: "V-throw", knockback: v(dir.x * T.throwSpeed, T.throwUp, dir.z * T.throwSpeed), from: self.pos });
-        void dealt;
-        s.flying.push({ id: victim.id, t0: w.time, until: w.time + 1.4, hit: [victim.id] });
-        w.fx("colosso_throw", self, { victim: victim.id, dir });
+        // arco até o ponto que a mira indica: o tempo de voo cresce com a distância e a velocidade sai da balística
+        const target = throwTarget(self, input, w), from = { ...hold };
+        const d = Math.hypot(target.x - from.x, target.z - from.z), Tf = clamp(0.5 + d * 0.022, 0.55, 1.6);
+        victim.pos = from;
+        w.damage(victim, T.throwDamage * mul, self, { tag: "V-throw", from: self.pos });
+        victim.vel = v((target.x - from.x) / Tf, (target.y - from.y + 0.5 * GRAVITY * Tf * Tf) / Tf, (target.z - from.z) / Tf);
+        victim.grounded = false;
+        w.applyStatus(victim, "flightLock", Tf + 0.2);
+        w.applyStatus(victim, "padFlight", Tf + 0.4); // a física solta a velocidade horizontal no ar; este estado faz o corpo seguir o arco inteiro
+        s.flying.push({ id: victim.id, t0: w.time, until: w.time + Tf + 0.5, hit: [victim.id] });
+        w.fx("colosso_throw", self, { victim: victim.id, dir, target: { ...target }, T: Tf });
         w.fx("hitstop", self, { ms: HITSTOP_MS });
       }
       g.victim = null; g.phase = "rec"; g.until = w.time + T.grabRec;
@@ -372,7 +401,10 @@ function stepFlying(self: Combatant, s: ColossoState, w: World) {
     const t = w.combatants.find((c) => c.id === f.id);
     if (!t || !t.alive) return false;
     if (w.time > f.t0 + 0.12 && (t.grounded || w.time >= f.until)) {
-      w.damage(t, T.landDamage * mul, self, { tag: "V-land", knockback: v(0, 0, 0), from: self.pos });
+      w.clearStatus(t, "padFlight");
+      t.vel.x = 0; t.vel.z = 0; // pousa onde o arremesso mirou, sem deslizar
+      const dealt = w.damage(t, T.landDamage * mul, self, { tag: "V-land", knockback: v(0, 0, 0), from: self.pos });
+      if (dealt > 0) w.applyStatus(t, "stun", 0.5, 1);
       w.fx("colosso_throw_land", self, { at: { ...t.pos } });
       return false;
     }
@@ -417,7 +449,7 @@ export const COLOSSO_KIT: HeroKit = {
   init(self) {
     const st: ColossoState = {
       fury: 0, furyT: -9, rageUntil: 0, roar: null, combo: 0, comboT: -9, chain: 0, swing: null, guard: false, guardT0: -9, clap: null,
-      leap: null, leaps: newCharges(LEAP_CHARGES.max, LEAP_CHARGES.regen, LEAP_CHARGES.gap), charge: null, grab: null, flying: [],
+      leap: null, leaps: newCharges(LEAP_CHARGES.max, LEAP_CHARGES.regen, LEAP_CHARGES.gap), charge: null, charges: newCharges(CHARGE_CHARGES.max, CHARGE_CHARGES.regen, CHARGE_CHARGES.gap), grab: null, flying: [],
       embalo: 0, heading: v(0, 0, 0), headingT: 0, speedMult: COLOSSO.velocidade / BODY.walk,
     };
     Object.assign(self.kit, st);
@@ -427,6 +459,7 @@ export const COLOSSO_KIT: HeroKit = {
     const s = S(self);
     const base = COLOSSO.velocidade / BODY.walk, rage = raging(s, w);
     stepCharges(s.leaps, w.dt); self.cd.E = iconCooldown(s.leaps, w.time);
+    stepCharges(s.charges, w.dt); self.cd.SHIFT = iconCooldown(s.charges, w.time);
     stepFlying(self, s, w);
     // Fúria: no modo Fúria Total fica cheia; fora dele só cai depois de uns segundos sem brigar
     if (rage) s.fury = 100;
@@ -474,13 +507,14 @@ export const COLOSSO_KIT: HeroKit = {
     // --- Fúria Total ---
     if (input.pressed.R && self.ult >= 100) { startRoar(self, s, w); return; }
     // --- Investida de Touro (Shift) ---
-    if (input.pressed.SHIFT && self.cd.SHIFT <= 0) {
-      self.cd.SHIFT = cdOf("SHIFT"); s.guard = false; s.swing = null;
-      const fl = flat(input.aim), dir = Math.hypot(fl.x, fl.z) > 0.01 ? fl : yawDir(self.yaw);
-      s.charge = { t0: w.time, go: w.time + T.chargeWind, until: w.time + T.chargeWind + T.chargeTime, dir, hit: [], slow: 0, walled: false, px: self.pos.x, pz: self.pos.z };
+    if (input.pressed.SHIFT && canSpend(s.charges, w.time)) {
+      spendCharge(s.charges, w.time); self.cd.SHIFT = iconCooldown(s.charges, w.time); s.guard = false; s.swing = null;
+      const fl = norm(flat(input.aim)), dir = Math.hypot(fl.x, fl.z) > 0.01 ? fl : yawDir(self.yaw);
+      const y = clamp(norm(input.aim).y, T.chargeDown, T.chargeUp);
+      s.charge = { t0: w.time, go: w.time + T.chargeWind, until: w.time + T.chargeWind + T.chargeTime, dir, y, hit: [], slow: 0, walled: false, px: self.pos.x, py: self.pos.y, pz: self.pos.z };
       w.applyStatus(self, "unstoppable", T.chargeWind + T.chargeTime + 0.05);
       self.moveLock = true; self.yaw = yawOf(dir); self.vel = v(0, self.grounded ? 0 : self.vel.y * 0.2, 0);
-      w.fx("colosso_charge", self, { dir, wind: T.chargeWind });
+      w.fx("colosso_charge", self, { dir, y, wind: T.chargeWind });
       return;
     }
     // --- Salto Esmagador (E) ---
@@ -497,7 +531,7 @@ export const COLOSSO_KIT: HeroKit = {
     if (input.pressed.V && self.cd.V <= 0) {
       self.cd.V = cdOf("V"); s.guard = false; s.swing = null;
       const fl = flat(input.aim), dir = Math.hypot(fl.x, fl.z) > 0.01 ? fl : yawDir(self.yaw);
-      s.grab = { phase: "reach", t0: w.time, at: w.time + T.grabReach, until: 0, victim: null, slam: false, dir };
+      s.grab = { phase: "reach", t0: w.time, at: w.time + T.grabReach, until: 0, victim: null, slam: false, dir, pickT: 0 };
       self.moveLock = true; self.yaw = yawOf(dir); self.vel = v(0, self.grounded ? 0 : self.vel.y * 0.2, 0);
       w.fx("colosso_grab_start", self, { dir });
       return;
@@ -559,10 +593,11 @@ export const COLOSSO_KIT: HeroKit = {
   },
 
   cutCd(self, key, seconds) {
-    if (key !== "E") return;
-    const s = S(self); cutRecharge(s.leaps, seconds); self.cd.E = s.leaps.n > 0 ? 0 : s.leaps.t;
+    const s = S(self);
+    if (key === "E") { cutRecharge(s.leaps, seconds); self.cd.E = s.leaps.n > 0 ? 0 : s.leaps.t; }
+    if (key === "SHIFT") { cutRecharge(s.charges, seconds); self.cd.SHIFT = s.charges.n > 0 ? 0 : s.charges.t; }
   },
-  refillCd(self) { fillCharges(S(self).leaps); self.cd.E = 0; },
+  refillCd(self) { const s = S(self); fillCharges(s.leaps); fillCharges(s.charges); self.cd.E = 0; self.cd.SHIFT = 0; },
 
   guarding(self) { return S(self).guard; },
 
@@ -576,7 +611,7 @@ export const COLOSSO_KIT: HeroKit = {
   hud(self) {
     const s = S(self);
     return {
-      charges: [{ key: "E", n: s.leaps.n, max: s.leaps.max, t: s.leaps.t }],
+      charges: [{ key: "E", n: s.leaps.n, max: s.leaps.max, t: s.leaps.t }, { key: "SHIFT", n: s.charges.n, max: s.charges.max, t: s.charges.t }],
       resources: [
         { label: "Fúria", value: s.fury, max: 100 },
         { label: "Embalo", value: s.embalo * 100, max: 100 },

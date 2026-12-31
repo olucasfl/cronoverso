@@ -447,8 +447,8 @@ export class BotController {
         break;
       }
       case "colosso": { // sem ataque à distância: fecha com salto ou investida e luta de perto
-        if (d2 > 10 && d2 < 22 && los && ready("E") && roll()) inp.pressed.E = true;
-        else if (d2 > prof_shift(self) && d2 < 14 && los && ready("SHIFT") && roll()) inp.pressed.SHIFT = true;
+        if (d2 > 10 && d2 < 30 && los && ready("E") && roll()) inp.pressed.E = true;
+        else if (d2 > prof_shift(self) && d2 < 16 && los && ready("SHIFT") && roll()) inp.pressed.SHIFT = true;
         else if ((d2 < 7 || (d2 < 10 && target.pos.y > 1.2)) && ready("Q") && los && roll()) inp.pressed.Q = true;
         else if (d2 < 4 && ready("V") && los && roll()) inp.pressed.V = true;
         else if (d2 < 3.2 && ready("RMB") && w.rng() < 0.1) this.guard(b, inp, { guardKey: "RMB", guardHold: 1.1 }, t);

@@ -142,9 +142,12 @@ export class LocoBrain {
       this.armsUntil = -9;
       return true;
     }
-    if (kind === "colosso_clap_start" && an.has("clap")) { an.playOver("clap", { speed: 1.1, from: 0, mask: "all", fadeIn: 0.05, fadeOut: 0.2 }); return true; }
-    if (kind === "colosso_grab_start" && an.has("grab")) { an.playOver("grab", { speed: 1.6, from: 0, mask: "all", fadeIn: 0.05, fadeOut: 0.15 }); return true; }
-    if (kind === "colosso_throw" && an.has("throw")) { an.playOver("throw", { speed: 1.5, from: 0.1, mask: "all", fadeIn: 0.05, fadeOut: 0.25 }); return true; }
+    // Palmada: braços sobem, seguram e batem (0,87 s de clipe; o impacto da simulação cai a 0,48 s, no fim do gesto)
+    if (kind === "colosso_clap_start" && an.has("clap")) { an.playOver("clap", { speed: 1.15, from: 0, mask: "all", fadeIn: 0.1, fadeOut: 0.3 }); return true; }
+    // Agarrão: alcança, ergue acima da cabeça e arremessa num só clipe (contato a 0,38 s, soltura a 1,05 s da simulação)
+    if (kind === "colosso_grab_start" && an.has("grab_throw")) { an.playOver("grab_throw", { speed: 1.15, from: 0, mask: "all", fadeIn: 0.08, fadeOut: 0.3 }); return true; }
+    if (kind === "colosso_grab_miss") { an.cancelOver(0.2); return true; }
+    if (kind === "colosso_throw") return true; // o arremesso já está no clipe do agarrão
     if (kind === "colosso_vslam" && an.has("slam_grab")) { an.playOver("slam_grab", { speed: 1.5, from: 0.9, mask: "all", fadeIn: 0.05, fadeOut: 0.3 }); return true; }
     if (kind === "colosso_roar_start" && an.has("roar")) { an.playOver("roar", { speed: 1.6, from: 0, mask: "all", fadeIn: 0.06, fadeOut: 0.3 }); return true; }
     return false;

@@ -6,8 +6,8 @@ const J = (clip, extra = {}) => ({ clip, ...extra });
 const M = (mixamo, extra = {}) => ({ mixamo, ...extra });
 export const CLIPES = [
   // ---- parada e deslocamento ----
-  { nome: "combat_idle", de: [J("amb_a")], loop: true },
-  { nome: "lobby_idle", de: [J("amb_a")], loop: true },
+  { nome: "combat_idle", de: [J("amb_a")], loop: true, suavizar: 8 },
+  { nome: "lobby_idle", de: [J("amb_a")], loop: true, suavizar: 8 },
   { nome: "mv_walk_f", de: [J("loco_grap_hmn_walk_n")], loop: true, medeVelocidade: true },
   { nome: "mv_walk_b", de: [J("loco_grap_hmn_walk_s")], loop: true, medeVelocidade: true },
   { nome: "mv_walk_l", de: [J("loco_grap_hmn_walk_w")], loop: true, medeVelocidade: true },
@@ -33,8 +33,13 @@ export const CLIPES = [
   { nome: "fury2", de: [M("Fist_Fight_A.fbx", { t0: 1.8, t1: 2.5 })] },
   { nome: "fury3", de: [M("Fist_Fight_A.fbx", { t0: 2.45, t1: 3.15 })] },
   { nome: "charge", de: [J("loco_run_shoulder_charge")] },
-  { nome: "clap", de: [J("pnch_2hnd_raise"), J("pnch_sonic_clap")] },
+  // Palmada: braços abrem devagar (preparo), seguram um instante e batem; a pose volta sozinha pela mistura do jogo
+  { nome: "clap", de: [J("pnch_2hnd_raise", { estica: 2.2 }), J("pnch_sonic_clap", { estica: 2.4 })] },
+  { nome: "clap_a", de: [J("pnch_2hnd_raise", { estica: 3 })] },
+  { nome: "clap_b", de: [J("pnch_sonic_clap", { estica: 3 })] },
+  // Agarrão: alcança com as duas mãos, ergue o inimigo acima da cabeça, segura e arremessa
   { nome: "grab", de: [J("grap_hmn_gv")] },
+  { nome: "grab_throw", de: [J("grap_hmn_gv", { t1: 0.45 }), J("grap_boss_amb_gv", { t0: 0.3, t1: 0.6, ponte: 6 }), J("grap_boss_amb_gv", { t0: 0.95, t1: 1.45, ponte: 2 })] },
   { nome: "throw", de: [J("grap_hmn_throw_n_gv")] },
   { nome: "slam_grab", de: [J("grap_hmn_gamma_slam_gv")] },
   { nome: "roar", de: [J("amb_rage_2")] },
