@@ -43,21 +43,17 @@ export const ESTRONDO: HeroDefinition = {
     ],
   },
   rig: {
-    hips: "bip001pelvis", spine: ["bip001spine", "bip001spine1", "bip001spine2"], head: "bip001head",
-    upperArmL: "bip001lupperarm", foreArmL: "bip001lforearm", handL: "bip001lhand",
-    upperArmR: "bip001rupperarm", foreArmR: "bip001rforearm", handR: "bip001rhand",
-    thighL: "bip001lthigh", calfL: "bip001lcalf", footL: "bip001lfoot", toeL: "bip001ltoe0",
-    thighR: "bip001rthigh", calfR: "bip001rcalf", footR: "bip001rfoot", toeR: "bip001rtoe0",
+    hips: "mixamorighips", spine: ["mixamorigspine", "mixamorigspine1", "mixamorigspine2"], head: "mixamorighead",
+    upperArmL: "mixamorigleftarm", foreArmL: "mixamorigleftforearm", handL: "mixamoriglefthand",
+    upperArmR: "mixamorigrightarm", foreArmR: "mixamorigrightforearm", handR: "mixamorigrighthand",
+    thighL: "mixamorigleftupleg", calfL: "mixamorigleftleg", footL: "mixamorigleftfoot", toeL: "mixamoriglefttoebase",
+    thighR: "mixamorigrightupleg", calfR: "mixamorigrightleg", footR: "mixamorigrightfoot", toeR: "mixamorigrighttoebase",
   },
   materiais: {
-    // o corpo é um atlas só: aço escuro escovado, pele e couro saem da cor; a capa é tecido pesado fosco, sem brilho
-    thor_body: {
-      metalness: 0.25, roughness: 0.5, envMap: 1.0,
-      zonas: [
-        { quando: (h, sat, val) => h >= 5 && h <= 40 && sat > 0.22 && sat < 0.75 && val > 0.3, metalness: 0, roughness: 0.65 }, // pele
-        { quando: (_h, sat, val) => val < 0.4 || sat < 0.18, metalness: 0.85, roughness: 0.3 }, // aço escuro e prata
-      ],
-    },
+    // pele fosca, armadura de aço escuro escovado, martelo de metal gasto e capa de tecido pesado, sem brilho
+    thor_skin: { metalness: 0, roughness: 0.62, envMap: 0.6 },
+    thor_armor: { metalness: 0.55, roughness: 0.42, envMap: 1.0 },
+    thor_hammer: { metalness: 0.8, roughness: 0.4, envMap: 1.0 },
     thor_cape: { metalness: 0, roughness: 0.88, envMap: 0.3, trama: "cloth", tramaForca: 1.6 },
   },
 };

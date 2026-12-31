@@ -51,7 +51,10 @@ const UP = new THREE.Vector3(0, 1, 0);
 const ZERO = new THREE.Vector3();
 
 /** Põe o escudo no antebraço esquerdo e o martelo na mão direita (props soltos dos ossos, para poder escondê-los). */
-export function placeProps(inst: HeroInstance, shieldFace: [number, number, number] = [0.45, 0.1, 0.89], hammerDir: [number, number, number] = [-0.12, -0.93, 0.3]) {
+/** Direção do cabo (rumo à cabeça) por postura do Estrondo no lobby: sempre para cima, nunca para o chão. a: em pé ao lado; b: no ombro; c: pronto à frente. */
+const HAMMER_DIRS: Record<string, [number, number, number]> = { a: [0.1, 0.96, 0.25], b: [0.15, 0.62, -0.77], c: [0.05, 0.93, 0.36] };
+export function placeProps(inst: HeroInstance, shieldFace: [number, number, number] = [0.45, 0.1, 0.89], hammerDir?: [number, number, number]) {
+  hammerDir ??= HAMMER_DIRS[(inst.pivot.userData.hammerPose as string | undefined) ?? "a"] ?? HAMMER_DIRS.a;
   inst.pivot.getWorldQuaternion(_pq);
   if (inst.shield && inst.rig.foreArmL && inst.rig.handL) {
     inst.rig.foreArmL.getWorldPosition(_e);

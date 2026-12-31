@@ -1,6 +1,7 @@
 import { contarParticulas } from "../vfxBudget.ts";
 import * as THREE from "three";
-import { prenderMartelo } from "../render/hammerGrip.ts";
+import { HAMMER_SOCKET, prenderMartelo, socketDe } from "../render/hammerGrip.ts";
+import { CapeSim } from "../render/capeSim.ts";
 import type { Combatant, FxEvent } from "../core/kit";
 import type { HeroVisual, VisualCtx, VisualFactory, VisualPose } from "../render/visual.ts";
 import type { V3 } from "../render/Rig";
@@ -13,13 +14,12 @@ import type { EstrondoState } from "./estrondo.ts";
  */
 
 const BLUE = 0x1f86ff, CYAN = 0x2fd0ff, GOLD = 0xffb81c, WHITE = 0xffffff;
-const HEAD_C = new THREE.Vector3(0, 0.4, 0); // centro da cabeça do martelo (espaço local do Mjolnir)
+const HEAD_C = new THREE.Vector3(0, 0.4, 0); // centro da cabeça do martelo (espaço local do Mjolnir); o GLB sobrescreve em createEstrondoVisual
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _m = new THREE.Matrix4();
 /** Martelo na mão direita, no espaço do osso (medido uma vez com o herói parado; tools/arena/locoSweep.cjs confere que não muda). */
-const HAMMER_SOCKET = { p: new THREE.Vector3(-0.0806, 0.1759, 0.0376), q: new THREE.Quaternion(-0.1189, 0.7933, 0.1941, 0.5647) };
 const Y = new THREE.Vector3(0, 1, 0);
 const X = new THREE.Vector3(1, 0, 0);
 
@@ -332,6 +332,10 @@ type Pt = { x: number; y: number; z: number };
 export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual => {
   const { inst, fxRoot, noise } = ctx;
   const hammer = inst.hammer;
+  // tamanho da cabeça gravado pelo conversor (tools/thor/convert.mjs); sem ele valem as medidas do martelo antigo
+  const hd0 = hammer?.userData.head as { centerY: number; halfX: number; halfY: number; halfZ: number } | undefined;
+  const HEAD = hd0 ?? { centerY: 0.4, halfX: 0.103, halfY: 0.16, halfZ: 0.162 };
+  HEAD_C.set(0, HEAD.centerY, 0);
   const root = new THREE.Group(); root.name = "estrondo-fx"; fxRoot.add(root);
   const own: { dispose(): void }[] = [];
 
@@ -389,16 +393,16 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
   if (hammer && runeTex) {
     const runeGroup = new THREE.Group(); runeGroup.name = "mjolnir-runes";
     const runeMat = () => { const m = new THREE.MeshBasicMaterial({ map: runeTex, transparent: true, toneMapped: false, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); runeMats.push(m); return m; };
-    const side = new THREE.PlaneGeometry(0.27, 0.135), end = new THREE.PlaneGeometry(0.17, 0.085);
+    const side = new THREE.PlaneGeometry(HEAD.halfZ * 1.66, Math.min(0.135, HEAD.halfY * 1.4)), end = new THREE.PlaneGeometry(HEAD.halfX * 1.65, Math.min(0.085, HEAD.halfY * 0.9));
     const addPlane = (g: THREE.PlaneGeometry, x: number, z: number, ry: number) => {
       const m = new THREE.Mesh(g, runeMat()); m.position.set(x, HEAD_C.y, z); m.rotation.y = ry; m.renderOrder = 3; runeGroup.add(m);
     };
-    addPlane(side, 0.1055, 0, Math.PI / 2); addPlane(side, -0.1055, 0, -Math.PI / 2);
-    addPlane(end, 0, 0.1635, 0); addPlane(end, 0, -0.1635, Math.PI);
+    addPlane(side, HEAD.halfX + 0.003, 0, Math.PI / 2); addPlane(side, -HEAD.halfX - 0.003, 0, -Math.PI / 2);
+    addPlane(end, 0, HEAD.halfZ + 0.003, 0); addPlane(end, 0, -HEAD.halfZ - 0.003, Math.PI);
     // anéis rúnicos no cabo
     const ringMat = new THREE.MeshBasicMaterial({ color: CYAN, toneMapped: false, fog: false });
     const tor = new THREE.TorusGeometry(1, 0.2, 6, 20).rotateX(Math.PI / 2);
-    for (const [y, r] of [[-0.1, 0.036], [0.255, 0.02], [-0.28, 0.034]] as const) {
+    for (const [y, r] of [[-0.1, 0.024], [HEAD.centerY - HEAD.halfY - 0.025, 0.016], [-0.28, 0.022]] as const) {
       const m = new THREE.Mesh(tor, ringMat); m.position.y = y; m.scale.set(r * 1.15, r * 1.4, r * 1.15); runeGroup.add(m);
     }
     // contorno luminoso da cabeça: a mesma malha, de costas e um pouco maior
@@ -419,41 +423,17 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
     flyer.add(c); root.add(flyer);
   }
 
-  // ---- capa: deslocamento de vértices na GPU (nada de simulação de tecido na CPU)
-  const capeU = { uTime: { value: 0 }, uWind: { value: new THREE.Vector3() }, uTop: { value: 1.8 }, uBot: { value: 0.1 }, uAmp: { value: 0.02 } };
-  // O GLB usa o mesmo material (thor_cape) na capa e no martelo e o AssetPipeline os une numa cópia só:
-  // a capa ganha uma cópia própria para o shader não deslocar o Mjölnir junto.
-  let capeMesh: THREE.Mesh | null = null, capeOrig: THREE.Material | THREE.Material[] | null = null, capeMat: THREE.Material | null = null;
+  // ---- capa
+  let capeSrc: THREE.SkinnedMesh | null = null;
   inst.model.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (capeMesh || !m.isMesh) return;
+    if (capeSrc || !m.isMesh) return;
     const mats = Array.isArray(m.material) ? m.material : [m.material];
-    if (mats.some((x) => x.name === "thor_cape")) capeMesh = m;
+    if (mats.some((x) => x.name === "thor_cape") && (m as THREE.SkinnedMesh).isSkinnedMesh) capeSrc = m as THREE.SkinnedMesh;
   });
-  if (capeMesh) {
-    const mesh = capeMesh as THREE.Mesh;
-    capeOrig = mesh.material;
-    const swap = (x: THREE.Material) => {
-      if (x.name !== "thor_cape") return x;
-      const mat = x.clone();
-      mat.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, capeU);
-        sh.vertexShader = `uniform float uTime; uniform vec3 uWind; uniform float uTop; uniform float uBot; uniform float uAmp;\n` + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
-        float hw = clamp((uTop - position.y) / max(0.001, uTop - uBot), 0.0, 1.0);
-        hw = hw * hw;
-        float ph = uTime * 3.2 + position.x * 7.0 + position.y * 3.5;
-        float fl = sin(ph) * 0.6 + sin(ph * 2.3 + position.z * 5.0) * 0.4;
-        transformed += uWind * hw * (0.65 + 0.35 * fl);
-        transformed += normal * hw * uAmp * fl;`);
-      };
-      mat.customProgramCacheKey = () => "estrondo-cape";
-      capeMat = mat;
-      return mat;
-    };
-    mesh.geometry.computeBoundingBox();
-    capeU.uTop.value = mesh.geometry.boundingBox!.max.y; capeU.uBot.value = mesh.geometry.boundingBox!.min.y;
-    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
-  }
+  // a capa é tecido simulado (capeSim.ts): grade de partículas com colisão no corpo e no chão; a malha original some
+  const capeSim = capeSrc ? new CapeSim(inst, capeSrc) : null;
+  const capeVel = new THREE.Vector3();
 
   // ---- campo elétrico
   const field = new THREE.Group(); field.visible = false; root.add(field);
@@ -516,8 +496,6 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
   /** Em repouso/andando o martelo acompanha o antebraço de verdade (balança com o braço, vai para trás ao correr) em vez de ficar travado. */
   let carry = false;
   // capa como mola: reage à velocidade, à virada e ao pouso com um pouco de sobra, e ondula de leve mesmo parado
-  const capeW = new THREE.Vector3(), capeV = new THREE.Vector3(), capeT = new THREE.Vector3();
-  let lastYaw = 0, yawRate = 0;
 
   function handle(e: FxEvent, self: Combatant) {
     const d = e.data;
@@ -751,8 +729,8 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
           // soquete fixo na mão: posição e giro LOCAIS do osso, iguais em qualquer direção, velocidade ou clipe
           piv.getWorldQuaternion(_pq);
           inst.rig.handR.getWorldQuaternion(_hq); inst.rig.handR.getWorldPosition(_c);
-          _c.add(_hp.copy(HAMMER_SOCKET.p).applyQuaternion(_hq));
-          _q.copy(_hq).multiply(HAMMER_SOCKET.q);
+          _c.add(_hp.copy(socketDe(inst).p).applyQuaternion(_hq));
+          _q.copy(_hq).multiply(socketDe(inst).q);
           piv.worldToLocal(_c);
           hammer.position.copy(_c);
           hammer.quaternion.copy(_pq).invert().multiply(_q);
@@ -908,24 +886,8 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
         }
       }
 
-      // ---- capa: mola em espaço do mundo (vento oposto à velocidade + virada + brisa), depois levada ao espaço do mesh
-      if (capeMesh) {
-        capeU.uTime.value = clock;
-        let dy = self.yaw - lastYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
-        lastYaw = self.yaw; yawRate += ((dt > 0 ? dy / dt : 0) - yawRate) * Math.min(1, dt * 10);
-        const fx = Math.sin(self.yaw), fz = Math.cos(self.yaw); // frente do personagem (xz)
-        const turn = Math.max(-6, Math.min(6, yawRate)) * 0.035; // a capa fica para trás de quem vira
-        capeT.set(-self.vel.x * 0.06 + fz * turn - fx * 0.02 * Math.sin(clock * 1.3), -self.vel.y * 0.04 + 0.02, -self.vel.z * 0.06 - fx * turn - fz * 0.02 * Math.sin(clock * 1.3));
-        const step = Math.min(dt, 1 / 30);
-        capeV.x += ((capeT.x - capeW.x) * 70 - capeV.x * 7.5) * step; capeV.y += ((capeT.y - capeW.y) * 70 - capeV.y * 7.5) * step; capeV.z += ((capeT.z - capeW.z) * 70 - capeV.z * 7.5) * step;
-        capeW.addScaledVector(capeV, step);
-        _m.copy((capeMesh as THREE.Mesh).matrixWorld).invert();
-        _a.copy(capeW);
-        const l = _a.length();
-        if (l > 1e-5) _a.transformDirection(_m).multiplyScalar(l / Math.max(0.2, inst.scale));
-        capeU.uWind.value.copy(_a);
-        capeU.uAmp.value = 0.026 + Math.min(0.06, Math.hypot(self.vel.x, self.vel.z) * 0.007);
-      }
+      // ---- capa: tecido simulado (ver capeSim.ts)
+      if (capeSim) { capeVel.set(self.vel.x, self.vel.y, self.vel.z); capeSim.update(dt, capeVel, inst.pivot.userData.camDist as number | undefined); }
 
       for (const b of bolts) b.tick(dt);
       for (const t of teles) t.tick(dt);
@@ -954,8 +916,7 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
 
     dispose() {
       if (hammer) hammer.visible = true;
-      if (capeMesh && capeOrig) (capeMesh as THREE.Mesh).material = capeOrig;
-      (capeMat as THREE.Material | null)?.dispose();
+      capeSim?.dispose();
       bolts.forEach((b) => b.dispose()); teles.forEach((t) => t.dispose()); shocks.forEach((s) => s.dispose()); columns.forEach((c) => c.dispose());
       sparks.dispose();
       crack.geometry.dispose(); (crack.material as THREE.Material).dispose(); crackTex.dispose();

@@ -959,6 +959,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
             if (cada) { const acc = (poseAcc.get(c.id) ?? 0) + dt; if (acc < cada) { poseAcc.set(c.id, acc); passo = 0; } else { poseAcc.set(c.id, 0); passo = acc; } }
           }
           if (passo > 0) v.poser.pose(spec as PoseSpec, passo, Math.sin(t * 1.7));
+          v.inst.pivot.userData.camDist = c === viewed ? Math.hypot(camera.position.x - c.pos.x, camera.position.y - (c.pos.y + 1.2), camera.position.z - c.pos.z) : undefined; // a capa do Thor some perto da câmera
           if (!paused) v.visual.update(c, events, dt, t);
         }
         if (v.aura) pulseAura(v.aura, t);

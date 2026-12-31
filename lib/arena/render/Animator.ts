@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { HeroInstance } from "./AssetPipeline";
+import { eixoDoCabo } from "./hammerGrip.ts";
 import type { HeroId } from "../core/types";
 import { footContacts } from "../audio/mix.ts";
 import { alignPhase, dirWeights, LOCO_MEMBERS, memberWeights } from "./locoBlend.ts";
@@ -61,7 +62,8 @@ const BIP_CORE: Record<string, string> = { Hips: "bip001pelvis", Spine: "bip001s
 export function boneName(hero: HeroId, canon: string): string {
   const side = /^(Left|Right)(.+)$/.exec(canon);
   switch (hero) {
-    case "bastiao": return "mixamorig" + canon.toLowerCase();
+    case "bastiao":
+    case "estrondo": return "mixamorig" + canon.toLowerCase();
     case "tecelao": return "mixamorig" + canon.toLowerCase() + TEC_SUFFIX[canon];
     case "armadura": return side ? SIDE_PART[side[2]] + (side[1] === "Left" ? "l" : "r") : ARMA_CORE[canon];
     default: return side ? "bip001" + (side[1] === "Left" ? "l" : "r") + BIP_PART[side[2]] : BIP_CORE[canon];
@@ -77,6 +79,22 @@ const DIR: Record<string, string> = {};
 for (const s of ["Left", "Right"]) { DIR[s + "Arm"] = s + "ForeArm"; DIR[s + "ForeArm"] = s + "Hand"; DIR[s + "UpLeg"] = s + "Leg"; DIR[s + "Leg"] = s + "Foot"; DIR[s + "Foot"] = s + "ToeBase"; }
 const ARM_SPREAD: Record<string, number> = { LeftArm: 0.34, RightArm: 0.34, LeftForeArm: 0.22, RightForeArm: 0.22 }; // deslocamento lateral da direção do osso (≈ 20° e 13°)
 const BASE_ONLY = new Set(["LeftHand", "RightHand", "LeftToeBase", "RightToeBase"]);
+
+/**
+ * Posições do martelo do Estrondo fora dos golpes. Antes o braço direito pendia e a cabeça do martelo apontava para o chão;
+ * agora a cabeça fica sempre para cima. Direções no mundo do personagem (de frente = +z, esquerda = +x, então a direita é -x):
+ * `arm` = ombro->cotovelo, `fore` = cotovelo->punho, `shaft` = para onde aponta o cabo (rumo à cabeça).
+ * a: em pé à frente do quadril (padrão, andando e em guarda); b: apoiado no ombro; c: pronto, à frente.
+ */
+export const HAMMER_POSES: Record<string, { arm: [number, number, number]; fore: [number, number, number]; shaft: [number, number, number] }> = {
+  a: { arm: [-0.28, -0.78, 0.3], fore: [-0.1, 0.12, 0.99], shaft: [0.05, 1, 0.2] },
+  b: { arm: [-0.5, -0.5, 0.05], fore: [0.35, 0.85, 0.2], shaft: [0.1, 0.6, -0.8] },
+  c: { arm: [-0.32, -0.55, 0.78], fore: [-0.05, 0.35, 0.94], shaft: [0, 1, 0.05] },
+};
+/** Clipes em que o martelo só acompanha o corpo (os golpes, o raio e a vitória usam o braço do clipe). */
+const HAMMER_UP_KEYS = /(^|\/)(combat_idle|lobby_idle|idle|mv_[a-z]+_[a-z]|walk|run|sprint|strafe_[a-z_]+|run_back|walk_back|jump|fall|land|land_hard)$/;
+/** Quanto da pose substitui o balanço de braço do clipe (1 = pose fixa). Andando sobra um pouco de balanço. */
+const HAMMER_BLEND = 0.88;
 
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();
 const va = new THREE.Vector3(), vb = new THREE.Vector3(), qP = new THREE.Quaternion();
@@ -135,11 +153,20 @@ export class Retargeter {
   }
 
   /** Um clipe -> THREE.AnimationClip com as rotações locais dos ossos do herói (trilhas pelo nome canônico). */
-  clip(name: string, key: string): THREE.AnimationClip | null {
+  clip(name: string, key: string, hammerPose = "a"): THREE.AnimationClip | null {
     const rc = this.lib.raw.clips[key], data = this.lib.q.get(key); if (!rc || !data) return null;
     const raw = this.lib.raw, src = raw.src, K = raw.ossos.length, n = rc.n;
     // Homem-Aranha parado: o modelo é estreito nos ombros e a mão cairia dentro da coxa; os braços se afastam um pouco do tronco
     const spread = this.inst.def.id === "tecelao" && /(^|\/)(idle|lobby_idle|combat_idle)$/.test(key);
+    const hp = this.inst.def.id === "estrondo" && this.inst.hammer && HAMMER_UP_KEYS.test(key) ? HAMMER_POSES[hammerPose] : null;
+    const cabo = hp ? eixoDoCabo(this.inst) : null; // eixo do cabo no osso da mão
+    const hpFore = new THREE.Vector3();
+    // direção do braço no espaço da mão (o antebraço apontando para a mão, em repouso): os rigs não usam o mesmo eixo para "ao longo do osso"
+    let armL: THREE.Vector3 | null = null;
+    if (hp) {
+      const hn = this.nodes.find((n) => n.canon === "RightHand"), fn = this.nodes.find((n) => n.canon === "RightForeArm");
+      if (hn && fn) { this.inst.model.updateMatrixWorld(true); armL = hn.bone.getWorldPosition(new THREE.Vector3()).sub(fn.bone.getWorldPosition(new THREE.Vector3())).normalize().applyQuaternion(hn.restWorld.clone().invert()); }
+    }
     const W: THREE.Quaternion[] = this.nodes.map(() => new THREE.Quaternion());
     const out = new Map<string, Float32Array>(); for (const m of this.mapped) out.set(m.canon, new Float32Array(n * 4));
     const Ws: THREE.Quaternion[] = new Array(src.bones.length), Ps: THREE.Vector3[] = new Array(src.bones.length);
@@ -167,8 +194,22 @@ export class Retargeter {
           const ci = this.sIdx[raw.ossos.indexOf(childCanon)];
           vb.copy(Ps[ci]).sub(Ps[si]).normalize();                 // direção desejada (mundo)
           if (spread && ARM_SPREAD[nd.canon]) vb.x += ARM_SPREAD[nd.canon] * (nd.canon.startsWith("Left") ? 1 : -1), vb.normalize();
+          if (hp && cabo && armL && (nd.canon === "RightArm" || nd.canon === "RightForeArm")) {
+            const t = nd.canon === "RightArm" ? hp.arm : hp.fore;
+            vb.lerp(va.set(t[0], t[1], t[2]).normalize(), HAMMER_BLEND).normalize();
+            if (nd.canon === "RightForeArm") hpFore.copy(vb);
+          }
           va.copy(nd.dirLocal).applyQuaternion(base);               // direção atual (mundo)
           res.copy(qa.setFromUnitVectors(va, vb)).multiply(base);
+        } else if (hp && cabo && armL && nd.canon === "RightHand") {
+          // a mão gira para o cabo apontar para a pose pedida: o eixo dos dedos segue o antebraço e o cabo fica ⟂ a ele
+          const F = hpFore.clone().normalize(), S = va.set(hp.shaft[0], hp.shaft[1], hp.shaft[2]).clone();
+          S.addScaledVector(F, -S.dot(F)).normalize();
+          const Y = armL ?? new THREE.Vector3(0, 1, 0), L2 = cabo.clone().addScaledVector(Y, -cabo.dot(Y)).normalize(), L3 = new THREE.Vector3().crossVectors(Y, L2);
+          const W3 = new THREE.Vector3().crossVectors(F, S);
+          const mL = new THREE.Matrix4().makeBasis(L2, Y, L3), mW = new THREE.Matrix4().makeBasis(S, F, W3);
+          const R = new THREE.Quaternion().setFromRotationMatrix(mW.multiply(mL.transpose()));
+          res.copy(base).slerp(R, HAMMER_BLEND);
         } else if (BASE_ONLY.has(nd.canon) || si < 0) res.copy(base);
         else res.copy(Ws[si]).multiply(qc.copy(this.sWrest[si]).invert()).multiply(nd.restWorld); // delta de mundo
         if (res.lengthSq() === 0) res.copy(base);
@@ -231,9 +272,12 @@ export class Animator {
     const keys = Object.keys(lib.raw.clips);
     const names = new Set(keys.filter((k) => !k.includes("/")));
     for (const k of keys) if (k.startsWith(hero + "/")) names.add(k.slice(hero.length + 1));
-    for (const n of names) {
-      const key = lib.raw.clips[`${hero}/${n}`] ? `${hero}/${n}` : n;
-      const clip = rt.clip(n, key); if (!clip) continue;
+    // Estrondo: variações da postura parada com o martelo para cima (b: no ombro, c: pronto à frente); os outros heróis não têm
+    const vari: [string, string, string][] = [];
+    if (hero === "estrondo") for (const n of ["lobby_idle", "combat_idle"]) for (const v of ["b", "c"]) if (names.has(n)) vari.push([`${n}_${v}`, lib.raw.clips[`${hero}/${n}`] ? `${hero}/${n}` : n, v]);
+    const todos: [string, string, string][] = [...[...names].map((n): [string, string, string] => [n, lib.raw.clips[`${hero}/${n}`] ? `${hero}/${n}` : n, "a"]), ...vari];
+    for (const [n, key, pose] of todos) {
+      const clip = rt.clip(n, key, pose); if (!clip) continue;
       const rc = lib.raw.clips[key];
       this.clipSpeed.set(n, rc.speed); this.clipDur.set(n, clip.duration);
       if (rc.loop && rc.speed > 0.5 && rc.hy) this.contacts.set(n, footContacts(b64i16(rc.hy)));
