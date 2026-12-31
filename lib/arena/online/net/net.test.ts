@@ -298,3 +298,42 @@ test("rede: a entrada é saneada (vetor gigante, NaN, campos faltando) antes de 
   assert.equal(snapshotValido({ t: "snap" }), false);
   assert.equal(snapshotValido({ t: "snap", time: 1, tick: 1, bodies: [], ack: {} }), true);
 });
+
+test("gestos online: o gesto de um jogador chega na réplica do outro (e o do anfitrião chega no convidado), com ping e perda", async () => {
+  const { Match } = await import("../../core/match.ts");
+  const { matchAuthority } = await import("./matchAuthority.ts");
+  const { ReplicaDriver } = await import("./replica.ts");
+  const online = [
+    { id: "u2", name: "Luana", hero: "tecelao" as const, team: "a" as const, human: true },
+    { id: "bot-x", name: "Bot 1", hero: "bastiao" as const, team: "b" as const, human: false },
+    { id: "bot-y", name: "Bot 2", hero: "estrondo" as const, team: "b" as const, human: false },
+  ];
+  const names = { "host-user": "Lucas", u2: "Luana" };
+  const host = new Match({ mode: "arena2v2", hero: "armadura", difficulty: "medio", seed: 3, hostId: "host-user", online, names });
+  const rep = new Match({ mode: "arena2v2", hero: "armadura", difficulty: "medio", seed: 3, hostId: "host-user", online, names, replica: true, local: "u2" });
+  const net = new SimNet({ oneWay: 0.07, jitter: 0.02, loss: 0.05, seed: 4 });
+  let tick = 0;
+  // o anfitrião faz o gesto 2 por volta dos 8 s; o convidado faz o gesto 3 por volta dos 10 s (contador sobe uma vez e fica, como no jogo)
+  const hostIn = () => ({ ...emptyInput(), emote: tick > 60 * 8 ? 2 : 0, emoteN: tick > 60 * 8 ? 1 : 0 });
+  const hs = new HostSession(matchAuthority(host, hostIn), net.endpoint("host"));
+  hs.addClient("u2");
+  const spec = { obstacles: host.world.obstacles, terrain: host.world.terrain, arenaRadius: host.world.arenaRadius, bounds: host.world.bounds ?? undefined };
+  const cs = new ClientSession("u2", "tecelao", "a", KITS.tecelao, spec, net.endpoint("u2"));
+  cs.setClock(() => net.now);
+  cs.me.pos = { ...host.world.combatants.find((c) => c.id === "u2")!.pos };
+  const drv = new ReplicaDriver(rep, cs, "u2");
+  const naReplica: { owner: string; id: unknown }[] = [], noHost: { owner: string; id: unknown }[] = [];
+  for (let i = 0; i < 60 * 16; i++) {
+    tick = i;
+    net.advance(TICK);
+    cs.step({ ...emptyInput(), emote: i > 60 * 10 ? 3 : 0, emoteN: i > 60 * 10 ? 1 : 0 });
+    hs.tick();
+    drv.frame(net.now, TICK);
+    for (const e of rep.drainFx()) if (e.kind === "emote") naReplica.push({ owner: e.owner, id: e.data.id });
+    for (const e of host.drainFx()) if (e.kind === "emote") noHost.push({ owner: e.owner, id: e.data.id });
+    rep.drainUi();
+  }
+  assert.deepEqual(noHost.map((e) => [e.owner, e.id]), [["host-user", 1], ["u2", 2]], "o servidor viu um gesto de cada, sem repetir");
+  const deHost = naReplica.filter((e) => e.owner === "host-user");
+  assert.ok(deHost.length >= 1 && deHost[0].id === 1, "o convidado viu o gesto do anfitrião: " + JSON.stringify(naReplica));
+});
