@@ -62,7 +62,8 @@ const BIP_CORE: Record<string, string> = { Hips: "bip001pelvis", Spine: "bip001s
 export function boneName(hero: HeroId, canon: string): string {
   const side = /^(Left|Right)(.+)$/.exec(canon);
   switch (hero) {
-    case "bastiao": return "mixamorig" + canon.toLowerCase();
+    case "bastiao":
+    case "estrondo": return "mixamorig" + canon.toLowerCase();
     case "tecelao": return "mixamorig" + canon.toLowerCase() + TEC_SUFFIX[canon];
     case "armadura": return side ? SIDE_PART[side[2]] + (side[1] === "Left" ? "l" : "r") : ARMA_CORE[canon];
     default: return side ? "bip001" + (side[1] === "Left" ? "l" : "r") + BIP_PART[side[2]] : BIP_CORE[canon];
