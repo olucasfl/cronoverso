@@ -1,6 +1,6 @@
 "use client";
-import { Crown, DoorOpen, HeartHandshake, Medal, RotateCcw, Skull, Star, Swords, Trophy, Zap } from "lucide-react";
-import { banner, medalhas, pontuacao } from "@/lib/arena/final";
+import { Crown, DoorOpen, Medal, RotateCcw, Star, Trophy } from "lucide-react";
+import { banner, medalhas, ordemPodio, pontuacao } from "@/lib/arena/final";
 import { dicaFinal } from "@/lib/arena/dica";
 import type { Summary } from "@/lib/arena/core/match";
 import { MAPS } from "@/lib/arena/core/maps";
@@ -19,67 +19,74 @@ export function FimTela({ summary, view, onView, onRematch, onExit }: { summary:
   const horda = summary.mode === "horda";
   const dica = dicaFinal(summary);
   const meds = medalhas(summary.rows);
-  const eu = summary.rows.find((r) => r.you);
-  const mvp = summary.rows.find((r) => r.mvp), svp = summary.rows.find((r) => r.svp);
-  const meusSelos = eu ? meds.get(eu.id) ?? [] : [];
-  const outrasMedalhas = summary.rows.filter((r) => !r.you).flatMap((r) => (meds.get(r.id) ?? []).map((m) => ({ ...m, quem: r.nome })));
   const groups = (["a", "b", "solo"] as const).map((t) => ({ t, rows: summary.rows.filter((r) => r.team === t) })).filter((g) => g.rows.length);
   const sorted = (rows: Summary["rows"]) => [...rows].sort((a, b) => pontuacao(b) - pontuacao(a));
 
+  const podio = ordemPodio(summary.rows);
+  const rank = new Map([...summary.rows].sort((x, y) => pontuacao(y) - pontuacao(x)).map((r, i) => [r.id, i + 1]));
+  const novoRec = !!summary.record && (summary.record.newWave || summary.record.newKills);
+
   return (
     <div className="ux-fim" data-view={view} data-result={summary.result} data-banner={ban.tipo}>
-      <header className="ux-fim-head">
-        <small>{horda ? `Horda · ${MAPS[summary.map].nome}` : `${MODES.find((m) => m.id === summary.mode)?.nome ?? ""} · ${MAPS[summary.map].nome}`} · {mmss(summary.seconds)}</small>
-        <h1 data-result={summary.result} data-banner={ban.tipo}>{ban.titulo}</h1>
-        {view === "podium" && dica && <p>{dica}</p>}
-        <div className="ux-fim-tabs" role="tablist" aria-label="Seções da tela final">
-          <button type="button" role="tab" aria-selected={view === "podium"} onClick={() => onView("podium")}>Resumo</button>
-          <button type="button" role="tab" aria-selected={view === "table"} onClick={() => onView("table")}>Placar completo</button>
-        </div>
-      </header>
+      <i className="ux-fim-reveal" aria-hidden="true" />
+      {view === "podium" ? (
+        <header className="ux-fim-top">
+          <div className="ux-fim-titulo">
+            <h1 data-result={summary.result} data-banner={ban.tipo}>{ban.titulo}</h1>
+            <small>{horda ? `Horda · ${MAPS[summary.map].nome}` : `${MODES.find((m) => m.id === summary.mode)?.nome ?? ""} · ${MAPS[summary.map].nome}`} · {mmss(summary.seconds)}</small>
+            {dica && <p>{dica}</p>}
+            {horda && (
+              <ul className="ux-fim-stats" aria-label="Resultado da horda">
+                <li><b>{summary.wave ?? 0}</b><small>Onda</small></li>
+                <li><b>{mmss(summary.seconds)}</b><small>Sobrevivido</small></li>
+                <li><b>{summary.rows.reduce((n, r) => n + r.kills, 0)}</b><small>Abates</small></li>
+              </ul>
+            )}
+            {summary.record && <p className="ux-fim-rec" data-new={novoRec ? "1" : "0"}><Trophy size={16} aria-hidden="true" /><b>{novoRec ? "Novo recorde" : "Recorde"}</b> onda {summary.record.bestWave} · {summary.record.bestKills} abates</p>}
+          </div>
+          <div className="ux-fim-tabs" role="tablist" aria-label="Seções da tela final">
+            <button type="button" role="tab" aria-selected="true" onClick={() => onView("podium")}>Resumo</button>
+            <button type="button" role="tab" aria-selected="false" onClick={() => onView("table")}>Placar completo</button>
+          </div>
+        </header>
+      ) : (
+        <header className="ux-fim-head">
+          <small>{horda ? `Horda · ${MAPS[summary.map].nome}` : `${MODES.find((m) => m.id === summary.mode)?.nome ?? ""} · ${MAPS[summary.map].nome}`} · {mmss(summary.seconds)}</small>
+          <h1 data-result={summary.result} data-banner={ban.tipo}>{ban.titulo}</h1>
+          <div className="ux-fim-tabs" role="tablist" aria-label="Seções da tela final">
+            <button type="button" role="tab" aria-selected="false" onClick={() => onView("podium")}>Resumo</button>
+            <button type="button" role="tab" aria-selected="true" onClick={() => onView("table")}>Placar completo</button>
+          </div>
+        </header>
+      )}
 
       {view === "podium" && (
-        <div className="ux-fim-body">
-          {horda && (
-            <ul className="ux-fim-stats" aria-label="Resultado da horda">
-              <li><small>Onda alcançada</small><b>{summary.wave ?? 0}</b></li>
-              <li><small>Tempo sobrevivido</small><b>{mmss(summary.seconds)}</b></li>
-              <li><small>Abates do esquadrão</small><b>{summary.rows.reduce((n, r) => n + r.kills, 0)}</b></li>
-            </ul>
-          )}
-          {summary.record && (
-            <div className="ux-fim-rec" data-new={summary.record.newWave || summary.record.newKills ? "1" : "0"}>
-              <Trophy size={18} aria-hidden="true" /><b>{summary.record.newWave || summary.record.newKills ? "Novo recorde!" : "Recordes"}</b>
-              <span>Maior onda: {summary.record.bestWave}{summary.record.newWave ? " (nova)" : ""}</span>
-              <span>Mais abates: {summary.record.bestKills}{summary.record.newKills ? " (novo)" : ""}</span>
+        <>
+        <div className="ux-fim-tags" aria-hidden="true">
+          {podio.map((r, i) => (
+            <div key={r.id} className="ux-fim-etq" data-ptag={r.id} data-you={r.you ? "1" : "0"} data-mvp={r.mvp ? "1" : "0"} style={{ ["--i" as string]: i }}>
+              <b>{r.nome}</b><small>{heroName(r.hero)}</small>
             </div>
-          )}
-          {eu && (
-            <section className="ux-fim-eu" aria-label="Seu desempenho">
-              <Portrait hero={eu.hero} size="sm" />
-              <div className="ux-fim-eu-t"><b>{eu.nome}</b><small>{heroName(eu.hero)}{eu.lider ? " · Líder" : ""}</small></div>
-              <ul>
-                <li><Swords size={16} aria-hidden="true" /><b>{eu.kills}</b><small>Abates</small></li>
-                <li><Skull size={16} aria-hidden="true" /><b>{eu.deaths}</b><small>Mortes</small></li>
-                <li><HeartHandshake size={16} aria-hidden="true" /><b>{eu.assists}</b><small>Assist.</small></li>
-                <li><Zap size={16} aria-hidden="true" /><b>{num(eu.damage)}</b><small>Dano</small></li>
-                <li data-k="pts"><Star size={16} aria-hidden="true" /><b>{num(pontuacao(eu))}</b><small>Pontos</small></li>
-              </ul>
-            </section>
-          )}
-          {(mvp || svp) && (
-            <ul className="ux-fim-dest" aria-label="Destaques">
-              {mvp && <li data-kind="mvp"><Trophy size={20} aria-hidden="true" /><div><small>{horda ? "MVP da Horda" : "MVP"}</small><b>{mvp.nome}</b><span>{heroName(mvp.hero)}</span></div></li>}
-              {svp && <li data-kind="svp"><Star size={20} aria-hidden="true" /><div><small>SVP</small><b>{svp.nome}</b><span>{heroName(svp.hero)}</span></div></li>}
-            </ul>
-          )}
-          {(meusSelos.length > 0 || outrasMedalhas.length > 0) && (
-            <ul className="ux-fim-med" aria-label="Medalhas de desempenho">
-              {meusSelos.map((m) => <li key={`eu${m.chave}`} data-you="1"><Medal size={15} aria-hidden="true" /><b>{m.nome}</b><span>Você</span></li>)}
-              {outrasMedalhas.map((m) => <li key={`${m.quem}${m.chave}`}><Medal size={15} aria-hidden="true" /><b>{m.nome}</b><span>{m.quem}</span></li>)}
-            </ul>
-          )}
+          ))}
         </div>
+        <div className="ux-fim-cards">
+          {podio.map((r, i) => {
+            const m = (meds.get(r.id) ?? [])[0];
+            return (
+              <article key={r.id} className="ux-fim-card" data-pid={r.id} data-you={r.you ? "1" : "0"} data-mvp={r.mvp ? "1" : "0"} style={{ ["--i" as string]: i }}>
+                {r.mvp ? <em className="ux-fim-tag" data-k="mvp"><Trophy size={14} aria-hidden="true" />{horda ? "MVP da Horda" : "MVP"}</em>
+                  : r.svp ? <em className="ux-fim-tag" data-k="svp"><Star size={14} aria-hidden="true" />SVP</em>
+                  : r.you ? <em className="ux-fim-tag" data-k="you">Você</em> : null}
+                <span className="ux-fim-rank">{rank.get(r.id)}º</span>
+                <b className="ux-fim-nome">{r.nome}</b>
+                <strong className="ux-fim-pts">{num(pontuacao(r))}<small>pts</small></strong>
+                <span className="ux-fim-kda" aria-label={`${r.kills} abates, ${r.deaths} mortes, ${r.assists} assistências`}><b>{r.kills}</b> / {r.deaths} / {r.assists}</span>
+                {m && <span className="ux-fim-medalha"><Medal size={12} aria-hidden="true" />{m.nome}</span>}
+              </article>
+            );
+          })}
+        </div>
+        </>
       )}
 
       {view === "table" && (

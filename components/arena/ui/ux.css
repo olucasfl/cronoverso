@@ -89,14 +89,6 @@
 .ux-toasts-room { top: 4.2rem; }
 
 /* ---------- morte ---------- */
-.ux-dead { position: absolute; left: 50%; top: 63%; transform: translateX(-50%); display: grid; justify-items: center; gap: 0.2rem; padding: 0.7rem 2.2rem; background: var(--ux-glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: var(--ux-line); border-top: 2px solid var(--ux-foe); text-align: center; z-index: 8; }
-.ux-dead p { margin: 0; }
-.ux-dead-by { font: 900 italic 1.4rem var(--ux-title); letter-spacing: 0.06em; color: var(--ux-text); }
-.ux-dead-by b { color: var(--ux-foe); margin: 0 0.35rem; } .ux-dead-by small { font: 700 0.8rem var(--ux-title); letter-spacing: 0.14em; color: var(--ux-dim); }
-.ux-dead-back { font: 800 1rem var(--ux-title); letter-spacing: 0.14em; color: var(--ux-dim); } .ux-dead-back b { color: var(--ux-gold); font-size: 1.3rem; }
-.ux-dead-keys { font: 700 0.72rem var(--ux-title); letter-spacing: 0.1em; color: var(--ux-dim); text-transform: uppercase; }
-.ux-dead-keys kbd { padding: 0.05rem 0.4rem; border-radius: 0.25rem; background: rgba(255, 255, 255, 0.14); margin-right: 0.3rem; }
-.ux-dead-keys button { pointer-events: auto; margin-left: 0.6rem; background: none; border: 0; color: var(--ux-ally); font: inherit; letter-spacing: inherit; text-transform: inherit; text-decoration: underline; cursor: pointer; }
 
 /* ---------- canto superior esquerdo: FPS/ping em linha própria, retratos abaixo, minimapa depois ---------- */
 .ar-game .ar-fps { top: 0.5rem; left: max(1rem, env(safe-area-inset-left)); }
@@ -119,8 +111,6 @@
 .ar-game[data-touch="1"] .ux-feed { top: 3.6rem; }
 .ar-game[data-touch="1"] .ux-feed li:nth-last-child(n + 4) { display: none; }
 .ar-game[data-touch="1"] .ux-toasts-hud { top: 8rem; }
-.ar-game[data-touch="1"] .ux-dead { top: 58%; padding: 0.4rem 1.4rem; }
-.ar-game[data-touch="1"] .ux-dead-keys { display: none; }
 .ar-game[data-touch="1"] .ux-announce { top: 18%; }
 @media (max-height: 460px) { .ux-announce h2 { font-size: 1.6rem; } }
 
@@ -163,3 +153,42 @@
 .ux-ab-pips i { width: 0.5rem; height: 0.3rem; border-radius: 0.1rem; background: rgba(255, 255, 255, 0.18); transform: skewX(-18deg); }
 .ux-ab-pips i[data-on="1"] { background: var(--hc, #fff); box-shadow: 0 0 6px var(--hc, #fff); }
 
+
+/* ---------- morte: o corpo todo da tela conta "você morreu" (só transform/opacity animam) ---------- */
+.ux-dead { position: absolute; inset: 0; z-index: 12; pointer-events: none; display: grid; place-items: center; overflow: hidden; }
+.ux-dead-flash, .ux-dead-vig, .ux-dead-dark { position: absolute; inset: 0; }
+.ux-dead-flash { background: #ff2a3c; opacity: 0; animation: ux-dead-flash 0.6s ease-out; }
+.ux-dead-dark { background: radial-gradient(ellipse at 50% 55%, rgba(8, 4, 8, 0.2) 0%, rgba(8, 4, 8, 0.72) 100%); opacity: 0; animation: ux-dead-in 0.7s 0.1s ease-out forwards; }
+.ux-dead-vig { background: radial-gradient(ellipse at 50% 50%, transparent 38%, rgba(255, 30, 50, 0.55) 100%); opacity: 0; animation: ux-dead-in 0.6s 0.1s ease-out forwards, ux-dead-beat 1.1s 0.8s ease-in-out infinite alternate; }
+.ux-dead-core { position: relative; display: grid; justify-items: center; gap: 1.1rem; transform: translateY(6vh); }
+.ux-dead-skull { position: relative; width: 7.5rem; height: 7.5rem; display: grid; place-items: center; color: #fff; animation: ux-dead-pop 0.55s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.ux-dead-skull svg { position: relative; width: 4.6rem; height: 4.6rem; filter: drop-shadow(0 0 14px rgba(255, 40, 60, 0.9)); }
+.ux-dead-skull i { position: absolute; inset: 0; border: 3px solid var(--ux-foe); border-radius: 50%; opacity: 0; animation: ux-dead-ring 1.6s 0.3s ease-out infinite; }
+.ux-dead-skull i:nth-child(2) { animation-delay: 0.9s; }
+.ux-dead-skull::before { content: ""; position: absolute; inset: 0.6rem; border-radius: 50%; background: radial-gradient(circle, rgba(255, 40, 60, 0.85), rgba(120, 0, 20, 0.85)); box-shadow: 0 0 40px rgba(255, 40, 60, 0.7); }
+.ux-dead-killer { display: flex; align-items: center; gap: 0.9rem; padding: 0.55rem 1.3rem 0.55rem 0.55rem; background: rgba(10, 6, 12, 0.78); border: 1px solid rgba(255, 70, 85, 0.5); border-left: 5px solid var(--ux-foe); transform: skewX(-8deg); animation: ux-dead-slide 0.45s 0.25s ease-out both; }
+.ux-dead-killer > * { transform: skewX(8deg); }
+.ux-dead-killer .ar-por { width: 3.6rem; height: 3.6rem; flex: none; }
+.ux-dead-killer span { display: grid; }
+.ux-dead-killer small { font: 800 0.68rem var(--ux-title); letter-spacing: 0.2em; text-transform: uppercase; color: #ff8a93; }
+.ux-dead-killer b { font: 900 italic 1.5rem/1.05 var(--ux-title); letter-spacing: 0.05em; text-transform: uppercase; color: var(--ux-text); }
+.ux-dead-killer em { font: 700 0.8rem var(--ux-title); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ux-dim); font-style: normal; }
+.ux-dead-back { display: grid; justify-items: center; gap: 0.35rem; animation: ux-dead-slide 0.45s 0.4s ease-out both; }
+.ux-dead-back b { font: 900 italic 3.2rem/0.9 var(--ux-title); color: var(--ux-gold); text-shadow: 0 2px 18px rgba(0, 0, 0, 0.8); }
+.ux-dead-back b small { font-size: 1.3rem; margin-left: 0.15rem; }
+.ux-dead-bar { display: block; width: 15rem; height: 0.4rem; background: rgba(255, 255, 255, 0.18); overflow: hidden; transform: skewX(-18deg); }
+.ux-dead-bar u { display: block; height: 100%; background: var(--ux-gold); transform-origin: left; animation: ux-dead-bar var(--t, 5s) linear forwards; }
+.ux-dead-keys { margin: 0; font: 700 0.72rem var(--ux-title); letter-spacing: 0.1em; color: var(--ux-dim); text-transform: uppercase; animation: ux-dead-slide 0.45s 0.55s ease-out both; }
+.ux-dead-keys kbd { padding: 0.05rem 0.4rem; border-radius: 0.25rem; background: rgba(255, 255, 255, 0.14); margin-right: 0.3rem; }
+.ux-dead-keys button { pointer-events: auto; margin-left: 0.6rem; background: none; border: 0; color: var(--ux-ally); font: inherit; letter-spacing: inherit; text-transform: inherit; text-decoration: underline; cursor: pointer; }
+@keyframes ux-dead-flash { 0% { opacity: 0.75; } 100% { opacity: 0; } }
+@keyframes ux-dead-in { to { opacity: 1; } }
+@keyframes ux-dead-beat { from { opacity: 1; } to { opacity: 0.55; } }
+@keyframes ux-dead-pop { 0% { opacity: 0; transform: scale(2.4) rotate(-12deg); } 60% { opacity: 1; transform: scale(0.92) rotate(3deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes ux-dead-ring { 0% { opacity: 0.8; transform: scale(0.7); } 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes ux-dead-slide { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes ux-dead-bar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.ar-game[data-touch="1"] .ux-dead-core { gap: 0.5rem; transform: translateY(2vh); } .ar-game[data-touch="1"] .ux-dead-skull { width: 4.6rem; height: 4.6rem; } .ar-game[data-touch="1"] .ux-dead-skull svg { width: 2.8rem; height: 2.8rem; }
+.ar-game[data-touch="1"] .ux-dead-keys { display: none; } .ar-game[data-touch="1"] .ux-dead-back b { font-size: 2rem; }
+@media (max-height: 460px) { .ux-dead-core { gap: 0.4rem; transform: none; } .ux-dead-skull { width: 4rem; height: 4rem; } .ux-dead-skull svg { width: 2.4rem; height: 2.4rem; } .ux-dead-back b { font-size: 1.8rem; } .ux-dead-killer .ar-por { width: 2.6rem; height: 2.6rem; } .ux-dead-killer b { font-size: 1.1rem; } }
+@media (prefers-reduced-motion: reduce) { .ux-dead-flash, .ux-dead-skull i, .ux-dead-vig { animation: none; } .ux-dead-vig, .ux-dead-dark { opacity: 1; } .ux-dead-skull, .ux-dead-killer, .ux-dead-back, .ux-dead-keys { animation: none; } }

@@ -47,6 +47,8 @@ import { applyLoco, isSpecial, newLoco, stepLoco, type LocoState, type Spec } fr
 import type { HeroVisual } from "@/lib/arena/render/visual";
 import "./arena.css";
 import { Hud, PauseMenu, SummaryView, type Pop } from "./GameUi";
+import { FimMomento } from "./ui/FimMomento";
+import { momentoFinal, ordemPodio, type MomentoFinal } from "@/lib/arena/final";
 import { Minimap } from "./Minimap";
 import { RepeticaoMorte } from "./Repeticao";
 import { Gravador, type Corpo, type Golpe, type Repeticao } from "@/lib/arena/replay";
@@ -193,6 +195,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const [pops, setPops] = useState<Pop[]>([]);
   const [paused, setPaused] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [momento, setMomento] = useState<MomentoFinal | null>(null); // câmera lenta + vencedor, entre o último abate e o pódio
   const [corte, setCorte] = useState(1); // sobe a cada troca de cena (entrada na partida, pódio): véu escuro que some em 450 ms
   const [view, setView] = useState<"podium" | "table">("podium");
   const [audio, setAudio] = useState<AudioPrefs>(() => loadPrefs(typeof localStorage !== "undefined" ? localStorage : null));
@@ -532,6 +535,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       bonus: (n: number) => { world.giveBonus(player, n, { seconds: 60, cap: 300 }); },
       resetCd: () => { for (const k of ABS) player.cd[k] = 0; },
       finish: (r: "win" | "lose") => match.finish(r),
+      kill: () => { world.damage(player, 1e9, player, { pierce: true, tag: "dbg" }); },
       skip: () => { if (match.phase === "countdown") match.phaseT = 0.02; },
       teleport: (x: number, z: number) => { player.pos.x = x; player.pos.z = z; },
       orbs: () => match.orbs.map((o) => ({ kind: o.kind, active: o.active, x: o.pos.x, y: o.pos.y, z: o.pos.z, amount: o.amount })),
@@ -573,6 +577,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     let lastSpecKey = "";
     let netWaitOn = !!netBoot && netBoot.role !== "host";
     let semSinalOn = false;
+    let fimSlow = 1; // 1 = tempo normal; cai para ~0,18 quando a partida acaba (câmera lenta)
     let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, stepD = 0, wasGround = true, fallV = 0, podiumT = 0, overT = 0;
     let wasCd: Record<string, number> = {}, prevPhase = match.phase, prevCount = 99, prevHp = player.hp, prevAlive = true;
     const podiumGroup = new THREE.Group(); scene.add(podiumGroup);
@@ -596,6 +601,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     });
     let podiumBuilt = false;
     let podiumCrown: THREE.Group | null = null;
+    const podiumCards = new Map<string, HTMLElement>(), podiumTags = new Map<string, HTMLElement>(), _pv = new THREE.Vector3();
     const podiumSlots: { id: string; x: number; z: number; lx: number; rows: Summary["rows"][number]; won: boolean; nextAt: number }[] = [];
     /** Onde o pódio fica: centro, giro e largura. A câmera e a plataforma seguem isto (antes era fixo e caía dentro de paredes em alguns mapas). */
     const podiumSpot = { x: 0, z: 0, yaw: 0 };
@@ -630,9 +636,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       return best;
     };
     const buildPodium = (s: Summary) => {
-      const rows = [...s.rows].sort((a, b) => (b.mvp ? 1 : 0) - (a.mvp ? 1 : 0) || b.kills - a.kills || b.damage - a.damage).slice(0, 6);
-      const mvp = rows.findIndex((r) => r.mvp);
-      if (mvp >= 0) { const [m] = rows.splice(mvp, 1); rows.splice(Math.floor(rows.length / 2), 0, m); } // MVP no centro do pódio
+      const rows = ordemPodio(s.rows); // MVP no centro do pódio (a mesma ordem dos cartões da tela final)
       const myTeam = s.rows.find((r) => r.you)?.team;
       const spot = findPodiumSpot(rows.length); Object.assign(podiumSpot, { x: spot.x, z: spot.z, yaw: spot.yaw });
       const sn = Math.sin(spot.yaw), cs = Math.cos(spot.yaw);
@@ -676,7 +680,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const raw = (now - last) / 1000;
-      const dt = Math.min(0.05, raw) * ((window as unknown as { __arenaSlow?: number }).__arenaSlow ?? 1); last = now; // __arenaSlow: câmera lenta só para capturas
+      const dt = Math.min(0.05, raw) * ((window as unknown as { __arenaSlow?: number }).__arenaSlow ?? 1) * fimSlow; last = now; // __arenaSlow: câmera lenta só para capturas
       if (!paused && !ended) { const ne = escalador.quadro(raw); if (ne !== null) { renderer.setPixelRatio(Math.max(0.5, baseRatio * ne)); fit(); api.perf.escala = ne; if (ne <= ESCALADOR.min + 1e-6 && minions.crowd.enabled) { multidaoSemFolego = true; minions.crowd.enabled = false; } } }
       if (!paused) t += dt;
       const real = readPad();
@@ -1038,10 +1042,11 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
       // fim de partida: depois de 2,6 s mostra o pódio
       if (match.phase === "over") {
-        if (!ended) { ended = true; overT = 0; document.exitPointerLock?.(); flyers.clear(); snd.stopAllLoops(); }
-        overT += dt;
-        if (overT > 2.6 && !summaryShown) {
-          summaryShown = true; const s = match.summary();
+        if (!ended) { ended = true; overT = 0; document.exitPointerLock?.(); flyers.clear(); snd.stopAllLoops(); setMomento(momentoFinal(match.summary())); }
+        overT += Math.min(0.05, raw); // relógio real: a câmera lenta não pode esticar a espera pelo pódio
+        fimSlow = summaryShown ? 1 : 1 - 0.82 * Math.min(1, overT / 0.35);
+        if (overT > 3.2 && !summaryShown) {
+          summaryShown = true; const s = match.summary(); setMomento(null);
           if (cfg.mode !== "treino") { const me = s.rows.find((r) => r.id === match.me.id); if (me) void registrarPartida({ venceu: s.result === "win", abates: me.kills, mortes: me.deaths, onda: s.wave ?? 0 }); } // perfil público; só com conta
           if (cfg.mode === "horda") { const r = nextRecord(loadRecord(), s.wave ?? 0, s.kills ?? 0); saveRecord(r.record); s.record = { ...r.record, newWave: r.newWave, newKills: r.newKills }; }
           buildPodium(s); setSummary(s); setCorte((k) => k + 1); snd.playMusic(trilhaFinal(s), 1.5);
@@ -1054,6 +1059,17 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         const orbit = Math.sin(podiumT * 0.35) * 0.9;
         if (podiumCrown) { podiumCrown.position.y = 2.2 + Math.sin(podiumT * 2) * 0.05; podiumCrown.rotation.y = podiumT * 0.8; }
         camera.position.set(px + orbit * pcs + 8.5 * psn, 1.7, pz - orbit * psn + 8.5 * pcs); camera.lookAt(px, 1.15, pz);
+        // cada cartão da tela final fica embaixo do seu herói: projeta o pé dele e só move o cartão na horizontal (transform)
+        camera.updateMatrixWorld(); const cw = renderer.domElement.clientWidth, ch = renderer.domElement.clientHeight;
+        for (const slot of podiumSlots) {
+          let el = podiumCards.get(slot.id);
+          if (!el || !el.isConnected) { el = document.querySelector<HTMLElement>(`[data-pid="${slot.id}"]`) ?? undefined; if (el) podiumCards.set(slot.id, el); }
+          if (el) { _pv.set(slot.x, 0.4, slot.z).project(camera); el.style.setProperty("--px", `${((_pv.x * 0.5 + 0.5) * cw).toFixed(1)}px`); }
+          // o nome flutua em cima da cabeça (a coroa do MVP fica um pouco acima)
+          let tg = podiumTags.get(slot.id);
+          if (!tg || !tg.isConnected) { tg = document.querySelector<HTMLElement>(`[data-ptag="${slot.id}"]`) ?? undefined; if (tg) podiumTags.set(slot.id, tg); }
+          if (tg) { _pv.set(slot.x, slot.rows.mvp ? 3.05 : 2.55, slot.z).project(camera); tg.style.setProperty("--px", `${((_pv.x * 0.5 + 0.5) * cw).toFixed(1)}px`); tg.style.setProperty("--py", `${((-_pv.y * 0.5 + 0.5) * ch).toFixed(1)}px`); }
+        }
         for (const slot of podiumSlots) {
           const v = views.get(slot.id); if (!v) continue;
           const c = world.combatants.find((x) => x.id === slot.id)!; c.vel = { x: 0, y: 0, z: 0 }; c.grounded = true;
@@ -1142,7 +1158,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       <div className="ar-tags" ref={tags} aria-hidden="true" />
       {snap && !summary && snap.phase !== "over" && !(morte && !morte.fechada && !snap.alive) && <Minimap source={miniSrc} />}
       {snap && !summary && !snap.alive && snap.phase !== "over" && morte && !morte.fechada && !paused && <RepeticaoMorte rep={morte.rep} mapa={morte.mapa} onFechar={() => setMorte((m) => (m ? { ...m, fechada: true } : m))} />}
-      {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} tab={tab} onReplay={morte ? () => setMorte((m) => (m ? { ...m, fechada: false } : m)) : undefined} />}
+      {snap && !summary && !momento && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} tab={tab} onReplay={morte ? () => setMorte((m) => (m ? { ...m, fechada: false } : m)) : undefined} />}
       <div className="ar-orbtip" ref={tipEl} hidden aria-hidden="true" />
       <span className="ar-fps" ref={fpsEl} aria-hidden="true" hidden={!showFps} />
       {netWait && <div className="ar-netwait" role="status">Conectando à partida…</div>}
@@ -1193,6 +1209,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           onResume={resume} onExit={onExit} onRematch={onRematch} opcoes={opcoes}
         />
       )}
+      {momento && !summary && <FimMomento momento={momento} />}
       {summary && <SummaryView summary={summary} view={view} onView={setView} onRematch={onRematch} onExit={onExit} />}
     </div>
   );
