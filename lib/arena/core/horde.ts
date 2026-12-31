@@ -194,6 +194,95 @@ export const bossHero = (wave: number, i: number): HeroId => BOSS_ORDER[(Math.fl
 
 const FAKE_ID = "armadura" as HeroId;
 
+/**
+ * Poderes dos rostos da Horda: cada um tem aviso no chão (anel ou linha), tempo de preparo e recarga longa, então dá para ler e fugir.
+ * Tudo roda no servidor (o cliente online só vê os avisos e os impactos que já conhece) e só depende do id do inimigo.
+ * `ini`/`fim` = faixa de distância do alvo em que o poder dispara.
+ */
+export const PODER = {
+  prisioneiro: { nome: "Investida", ini: 6, fim: 15, wind: 0.45, cd: 9, haste: 2.4, dur: 0.9 },
+  escoteira: { nome: "Grito", ini: 0, fim: 22, wind: 0.6, cd: 14, radius: 9, haste: 1.5, dur: 5 },
+  palhaco: { nome: "Risada", ini: 0, fim: 7, wind: 0.6, cd: 11, radius: 7, slow: 0.35, dur: 2 },
+  parasita: { nome: "Toxina", slow: 0.4, dur: 2.5 },
+  zumbia: { nome: "Fúria", hpFrac: 0.4, haste: 1.35 },
+  abobora: { nome: "Pisão", ini: 0, fim: 7, wind: 0.9, cd: 10, radius: 5.5, dmg: 28, slow: 0.45, dur: 1.8 },
+  warrok: { nome: "Rugido", ini: 0, fim: 9, wind: 0.8, cd: 12, radius: 8, dmg: 12, slow: 0.5, dur: 2.5, push: 9 },
+  soldado: { nome: "Granada", ini: 10, fim: 28, wind: 1.0, cd: 10, radius: 3.2, dmg: 28 },
+  exo: { nome: "Salva", ini: 8, fim: 28, wind: 0.6, cd: 9, shots: 8, gap: 0.07, dmg: 7 },
+} as const;
+export const poderDe = (variantId: string | undefined) => (variantId ? (PODER as Record<string, { nome: string }>)[variantId] : undefined);
+
+type MinionState = { next: number; winding: boolean; air: boolean; airAt: number; leapNext: number; vid?: string; poderNext?: number; enraged?: boolean };
+/** Id do rosto (cacheado no estado do kit); "" quando o inimigo não tem rosto. */
+function vid(self: Combatant, k: MinionState): string {
+  if (k.vid === undefined) k.vid = variantOf((self.cls as string | undefined) ?? "", self.id)?.id ?? "";
+  return k.vid;
+}
+/** Dispara o poder do rosto quando o alvo mais perto está na faixa certa e a recarga acabou. Dura o aviso inteiro com `winding` ligado. */
+function poder(self: Combatant, k: MinionState, cls: MinionCls, input: Input, w: World, dm: number) {
+  const id = vid(self, k);
+  if (!id) return;
+  if (id === "zumbia") { // passiva: abaixo de 40% de vida, corre mais
+    if (!k.enraged && self.hp < self.maxHp * PODER.zumbia.hpFrac) { k.enraged = true; w.applyStatus(self, "haste", 999, PODER.zumbia.haste); w.fx("telegraph", self, { kind: "circle", at: { x: self.pos.x, y: 0, z: self.pos.z }, radius: 2.5, seconds: 0.5 }); }
+    return;
+  }
+  if (k.winding) return;
+  const P = (PODER as unknown as Record<string, Record<string, number>>)[id];
+  if (!P || P.wind === undefined || w.time < (k.poderNext ?? 0)) return;
+  const foe = w.enemiesOf(self).reduce<Combatant | null>((b, e) => (!b || dist2D(e.pos, self.pos) < dist2D(b.pos, self.pos) ? e : b), null);
+  if (!foe) return;
+  const d = dist2D(foe.pos, self.pos);
+  if (d < P.ini || d > P.fim) return;
+  k.poderNext = w.time + P.cd; k.winding = true;
+  const here = () => ({ x: self.pos.x, y: 0, z: self.pos.z });
+  const done = () => { k.winding = false; };
+  const dir = norm(flat(sub(foe.pos, self.pos)));
+  if (id === "prisioneiro") {
+    w.fx("telegraph", self, { kind: "line", at: add(self.pos, v(0, 0.2, 0)), dir, length: Math.min(d, 14), seconds: P.wind });
+    w.schedule(P.wind, (ww) => { done(); if (self.alive) ww.applyStatus(self, "haste", P.dur, P.haste); });
+  } else if (id === "escoteira") {
+    w.fx("telegraph", self, { kind: "circle", at: here(), radius: P.radius, seconds: P.wind });
+    w.schedule(P.wind, (ww) => {
+      done(); if (!self.alive) return;
+      for (const a of ww.alliesOf(self)) if (a.alive && a.cls && dist2D(a.pos, self.pos) <= P.radius) ww.applyStatus(a, "haste", P.dur, P.haste);
+      ww.fx("minion_slam", self, { at: here(), radius: P.radius });
+    });
+  } else if (id === "palhaco" || id === "warrok" || id === "abobora") {
+    const centro = id === "abobora" ? add(self.pos, scale(dir, 2)) : self.pos;
+    const at = { x: centro.x, y: 0, z: centro.z };
+    w.fx("telegraph", self, { kind: "circle", at, radius: P.radius, seconds: P.wind });
+    w.schedule(P.wind, (ww) => {
+      done(); if (!self.alive) return;
+      for (const t of ww.inCircle(self, at, P.radius)) {
+        if (P.dmg) ww.damage(t, P.dmg * dm, self, { tag: id, knockback: P.push ? scale(norm(flat(sub(t.pos, at))), P.push) : undefined });
+        ww.applyStatus(t, "slow", P.dur, P.slow);
+      }
+      ww.fx("minion_slam", self, { at, radius: P.radius });
+    });
+  } else if (id === "soldado") {
+    const at = { x: foe.pos.x, y: 0, z: foe.pos.z }; // cai onde o alvo estava: andar tira da frente
+    w.fx("telegraph", self, { kind: "circle", at, radius: P.radius, seconds: P.wind });
+    w.schedule(P.wind, (ww) => {
+      done(); if (!self.alive) return;
+      for (const t of ww.inCircle(self, at, P.radius)) ww.damage(t, P.dmg * dm, self, { tag: "granada", knockback: scale(norm(flat(sub(t.pos, at))), 7) });
+      ww.fx("minion_slam", self, { at, radius: P.radius });
+    });
+  } else if (id === "exo") {
+    const origin = () => add(self.pos, v(0, 1.4, 0)), aim = norm({ ...input.aim });
+    w.fx("telegraph", self, { kind: "line", at: origin(), dir: aim, length: 30, seconds: P.wind });
+    w.schedule(P.wind, (ww) => {
+      if (!self.alive) { done(); return; }
+      for (let i = 0; i < P.shots; i++) ww.schedule(i * P.gap, (w3) => {
+        if (!self.alive) return;
+        w3.fx("minion_shot", self, {});
+        w3.spawnProjectile({ owner: self, tag: "gunner", pos: origin(), vel: scale(aim, 28), radius: 0.2, life: 1.6, onHit: (t, pr, w4) => { w4.damage(t, P.dmg * dm, pr.owner, { tag: "gunner", from: pr.pos }); return true; } });
+      });
+      ww.schedule(P.shots * P.gap + 0.3, () => done());
+    });
+  } else done();
+  void cls;
+}
+
 /** Kits simples dos inimigos comuns. O Match decide para onde andam e quando `lmb` fica ligado; o kit só executa o golpe. */
 export function minionKit(cls: MinionCls): HeroKit {
   const M = MINION[cls];
@@ -211,12 +300,14 @@ export function minionKit(cls: MinionCls): HeroKit {
             const at = { ...self.pos };
             for (const t of w.inCircle(self, at, MINION.leaper.leapRadius)) w.damage(t, MINION.leaper.leapDmg * dm, self, { tag: "leaper", knockback: scale(norm(flat(sub(t.pos, at))), 6) });
             w.fx("minion_slam", self, { at, radius: MINION.leaper.leapRadius });
+            if (vid(self, k) === "parasita") for (const t of w.inCircle(self, at, MINION.leaper.leapRadius)) w.applyStatus(t, "slow", PODER.parasita.dur, PODER.parasita.slow);
           }
         }
         return;
       }
       if (cls === "drone") { const hy = k.winding ? 1 : MINION.drone.hover; self.pos.y += (hy - self.pos.y) * Math.min(1, 4 * w.dt); self.vel.y = 0; self.grounded = false; }
       if (w.hasStatus(self, "stun")) return;
+      if (self.alive && (cls === "scout" || cls === "leaper" || cls === "tank" || cls === "gunner")) poder(self, k, cls, input, w, dm);
       if (!input.lmb || k.winding || w.time < k.next) return;
       const aim = norm(flat(input.aim)); // golpe sempre no plano
       if (cls === "leaper") {
