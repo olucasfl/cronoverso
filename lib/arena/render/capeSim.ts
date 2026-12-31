@@ -208,7 +208,7 @@ export class CapeSim {
       const a = this.off[v * 3] * k, b = this.off[v * 3 + 1] * k, c = this.off[v * 3 + 2] * k + fl * (i / (R - 1));
       P[v * 3] = o[0] + f.tu.x * a + f.tv.x * b + f.n.x * c; P[v * 3 + 1] = o[1] + f.tu.y * a + f.tv.y * b + f.n.y * c; P[v * 3 + 2] = o[2] + f.tu.z * a + f.tv.z * b + f.n.z * c;
       const na = this.noff[v * 3], nb = this.noff[v * 3 + 1], nc = this.noff[v * 3 + 2];
-      let nx = f.tu.x * na + f.tv.x * nb + f.n.x * nc, ny = f.tu.y * na + f.tv.y * nb + f.n.y * nc, nz = f.tu.z * na + f.tv.z * nb + f.n.z * nc;
+      const nx = f.tu.x * na + f.tv.x * nb + f.n.x * nc, ny = f.tu.y * na + f.tv.y * nb + f.n.y * nc, nz = f.tu.z * na + f.tv.z * nb + f.n.z * nc;
       const nl = Math.hypot(nx, ny, nz) || 1; N[v * 3] = nx / nl; N[v * 3 + 1] = ny / nl; N[v * 3 + 2] = nz / nl;
     }
     geo.attributes.position.needsUpdate = true; geo.attributes.normal.needsUpdate = true;

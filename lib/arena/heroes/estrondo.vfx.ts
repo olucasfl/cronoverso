@@ -423,11 +423,8 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
     flyer.add(c); root.add(flyer);
   }
 
-  // ---- capa: deslocamento de vértices na GPU (nada de simulação de tecido na CPU)
-  const capeU = { uTime: { value: 0 }, uWind: { value: new THREE.Vector3() }, uTop: { value: 1.8 }, uBot: { value: 0.1 }, uAmp: { value: 0.02 } };
-  // a capa ganha uma cópia própria do material para o shader não alterar outras peças
+  // ---- capa
   let capeSrc: THREE.SkinnedMesh | null = null;
-  let capeMesh: THREE.Mesh | null = null, capeOrig: THREE.Material | THREE.Material[] | null = null, capeMat: THREE.Material | null = null;
   inst.model.traverse((o) => {
     const m = o as THREE.Mesh;
     if (capeSrc || !m.isMesh) return;
@@ -437,30 +434,6 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
   // a capa é tecido simulado (capeSim.ts): grade de partículas com colisão no corpo e no chão; a malha original some
   const capeSim = capeSrc ? new CapeSim(inst, capeSrc) : null;
   const capeVel = new THREE.Vector3();
-  if (capeMesh) {
-    const mesh = capeMesh as THREE.Mesh;
-    capeOrig = mesh.material;
-    const swap = (x: THREE.Material) => {
-      if (x.name !== "thor_cape") return x;
-      const mat = x.clone();
-      mat.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, capeU);
-        sh.vertexShader = `uniform float uTime; uniform vec3 uWind; uniform float uTop; uniform float uBot; uniform float uAmp;\n` + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
-        float hw = clamp((uTop - position.y) / max(0.001, uTop - uBot), 0.0, 1.0);
-        hw = hw * hw;
-        float ph = uTime * 3.2 + position.x * 7.0 + position.y * 3.5;
-        float fl = sin(ph) * 0.6 + sin(ph * 2.3 + position.z * 5.0) * 0.4;
-        transformed += uWind * hw * (0.65 + 0.35 * fl);
-        transformed += normal * hw * uAmp * fl;`);
-      };
-      mat.customProgramCacheKey = () => "estrondo-cape";
-      capeMat = mat;
-      return mat;
-    };
-    mesh.geometry.computeBoundingBox();
-    capeU.uTop.value = mesh.geometry.boundingBox!.max.y; capeU.uBot.value = mesh.geometry.boundingBox!.min.y;
-    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
-  }
 
   // ---- campo elétrico
   const field = new THREE.Group(); field.visible = false; root.add(field);
@@ -523,8 +496,6 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
   /** Em repouso/andando o martelo acompanha o antebraço de verdade (balança com o braço, vai para trás ao correr) em vez de ficar travado. */
   let carry = false;
   // capa como mola: reage à velocidade, à virada e ao pouso com um pouco de sobra, e ondula de leve mesmo parado
-  const capeW = new THREE.Vector3(), capeV = new THREE.Vector3(), capeT = new THREE.Vector3();
-  let lastYaw = 0, yawRate = 0;
 
   function handle(e: FxEvent, self: Combatant) {
     const d = e.data;
@@ -945,8 +916,6 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
 
     dispose() {
       if (hammer) hammer.visible = true;
-      if (capeMesh && capeOrig) (capeMesh as THREE.Mesh).material = capeOrig;
-      (capeMat as THREE.Material | null)?.dispose();
       capeSim?.dispose();
       bolts.forEach((b) => b.dispose()); teles.forEach((t) => t.dispose()); shocks.forEach((s) => s.dispose()); columns.forEach((c) => c.dispose());
       sparks.dispose();
