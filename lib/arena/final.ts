@@ -39,3 +39,24 @@ export function medalhas(rows: SummaryRow[]): Map<string, Medalha[]> {
   for (const [k, v] of out) out.set(k, v.slice(0, 3));
   return out;
 }
+
+/** Quem sobe no pódio e em que ordem: MVP no centro, depois por abates e dano; no máximo 6. Usada pelo 3D e pelos cartões da tela final. */
+export function ordemPodio<T extends Pick<SummaryRow, "mvp" | "kills" | "damage">>(rows: T[]): T[] {
+  const r = [...rows].sort((a, b) => (b.mvp ? 1 : 0) - (a.mvp ? 1 : 0) || b.kills - a.kills || b.damage - a.damage).slice(0, 6);
+  const i = r.findIndex((x) => x.mvp);
+  if (i >= 0) { const [m] = r.splice(i, 1); r.splice(Math.floor(r.length / 2), 0, m); }
+  return r;
+}
+
+export interface MomentoFinal { tipo: Banner["tipo"]; titulo: string; /** Quem venceu, em uma frase curta (vazio quando não há vencedor, como na Horda). */ quem: string; sub: string }
+/** Cena de câmera lenta no instante em que a partida acaba, antes do pódio. */
+export function momentoFinal(s: Pick<Summary, "mode" | "result" | "seconds" | "wave" | "record" | "rows">): MomentoFinal {
+  const b = banner(s);
+  if (s.mode === "horda") return { tipo: b.tipo, titulo: b.titulo, quem: "", sub: b.sub };
+  const eu = s.rows.find((r) => r.you);
+  const solo = s.rows.every((r) => r.team === "solo");
+  if (s.result === "end") return { tipo: b.tipo, titulo: "FIM DE PARTIDA", quem: "", sub: "" };
+  if (s.result === "win") return { tipo: b.tipo, titulo: b.titulo, quem: solo ? "VOCÊ VENCEU" : "SUA EQUIPE VENCEU", sub: eu ? `${eu.kills} abates` : "" };
+  const top = s.rows.filter((r) => !r.you).sort((a, c) => c.kills - a.kills || c.damage - a.damage)[0];
+  return { tipo: b.tipo, titulo: b.titulo, quem: solo ? (top ? `${top.nome.toUpperCase()} VENCEU` : "") : "A EQUIPE RIVAL VENCEU", sub: solo && top ? `${top.kills} abates` : "" };
+}
