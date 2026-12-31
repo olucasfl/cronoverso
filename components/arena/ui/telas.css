@@ -449,5 +449,12 @@
 
 /* ---------- Treino no celular: sem dicas de teclado, os mesmos atalhos viram botões ---------- */
 .ar-game[data-touch="1"] .ar-score[data-mode="treino"] .ar-score-target, .ar-game[data-touch="1"] .ar-chips { display: none; }
-.tc-train { pointer-events: none; position: absolute; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 5.4 * var(--u, 16px)); display: flex; gap: calc(.5 * var(--u, 16px)); }
+.tc-train { pointer-events: none; position: absolute; right: calc(env(safe-area-inset-right) + .8 * var(--u, 16px)); top: calc(env(safe-area-inset-top) + 4.6 * var(--u, 16px)); }
 .tc-train .tc-chip { pointer-events: auto; }
+
+/* Treino, menu de pausa: lista de heróis para trocar na hora */
+.ar-pick-heroi { display: grid; gap: 0.5rem; align-content: start; }
+.ar-pick-heroi button { display: grid; justify-items: start; gap: 0.1rem; min-height: 52px; padding: 0.5rem 0.9rem; background: #0c1424; color: #fff; border: 1px solid #ffffff22; border-left: 4px solid var(--cor); text-align: left; cursor: pointer; }
+.ar-pick-heroi button[data-on="1"] { background: #17233d; border-color: var(--cor); }
+.ar-pick-heroi b { font: 900 1.05rem "Saira Condensed", sans-serif; letter-spacing: 0.06em; text-transform: uppercase; }
+.ar-pick-heroi small { color: #9fb0cf; font: 600 0.8rem "Rajdhani", sans-serif; }

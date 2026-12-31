@@ -42,17 +42,21 @@ test("treino: o alvo do meio anda em zigue-zague e o último atira em projéteis
   assert.ok(shots > 0);
 });
 
-test("treino: vida e recargas voltam 2 s depois de sair de combate", () => {
+test("treino: a vida volta 2 s depois de sair de combate; com poderes infinitos as recargas nem contam", () => {
   const m = mk("treino"); live(m);
   const p = m.player, d0 = m.world.combatants.find((c) => c.id === "dummy0")!;
   m.world.combatants.find((c) => c.id === "dummy2")!.alive = false;
+  m.toggleInfinito(); // recarga normal: a vida volta, a recarga corre no ritmo da partida
   m.world.damage(p, 100, d0);
   p.cd.Q = 6;
   run(m, 1.5);
   assert.ok(p.hp < p.maxHp && p.cd.Q > 3, "ainda em combate");
   run(m, 1.2);
   assert.equal(p.hp, p.maxHp);
-  assert.equal(p.cd.Q, 0);
+  assert.ok(p.cd.Q > 1, "a recarga normal não zera sozinha");
+  m.toggleInfinito();
+  m.step(emptyInput());
+  assert.equal(p.cd.Q, 0, "infinito zera na hora");
 });
 
 test("treino: H troca o herói sem sair, U enche a Ultimate, e os alvos mostram dano total e DPS", () => {
@@ -720,24 +724,21 @@ test("acerto pesado (45+) marca a mira como pesada; leve não", () => {
   assert.equal(m.snapshot().hitHeavy, false);
 });
 
-// ---------------------------------------------------------------- TREINO: RECARGA RÁPIDA
-test("treino: a recarga rápida faz as recargas correrem 5× mais depressa, mesmo em combate", () => {
-  const base = (fast: boolean) => {
-    const m = mk("treino"); live(m);
-    if (fast) m.toggleCdFast();
-    m.player.cd.Q = 10;
-    // em combate o tempo todo: sem o reset de 2 s fora de combate
-    run(m, 1, () => { (m as unknown as { lastCombat: Map<string, number> }).lastCombat.set(m.player.id, m.world.time); });
-    return m.player.cd.Q;
-  };
-  const normal = base(false), rapido = base(true);
-  assert.ok(Math.abs(normal - 9) < 0.1, `normal ${normal}`);
-  assert.ok(Math.abs(rapido - 5) < 0.1, `rápido ${rapido}`);
-  const m = mk("duelo"); m.toggleCdFast();
-  assert.equal(m.snapshot().cdFast, false, "só vale no treino");
+// ---------------------------------------------------------------- TREINO: PODERES INFINITOS
+test("treino: poderes infinitos por padrão (recargas zeradas) e, desligado, valem as recargas normais", () => {
+  const m = mk("treino"); live(m);
+  assert.equal(m.snapshot().infinito, true);
+  m.player.cd.Q = 10; m.step(emptyInput());
+  assert.equal(m.player.cd.Q, 0, "infinito zera a recarga");
+  m.toggleInfinito(); assert.equal(m.snapshot().infinito, false);
+  m.player.cd.Q = 10;
+  run(m, 3); // fora de combate por mais de 2 s: nada de zerar sozinho
+  assert.ok(Math.abs(m.player.cd.Q - 7) < 0.1, `recarga normal (${m.player.cd.Q})`);
+  const d = mk("duelo"); d.toggleInfinito();
+  assert.equal(d.snapshot().infinito, false, "só vale no treino");
 });
 
-test("keybinds: T e C são teclas fixas (recarga rápida e troca de ombro)", async () => {
+test("keybinds: T e C continuam reservadas", async () => {
   const { RESERVED } = await import("./keybinds.ts");
   assert.ok(RESERVED.includes("KeyT") && RESERVED.includes("KeyC"));
 });

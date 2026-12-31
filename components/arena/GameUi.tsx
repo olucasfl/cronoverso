@@ -7,7 +7,7 @@ import { MAPS } from "@/lib/arena/core/maps";
 import { DEFAULT_MAP } from "@/lib/arena/core/maps";
 import { MODES, MODE_RULES } from "@/lib/arena/core/modes";
 import type { HeroId } from "@/lib/arena/core/types";
-import { HEROES } from "@/lib/arena/heroes";
+import { HEROES, HERO_ORDER } from "@/lib/arena/heroes";
 import { codeLabel, type Bindings } from "@/lib/arena/core/keybinds";
 import { ControlsPanel } from "./ControlsPanel";
 import { HeroPhoto } from "./HeroPhoto";
@@ -22,7 +22,7 @@ import "./ui/ux.css";
 import "./ui/telas.css";
 import { EscShell, type EscItem } from "./ui/EscShell";
 import { FimTela } from "./ui/FimTela";
-import { Keyboard, LogOut, Play, RotateCcw, Settings } from "lucide-react";
+import { Keyboard, LogOut, Play, Repeat, RotateCcw, Settings, Timer, Zap } from "lucide-react";
 
 export interface Pop { id: number; amount: number; kill: boolean; kind?: "shield" | "back"; x: number; y: number; on: boolean }
 
@@ -41,7 +41,7 @@ function ScoreBoard({ snap }: { snap: HudSnap }) {
       return (
         <div className="ar-score" data-mode="treino">
           <p className="ar-score-wave">Treino livre</p>
-          <p className="ar-score-target">H troca de herói · U enche a Ultimate · T recarga rápida{snap.cdFast ? " (ligada)" : ""} · B inimigos {snap.botsOff ? "passivos" : "ativos"}</p>
+          <p className="ar-score-target">H troca de herói · U enche a Ultimate · poderes {snap.infinito ? "infinitos" : "normais"} (Pausa muda)</p>
         </div>
       );
     case "duelo":
@@ -238,7 +238,7 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab, 
       <EnergyBar hero={snap.hero} resources={snap.resources} />
       {myBeacon && <div className="ar-revive"><span>Reviver aliado: fique perto do sinalizador ({myBeacon.left.toFixed(0)}s)</span><i><u style={{ transform: `scaleX(${myBeacon.progress})` }} /></i></div>}
       {snap.shielded && <p className="ar-shield">Proteção de renascimento</p>}
-      {snap.mode === "treino" && <p className="ar-chips"><kbd>H</kbd> Trocar herói <kbd>U</kbd> Ultimate 100% <kbd>T</kbd> Recarga rápida <kbd>B</kbd> Inimigos {snap.botsOff ? "passivos" : "ativos"}</p>}
+      {snap.mode === "treino" && <p className="ar-chips"><kbd>H</kbd> Trocar herói <kbd>U</kbd> Ultimate 100% Poderes {snap.infinito ? "infinitos" : "normais"}</p>}
       {active.length > 0 && <ul className="ar-status">{active.map((s) => <li key={s}>{STATUS_LABEL[s] ?? s}</li>)}</ul>}
 
       {/* números de dano flutuantes */}
@@ -265,11 +265,14 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab, 
   );
 }
 
-export function PauseMenu({ cfg, binds, onBinds, onResume, onExit, onRematch, opcoes }: {
+export function PauseMenu({ cfg, binds, onBinds, onResume, onExit, onRematch, opcoes, treino }: {
   cfg: MatchConfig; binds: Bindings; onBinds(b: Bindings): void;
   onResume(): void; onExit(): void; onRematch(): void; opcoes: OpcoesBase;
+  /** Treino livre: os atalhos de teste (herói, Suprema, recarga rápida, inimigos passivos) moram aqui, não na tela. */
+  treino?: { hero: HeroId; infinito: boolean; onHero(h: HeroId): void; onUlt(): void; onInf(): void };
 }) {
   const [abrirOpcoes, setAbrirOpcoes] = useState(false);
+  const [inf, setInf] = useState(treino?.infinito ?? true), [escolher, setEscolher] = useState(false), [heroi, setHeroi] = useState<HeroId>(treino?.hero ?? cfg.hero);
   const mode = MODES.find((m) => m.id === cfg.mode);
   const map = MAPS[cfg.map ?? DEFAULT_MAP[cfg.mode]];
   const [view, setView] = useState<"menu" | "controls">("menu");
@@ -278,6 +281,11 @@ export function PauseMenu({ cfg, binds, onBinds, onResume, onExit, onRematch, op
   );
   const itens: EscItem[] = [
     { id: "continuar", rotulo: "Continuar", Icone: Play, onClick: onResume, tom: "main" },
+    ...(treino ? [
+      { id: "heroi", rotulo: `Trocar de herói · ${HEROES[heroi].nome}`, Icone: Repeat, ativo: escolher, onClick: () => setEscolher((v) => !v) },
+      { id: "suprema", rotulo: "Carregar Suprema", Icone: Zap, onClick: () => { treino.onUlt(); onResume(); } },
+      { id: "poderes", rotulo: `Poderes: ${inf ? "infinitos" : "normais"}`, Icone: Timer, ativo: inf, onClick: () => { treino.onInf(); setInf((v) => !v); } },
+    ] : []),
     { id: "reiniciar", rotulo: "Reiniciar partida", Icone: RotateCcw, onClick: onRematch },
     { id: "opcoes", rotulo: "Opções", Icone: Settings, onClick: () => setAbrirOpcoes(true) },
     { id: "controles", rotulo: "Controles", Icone: Keyboard, onClick: () => setView("controls") },
@@ -287,7 +295,15 @@ export function PauseMenu({ cfg, binds, onBinds, onResume, onExit, onRematch, op
     <>
       {abrirOpcoes && <Opcoes {...opcoes} onClose={() => setAbrirOpcoes(false)} />}
       <EscShell rotulo="Pausa" eyebrow="Pausado" titulo={mode?.nome ?? "Partida"} sub={`${map.nome} · ${HEROES[cfg.hero].nome}`} itens={itens}
-        painel={<ul className="ar-rules">{(MODE_RULES[cfg.mode] ?? []).map((r) => <li key={r}>{r}</li>)}</ul>}
+        painel={treino && escolher ? (
+          <div className="ar-pick-heroi" role="group" aria-label="Escolher herói">
+            {HERO_ORDER.map((id) => (
+              <button key={id} type="button" data-on={id === heroi ? "1" : "0"} style={{ ["--cor" as string]: HEROES[id].cor }} onClick={() => { treino.onHero(id); setHeroi(id); setEscolher(false); onResume(); }}>
+                <b>{HEROES[id].nome}</b><small>{HEROES[id].funcao}</small>
+              </button>
+            ))}
+          </div>
+        ) : <ul className="ar-rules">{(MODE_RULES[cfg.mode] ?? []).map((r) => <li key={r}>{r}</li>)}</ul>}
         rodape={<p className="ar-keys">{codeLabel(binds.forward)}{codeLabel(binds.left)}{codeLabel(binds.back)}{codeLabel(binds.right)} mover · {codeLabel(binds.jump)} pular · {codeLabel(binds.lmb)} atacar</p>} />
     </>
   );

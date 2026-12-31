@@ -203,7 +203,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const tags = useRef<HTMLDivElement>(null);
   const fpsEl = useRef<HTMLSpanElement>(null);
   const tipEl = useRef<HTMLDivElement>(null);
-  const ctl = useRef<{ resume(): void; pause(): void; setAudio(p: Partial<AudioPrefs>): void; restaurarAudio(): AudioPrefs; previewAudio(c: Canal): void; setQualidade(q: Qualidade): void; aplicarGraficos(): void; finalizar(): void; emote(i: number): void; treino(a: "hero" | "ult" | "cd" | "bots"): void } | null>(null);
+  const ctl = useRef<{ resume(): void; pause(): void; setAudio(p: Partial<AudioPrefs>): void; restaurarAudio(): AudioPrefs; previewAudio(c: Canal): void; setQualidade(q: Qualidade): void; aplicarGraficos(): void; finalizar(): void; emote(i: number): void; treino(a: "hero" | "ult" | "inf"): void; trocarHeroi(h: HeroId): void } | null>(null);
   const [snap, setSnap] = useState<HudSnap | null>(null);
   const [tab, setTab] = useState(false);
   /** Roda de gestos (B): null = fechada; número = vaga em destaque (-1 = nenhuma). */
@@ -380,7 +380,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       if (d) im.down.add(e.code); else im.down.delete(e.code);
       if (route(e.code, d) && !paused) e.preventDefault();
       if (d && !paused && e.code === "KeyC") definirPref("ombro", prefs.ombro === "direita" ? "esquerda" : "direita");
-      if (d && !paused && cfg.mode === "treino") { if (e.code === "KeyH") match.cycleHero(); else if (e.code === "KeyU") match.fillUlt(); else if (e.code === "KeyT") match.toggleCdFast(); else if (e.code === "KeyB") match.toggleBots(); }
+      if (d && !paused && cfg.mode === "treino") { if (e.code === "KeyH") match.cycleHero(); else if (e.code === "KeyU") match.fillUlt(); }
       if (d && specActive && !paused) {
         if (!freeCam && (e.code === "KeyA" || e.code === "ArrowLeft")) cycleFollow(-1);
         else if (!freeCam && (e.code === "KeyD" || e.code === "ArrowRight")) cycleFollow(1);
@@ -542,7 +542,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const api = {
       match, world, player,
       emote: (i: number) => usarEmote(i),
-      treino: (a: "hero" | "ult" | "cd" | "bots") => { if (cfg.mode !== "treino") return; if (a === "hero") match.cycleHero(); else if (a === "ult") match.fillUlt(); else if (a === "bots") match.toggleBots(); else match.toggleCdFast(); },
+      trocarHeroi: (h: HeroId) => { if (cfg.mode === "treino") match.swapHero(h); },
+      treino: (a: "hero" | "ult" | "inf") => { if (cfg.mode !== "treino") return; if (a === "hero") match.cycleHero(); else if (a === "ult") match.fillUlt(); else match.toggleInfinito(); },
       resume: () => { if (ended) return; setPausedBoth(false); lock(); },
       // líder: termina agora, valendo o placar de agora (a tela final sobe para todos pelo estado da partida)
       finalizar: () => { match.finishNow(); if (!ended) { setPausedBoth(false); lock(); } },
@@ -597,7 +598,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       jump: (dbl = false) => { im.jumpPressed = true; if (dbl) im.doubleJump = true; },
       look: (y: number, p: number) => { im.yaw = y; im.pitch = p; },
       fillUlt: () => { player.ult = 100; },
-      toggleCdFast: () => match.toggleCdFast(),
+      toggleInfinito: () => match.toggleInfinito(),
       foes: () => world.combatants.filter((c) => c.team !== player.team && c.alive).map((c) => ({ id: c.id, x: c.pos.x, y: c.pos.y, z: c.pos.z, hp: c.hp, max: c.maxHp })),
       crowdOn: (on: boolean) => { minions.crowd.enabled = on; },
       crowdStats: () => ({ n: minions.crowd.count(), ms: minions.crowd.lastMs, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
@@ -1338,7 +1339,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           editing={ajustandoToque} onDoneEditing={() => setAjustandoToque(false)}
           onGestos={() => setRodaToque(-1)}
           corpo={!!HEROES[snap.hero]?.alcanceCorpo}
-          treino={cfg.mode === "treino" ? { cdFast: !!snap.cdFast, botsOff: !!snap.botsOff, onBots: () => ctl.current?.treino("bots"), onHero: () => ctl.current?.treino("hero"), onUlt: () => ctl.current?.treino("ult"), onCd: () => ctl.current?.treino("cd") } : undefined}
+          treino={cfg.mode === "treino" ? { onUlt: () => ctl.current?.treino("ult") } : undefined}
         />
       )}
       {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}
@@ -1352,6 +1353,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         <PauseMenu
           cfg={cfg} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
           onResume={resume} onExit={onExit} onRematch={onRematch} opcoes={opcoes}
+          treino={cfg.mode === "treino" ? { hero: snap?.hero ?? cfg.hero, infinito: snap?.infinito ?? true, onHero: (h) => ctl.current?.trocarHeroi(h), onUlt: () => ctl.current?.treino("ult"), onInf: () => ctl.current?.treino("inf") } : undefined}
         />
       )}
       {momento && !summary && <FimMomento momento={momento} />}

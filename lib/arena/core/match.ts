@@ -60,7 +60,7 @@ export interface HudSnap {
   preview?: { wave: number; boss: boolean; theme: string; total: number; mission?: { kind: ObjKind; title: string; detail: string; rounds: number; idx: number } };
   control?: { team: Team | null; progress: number; contested: boolean; overtime: boolean; pctA: number; pctB: number };
   beacons: { id: number; mine: boolean; progress: number; left: number }[];
-  /** Treino: recarga rápida ligada. */ cdFast: boolean;
+  /** Treino: poderes infinitos (recargas zeradas o tempo todo); desligado, valem as recargas normais. */ infinito: boolean;
   /** Treino: bots e inimigos só passeiam, sem atacar (para testar combos e mira sem ser interrompido). */ botsOff: boolean;
   hitmarker: number; /** O último acerto foi pesado (45 de dano ou mais): a mira pulsa maior. */ hitHeavy: boolean; killmarker: number; damageTaken: number;
   /** Tabela do Tab: todos os jogadores com as estatísticas ao vivo. */
@@ -83,8 +83,6 @@ export const RULES = {
 const NAMES = ["Alfa", "Bravo", "Delta", "Eco", "Foxtrot", "Gama", "Hotel"];
 const HERO_CYCLE: HeroId[] = ["armadura", "tecelao", "bastiao", "estrondo", "colosso"];
 const CD_KEYS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "RMB"];
-/** Treino com recarga rápida: as recargas correm 5× (o tempo normal já conta 1×). */
-const TREINO_CD_FAST = 5;
 const hash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
 
 interface Track { attempts: number; hits: number; lastLmb: number; lastHit: number }
@@ -374,15 +372,15 @@ export class Match {
     this.alert(`Herói: ${HEROES[h].nome}`, "info");
   }
   cycleHero() { this.swapHero(HERO_CYCLE[(HERO_CYCLE.indexOf(this.hero) + 1) % HERO_CYCLE.length]); }
-  /** Treino: recarga rápida liga/desliga (as recargas correm 5× mais depressa o tempo todo). */
-  private cdFast = false;
   /** Treino: moradores das estações (um posto por inimigo; o inimigo que cai volta inteiro ao mesmo posto). */
   private tslots: { zona: TreinoZona["id"]; kind: "minion" | "hero"; cls?: Exclude<import("./horde.ts").MinionCls, "tower">; tema?: "i" | "p" | "c"; home: { x: number; z: number }; idx: number; id: string; deadAt: number }[] = [];
   private trainHome = new Map<string, { zona: TreinoZona["id"]; home: { x: number; z: number } }>();
   private trainAwake = new Set<string>();
   private botsOff = false;
   toggleBots() { if (this.cfg.mode !== "treino") return; this.botsOff = !this.botsOff; this.alert(this.botsOff ? "Inimigos passivos: só passeiam" : "Inimigos ativos: atacam quando você chega perto", "info"); }
-  toggleCdFast() { if (this.cfg.mode !== "treino") return; this.cdFast = !this.cdFast; this.alert(this.cdFast ? "Recarga rápida ligada" : "Recarga rápida desligada", "info"); }
+  /** Treino: poderes infinitos (padrão) ou recargas normais, como numa partida de verdade. */
+  private infinito = true;
+  toggleInfinito() { if (this.cfg.mode !== "treino") return; this.infinito = !this.infinito; this.alert(this.infinito ? "Poderes infinitos" : "Poderes com recarga normal", "info"); }
   fillUlt() { if (this.cfg.mode === "treino") { this.player.ult = 100; this.alert("Ultimate carregada", "good"); } }
   dummyInfo(id: string) {
     const d = this.dummies.get(id); if (!d) return null;
@@ -886,10 +884,12 @@ export class Match {
     for (const c of w.combatants) if (c.ctrl === "dummy" && c.alive && c.hp < c.maxHp && w.time - (this.lastCombat.get(c.id) ?? -9) > RULES.treino.regenAfter) c.hp = c.maxHp;
     if (p.alive && w.time - (this.lastCombat.get(p.id) ?? -9) > RULES.treino.regenAfter) {
       if (p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + RULES.treino.regenRate * dt);
+    }
+    // poderes infinitos: recargas e combustível sempre cheios (a Suprema não entra: ela tem o botão de carregar)
+    if (this.infinito && p.alive) {
       clearCooldowns(p, CD_KEYS);
       if (typeof p.kit.fuel === "number") p.kit.fuel = 4; // combustível da Armadura
     }
-    if (this.cdFast && p.alive) for (const k of CD_KEYS) if (p.cd[k] > 0) cutCooldown(p, k, dt * (TREINO_CD_FAST - 1));
     this.dpsPeak = Math.max(this.dpsPeak, this.dpsLog.reduce((s, x) => s + x.a, 0) / 3);
     if (!p.alive && !this.respawnAt.has(p.id)) this.respawnAt.set(p.id, w.time + 1);
   }
@@ -1433,7 +1433,7 @@ export class Match {
       phase: this.phase, mode: M, hero, time: w.time, timer, countdown: Math.max(0, Math.ceil(this.phaseT)),
       hp: p.hp, maxHp: p.maxHp, bonus: w.bonusOf(p), ult: p.ult, alive: p.alive, respawnIn: Math.max(0, (this.respawnAt.get(p.id) ?? 0) - w.time), shielded: w.hasStatus(p, "intangible") && M !== "treino",
       abilities, melee: { remaining: p.meleeCd ?? 0, total: MELEE[hero].cd }, resources: KITS[hero].hud?.(p).resources ?? [], charges: KITS[hero].hud?.(p).charges ?? [], statuses: Object.keys(p.status).filter((s) => w.hasStatus(p, s)),
-      round: this.round, scoreA: this.scores.a, scoreB: this.scores.b, cdFast: this.cdFast, botsOff: this.botsOff, scoreLabel: M === "horda" ? `ONDA ${Math.max(1, this.wave)}` : M === "treino" ? "TREINO LIVRE" : "", target,
+      round: this.round, scoreA: this.scores.a, scoreB: this.scores.b, infinito: this.cfg.mode === "treino" && this.infinito, botsOff: this.botsOff, scoreLabel: M === "horda" ? `ONDA ${Math.max(1, this.wave)}` : M === "treino" ? "TREINO LIVRE" : "", target,
       overtime: this.overtime, zone: this.zoneRadius,
       strip: fighters.slice(0, 12).map((c) => ({ id: c.id, hero: c.hero, hpPct: c.alive ? c.hp / c.maxHp : 0, alive: c.alive, team: c.team, you: c === p })),
       board,

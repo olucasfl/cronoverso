@@ -11,7 +11,7 @@ import { shortName } from "./ui/abilityIcons";
 
 type BtnKey = BotaoId;
 export interface TouchAbility { key: string; remaining: number; total: number; nome: string }
-interface Props { hero: HeroId; abilities: TouchAbility[]; ult: number; onPause(): void; onGestos?(): void; /** Treino livre: os atalhos H, U e T viram botões. */ /** Herói só de corpo a corpo: o botão de tiro vira "Bater" e o golpe rápido separado some. */ corpo?: boolean; treino?: { cdFast: boolean; botsOff: boolean; onBots(): void; onHero(): void; onUlt(): void; onCd(): void }; hidden?: boolean; editing?: boolean; onDoneEditing?(): void }
+interface Props { hero: HeroId; abilities: TouchAbility[]; ult: number; onPause(): void; onGestos?(): void; /** Treino livre: os atalhos H, U e T viram botões. */ /** Herói só de corpo a corpo: o botão de tiro vira "Bater" e o golpe rápido separado some. */ corpo?: boolean; treino?: { onUlt(): void }; hidden?: boolean; editing?: boolean; onDoneEditing?(): void }
 
 const RING = 2 * Math.PI * 21;
 
@@ -164,12 +164,8 @@ export default function TouchControls({ hero, abilities, ult, onPause, onGestos,
         </div>
       )}
       {treino && !editing && (
-        <div className="tc-train" role="group" aria-label="Atalhos do treino">
-          <button type="button" className="tc-chip" onClick={() => { vibrar("botao"); treino.onHero(); }}>Trocar herói</button>
-          <button type="button" className="tc-chip" onClick={() => { vibrar("botao"); treino.onUlt(); }}>Ult 100%</button>
-          <button type="button" className="tc-chip" data-on={treino.cdFast ? "1" : "0"} onClick={() => { vibrar("botao"); treino.onCd(); }}>Recarga rápida</button>
-          <button type="button" className="tc-chip" data-on={treino.botsOff ? "1" : "0"} onClick={() => { vibrar("botao"); treino.onBots(); }}>{treino.botsOff ? "Inimigos passivos" : "Inimigos ativos"}</button>
-        </div>
+        // só a Suprema fica na tela; trocar de herói, recarga rápida e inimigos passivos moram no menu de pausa
+        <div className="tc-train"><button type="button" className="tc-chip" onClick={() => { vibrar("botao"); treino.onUlt(); }}>Carregar Suprema</button></div>
       )}
       <div className="tc-top" hidden={editing}>
         <button type="button" className="tc-chip" data-on={prefs.autoFire ? "1" : "0"} onClick={() => flip("autoFire")}>{corpo ? "Golpe auto" : "Tiro auto"}</button>
