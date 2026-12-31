@@ -27,9 +27,9 @@ export const ESTRONDO: HeroDefinition = {
   habilidades: [
     { key: "RMB", nome: "Barreira de Tempestade", texto: "Segure o botão direito: gira o Mjölnir à frente do corpo por até 2,5 s, bloqueando 65% do dano frontal e queimando quem encostar. Quanto mais dano absorve, maior o raio elétrico e mais forte a onda que sai ao soltar (ou quando o tempo acaba). A recarga começa ao soltar.", recarga: 8, numeros: "-65% de dano frontal; onda de 35 a 90" },
     { key: "Q", nome: "Arremesso do Mjölnir", texto: "Lança o martelo em linha reta com rastro de relâmpagos, atravessa inimigos e volta à mão. Aperte Q de novo para chamá-lo de volta na hora. Detona as pilhas de Carga Estática de quem acertar: +30% de dano por pilha. Guarda 2 cargas (um lançamento de cada vez, o martelo é um só): cada carga volta sozinha em 5 s.", recarga: 5, numeros: "2 cargas, 5 s por carga · 60 de dano na ida + 40 na volta; +30% por pilha" },
-    { key: "E", nome: "Campo Eletromagnético", texto: "Aura de tempestade de 5 m por 3 s: dano contínuo, repulsão e derruba quem voa (Homem de Ferro e Aranha ficam sem voo). Soma 1 pilha de Carga Estática por segundo em quem estiver dentro.", recarga: 10, numeros: "25 de dano/s + 1 pilha/s; bloqueia o voo" },
+    { key: "E", nome: "Campo Eletromagnético", texto: "Aura de tempestade de 6,5 m por 3 s: dano contínuo, repulsão e derruba quem voa (Homem de Ferro e Aranha ficam sem voo). Soma 1 pilha de Carga Estática por segundo em quem estiver dentro.", recarga: 10, numeros: "25 de dano/s + 1 pilha/s; bloqueia o voo" },
     { key: "SHIFT", nome: "Voo do Martelo", texto: "Gira o Mjölnir e arranca em voo longo, em linha quase reta, com rastro elétrico. Quem for atingido leva 45 e ganha 1 pilha; o caminho deixa uma trilha de eletricidade no chão que também soma pilhas. Guarda até 3 cargas: cada voo gasta uma e cada carga volta sozinha em 8 s.", recarga: 8, numeros: "3 cargas, 8 s por carga · arrancada longa + 45 de dano e 1 pilha" },
-    { key: "V", nome: "Golpe Trovão", texto: "Invoca um relâmpago vertical no ponto mirado. Um círculo no chão avisa 0,6 s antes do impacto. Detona as pilhas de quem estiver dentro: +30% de dano por pilha.", recarga: 8, numeros: "75 de dano em 4 m; +30% por pilha" },
+    { key: "V", nome: "Golpe Trovão", texto: "Invoca um relâmpago vertical que prende no inimigo mais perto da mira (até 6 m da linha de tiro) e cai em cima dele; sem ninguém por perto, cai no ponto mirado. Um círculo no chão avisa 0,6 s antes do impacto. Detona as pilhas de quem estiver dentro: +30% de dano por pilha.", recarga: 8, numeros: "75 de dano em 4 m; +30% por pilha" },
     { key: "R", nome: "Despertar do Trovão", texto: "Ergue o Mjölnir por 0,6 s, salta cercado por raios do céu e desaba como meteoro elétrico. Um círculo no chão avisa 0,6 s antes do impacto. Detona todas as pilhas e atordoa quem estiver no centro; os raios ao redor e a cratera deixam o chão perigoso por 3 s.", recarga: 0, numeros: "200 no centro (+30% por pilha) + 9 raios de 60 + cratera" },
 
   ],
@@ -68,7 +68,7 @@ export const EST = {
   stackMax: 3, stackFor: 4, stackBonus: 0.3, speedPerStack: 0.03, speedRange: 25,
   rmbMax: 2.5, rmbMin: 0.4, rmbReduce: 0.65, rmbRadius: 2.2, rmbDps: 20, rmbCd: 8,
   qSpeed: 30, qReach: 22, qBackSpeed: 34, qOut: 60, qBack: 40, qRadius: 0.7,
-  eDuration: 3, eRadius: 5, eDps: 25, eTick: 0.25, ePush: 6, eStackEvery: 1, eLock: 1.2,
+  eDuration: 3, eRadius: 6.5, eDps: 25, eTick: 0.25, ePush: 6, eStackEvery: 1, eLock: 1.2,
   flightSpeed: 30, flightTime: 0.5, flightRamp: 0.2, flightSteer: 0.35, flightDamage: 45, flightRadius: 1.0,
   /** Detonação: raio do clarão visual. */
   detonateRadius: 3,
@@ -78,7 +78,7 @@ export const EST = {
   trailEvery: 0.08, trailLife: 3, trailRadius: 1.3, trailStackEvery: 0.9,
   /** Cratera da R: dano leve por segundo durante `craterFor`. */
   craterFor: 3, craterDps: 14, craterTick: 0.25,
-  telegraph: 0.6, vRadius: 4, vDamage: 75, vRange: 18,
+  telegraph: 0.6, vRadius: 4, vDamage: 75, vRange: 18, vLockR: 6, vFollow: 3,
   rRadius: 4.5, rDamage: 200, rRange: 16, rBolts: 9, rBoltRadius: 2.6, rBoltDamage: 60, rBoltSpread: 9, rStun: 0.8,
 } as const;
 
@@ -303,14 +303,41 @@ function tickFlight(self: Combatant, input: Input, k: EstrondoState, w: World) {
 }
 
 /** Golpe Trovão: o círculo avisa agora, o dano só entra 0,6 s depois e só em quem ainda estiver dentro. */
+/**
+ * Alvo do Golpe Trovão: o inimigo vivo mais perto da linha da mira (até `vLockR` m de distância da linha e dentro do alcance).
+ * Sem ninguém por perto devolve null e o raio cai no ponto mirado.
+ */
+export function vTarget(self: Combatant, aim: V, w: World): Combatant | null {
+  const eye = add(self.pos, v(0, 1.6, 0));
+  // distância até onde a mira "termina" (chão mirado ou o alcance): entre dois inimigos na linha, vale o que está mais perto desse ponto
+  const aimEnd = aim.y < -0.03 ? Math.min(EST.vRange, eye.y / -aim.y) : EST.vRange * 0.8;
+  let best: Combatant | null = null, bestS = Infinity;
+  for (const e of w.enemiesOf(self)) {
+    if (!e.alive || e.cls === "tower") continue;
+    const to = sub(add(e.pos, v(0, e.height * 0.5, 0)), eye);
+    const along = to.x * aim.x + to.y * aim.y + to.z * aim.z;
+    if (along < 0.5 || along > EST.vRange + EST.vLockR) continue;
+    const px = to.x - aim.x * along, py = to.y - aim.y * along, pz = to.z - aim.z * along;
+    const d = Math.hypot(px, py, pz) - e.radius * 0.5;
+    if (d > EST.vLockR) continue;
+    const sc = d + 0.25 * Math.abs(along - aimEnd);
+    if (sc < bestS) { bestS = sc; best = e; }
+  }
+  return best;
+}
+
 function castV(self: Combatant, input: Input, k: EstrondoState, w: World) {
   self.cd.V = cdOf("V");
   k.attackId++; k.castVT = 0;
-  const at = groundPoint(self, input.aim, EST.vRange, w);
-  self.yaw = yawOf(input.aim);
-  w.fx("telegraph", self, { center: at, radius: EST.vRadius, duration: EST.telegraph, kind: "V" });
+  // prende no inimigo mais perto da mira: o aviso abre debaixo dele e o raio acompanha de leve (até vFollow m) enquanto o aviso corre
+  const lock = vTarget(self, input.aim, w);
+  const at0 = lock ? v(lock.pos.x, w.standAt ? w.standAt(lock.pos.x, lock.pos.z).y : 0, lock.pos.z) : groundPoint(self, input.aim, EST.vRange, w);
+  self.yaw = yawOf(lock ? sub(lock.pos, self.pos) : input.aim);
+  w.fx("telegraph", self, { center: at0, radius: EST.vRadius, duration: EST.telegraph, kind: "V", lock: lock?.id });
   w.schedule(EST.telegraph, (ww) => {
     if (!self.alive) return;
+    let at = at0;
+    if (lock && lock.alive && dist2D(lock.pos, at0) <= EST.vFollow) at = v(lock.pos.x, at0.y, lock.pos.z);
     ww.fx("thunder", self, { center: at, radius: EST.vRadius });
     for (const t of ww.inCircle(self, at, EST.vRadius)) {
       strike(self, t, ww, EST.vDamage, { tag: "V", knockback: scale(norm(sub(t.pos, at)), 3) });

@@ -403,7 +403,7 @@ test("E: derruba quem voa (sem voo e puxado para baixo) e soma 1 pilha por segun
   assert.ok(ds[1].vel.y < 0, `vel.y ${ds[1].vel.y}`);
   idle(w, 70);
   assert.ok(w.statusValue(ds[0], "charge") >= 1);
-  assert.equal(EST.eRadius, 5);
+  assert.equal(EST.eRadius, 6.5);
 });
 
 test("R: detona todas as pilhas no centro (+30% cada) e atordoa; a cratera deixa 3 s de dano e soma pilhas", () => {
@@ -457,4 +457,26 @@ test("Q tem 2 cargas: dois arremessos sem esperar, o terceiro só quando uma car
   idle(w, 60 * 5);
   assert.ok(k.q.n >= 1, "uma carga volta em 5 s");
   joga(); assert.equal(k.hammerOut, true);
+});
+
+test("V prende no inimigo mais perto da mira e o raio cai nele; sem ninguém por perto cai no ponto mirado", () => {
+  // mira no chão a 10 m, inimigo 4 m ao lado da linha: o raio sai dele (o aviso abre debaixo do inimigo)
+  const a = setup([v(4, 0, -10)]);
+  act(a.w, (i) => { i.pressed.V = true; i.aim = aimAt(a.me, v(0, 0, -10)); });
+  const tele = a.w.events.find((e) => e.kind === "telegraph" && e.data.kind === "V")!;
+  assert.deepEqual([(tele.data.center as V).x, (tele.data.center as V).z], [4, -10], "o aviso abre debaixo do alvo");
+  assert.equal(tele.data.lock, "d0");
+  idle(a.w, 50);
+  assert.equal(dmg(a.w, "d0", "V").length, 1, "o alvo leva o raio");
+  // ninguém perto da mira: ponto mirado
+  const b = setup([v(14, 0, -3)]);
+  act(b.w, (i) => { i.pressed.V = true; i.aim = aimAt(b.me, v(0, 0, -10)); });
+  const t2 = b.w.events.find((e) => e.kind === "telegraph" && e.data.kind === "V")!;
+  assert.equal(t2.data.lock, undefined);
+  assert.ok(Math.abs((t2.data.center as V).z + 10) < 0.3 && Math.abs((t2.data.center as V).x) < 0.3);
+  // se o alvo anda um pouco durante o aviso, o raio acompanha (até 3 m)
+  const c = setup([v(0, 0, -10)]);
+  act(c.w, (i) => { i.pressed.V = true; i.aim = aimAt(c.me, v(0, 0, -10)); });
+  c.ds[0].pos.x = 2.5; idle(c.w, 50);
+  assert.equal(dmg(c.w, "d0", "V").length, 1);
 });
