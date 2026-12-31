@@ -175,15 +175,14 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
   };
   async function iniciar() { const r = await iniciarSala(); onAviso(r.ok ? "Partida online sincronizada chega na próxima etapa." : r.aviso); }
 
-  // entradas, saídas, trocas de time e de modo da sala viram pílulas rápidas no topo (e entram no histórico do Social)
-  const vistas = useRef(0);
-  useEffect(() => { vistas.current = Date.now(); }, []); // só o que chegar depois de abrir o lobby vira aviso
+  // entradas, saídas, troca de time/modo e "todos prontos" ficam só no chat da sala (SalaChat); não viram pílula no topo da tela
+
+  // quem não é o líder segue o modo e a dificuldade que o líder escolheu (antes o cartão do convidado ficava no modo antigo)
   useEffect(() => {
-    const novas = online.msgs.filter((x) => x.t > vistas.current);
-    if (!novas.length) return;
-    vistas.current = Math.max(...novas.map((x) => x.t));
-    for (const x of novas) if (x.tipo === "sistema") onAviso(x.texto);
-  }, [online.msgs, onAviso]);
+    if (!sala || souHost) return;
+    if (sala.mode !== mode) onMode(sala.mode);
+    if (sala.difficulty !== difficulty) onDifficulty(sala.difficulty);
+  }, [sala, souHost, mode, difficulty, onMode, onDifficulty]);
 
   // ESC abre as Opções, a menos que outro painel esteja aberto (esse usa o ESC para fechar a si mesmo; com as Opções abertas, quem fecha é o próprio modal)
   useEffect(() => {

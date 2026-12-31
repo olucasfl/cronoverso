@@ -46,7 +46,7 @@ export class CameraController {
 
   /** Posiciona a câmera atrás do ombro. Devolve a frente e a direita da mira (a câmera livre do espectador usa). */
   /** Só para depuração: câmera orbitando o herói (ver `place`). */
-  debugOrbit: { ang: number; dist: number } | null = null;
+  debugOrbit: { ang: number; dist: number; dy: number } | null = null;
   /** -1 = ombro esquerdo, +1 = direito (anima entre os dois). */
   private shoulder = 1;
 
@@ -101,7 +101,7 @@ export class CameraController {
     }
     if (this.debugOrbit) {
       // só depuração (varredura de locomoção): câmera em volta do herói, `ang` 0 = atrás, PI = de frente
-      const o = { x: rpl.x, y: rpl.y + 1.0, z: rpl.z }, fw = flat(yawDir(yaw)), { ang, dist } = this.debugOrbit;
+      const { ang, dist, dy } = this.debugOrbit, o = { x: rpl.x, y: rpl.y + 1.0 + dy, z: rpl.z }, fw = flat(yawDir(yaw));
       camera.position.set(o.x - (fw.x * Math.cos(ang) - fw.z * Math.sin(ang)) * dist, o.y + 0.5, o.z - (fw.x * Math.sin(ang) + fw.z * Math.cos(ang)) * dist);
       look.x = o.x; look.y = o.y; look.z = o.z;
     }

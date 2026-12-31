@@ -576,7 +576,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       debugHas: (n: string) => views.get(player.id)?.inst.anim?.has(n),
       debugPlay: (n: string, from?: number, speed?: number) => { views.get(player.id)?.inst.anim?.playOver(n, { mask: "all", fadeIn: from === undefined ? 0.6 : 0.01, fadeOut: 0.6, from, speed }); },
       boneNames: () => { const v = views.get(player.id); return v ? [...v.inst.bones.keys()].filter((n) => /hand|index|pinky/i.test(n)) : []; },
-      orbit: (ang: number | null, dist = 3.2) => { cam.debugOrbit = ang === null ? null : { ang, dist }; },
+      orbit: (ang: number | null, dist = 3.2, dy = 0) => { cam.debugOrbit = ang === null ? null : { ang, dist, dy }; },
       moveAxis: (f: number | null, r = 0) => { axisOv = f === null ? null : { f, r }; },
       /** Medidas do escudo e do martelo contra a mão e o antebraço do herói que o jogador controla (varredura de locomoção). */
       probe: () => {
@@ -1193,7 +1193,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           // o nome flutua em cima da cabeça (a coroa do MVP fica um pouco acima)
           let tg = podiumTags.get(slot.id);
           if (!tg || !tg.isConnected) { tg = document.querySelector<HTMLElement>(`[data-ptag="${slot.id}"]`) ?? undefined; if (tg) podiumTags.set(slot.id, tg); }
-          if (tg) { _pv.set(slot.x, slot.rows.mvp ? 3.05 : 2.55, slot.z).project(camera); tg.style.setProperty("--px", `${((_pv.x * 0.5 + 0.5) * cw).toFixed(1)}px`); tg.style.setProperty("--py", `${((-_pv.y * 0.5 + 0.5) * ch).toFixed(1)}px`); }
+          // o Hulk é bem mais alto: a placa sobe junto, senão cobre o rosto
+          if (tg) { _pv.set(slot.x, (slot.rows.mvp ? 3.05 : 2.55) + (world.combatants.find((x) => x.id === slot.id)?.hero === "colosso" ? 0.9 : 0), slot.z).project(camera); tg.style.setProperty("--px", `${((_pv.x * 0.5 + 0.5) * cw).toFixed(1)}px`); tg.style.setProperty("--py", `${((-_pv.y * 0.5 + 0.5) * ch).toFixed(1)}px`); }
         }
         for (const slot of podiumSlots) {
           const v = views.get(slot.id); if (!v) continue;
