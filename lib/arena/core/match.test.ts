@@ -367,7 +367,7 @@ test("horda: você + 3 aliados, 5 s antes da onda 1, depois inimigos das 3 class
   const cls = m4.world.combatants.filter((c) => c.cls);
   for (const k of ["scout", "gunner", "tank"] as const) assert.ok(cls.some((c) => c.cls === k), k);
   const tank = cls.find((c) => c.cls === "tank")!;
-  assert.ok(tank.maxHp >= MINION.tank.hp && tank.height === MINION.tank.height);
+  assert.ok(tank.maxHp >= MINION.tank.hp * 0.9 && Math.abs(tank.height - MINION.tank.height * (tank.scale ?? 1)) < 1e-9);
 });
 
 test("horda: intervalo de 8 s ao limpar, com 4 suprimentos táticos e aliados caídos de volta", () => {

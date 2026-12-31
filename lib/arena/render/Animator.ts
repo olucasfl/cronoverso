@@ -75,6 +75,7 @@ function findBone(bones: Map<string, THREE.Bone>, p: string) {
 
 const DIR: Record<string, string> = {};
 for (const s of ["Left", "Right"]) { DIR[s + "Arm"] = s + "ForeArm"; DIR[s + "ForeArm"] = s + "Hand"; DIR[s + "UpLeg"] = s + "Leg"; DIR[s + "Leg"] = s + "Foot"; DIR[s + "Foot"] = s + "ToeBase"; }
+const ARM_SPREAD: Record<string, number> = { LeftArm: 0.34, RightArm: 0.34, LeftForeArm: 0.22, RightForeArm: 0.22 }; // deslocamento lateral da direção do osso (≈ 20° e 13°)
 const BASE_ONLY = new Set(["LeftHand", "RightHand", "LeftToeBase", "RightToeBase"]);
 
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();
@@ -87,7 +88,7 @@ interface TNode {
 }
 
 /** Religa os clipes (X Bot) ao esqueleto de um herói. */
-class Retargeter {
+export class Retargeter {
   nodes: TNode[] = [];
   mapped: { canon: string; node: number; k: number }[] = [];
   private sIdx: number[] = []; // índice de cada osso canônico na lista de origem
@@ -137,6 +138,8 @@ class Retargeter {
   clip(name: string, key: string): THREE.AnimationClip | null {
     const rc = this.lib.raw.clips[key], data = this.lib.q.get(key); if (!rc || !data) return null;
     const raw = this.lib.raw, src = raw.src, K = raw.ossos.length, n = rc.n;
+    // Homem-Aranha parado: o modelo é estreito nos ombros e a mão cairia dentro da coxa; os braços se afastam um pouco do tronco
+    const spread = this.inst.def.id === "tecelao" && /(^|\/)(idle|lobby_idle|combat_idle)$/.test(key);
     const W: THREE.Quaternion[] = this.nodes.map(() => new THREE.Quaternion());
     const out = new Map<string, Float32Array>(); for (const m of this.mapped) out.set(m.canon, new Float32Array(n * 4));
     const Ws: THREE.Quaternion[] = new Array(src.bones.length), Ps: THREE.Vector3[] = new Array(src.bones.length);
@@ -163,6 +166,7 @@ class Retargeter {
         if (nd.dirLocal && childCanon && si >= 0 && this.sIdx[raw.ossos.indexOf(childCanon)] >= 0) {
           const ci = this.sIdx[raw.ossos.indexOf(childCanon)];
           vb.copy(Ps[ci]).sub(Ps[si]).normalize();                 // direção desejada (mundo)
+          if (spread && ARM_SPREAD[nd.canon]) vb.x += ARM_SPREAD[nd.canon] * (nd.canon.startsWith("Left") ? 1 : -1), vb.normalize();
           va.copy(nd.dirLocal).applyQuaternion(base);               // direção atual (mundo)
           res.copy(qa.setFromUnitVectors(va, vb)).multiply(base);
         } else if (BASE_ONLY.has(nd.canon) || si < 0) res.copy(base);

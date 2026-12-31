@@ -4663,3 +4663,4 @@ function slice( a, b, from, to ) {
 
 
 export { FBXLoader };
+export const lastFbxTree = () => fbxTree;

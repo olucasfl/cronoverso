@@ -2,6 +2,8 @@
 // só os ~22 ossos do corpo (sem dedos), quaternions em int16 em base64, deslocamento do quadril só em Y.
 // Uso: XBOT_FBX=/caminho/X\ Bot.fbx node tools/anims/converter.mjs   (de dentro de cronoverso/)
 // O X Bot (com pele) é o esqueleto de referência dos pacotes do Mixamo; não vai para o repositório (termos do Mixamo).
+// arquivos com pele trazem textura embutida: o FBXLoader pede um `document`, que não existe no Node (as imagens não são usadas aqui)
+globalThis.document ??= { createElementNS: () => ({ style: {}, addEventListener() {}, removeEventListener() {}, set src(_v) {}, get src() { return ""; } }), createElement: () => ({ style: {}, getContext: () => null }) };
 import fs from "node:fs";
 import * as THREE from "three";
 import { FBXLoader } from "./FBXLoaderTolerante.js";
@@ -69,9 +71,12 @@ function converter(nome, { f, cut, fps = 30, loop = false }) {
   return { dur: +dur.toFixed(3), n, fps, loop, speed: +vel.toFixed(3), q: b64(q), hy: b64(hy) };
 }
 
-const clips = {};
+// SOMENTE=horda: converte só esse grupo e mescla no clips.json que já existe (os outros clipes ficam byte a byte iguais).
+const somente = process.env.SOMENTE;
+const antigo = somente && fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, "utf8")) : null;
+const clips = antigo ? antigo.clips : {};
 for (const [grupo, lista] of Object.entries(sel)) {
-  if (grupo.startsWith("_")) continue;
+  if (grupo.startsWith("_") || (somente && grupo !== somente)) continue;
   for (const [nome, cfg] of Object.entries(lista)) {
     const chave = grupo === "shared" ? nome : `${grupo}/${nome}`;
     clips[chave] = converter(chave, cfg);
@@ -79,5 +84,5 @@ for (const [grupo, lista] of Object.entries(sel)) {
   }
 }
 fs.mkdirSync("public/models/arena/anims", { recursive: true });
-fs.writeFileSync(OUT, JSON.stringify({ v: 1, ossos: OSSOS, src, clips }));
+fs.writeFileSync(OUT, JSON.stringify(antigo ? { ...antigo, clips } : { v: 1, ossos: OSSOS, src, clips }));
 console.log("→", OUT, (fs.statSync(OUT).size / 1024).toFixed(0), "KB");

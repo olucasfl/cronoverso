@@ -4,7 +4,7 @@ import { KITS } from "../kits.ts";
 import { BotController, TUNING } from "./ai.ts";
 import { ULT_CHARGE } from "./constants.ts";
 import { makeObjective, objectiveSnap, type ObjSnap, tickGenerators, fountainDrain, FOUNTAIN, type Objective } from "./objective.ts";
-import { BOSS_HP_MULT, DIRECTOR, directorBeat, directorOpen, directorOrder, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, partyScale, pickSpawnSet, eliteCount, ELITE, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
+import { BOSS_HP_MULT, DIRECTOR, directorBeat, directorOpen, directorOrder, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, partyScale, sizeHp, sizeOf, sizeSpeed, themeOf, variantOf, pickSpawnSet, eliteCount, ELITE, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
 import { emptyInput, type Combatant, type FxEvent, type Input, type Team } from "./kit.ts";
 import { DEFAULT_MAP, PORTAL_INFO, layoutFor, type MapLayout, type PedestalKind } from "./maps.ts";
 import { add, dist2D, flat, norm, scale, sub, v, yawOf, type V } from "./math.ts";
@@ -930,9 +930,9 @@ export class Match {
     };
     const add1 = (cls: Exclude<MinionCls, "tower">) => {
       if (room() <= 0) return;
-      const m = MINION[cls], id = `m${this.mid++}`;
-      const c = w.add(makeCombatant(id, "dummy", "b", Math.round(m.hp * plan.hpScale), place(pickFor(cls)), "bot"), minionKit(cls));
-      c.cls = cls; c.radius = m.radius; c.height = m.height; this.names.set(id, m.nome);
+      const id = `${themeOf(plan.wave).id}${this.mid++}`;
+      const c = w.add(makeCombatant(id, "dummy", "b", 1, place(pickFor(cls)), "bot"), minionKit(cls));
+      this.shapeMinion(c, cls, plan.hpScale);
       c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
       this.assignRoute(c);
     };
@@ -1066,14 +1066,23 @@ export class Match {
     for (const c of this.friendlies()) if (c.alive) { this.world.heal(c, c.maxHp * 0.4); c.ult = Math.min(100, c.ult + 30); }
     this.banner("point", "OBJETIVO CUMPRIDO", "Todos recuperam vida · +30% de Ultimate");
   }
+  /** Classe + rosto + tamanho do inimigo: vida, velocidade, raio e altura saem da classe, do personagem sorteado (`variantOf`) e do tamanho. */
+  private shapeMinion(c: Combatant, cls: Exclude<MinionCls, "tower">, hpScale: number) {
+    const m = MINION[cls], va = variantOf(cls, c.id), size = va ? sizeOf(va, c.id) : 1;
+    c.cls = cls; c.scale = size === 1 ? c.scale : size;
+    c.maxHp = c.hp = Math.max(1, Math.round(m.hp * hpScale * (va ? va.hp * sizeHp(size) : 1)));
+    c.radius = m.radius * size; c.height = m.height * size;
+    if (va) { const kk = c.kit as { speedMult: number; dmgMult?: number }; kk.speedMult *= va.vel * sizeSpeed(size); kk.dmgMult = va.dmg * size; }
+    this.names.set(c.id, va ? va.nome : m.nome);
+  }
   /** Reforço fora do plano (chafariz perdido): sai de um portal ativo. */
   private extraMinion(cls: "scout" | "leaper" | "gunner" | "tank" | "sniper") {
-    const w = this.world, m = MINION[cls];
+    const w = this.world;
     const portals = this.map.portals.filter((p) => this.waveSpawn.includes(p.label));
     const pt = portals[Math.floor(w.rng() * portals.length)] ?? this.map.portals[0];
-    const id = `m${this.mid++}`;
-    const c = w.add(makeCombatant(id, "dummy", "b", Math.round(m.hp * wavePlan(this.wave, this.party()).hpScale), v(pt.x * 0.97 + (w.rng() - 0.5) * 4, 0, pt.z * 0.97 + (w.rng() - 0.5) * 4), "bot"), minionKit(cls));
-    c.cls = cls; c.radius = m.radius; c.height = m.height; this.names.set(id, m.nome); c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
+    const id = `${themeOf(this.wave).id}${this.mid++}`;
+    const c = w.add(makeCombatant(id, "dummy", "b", 1, v(pt.x * 0.97 + (w.rng() - 0.5) * 4, 0, pt.z * 0.97 + (w.rng() - 0.5) * 4), "bot"), minionKit(cls));
+    this.shapeMinion(c, cls, wavePlan(this.wave, this.party()).hpScale); c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
     this.assignRoute(c);
   }
   private beginBreak() {
@@ -1085,7 +1094,7 @@ export class Match {
     if (this.wave > 0) {
       for (const o of this.orbs) { o.active = true; o.readyAt = 0; o.total = 0; }
       for (const c of this.friendlies()) if (!c.alive) { this.resetCombatant(c); w.applyStatus(c, "intangible", 2, 1); }
-      this.banner("wave", `ONDA ${this.wave + 1} EM ${RULES.horda.breakTime}s`, "Orbes liberadas, aliados de volta");
+      this.banner("wave", `ONDA ${this.wave + 1} EM ${RULES.horda.breakTime}s`, `Horda ${themeOf(this.wave + 1).nome} · orbes liberadas, aliados de volta`);
       this.alert("Intervalo tático", "info");
     }
   }

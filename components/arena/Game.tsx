@@ -8,7 +8,7 @@ import { EscMenu, type SalaInfo } from "./EscMenu";
 import { Eye, Users } from "lucide-react";
 import type { OpcoesBase } from "./Opcoes";
 import { definirOrcamento } from "@/lib/arena/vfxBudget";
-import { PRESETS, bloomAtivo, criarEscalador, pixelRatioDe, type Qualidade } from "@/lib/arena/graficos";
+import { ESCALADOR, PRESETS, bloomAtivo, criarEscalador, pixelRatioDe, type Qualidade } from "@/lib/arena/graficos";
 import { qualidadeSalva } from "./Opcoes";
 import { soundEngine } from "@/lib/arena/audio/SoundEngine";
 import { soundsForEvent } from "@/lib/arena/audio/slots";
@@ -273,6 +273,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const FLASH_EV = new Set(["shot", "salvo", "webshot", "boltShot", "beamStart", "meleeSwing"]);
     const _fp = new THREE.Vector3();
     const minions = new Minions(scene);
+    if (cfg.mode === "horda") minions.crowd.warm();
     const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 400);
     const hud = new HudBridge({ setSnap, setBanners, setAlerts, setPops, setKills }, (x, y, z) => toScreen(x, y, z), () => sfx.banner());
     const cam = new CameraController(camera, world, prefs, match.phase === "countdown");
@@ -425,6 +426,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     let gfx = PRESETS.medio, shadowTick = 0;
     // resolução dinâmica: sob 55 FPS a escala interna cai (até 0,75x) e volta quando o aparelho aguenta de novo
     const escalador = criarEscalador(); let baseRatio = 1;
+    // Personagens animados dos inimigos: ficam só em Médio e Alto; se mesmo na resolução mínima o aparelho não segura, voltam os robôs (até recarregar).
+    let multidaoSemFolego = false;
     // Culling de animação: fora da tela o esqueleto anima a 10 Hz; no campo de visão e longe (> 20 m), a 30 Hz. Perto e visível: todo quadro.
     const frustum = new THREE.Frustum(), projView = new THREE.Matrix4(), cullSph = new THREE.Sphere(), poseAcc = new Map<string, number>();
     const fit = () => { const w = el.clientWidth || 1, h = el.clientHeight || 1; renderer.setSize(w, h, false); bloom?.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
@@ -478,6 +481,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       aplicarGraficos: () => {
         const q: Qualidade = qualidadeSalva();
         gfx = PRESETS[q]; definirOrcamento(q);
+        minions.crowd.enabled = q !== "performance" && !multidaoSemFolego;
         baseRatio = pixelRatioDe(window.devicePixelRatio, q, prefs.escalaRes); escalador.reset();
         renderer.setPixelRatio(baseRatio); fit();
         scene.traverse((o) => {
@@ -521,6 +525,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       fillUlt: () => { player.ult = 100; },
       toggleCdFast: () => match.toggleCdFast(),
       foes: () => world.combatants.filter((c) => c.team !== player.team && c.alive).map((c) => ({ id: c.id, x: c.pos.x, y: c.pos.y, z: c.pos.z, hp: c.hp, max: c.maxHp })),
+      crowdOn: (on: boolean) => { minions.crowd.enabled = on; },
+      crowdStats: () => ({ n: minions.crowd.count(), ms: minions.crowd.lastMs, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
       camPos: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
       convergir: (on: boolean) => { convergir = on; },
       bonus: (n: number) => { world.giveBonus(player, n, { seconds: 60, cap: 300 }); },
@@ -671,7 +677,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       raf = requestAnimationFrame(loop);
       const raw = (now - last) / 1000;
       const dt = Math.min(0.05, raw) * ((window as unknown as { __arenaSlow?: number }).__arenaSlow ?? 1); last = now; // __arenaSlow: câmera lenta só para capturas
-      if (!paused && !ended) { const ne = escalador.quadro(raw); if (ne !== null) { renderer.setPixelRatio(Math.max(0.5, baseRatio * ne)); fit(); api.perf.escala = ne; } }
+      if (!paused && !ended) { const ne = escalador.quadro(raw); if (ne !== null) { renderer.setPixelRatio(Math.max(0.5, baseRatio * ne)); fit(); api.perf.escala = ne; if (ne <= ESCALADOR.min + 1e-6 && minions.crowd.enabled) { multidaoSemFolego = true; minions.crowd.enabled = false; } } }
       if (!paused) t += dt;
       const real = readPad();
       setPad((p) => (p === real.connected ? p : real.connected));
@@ -977,7 +983,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
       // orbes e ponto
       if (!ended) { arena.syncPedestals(match.orbs, world.time, dt); syncObj(world.time); arena.setPortals(match.waveSpawn); }
-      if (!ended) minions.update(world.combatants, t, world.time); else minions.update([], t, world.time);
+      if (!ended) minions.update(world.combatants, t, world.time, camera); else minions.update([], t, world.time, camera);
       // inimigos comuns da Horda: etiquetas de vida só nos 10 mais próximos
       const near = ended ? [] : world.combatants.filter((c) => c.cls && c.alive).map((c) => ({ c, d: Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) })).sort((a, b) => a.d - b.d).slice(0, mtags.length);
       mtags.forEach((mt, i) => {

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Match } from "./match.ts";
 import { emptyInput, type Combatant } from "./kit.ts";
-import { MINION, minionKit, wavePlan, partyScale, directorBeat, directorOpen, directorOrder, type MinionCls } from "./horde.ts";
+import { MINION, minionKit, wavePlan, partyScale, directorBeat, directorOpen, directorOrder, hashId, sizeHp, sizeOf, themeOf, variantOf, VARIANTS, type MinionCls } from "./horde.ts";
 import { dist2D, v } from "./math.ts";
 import { makeCombatant } from "./world.ts";
 import { lineClear } from "./terrain.ts";
@@ -193,4 +193,81 @@ test("diretor: com o grupo em apuros a reserva sai bem mais devagar do que com o
   const bem = released(1), mal = released(0.3);
   assert.ok(mal < bem, "tenso solta menos que calmo/normal: " + mal + " < " + bem);
   assert.ok(mal >= 1, "mas não congela: " + mal);
+});
+
+// ---- rostos da Horda (variantes e estilos) ----
+
+test("variantOf: só a classe e o id decidem (servidor e cliente online sorteiam igual)", () => {
+  for (const cls of ["scout", "leaper", "tank"] as const) for (let i = 0; i < 50; i++) for (const t of ["i", "p", "c"]) assert.equal(variantOf(cls, `${t}${i}`)?.id, variantOf(cls, `${t}${i}`)?.id);
+  for (const cls of ["gunner", "sniper", "drone", "tower", undefined]) assert.equal(variantOf(cls, "i1"), null);
+  assert.ok(new Set(Array.from({ length: 200 }, (_, i) => hashId(`i${i}`))).size > 195);
+});
+
+test("estilos de horda: cada estilo favorece os seus personagens e ainda deixa passar alguns dos outros", () => {
+  const dom = { i: { scout: "escoteira", tank: "abobora" }, p: { scout: "prisioneiro", tank: "warrok" }, c: { scout: "palhaco", tank: "abobora" } } as const;
+  for (const t of ["i", "p", "c"] as const) for (const cls of ["scout", "tank"] as const) {
+    const n = new Map<string, number>(); for (let i = 0; i < 3000; i++) { const x = variantOf(cls, `${t}${i}`)!; assert.equal(x.cls, cls); n.set(x.id, (n.get(x.id) ?? 0) + 1); }
+    const top = [...n.entries()].sort((a, b) => b[1] - a[1])[0];
+    assert.equal(top[0], dom[t][cls], `${t}/${cls}`);
+    assert.ok(top[1] / 3000 > 0.4, `${t}/${cls} domina com ${(top[1] / 30).toFixed(0)}%`);
+    assert.ok(n.size >= 2, `${t}/${cls}: sem mistura`);
+  }
+});
+
+test("themeOf: ondas em pares, 3 estilos em rodízio", () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map((w) => themeOf(w).id), ["i", "i", "p", "p", "c", "c", "i", "i"]);
+});
+
+test("sizeOf: fica na faixa de cada variante e varia de um inimigo para outro", () => {
+  for (const x of VARIANTS) {
+    const sizes = Array.from({ length: 300 }, (_, i) => sizeOf(x, `i${i}`));
+    assert.ok(sizes.every((s) => s >= x.tam[0] && s <= x.tam[1]), x.id);
+    assert.ok(Math.max(...sizes) - Math.min(...sizes) > (x.tam[1] - x.tam[0]) * 0.8, x.id);
+  }
+  assert.ok(sizeHp(1.2) > 1 && sizeHp(1.2) < 1.2 * 1.2); // a vida cresce, mas menos que a área
+});
+
+test("horda: inimigos corpo a corpo nascem com tamanho, vida, velocidade e dano diferentes, no estilo da onda", () => {
+  const m = new Match({ mode: "horda", hero: "bastiao", difficulty: "medio", seed: 11 });
+  const spawn = (m as unknown as { hordeSpawn(p: unknown): void }).hordeSpawn.bind(m);
+  spawn(wavePlan(12)); // onda 12: estilo Circo
+  const foes = m.world.combatants.filter((c) => c.team === "b" && (c.cls === "scout" || c.cls === "tank" || c.cls === "leaper"));
+  assert.ok(foes.length >= 10, `foes ${foes.length}`);
+  assert.ok(foes.every((c) => c.id.startsWith(themeOf(12).id)));
+  const scouts = foes.filter((c) => c.cls === "scout");
+  assert.ok(new Set(scouts.map((c) => (c.scale ?? 1).toFixed(3))).size > 3, "tamanhos variados");
+  assert.ok(new Set(scouts.map((c) => c.maxHp)).size > 3, "vidas variadas");
+  for (const c of foes) {
+    const va = variantOf(c.cls, c.id)!, sz = sizeOf(va, c.id), k = c.kit as { dmgMult: number; speedMult: number };
+    assert.ok(Math.abs((c.scale ?? 1) - sz) < 1e-9);
+    assert.ok(Math.abs(c.radius - MINION[c.cls as "scout"].radius * sz) < 1e-9 && Math.abs(c.height - MINION[c.cls as "scout"].height * sz) < 1e-9);
+    assert.ok(Math.abs(k.dmgMult - va.dmg * sz) < 1e-9);
+    assert.equal(m.nameOf(c.id), va.nome);
+    assert.ok(c.hp === c.maxHp && c.maxHp >= 1);
+  }
+});
+
+test("horda: o multiplicador de dano do inimigo chega no golpe", () => {
+  const hit = (mult: number) => {
+    const m = new Match({ mode: "horda", hero: "bastiao", difficulty: "medio", seed: 3 });
+    const w = m.world, me = m.me;
+    const e = w.add(makeCombatant("i900", "dummy", "b", 5000, v(me.pos.x + 1.2, 0, me.pos.z), "bot"), minionKit("scout"));
+    e.cls = "scout"; (e.kit as { dmgMult: number }).dmgMult = mult;
+    me.hp = me.maxHp = 100000; const hp0 = me.hp; e.yaw = Math.atan2(-(me.pos.x - e.pos.x), -(me.pos.z - e.pos.z));
+    for (let i = 0; i < 240; i++) { m.step(emptyInput()); if (me.hp < hp0 - 1) break; }
+    return hp0 - me.hp;
+  };
+  const base = hit(1), big = hit(2);
+  assert.ok(base > 0, "o batedor acerta");
+  assert.ok(big > base * 1.5, `${big} vs ${base}`);
+});
+
+test("variantes: todo clipe citado existe no clips.json e o loop dos movimentos repete", async () => {
+  const { readFileSync } = await import("node:fs");
+  const lib = JSON.parse(readFileSync("public/models/arena/anims/clips.json", "utf8")) as { clips: Record<string, { loop: boolean; dur: number; speed: number }> };
+  for (const x of VARIANTS) {
+    for (const k of ["walk", "run", "sprint"] as const) { const c = lib.clips[x.anim[k]]; assert.ok(c, `${x.id}: falta ${x.anim[k]}`); assert.ok(c.loop && c.speed > 0.3, `${x.id}.${k} precisa ser ciclo com deslocamento`); }
+    const a = lib.clips[x.anim.atk]; assert.ok(a && !a.loop, `${x.id}: golpe ${x.anim.atk}`);
+    assert.ok(x.anim.golpe >= 0.8 && x.anim.golpe <= 1.6);
+  }
 });
