@@ -64,9 +64,11 @@ const REST_MIN = IDLE_POLICY.partidaGestoMin, REST_VAR = IDLE_POLICY.partidaGest
 /** Heróis que ficam na postura relaxada quando parados (o clipe `combat_idle` deles é uma guarda armada). */
 const REST_IDLE = new Set(["bastiao"]);
 // as variações `_b` e `_c` só existem no Estrondo (martelo no ombro / pronto à frente)
-const REST_CLIPS = ["lobby_idle", "victory", "ability_acrobatic", "combat_idle", "lobby_idle_b", "lobby_idle_c", "combat_idle_b", "combat_idle_c", "idle_extra_a", "idle_extra_b"];
+const REST_CLIPS = ["lobby_idle", "victory", "ability_acrobatic", "combat_idle", "lobby_idle_b", "lobby_idle_c", "combat_idle_b", "combat_idle_c"];
 /** Paradas longas do corpo todo (~14 s, do Mixamo): tocam inteiras, com fusão lenta; os gestos de cima do corpo acima são cortados em REST_MAX_PLAY. */
 const REST_LONG = new Set(["idle_extra_a", "idle_extra_b"]);
+/** Parado por tanto tempo (s) no jogo, o herói passa para a parada longa em vez de ficar na guarda de combate. */
+const LONG_IDLE_AFTER = 3.5;
 
 /** Saltos do Mixamo (arco inteiro, ~0,7 s no ar): começam logo antes de o pé sair do chão, para o pico cair no pico do salto do jogo. */
 const JUMPS = new Set(["jump", "jump_stand", "jump_run"]);
@@ -75,7 +77,7 @@ const JUMP_FROM: Record<string, number> = { jump_stand: 0.6, jump_run: 0.4 };
 export class LocoBrain {
   /** Golpe rápido (F): alterna soco e chutes; o clipe é cortado logo depois da janela de dano. */
   private meleeBag: number[] = []; private meleeLast = -1; private meleeEnd = 0;
-  private jumpClip = ""; private idleName = "combat_idle"; private restBag: number[] = []; private restLast = -1;
+  private jumpClip = ""; private longI = Math.floor(Math.random() * 2); private idleName = "combat_idle"; private restBag: number[] = []; private restLast = -1;
   private quietSince = 0; private restGoal = REST_MIN + Math.random() * REST_VAR; private restAt = -1; private restClip = "";
   private cand = ""; private candT = 0; private th = 0; private prevYaw: number | null = null;
   private bank = 0; private offset = 0; private wallFace = 0; private armsUntil = -9; private armsUntilL = -9; private armsUntilR = -9; private axis = 0;
@@ -105,6 +107,9 @@ export class LocoBrain {
     // Golpe Sísmico do Capitão: pulo alto do Mixamo (agacha, salta, cai); o clipe sobe junto com a simulação e solta na batida
     if (hero === "bastiao" && kind === "bastiao_quake" && data?.jump && an.has("quake_jump")) { an.playOver("quake_jump", { from: 0.55, speed: 0.95, mask: "all", fadeIn: 0.08, fadeOut: 0.3 }); return; }
     if (hero === "bastiao" && kind === "bastiao_slam" && an.overName === "quake_jump") { an.cancelOver(0.4); return; }
+    // balanço do Aranha: soltar a corda estica o corpo (fim do clipe Swing To Land); o pulo da corda tem o mortal próprio
+    if (hero === "tecelao" && kind === "zipEnd" && data?.swing && an.has("sw_rel")) { an.playOver("sw_rel", { mask: "all", speed: 1.1, fadeIn: 0.07, fadeOut: 0.22 }); return; }
+    if (hero === "tecelao" && kind === "swingJump" && an.overName === "sw_rel") { an.cancelOver(0.1); return; }
     const o = OVERS[hero]?.[kind];
     if (o && an.has(o.clip)) {
       an.playOver(o.clip, { speed: o.speed * jitter(), from: o.from, mask: o.mask ?? "upper" });
@@ -164,7 +169,11 @@ export class LocoBrain {
     if (!calm) { this.quietSince = t; this.restGoal = REST_MIN + Math.random() * REST_VAR; this.cancelRest(an); this.quietSince = t; }
     else if (this.restAt < 0) {
       if (this.quietSince === Number.POSITIVE_INFINITY) this.quietSince = t;
-      if (t - this.quietSince >= this.restGoal && !an.overActive) {
+      const longs = [...REST_LONG].filter((n) => an.has(n));
+      if (longs.length && t - this.quietSince >= LONG_IDLE_AFTER && !an.overActive && t - this.quietSince < this.restGoal) {
+        const clip = longs[this.longI++ % longs.length];
+        this.restClip = clip; this.restAt = t; an.playOver(clip, { mask: "all", speed: 1, fadeIn: 0.6, fadeOut: 0.6 });
+      } else if (t - this.quietSince >= this.restGoal && !an.overActive) {
         const pool = REST_CLIPS.filter((n) => an.has(n) && n !== an.base && !(n === "combat_idle" && REST_IDLE.has(c.hero)));
         if (this.restBag.some((i) => i >= pool.length)) this.restBag.length = 0; // a lista muda com o clipe-base: descarta índices velhos
         const pick = pool.length ? proximoDoSaco(this.restBag, pool.length, this.restLast) : -1;
@@ -188,7 +197,11 @@ export class LocoBrain {
     const kz = (c.kit as { zip?: { active: boolean; swing?: number } | null }).zip;
     if (c.grounded) this.jumpClip = "";
     const swinging = c.hero === "tecelao" && !!kz?.active && kz.swing !== undefined && an.has("swing");
-    if (swinging) { name = "swing"; immediate = true; fade = 0.12; } // balanço: laço de pêndulo do Mixamo
+    if (swinging && an.has("sw_hang")) {
+      // balanço guiado pela física: puxa a teia (sobe, braços para o alto), pendura-se na corda, encolhe os joelhos quando o arco desce; a inclinação do corpo para a âncora vem da pose do herói
+      const zt = (kz as { t?: number }).t ?? 0;
+      name = zt < 0.4 ? "sw_launch" : c.vel.y < -2.5 ? "sw_sit" : "sw_hang"; immediate = true; fade = name === "sw_launch" ? 0.08 : 0.28;
+    } else if (swinging) { name = "swing"; immediate = true; fade = 0.12; } // sem os clipes novos: laço de pêndulo do Mixamo
     else if (cling && an.has("wall_up")) {
       // Aderência: sobe, desce ou fica pendurado na parede (clipes do Mixamo); o corpo vira de frente para ela
       name = c.vel.y > 1 ? "wall_up" : c.vel.y < -2.6 && an.has("wall_down") ? "wall_down" : an.has("fall_idle") ? "fall_idle" : "wall_up"; immediate = true; fade = 0.12;
@@ -221,7 +234,7 @@ export class LocoBrain {
     if (name !== this.cand) { this.cand = name; this.candT = 0; } else this.candT += dt;
     if (name !== an.base && (immediate || this.candT >= ANIM.dwell || !an.base)) {
       const loco = (n: string | null) => !!n && (n === GROUP || /walk|run|sprint|strafe/.test(n));
-      an.setBase(name, { fade, sync: loco(name) && loco(an.base), speed: name === "jump" ? 1.3 : name === "jump_stand" ? 1.05 : name === "jump_run" ? 1 : name === "land" ? 2.4 : name === "land_hard" ? 2.6 : 1, restart: (JUMPS.has(name) && st.airT < 0.06) || name === "land_hard", from: JUMP_FROM[name] });
+      an.setBase(name, { fade, sync: loco(name) && loco(an.base), speed: name === "sw_hang" || name === "sw_sit" ? 0.5 : name === "jump" ? 1.3 : name === "jump_stand" ? 1.05 : name === "jump_run" ? 1 : name === "land" ? 2.4 : name === "land_hard" ? 2.6 : 1, restart: (JUMPS.has(name) && st.airT < 0.06) || name === "land_hard" || (name === "sw_launch" && ((kz as { t?: number } | null)?.t ?? 1) < 0.06), from: JUMP_FROM[name] });
     }
     // passada casada com a velocidade: zero escorregar
     if (name === GROUP) an.setLoco(this.th, sp);

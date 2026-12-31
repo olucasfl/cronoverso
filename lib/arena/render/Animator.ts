@@ -314,6 +314,7 @@ const TILT: [string, number][] = [["Spine", 0.22], ["Spine1", 0.22], ["Spine2", 
 /** Medidas de onde cada clipe olha, por herói e clipe (o modelo é o mesmo em todas as instâncias: mede uma vez). */
 const CAL = new Map<string, { pel: number; chest: number; hs: Heading }>();
 
+const gp = new THREE.Vector3();
 export interface OverOpts { mask?: "upper" | "all"; fadeIn?: number; fadeOut?: number; speed?: number; from?: number }
 
 export class Animator {
@@ -537,6 +538,20 @@ export class Animator {
         this.rot(neck, Animator.AX, -this.lookP * 0.4 * w, P); this.rot(head, Animator.AX, -this.lookP * 0.6 * w, P);
       }
     }
+    if (this.ov && !this.ov.upper) this.keepAboveGround();
+  }
+
+  /**
+   * Clipes de corpo inteiro que giram o quadril (giro no chão, mortal) não carregam a altura do quadril: o corpo de cabeça para baixo
+   * afundava no piso. Mede o osso mais baixo e, se passou do chão, ergue o quadril pelo mesmo tanto.
+   */
+  private keepAboveGround() {
+    const hips = this.bones.find((x) => x.canon === "Hips")?.bone; if (!hips?.parent) return;
+    this.inst.pivot.updateMatrixWorld(true);
+    const ground = this.inst.pivot.getWorldPosition(gp).y; let low = Infinity;
+    for (const x of this.bones) { x.bone.getWorldPosition(gp); if (gp.y < low) low = gp.y; }
+    const lift = ground + 0.07 - low; if (lift <= 0.002) return;
+    hips.getWorldPosition(gp); gp.y += lift; hips.parent.worldToLocal(gp); hips.position.copy(gp); hips.updateMatrixWorld(true);
   }
 
   dispose() { this.baseMix.stopAllAction(); this.overMix.stopAllAction(); }

@@ -104,7 +104,7 @@ export class LobbyActor {
   private cape: { bone: THREE.Bone; w: number }[] = [];
   private capeP = 0; private capeV = 0; private capeSide = 0; private capeSideV = 0;
   private last = 0; private t0 = Math.random() * 20;
-  private bag: number[] = []; private lastGesto = -1; private stance = 0; private stanceIn = 40 + Math.random() * 30;
+  private bag: number[] = []; private lastGesto = -1; private stance = 0; private longI = Math.floor(Math.random() * 2); private stanceIn = 40 + Math.random() * 30;
   private intro = -1;
 
   constructor(private inst: HeroInstance, private id: HeroId, slot = 0) {
@@ -174,10 +174,10 @@ export class LobbyActor {
     const an = this.inst.anim;
     if (an?.has("lobby_idle") && this.intro <= 0) {
       this.stanceIn -= dt;
-      if (this.stanceIn <= 0 && !this.g && !an.overActive && Math.random() < 0.5) {
-        const pool = IDLES_LONGOS.filter((n) => an.has(n)), nome = pool[Math.floor(Math.random() * pool.length)];
-        if (nome) { an.playOver(nome, { mask: "all", fadeIn: 0.7, fadeOut: 0.7 }); this.stanceIn = 16 + Math.random() * 14; this.next = Math.max(this.next, 15); }
-        else this.stanceIn = 5;
+      // parado no lobby o herói fica na parada longa do Mixamo (as duas se alternam, emendadas); a troca de postura só vale entre elas
+      const pool = IDLES_LONGOS.filter((n) => an.has(n));
+      if (pool.length && !this.g && !an.overActive) {
+        an.playOver(pool[this.longI++ % pool.length], { mask: "all", fadeIn: 0.5, fadeOut: 0.5 }); this.next = Math.max(this.next, 5);
       } else if (this.stanceIn <= 0) {
         this.stanceIn = IDLE_POLICY.lobbyPosturaMin + Math.random() * IDLE_POLICY.lobbyPosturaVar; this.stance = (this.stance + 1) % STANCES.length;
         const nome = STANCES[this.stance];

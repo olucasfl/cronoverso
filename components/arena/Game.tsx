@@ -552,7 +552,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       previewAudio: (c: Canal) => snd.preview(c),
       press: (k: AbilityKey) => { im.pressedQ[k] = true; },
       /** Depuração: toca um clipe de corpo inteiro no herói do jogador (capturas de tela). */
-      debugPlay: (n: string) => { views.get(player.id)?.inst.anim?.playOver(n, { mask: "all", fadeIn: 0.6, fadeOut: 0.6 }); },
+      debugHas: (n: string) => views.get(player.id)?.inst.anim?.has(n),
+      debugPlay: (n: string, from?: number, speed?: number) => { views.get(player.id)?.inst.anim?.playOver(n, { mask: "all", fadeIn: from === undefined ? 0.6 : 0.01, fadeOut: 0.6, from, speed }); },
       boneNames: () => { const v = views.get(player.id); return v ? [...v.inst.bones.keys()].filter((n) => /hand|index|pinky/i.test(n)) : []; },
       orbit: (ang: number | null, dist = 3.2) => { cam.debugOrbit = ang === null ? null : { ang, dist }; },
       moveAxis: (f: number | null, r = 0) => { axisOv = f === null ? null : { f, r }; },
@@ -1029,7 +1030,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
             const inp = world.inputOf(c.id); v.brain.update(an, c, v.loco, dt, t, special, inp?.aim.y ?? 0, inputBusy(inp), p?.arms ?? 0);
           }
           const yawOff = an && !special ? v.brain.yawOffset : c.grounded && !special ? lo.yawOffset : 0;
-          v.inst.pivot.rotation.set(drive ? pp : pp + flip, c.yaw + Math.PI + (drive ? 0 : spin) + yawOff, (drive ? 0 : roll) + (an && !special ? v.brain.roll : 0));
+          v.inst.pivot.rotation.set(drive ? pp : pp + flip, c.yaw + Math.PI + (drive ? 0 : spin) + yawOff, (drive && !(c.kit as { zip?: { active: boolean } | null }).zip?.active ? 0 : roll) + (an && !special ? v.brain.roll : 0)); // no balanço a inclinação para o lado vem da pose do herói
           // esqueleto e mixer só no ritmo que o combatente merece (ver `frustum` acima); o jogador e quem a câmera segue animam todo quadro
           let passo = dt;
           if (c !== viewed && c !== player) {

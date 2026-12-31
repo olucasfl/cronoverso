@@ -22,6 +22,7 @@ const DARK = new THREE.Color("#3a1424");
 const DEEP = new THREE.Color("#e0203f");
 const TAU = Math.PI * 2;
 /** Clipe de balanço embutido no modelo novo (1,75 s): 0–0,85 s agacha e estica pendurado na teia; a partir de 0,95 s é a soltura. */
+const SW_SIGN_P = 1, SW_SIGN_R = -1;
 const SWING_CLIP = "Object_5Action", SWING_HOLD = 0.85, SWING_REL = 0.95, SWING_END = 1.7;
 const ease = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 
@@ -297,7 +298,7 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
     shotT: -9, shotHand: 0,
     quakeT: -9, quakeDur: 0.45, slamT: -9,
     zipEndT: -9, zipHand: 0, zipAnchor: new THREE.Vector3(),
-    swing: false, swingT: -9, swingRel: -9,
+    swing: false, swingT: -9, swingRel: -9, swP: 0, swR: 0,
     rWebT: -9, rx: 0, ry: 0, rz: 0, rRadius: 6.5,
   };
 
@@ -388,7 +389,7 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
         const clipSwing = !!inst.anim?.has("swing");
         if (d.swing && (clipSwing || inst.layer.has(SWING_CLIP))) {
           // balanço: com o clipe `swing` do Mixamo o animador manda no corpo (locoBrain); sem ele vale a animação do modelo por cima da pose
-          act.swing = true; act.swingT = t; act.swingRel = -9;
+          act.swing = true; act.swingT = t; act.swingRel = -9; act.swP = 0; act.swR = 0;
           if (!clipSwing) inst.layer.play(SWING_CLIP, { from: 0, speed: 1.35, fade: 0.08 });
           // sem anel na âncora: durante o balanço o centro da tela fica limpo, só o fio
         }
@@ -658,7 +659,15 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
       if (z?.active && act.swing && (inst.anim?.has("swing") || L.playing === SWING_CLIP)) {
         // o clipe manda nos ossos; aqui só inclina o corpo com a velocidade e segura a pose de pêndulo
         if (L.playing === SWING_CLIP && L.time >= SWING_HOLD) L.hold(SWING_HOLD + 0.03 * Math.sin(t * 2.6));
-        pitch = -0.3 * Math.max(-1, Math.min(1, self.vel.y / 14)) + 0.1;
+        if (inst.anim?.has("sw_hang")) {
+          // pendurado na corda: o corpo se alinha com ela (cabeça para a âncora), então o arco da física é o arco do corpo; entra devagar, logo depois do puxão
+          _v.set(z.target.x - self.pos.x, z.target.y - (self.pos.y + 1.0), z.target.z - self.pos.z);
+          toLocal(self.yaw, _v.x, _v.y, _v.z, tmp);
+          const g = ease(Math.min(1, Math.max(0, (z.t - 0.12) / 0.3))), upv = Math.max(0.25, tmp[1]);
+          const tp = Math.max(-1.25, Math.min(1.25, Math.atan2(tmp[2], upv))) * g * SW_SIGN_P, tr = Math.max(-1.0, Math.min(1.0, Math.atan2(tmp[0], upv))) * g * SW_SIGN_R;
+          const kf = 1 - Math.exp(-9 * dt); act.swP += (tp - act.swP) * kf; act.swR += (tr - act.swR) * kf;
+          pitch = act.swP; roll = act.swR;
+        } else pitch = -0.3 * Math.max(-1, Math.min(1, self.vel.y / 14)) + 0.1;
       } else if (z?.active) {
         blend(ZIP_TRAIL, 0.9);
         _v.set(z.target.x - self.pos.x, z.target.y - (self.pos.y + 1.4), z.target.z - self.pos.z);
