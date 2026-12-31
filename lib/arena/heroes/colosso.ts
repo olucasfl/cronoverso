@@ -21,7 +21,7 @@ export const COLOSSO: HeroDefinition = {
   hp: 400,
   velocidade: 7.5,
   velocidadePct: 100,
-  basico: { nome: "Punhos de Gamma", dano: 52, texto: "Combo de 4 golpes (52, 58, 68 e 115) em arco de 104° e 4,2 m. O 4º é um esmagão que empurra e acerta em área, mas só sai se os 3 primeiros acertaram. Com a Fúria cheia o combo fica mais rápido." },
+  basico: { nome: "Punhos de Gamma", dano: 40, texto: "Combo de 4 golpes (40, 44, 52 e 90) em arco de 104° e 4,2 m. O 4º é um esmagão que empurra e acerta em área, mas só sai se os 3 primeiros acertaram. Com a Fúria cheia o combo fica mais rápido." },
   alcanceCorpo: 4.2,
   danoIndice: 5,
   passiva: {
@@ -31,7 +31,7 @@ export const COLOSSO: HeroDefinition = {
   habilidades: [
     { key: "RMB", nome: "Guarda Cruzada", texto: "Segure o botão direito: os braços cruzados à frente barram 50% do dano que vem de frente (de perto ou de longe) e metade do empurrão. O dano barrado enche a Fúria e a Ultimate. Andar fica 40% mais lento.", recarga: 1.5, numeros: "-50% de dano frontal, +Fúria" },
     { key: "Q", nome: "Palmada Sônica", texto: "Bate as palmas e solta uma onda em cone de 10 m: 55 de dano, empurra 16 m/s, atordoa por 0,7 s, derruba quem voa (sem voo por 1,6 s) e destrói os projéteis inimigos no caminho.", recarga: 9, numeros: "55 de dano, 10 m, derruba voadores" },
-    { key: "E", nome: "Salto Esmagador", texto: "Duas cargas. Agacha (0,3 s), salta até 34 m e cai esmagando o chão com um tremor: 130 de dano no centro (65 na borda) em 7,5 m, lança os inimigos para o alto e atordoa por 0,8 s. A onda sobe até 8 m: quem voa e é pego perde o voo por 1,5 s. Um círculo no chão mostra onde ele cai, desde o começo do salto.", recarga: 10, numeros: "130 de dano, 7,5 m, 2 cargas" },
+    { key: "E", nome: "Salto Esmagador", texto: "Uma carga. Agacha (0,3 s), salta até 34 m e cai esmagando o chão com um tremor: 85 de dano no centro (43 na borda) em 7,5 m, lança os inimigos para o alto e atordoa por 0,8 s. A onda sobe até 8 m: quem voa e é pego perde o voo por 1,5 s. Um círculo no chão mostra onde ele cai, desde o começo do salto.", recarga: 12, numeros: "85 de dano, 7,5 m, 1 carga" },
     { key: "SHIFT", nome: "Investida de Touro", texto: "Três cargas. Agacha (0,2 s) e investe cerca de 13 m exatamente na direção da mira, inclusive para o alto, imune a controle, jogando para o lado quem encontra (55 de dano); quem voa e é atingido cai e fica sem voar por 1,2 s. Bater numa parede machuca quem estiver perto (40) e deixa o Hulk atordoado por 0,7 s.", recarga: 8, numeros: "55 de dano, 13 m, 3 cargas" },
     { key: "V", nome: "Agarrar e Arremessar", texto: "Agarra o inimigo mais perto na frente (até 4,6 m), ergue acima da cabeça e o arremessa até onde a mira apontar (até 45 m): 60 de dano nele e 45 em quem for atingido no caminho. Mirando quase reto para baixo, bate com ele no chão: 85 de dano em 4,2 m. Dá para esquivar do agarrão; quem tem Imparável ou Intangível não é agarrado.", recarga: 16, numeros: "60 de arremesso, até 45 m, 85 de pancada" },
     { key: "R", nome: "Fúria Total", texto: "Ruge (0,9 s, empurra todos em 9 m sem dano) e entra no modo Fúria por 12 s: Fúria sempre cheia, 20% menos dano recebido, +15% de velocidade, golpes 25% mais rápidos e o Salto Esmagador com 30% mais área. Devolve uma carga do salto.", recarga: 0, numeros: "12 s de Fúria máxima" },
@@ -92,7 +92,7 @@ export interface ColossoState {
   embalo: number; heading: V; headingT: number;
   speedMult: number;
 }
-export const LEAP_CHARGES = { max: 2, regen: 10, gap: 1 };
+export const LEAP_CHARGES = { max: 1, regen: 12, gap: 1 };
 /** Investida de Touro em cargas (como o Capitão e o Thor): três seguidas, cada uma volta em `regen` s. */
 export const CHARGE_CHARGES = { max: 3, regen: 8, gap: 0.6 };
 
@@ -103,7 +103,7 @@ export const COLOSSO_TUNING = {
   /** Embalo: bônus de velocidade, tempo para encher, queda por segundo e giro que o derruba (cos do ângulo). */
   emBonus: 0.3, emRise: 1.5, emFall: 2.5, emTurnCos: 0.8, emMin: 3,
   /** Combo: duração e instante do golpe de cada passo, dano, alcance, abertura (rad), reinício, avanço do corpo (m/s) e empurrão. */
-  swingDur: [0.5, 0.55, 0.62, 0.95], swingHit: [0.2, 0.22, 0.26, 0.5], swingDamage: [52, 58, 68, 115], swingRange: 4.2, swingHalf: 0.9, comboReset: 1.0,
+  swingDur: [0.5, 0.55, 0.62, 0.95], swingHit: [0.2, 0.22, 0.26, 0.5], swingDamage: [40, 44, 52, 90], swingRange: 4.2, swingHalf: 0.9, comboReset: 1.0,
   lunge: [3.5, 3.5, 5, 7], knock: [3, 3, 7, 0], finishRadius: 5, finishKnock: 8, finishUp: 7, finishStun: 0.4, finishNeed: 3,
   /** Guarda: parte barrada, velocidade, ângulo frontal (cos 75°). */
   guardBlock: 0.5, guardSpeed: 0.6, frontCos: 0.259, guardMin: 0.3,
@@ -111,7 +111,7 @@ export const COLOSSO_TUNING = {
   clapWind: 0.48, clapEnd: 0.78, clapRange: 10, clapLock: 1.6, clapHalf: 0.75, clapDamage: 55, clapKnock: 16, clapStun: 0.7,
   /** Salto Esmagador: preparo, alcance, tempo de voo base, queda, raio, dano (centro e borda), empurrão e recuperação. */
   leapWind: 0.3, leapMin: 5, leapMax: 34, leapDefault: 18, leapFlight: 0.65, leapPerM: 0.018, leapRec: 0.5,
-  leapReach: 8, leapLock: 1.5, leapRadius: 7.5, leapDamage: 130, leapEdge: 0.5, leapKnock: 10, leapUp: 12, leapStun: 0.8, leapShake: 1,
+  leapReach: 8, leapLock: 1.5, leapRadius: 7.5, leapDamage: 85, leapEdge: 0.5, leapKnock: 10, leapUp: 12, leapStun: 0.8, leapShake: 1,
   /** Investida: preparo, velocidade, duração, dano, empurrão lateral, e a batida na parede. */
   chargeWind: 0.2, chargeSpeed: 24, chargeTime: 0.55, chargeUp: 0.87, chargeDown: -0.5, chargeDown2: 1.2, chargeDamage: 55, chargeKnock: 10, chargeProbe: 1.7, wallDamage: 40, wallRadius: 4, wallStun: 0.4, selfStun: 0.7,
   /** Agarrão: preparo, alcance, abertura, tempo segurando, recuperação, arremesso, dano no caminho, pancada no chão. */

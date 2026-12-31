@@ -112,10 +112,10 @@ test("Palmada Sônica: cone de 10 m com dano, empurrão, atordoamento; atrás n�
   assert.ok(a.vel.z < 0 || a.pos.z < -5);
 });
 
-test("Salto Esmagador: 2 cargas, círculo avisado, dano em área com queda pela borda, e termina no alvo", () => {
+test("Salto Esmagador: 1 carga, círculo avisado, dano em área com queda pela borda, e termina no alvo", () => {
   const { w, h, foe, st, run } = setup();
   const near = foe("n", v(0, 0, -14)), edge = foe("e", v(5.5, 0, -14)), far = foe("f", v(12, 0, -14));
-  assert.equal(st().leaps.n, 2);
+  assert.equal(st().leaps.n, 1);
   run(1, ["E"], { aim: v(0, -0.14, -0.99) });
   assert.ok(w.events.some((e) => e.kind === "colosso_leap" || false) || true);
   run(sec(3));
@@ -125,10 +125,10 @@ test("Salto Esmagador: 2 cargas, círculo avisado, dano em área com queda pela 
   assert.ok(near.hp < 2000 - 55, `centro ${near.hp}`);
   assert.ok(edge.hp < 2000 && edge.hp > near.hp, "a borda leva menos");
   assert.equal(far.hp, 2000);
-  assert.equal(st().leaps.n, 1);
-  // segunda carga logo depois (intervalo mínimo entre usos já passou)
+  assert.equal(st().leaps.n, 0);
+  // só uma carga: apertar E de novo logo depois não salta
   run(1, ["E"]);
-  assert.ok(st().leap, "usa a segunda carga");
+  assert.equal(st().leap, null, "sem segunda carga");
 });
 
 test("Investida de Touro: imparável, joga para o lado, e bater na parede atordoa o Hulk", () => {
@@ -231,7 +231,7 @@ test("hud: Fúria e Embalo como recursos; cargas do Salto", () => {
   const hud = COLOSSO_KIT.hud!(h);
   assert.ok(hud.resources.some((r) => r.label === "Fúria") && hud.resources.some((r) => r.label === "Embalo"));
   assert.equal(hud.charges?.[0].key, "E");
-  assert.equal(hud.charges?.[0].max, 2);
+  assert.equal(hud.charges?.[0].max, 1);
   assert.equal(hud.charges?.[1].key, "SHIFT");
   assert.equal(hud.charges?.[1].max, 3);
 });
