@@ -410,3 +410,12 @@
 @keyframes fim-etq { from { opacity: 0; transform: translate(calc(var(--px, 50vw) - 50%), calc(var(--py, 30vh) - 100% + 12px)) skewX(-8deg); } to { opacity: 1; } }
 @media (max-height: 460px) { .ux-fim-etq b { font-size: 0.85rem; } .ux-fim-etq small { display: none; } .ux-fim-etq[data-mvp="1"] b { font-size: 1rem; } .ux-fim-cards { height: 5rem; } }
 @media (prefers-reduced-motion: reduce) { .ux-fim-etq { animation: none; } }
+
+/* cartão "Convidar para a sua sala" no topo da aba Amigos */
+.ux-conv { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 1.1rem; margin-bottom: 0.4rem; background: linear-gradient(100deg, rgba(47, 196, 255, 0.16), rgba(12, 18, 30, 0.72) 70%); border: 1px solid rgba(255, 255, 255, 0.14); border-left: 5px solid #2fc4ff; }
+.ux-conv-t { display: grid; gap: 0.15rem; min-width: 0; }
+.ux-conv-t small { font: 700 0.68rem var(--ux-title, sans-serif); letter-spacing: 0.18em; text-transform: uppercase; color: #8fd8ff; }
+.ux-conv-t b { font: 900 italic 1.35rem var(--ux-title, sans-serif); text-transform: uppercase; color: #f8fafc; }
+.ux-conv-t span { font-size: 0.9rem; color: rgba(248, 250, 252, 0.72); }
+.ux-conv .ux-btn-main { display: inline-flex; align-items: center; gap: 0.4rem; flex: none; }
+@media (max-width: 640px) { .ux-conv { flex-direction: column; align-items: stretch; } }

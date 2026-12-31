@@ -9,7 +9,6 @@ import { LORE } from "@/lib/arena/heroes/lore";
 import { HeroPhoto } from "./HeroPhoto";
 import { ExitLink } from "./ExitLink";
 import { Lobby3D, type SlotView } from "./Lobby3D";
-import { SocialDrawer } from "./SocialDrawer";
 import { SalaChat } from "./SalaChat";
 import { adicionarBot, configurarMembro, configurarSala, criarSala, iniciarSala, meuEstado, promoverLider, quemSao, removerMembro, sairDaSala } from "@/lib/arena/online/salas";
 import { SlotManager, type Alvo } from "./SlotManager";
@@ -58,7 +57,6 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
   const [drawer, setDrawer] = useState(false);
   const [fps, setFps] = useState(0);
   const { sala, membros, quem, eu, souHost } = online;
-  const [social, setSocial] = useState(false);
   const [lista, setLista] = useState(false);
   const [detalhe, setDetalhe] = useState(false);
   const [aba, setAba] = useState<"geral" | "habilidades" | "comandos" | "lore">("geral");
@@ -106,7 +104,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
   }
   const outroTime = (t: string): "a" | "b" => (t === "a" ? "b" : "a");
   const acoes = {
-    convidar: () => setSocial(true),
+    convidar: () => setTab("social"), // sempre a aba Social em tela cheia (a gaveta lateral foi removida)
     adicionarBot: async (h: HeroId) => {
       if (!sala) { setBotHeroes((l) => (l.length >= 3 ? l : [...l, h])); return; }
       const r = await adicionarBot(h, null); if (!r.ok) onAviso(r.aviso); else await online.recarregar();
@@ -164,7 +162,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
     sala, modo: mode, dificuldade: difficulty, lider, eu, codigo: sala?.code ?? null, ocupantes, presenca, membros,
     onModo: (id) => void escolherModo(id), onDificuldade: (d) => void mudarDificuldade(d),
     onAddBot: (h, t) => { if (!sala) { setBotHeroes((l) => (l.length >= 3 ? l : [...l, h])); return; } void adicionarBot(h, timesNoModo ? t : null).then(refazer); },
-    onConvidar: () => setSocial(true),
+    onConvidar: () => setTab("social"),
     onConvidarAmigo: (id) => { void (async () => { if (!sala && !(await criar())) return; const r = await convidarComChecagem(sala, membros, id); onAviso(r.ok ? "Convite enviado." : r.aviso); })(); },
     onHeroi: (o, h) => { if (!sala) { const i = Number(o.key.replace("bot", "")); setBotHeroes((l) => l.map((x, k) => (k === i ? h : x))); return; } void configurarMembro(o.key, h, null).then(refazer); },
     onTime: (key, t) => { if (sala) void configurarMembro(key, null, t).then(refazer); }, nomeDe: nomeM,
@@ -187,10 +185,10 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
 
   // ESC abre as Opções, a menos que outro painel esteja aberto (esse usa o ESC para fechar a si mesmo; com as Opções abertas, quem fecha é o próprio modal)
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && !opcoes && !drawer && !social && !alvo && !perfilAberto) setOpcoes(true); };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && !opcoes && !drawer && !alvo && !perfilAberto) setOpcoes(true); };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [opcoes, drawer, social, alvo, perfilAberto]);
+  }, [opcoes, drawer, alvo, perfilAberto]);
   useEffect(() => {
     if (!drawer) return;
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawer(false); };
@@ -207,7 +205,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
 
   return (
     <div className="ar-lobby" data-tab={tab} data-detalhe={tab === "herois" && detalhe ? "1" : "0"} style={{ ["--cor" as string]: h.cor }}>
-      <Lobby3D onGesto={online.enviarGesto} gesto={online.gesto} perfil={tab === "herois" && detalhe} coberto={opcoes || drawer || social || tab === "modos" || tab === "social" || tab === "sala"} heroId={hero} modo={mode} titulo={tab === "herois" ? undefined : ""} squad={tab === "jogar" ? squad : null} onSlot={aoClicarVaga} onPerfil={aoClicarSlot} onReady={onReady} onFps={setFps} />
+      <Lobby3D onGesto={online.enviarGesto} gesto={online.gesto} perfil={tab === "herois" && detalhe} coberto={opcoes || drawer || tab === "modos" || tab === "social" || tab === "sala"} heroId={hero} modo={mode} titulo={tab === "herois" ? undefined : ""} squad={tab === "jogar" ? squad : null} onSlot={aoClicarVaga} onPerfil={aoClicarSlot} onReady={onReady} onFps={setFps} />
       <div className="ar-vignette" aria-hidden="true" />
 
       <header className="ar-top">
@@ -406,7 +404,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
           onFps={setMostrarFps} username={meuPerfil?.username ?? null}
           atalhos={[
             ...(meuPerfil?.username ? [{ nome: "Meu perfil", onClick: () => setPerfilAberto({ ...euSlot, hero }) }] : []),
-            { nome: "Amigos e convites", onClick: () => setSocial(true) },
+            { nome: "Amigos e convites", onClick: () => { setOpcoes(false); setTab("social"); } },
           ]} />
       )}
       {/* "Sair da sala" é do grupo: canto inferior esquerdo, longe do botão de jogar (direita) e do "< Sair da arena" do topo (que deixa o jogo) */}
@@ -414,7 +412,6 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
         <button type="button" className="ar-leave ar-leave-sala" onClick={() => void sairDoGrupo()}>Sair da sala</button>
       )}
       {perfilAberto?.hero && perfilAberto.username && <PerfilPopup username={perfilAberto.username} nome={perfilAberto.nome} hero={perfilAberto.hero} onClose={() => setPerfilAberto(null)} />}
-      {social && <SocialDrawer logado={logado} eu={eu} sala={sala} membros={membros} hero={hero} souHost={souHost} presenca={presenca} criar={criar} onClose={() => setSocial(false)} onAviso={onAviso} />}
       {sala && <SalaChat msgs={online.msgs} quem={quem} eu={eu} mutados={online.mutados} onMutar={online.mutar} onEnviar={online.enviarChat} />}
 
       {drawer && (

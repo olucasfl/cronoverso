@@ -462,40 +462,6 @@
 .ar-start:disabled { background: #2a3550; color: #9fb0d0; cursor: default; }
 
 /* gaveta social (painel lateral) */
-.ar-soc-bg { position: fixed; inset: 0; z-index: 60; background: #02050bb0; }
-.ar-soc { position: absolute; top: 0; bottom: 0; left: 0; width: min(24rem, 100vw); display: flex; flex-direction: column; background: linear-gradient(180deg, #0a1d4a, #07122c); border-right: 2px solid #2fc4ff55; animation: ar-soc-in 0.22s ease-out; color: #fff; }
-@keyframes ar-soc-in { from { transform: translateX(-24px); opacity: 0; } }
-.ar-soc header { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1rem 0.5rem; }
-.ar-soc h2 { margin: 0; font: 900 italic 1.8rem "Saira Condensed", sans-serif; text-transform: uppercase; }
-.ar-soc header button { min-height: 44px; padding: 0 0.8rem; background: transparent; border: 1px solid #ffffff44; color: #fff; }
-.ar-soc nav { display: flex; gap: 0.2rem; padding: 0 1rem; border-bottom: 1px solid #ffffff22; }
-.ar-soc nav button { position: relative; min-height: 44px; padding: 0 0.9rem; background: none; border: 0; border-bottom: 3px solid transparent; color: #b9c7e6; font: 800 0.95rem "Saira Condensed", sans-serif; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
-.ar-soc nav button[aria-selected="true"] { color: #fff; border-bottom-color: #ffc21a; }
-.ar-soc-badge { display: inline-grid; place-items: center; min-width: 1.2rem; height: 1.2rem; margin-left: 0.4rem; padding: 0 0.3rem; border-radius: 99px; background: #ffc21a; color: #1b1300; font: 900 0.75rem "Saira Condensed", sans-serif; font-style: normal; }
-.ar-soc-body { flex: 1; overflow-y: auto; display: grid; align-content: start; gap: 0.5rem; padding: 0.8rem 1rem 1.2rem; overscroll-behavior: contain; }
-.ar-soc-body h3 { margin: 0.6rem 0 0; display: flex; align-items: center; gap: 0.5rem; font: 800 0.78rem "Saira Condensed", sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: #8fb4ff; }
-.ar-soc-body h3 em { font-style: normal; background: #ffffff1a; padding: 0 0.45rem; border-radius: 99px; }
-.ar-soc-body ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
-.ar-soc-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.7rem; padding: 0.5rem 0.6rem; background: #ffffff0d; border-radius: 0.4rem; }
-.ar-soc-row b { display: block; font: 800 1rem "Rajdhani", sans-serif; } .ar-soc-row small { color: #8fb4ff; font: 600 0.8rem "Rajdhani", sans-serif; }
-.ar-soc-row div { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ar-soc-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: #5b6785; } .ar-soc-dot[data-on="1"] { background: #35e07a; box-shadow: 0 0 8px #35e07a; }
-.ar-soc-btn, .ar-soc-cta { min-height: 44px; padding: 0 0.9rem; background: #2fc4ff; color: #04121c; border: 0; font: 900 0.85rem "Saira Condensed", sans-serif; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; display: inline-grid; place-items: center; }
-.ar-soc-btn[data-done="1"] { background: #35e07a; } .ar-soc-btn:disabled { cursor: default; opacity: 0.85; }
-.ar-soc-btn.ghost { background: transparent; color: #fff; border: 1px solid #ffffff44; }
-.ar-soc-cta { background: #ffc21a; justify-self: start; }
-.ar-soc-tag { font: 700 0.8rem "Rajdhani", sans-serif; color: #8fb4ff; }
-.ar-soc-duo { display: flex; gap: 0.3rem; }
-.ar-soc-none, .ar-soc-empty p { color: #8fb4ff; font: 600 0.9rem "Rajdhani", sans-serif; padding: 0.3rem 0; }
-.ar-soc-empty { padding: 1rem; display: grid; gap: 0.6rem; justify-items: start; }
-.ar-soc-search { display: grid; gap: 0.3rem; font: 700 0.85rem "Rajdhani", sans-serif; color: #b9c7e6; }
-.ar-soc-search input, .ar-soc-join input { min-height: 44px; padding: 0 0.8rem; background: #04122c; border: 1px solid #2fc4ff66; color: #fff; font: 700 1rem "Rajdhani", sans-serif; }
-.ar-soc-join { display: flex; gap: 0.4rem; } .ar-soc-join input { flex: 1; letter-spacing: 0.3em; text-transform: uppercase; }
-.ar-soc-code { margin: 0; font: 900 2.6rem "Saira Condensed", sans-serif; letter-spacing: 0.3em; color: #ffc21a; }
-.ar-soc-teams { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35rem; }
-.ar-soc-teams button { min-height: 44px; background: #ffffff10; border: 1px solid #ffffff33; color: #fff; font: 800 0.8rem "Saira Condensed", sans-serif; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
-.ar-soc-teams button[aria-pressed="true"] { background: #2fc4ff; color: #04121c; } .ar-soc-teams button[data-t="a"][aria-pressed="true"] { background: #2f7bff; color: #fff; } .ar-soc-teams button[data-t="b"][aria-pressed="true"] { background: #ff4057; color: #fff; }
-.ar-soc-heroes { display: flex; flex-wrap: wrap; gap: 0.35rem; } .ar-soc-heroes button { min-height: 44px; padding: 0 0.7rem; background: #ffffff10; border: 1px solid #ffffff33; color: #fff; cursor: pointer; }
 
 /* chat */
 .ar-chat { position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 30; display: grid; justify-items: end; gap: 0.5rem; }
@@ -507,7 +473,7 @@
 .ar-chat-mute { margin-left: 0.4rem; background: none; border: 0; color: #8fb4ff; font-size: 0.72rem; text-decoration: underline; cursor: pointer; }
 .ar-chat-box input { width: 100%; min-height: 44px; padding: 0 0.7rem; background: #04122c; border: 1px solid #2fc4ff66; color: #fff; font: 600 1rem "Rajdhani", sans-serif; }
 .ar-chat-aviso { margin: 0; min-height: 1rem; color: #ff8a9a; font: 600 0.78rem "Rajdhani", sans-serif; }
-@media (prefers-reduced-motion: reduce) { .ar-soc { animation: none; } .ar-plus { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ar-plus { transition: none; } }
 @media (max-width: 760px) { .ar-tag-name { max-width: 8rem; font-size: 0.8rem; } .ar-soc { width: 100vw; } }
 @media (min-width: 1000px) { .ar-chat { right: 27rem; } }
 /* telas estreitas: o canto direito é do botão de jogar; o chat fica ao lado do "Sair da sala", no canto esquerdo */

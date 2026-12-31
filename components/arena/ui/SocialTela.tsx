@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Bell, Check, Copy, Search, UserMinus, UserPlus, Users, X, Clock, DoorOpen } from "lucide-react";
 import type { HeroId } from "@/lib/arena/core/types";
 import { responderConvite } from "@/lib/arena/online/salas";
@@ -84,6 +84,10 @@ export function SocialTela({ logado, eu, sala, membros, hero, presenca, convites
     if (!sala) return;
     try { await navigator.clipboard.writeText(`${window.location.origin}/arena?sala=${sala.code}`); setCopiado(true); setTimeout(() => setCopiado(false), 1800); } catch { onAviso(`Código da sala: ${sala.code}`); }
   }
+  // sala recém-criada: o código só chega no próximo render, então o botão espera a sala aparecer antes de copiar
+  const copiarAoCriar = useRef(false);
+  useEffect(() => { if (copiarAoCriar.current && sala) { copiarAoCriar.current = false; void copiar(); } });
+  const copiarLink = async () => { if (sala) await copiar(); else copiarAoCriar.current = true; };
   async function resp(c: Convite, aceitar: boolean) {
     const r = await responderConvite(c.id, aceitar, hero);
     if (!r.ok) { onAviso(r.aviso); return; }
@@ -127,6 +131,16 @@ export function SocialTela({ logado, eu, sala, membros, hero, presenca, convites
 
         {logado && aba === "amigos" && (
           <>
+            <div className="ux-conv">
+              <div className="ux-conv-t">
+                <small>Convidar para a sua sala</small>
+                <b>{sala ? `${membros.filter((m) => m.team !== "spec").length} de 4 vagas ocupadas` : "Você ainda joga sozinho"}</b>
+                <span>{sala ? "Chame um amigo online abaixo ou mande o link: quem abrir entra direto na sala." : "Convide um amigo e a sala online é criada na hora."}</span>
+              </div>
+              <button type="button" className="ux-btn-main" onClick={() => void (async () => { if (!sala && !(await criar())) return; await copiarLink(); })()}>
+                {copiado ? <Check size={16} /> : <Copy size={16} />}{copiado ? "Link copiado" : sala ? "Copiar link da sala" : "Criar sala e copiar link"}
+              </button>
+            </div>
             <h2 className="ux-h">Online agora <em>{online.length}</em></h2>
             <ul className="ux-cards">
               {online.map((a) => (
