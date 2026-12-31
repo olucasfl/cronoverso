@@ -9,6 +9,8 @@ import { emptyInput, type Combatant, type FxEvent, type Input, type Team } from 
 import { DEFAULT_MAP, PORTAL_INFO, layoutFor, type MapLayout, type PedestalKind } from "./maps.ts";
 import { add, dist2D, flat, norm, scale, sub, v, yawOf, type V } from "./math.ts";
 import { NavGrid } from "./nav.ts";
+import { AttackTokens, angleAround, arriveFactor, ringPoint, separation, smoothNoise, turnToward } from "./steer.ts";
+import { lineClear } from "./terrain.ts";
 import { rosterFor } from "./modes.ts";
 import { jsonSafe, revive, type NetEv, type NetMatch } from "./netstate.ts";
 import type { AbilityKey, ArenaMapId, Difficulty, GameModeId, HeroId } from "./types";
@@ -137,6 +139,11 @@ export class Match {
   /** Rotas alternativas de cada portão até a praça (calculadas na grade de navegação) e a rota que cada inimigo escolheu. */
   private portalRoutes = new Map<string, { x: number; z: number }[][]>();
   private minRoute = new Map<string, { pts: { x: number; z: number }[]; until: number }>();
+  /** Movimento dos inimigos da Horda: velocidade suavizada (inércia) e cache da linha de visão de cada um. */
+  private minSt = new Map<string, { vx: number; vz: number; los: boolean; losAt: number; noLosT: number }>();
+  /** Fichas de ataque corpo a corpo: no máximo 3 por alvo atacam juntos; os outros cercam em anel e esperam a vez. */
+  private tokens = new AttackTokens(3, 1.2);
+  private minFrameT = -1; private minList: { id: string; target: string; dist: number }[] = [];
   /** Navegação dos inimigos terrestres da Horda (nasce na primeira vez que precisa; o mapa não muda). */
   /** Peso de cada portal ativo da onda (um despeja mais que os outros). */
   private spawnWeights: number[] = [];
@@ -420,7 +427,7 @@ export class Match {
       else if (c.ctrl === "remote") w.setInput(c.id, acting && c.alive ? (this.remoteInputs.get(c.id) ?? emptyInput()) : emptyInput());
       else if (c.ctrl === "bot" || (this.cfg.auto && c === this.player)) {
         const bc = myTeamBeacon(c.team);
-        w.setInput(c.id, acting && c.alive ? this.ai.think(c, w, { point: this.cfg.mode === "dominacao" ? this.map.point : undefined, chasePlayerId: undefined, terrain: this.map.terrain, pillars: this.map.obstacles, heals: this.healSpots(), covers: this.coverPoints, path: this.map.winding ? this.botPath : undefined, revive: bc ? { x: bc.pos.x, z: bc.pos.z } : undefined }) : emptyInput());
+        w.setInput(c.id, acting && c.alive ? this.ai.think(c, w, { point: this.cfg.mode === "dominacao" ? this.map.point : undefined, chasePlayerId: undefined, terrain: this.map.terrain, pillars: this.map.obstacles, heals: this.healSpots(), covers: this.coverPoints, path: this.map.winding ? this.botPath : undefined, revive: bc ? { x: bc.pos.x, z: bc.pos.z } : undefined, follow: this.cfg.mode === "horda" && this.player.alive && c !== this.player ? { x: this.player.pos.x, z: this.player.pos.z } : undefined }) : emptyInput());
       }
     }
     if (this.cfg.mode === "treino") this.dummyBrains();
@@ -448,43 +455,105 @@ export class Match {
       const nd = this.nav.dir(c.pos.x, c.pos.z);
       if (nd) { dir = v(nd.x, 0, nd.z); want = { move: 1, attack: false }; }
     }
+    let scripted = false; // rota de portal, laje do atirador ou chafariz: o roteiro manda (sem anel nem fichas)
     const rota = this.minRoute.get(c.id);
     if (rota) {
       const q = rota.pts[0];
       // chegou no ponto, o tempo da rota acabou ou o alvo já está à vista e perto: segue o jogo normal
       if (!q || w.time > rota.until || (bd < 16 && this.nav?.clear(c.pos.x, c.pos.z, target.pos.x, target.pos.z))) this.minRoute.delete(c.id);
       else if (Math.hypot(q.x - c.pos.x, q.z - c.pos.z) < 3.5) rota.pts.shift();
-      else { dir = flat(v(q.x - c.pos.x, 0, q.z - c.pos.z)); want = { move: 1, attack: false }; }
+      else { dir = flat(v(q.x - c.pos.x, 0, q.z - c.pos.z)); want = { move: 1, attack: false }; scripted = true; }
     }
     const wp = this.minWp.get(c.id);
     if (wp) {
       const dw = Math.hypot(wp.x - c.pos.x, wp.z - c.pos.z);
       // o atirador só atira quando já chegou na laje (ou se o alvo estiver bem perto)
       if (dw < 3 || w.time > wp.until) this.minWp.delete(c.id);
-      else { dir = flat(v(wp.x - c.pos.x, 0, wp.z - c.pos.z)); want = { move: 1, attack: c.cls === "gunner" && bd < 24 }; }
+      else { dir = flat(v(wp.x - c.pos.x, 0, wp.z - c.pos.z)); want = { move: 1, attack: c.cls === "gunner" && bd < 24 }; scripted = true; }
     }
     // objetivo do chafariz: um em cada três (batedor, saltador, blindado) vai atrás dele em vez de atrás de você
     const ob = this.obj;
     if (ob && ob.kind === "fountain" && !ob.failed && (c.cls === "scout" || c.cls === "leaper" || c.cls === "tank") && hash(c.id) % 3 === 0 && this.nav?.clear(c.pos.x, c.pos.z, FOUNTAIN.x, FOUNTAIN.z)) {
+      scripted = true;
       if (Math.hypot(c.pos.x, c.pos.z) > FOUNTAIN.r + 0.3) { dir = flat(v(-c.pos.x, 0, -c.pos.z)); want = { move: 1, attack: false }; }
       else want = { move: 0, attack: false };
     }
-    const side = v(-dir.z, 0, dir.x);
-    // movimento menos robótico: batedores e saltadores ziguezagueiam e só disparam na reta final; o franco-atirador não se mexe de lado
     const hs = hash(c.id);
-    const lateral = c.cls === "gunner" ? Math.sin(w.time * 0.8 + hs) * 0.7
-      : c.cls === "drone" ? Math.sin(w.time * 2.4 + hs) * 0.8
-      : c.cls === "scout" || c.cls === "leaper" ? Math.sin(w.time * 1.7 + hs) * 0.6
-      : c.cls === "sniper" ? 0 : ((hs % 3) - 1) * 0.25;
-    if ((c.cls === "scout" || c.cls === "leaper") && bd > 14 && want.move > 0) want = { ...want, move: 0.7 + 0.3 * Math.sin(w.time * 0.9 + hs * 1.3) };
-    const m = add(scale(dir, want.move), scale(side, bd > 3 ? lateral : 0));
+    const st = this.minSt.get(c.id) ?? { vx: 0, vz: 0, los: true, losAt: -9, noLosT: 0 };
+    this.minSt.set(c.id, st);
+    const melee = c.cls === "scout" || c.cls === "tank" || c.cls === "leaper";
+    const ranged = c.cls === "gunner" || c.cls === "sniper";
+    let lat = 0, canAttack = true;
+    if (!scripted && melee && bd < 16) {
+      // fichas de ataque: só os 3 mais perto atacam; os outros cercam em anel, andando devagar, e entram quando a ficha libera
+      this.prepMinions(w);
+      if (!this.tokens.request(c.id, target.id, bd, w.time, this.minList)) {
+        const ringR = 5.5 + (hs % 4) * 1.1;
+        const a0 = angleAround(target.pos.x, target.pos.z, c.pos.x, c.pos.z);
+        const p = ringPoint(target.pos.x, target.pos.z, a0 + ((hs & 1) ? 0.3 : -0.3), ringR);
+        if (this.nav && !this.nav.clear(c.pos.x, c.pos.z, p.x, p.z)) want = { move: 0, attack: false };
+        else { dir = flat(sub(p, c.pos)); want = { move: arriveFactor(dist2D(p, c.pos), 2.5, 0.2), attack: false }; }
+        canAttack = c.cls === "leaper" && bd >= MINION.leaper.leapMin; // saltador pula de longe sem precisar de ficha
+      } else lat = smoothNoise(w.time * 0.4, hs) * 0.35; // com a ficha: vai quase reto, só um leve desvio
+    } else if (!scripted && melee) {
+      lat = smoothNoise(w.time * 0.35, hs) * (bd > 24 ? 0.5 : 0.3);
+    } else if (!scripted && ranged) {
+      // só atira com linha de visão; sem ela, anda até conseguir enxergar o alvo (contorna o prédio em vez de atirar na parede)
+      if (w.time - st.losAt >= 0.25 + (hs % 5) * 0.03) {
+        st.losAt = w.time;
+        const eye = add(c.pos, v(0, 1.4, 0)), tm = add(target.pos, v(0, target.height * 0.55, 0));
+        st.los = lineClear(this.map.terrain, eye.x, eye.y, eye.z, tm.x, tm.y, tm.z, this.map.obstacles);
+      }
+      st.noLosT = st.los ? 0 : st.noLosT + w.dt;
+      if (!st.los) {
+        const nd = this.nav?.dir(c.pos.x, c.pos.z);
+        if (nd) dir = v(nd.x, 0, nd.z);
+        want = { move: 1, attack: false };
+        canAttack = st.noLosT > 5; // preso sem caminho: não fica mudo para sempre
+      } else if (c.cls === "sniper") {
+        // atirou: troca de posição antes do próximo tiro (quem fica parado é o primeiro a morrer)
+        const nextShot = (c.kit as { next?: number }).next ?? 0;
+        if (nextShot - w.time > 3.2) lat = ((hs & 1) ? 1 : -1) * 0.9;
+      } else lat = smoothNoise(w.time * 0.5, hs) * 0.85; // atirador: balança para os dois lados com pausas, sem seno
+    } else if (!scripted && c.cls === "drone") {
+      lat = bd > 6 ? smoothNoise(w.time * 0.6, hs) * 0.8 : 0; // vem em curva e fecha reto no final
+    }
+    if ((c.cls === "scout" || c.cls === "leaper") && bd > 14 && want.move > 0 && !scripted) want = { ...want, move: 0.75 + 0.25 * smoothNoise(w.time * 0.3, hs + 99) };
+    const side = v(-dir.z, 0, dir.x);
+    let m = add(scale(dir, want.move), scale(side, bd > 3 ? lat : 0));
+    if (c.cls !== "tower") {
+      // separação: ninguém anda dentro do outro (some a fila indiana e o bolo na porta)
+      const near: { x: number; z: number; r: number }[] = [];
+      for (const o of w.combatants) if (o !== c && o.cls && o.alive && Math.abs(o.pos.x - c.pos.x) < 3.5 && Math.abs(o.pos.z - c.pos.z) < 3.5) near.push({ x: o.pos.x, z: o.pos.z, r: o.radius });
+      const sp = separation(c.pos.x, c.pos.z, c.radius, near, 0.7);
+      m = add(m, scale(sp, 1.4));
+      // inércia: a direção gira aos poucos (o blindado é pesado, o batedor é ágil)
+      const ml0 = Math.hypot(m.x, m.z);
+      const want2 = ml0 > 1 ? v(m.x / ml0, 0, m.z / ml0) : m;
+      const rate = c.cls === "tank" ? 3.5 : c.cls === "sniper" ? 3 : c.cls === "gunner" ? 4 : c.cls === "drone" ? 6 : 8.5;
+      const cur = turnToward(v(st.vx, 0, st.vz), want2, rate * w.dt);
+      st.vx = cur.x; st.vz = cur.z;
+      m = cur;
+    }
     const ml = Math.hypot(m.x, m.z);
     if (ml > 0.01) inp.move = { x: m.x / Math.max(1, ml), z: m.z / Math.max(1, ml) };
     const mid = add(target.pos, v(0, target.height * 0.55, 0));
     const err = TUNING[this.cfg.difficulty].aimError * 1.4;
     inp.aim = norm(add(norm(sub(mid, add(c.pos, v(0, c.cls === "gunner" ? 1.4 : c.cls === "tower" ? 6 : 1.2, 0)))), v((w.rng() - 0.5) * err, 0, (w.rng() - 0.5) * err)));
-    inp.lmb = want.attack;
+    inp.lmb = want.attack && canAttack;
     return inp;
+  }
+
+  /** Lista (uma vez por quadro) de quem corpo a corpo está a menos de 16 m do alvo, para repartir as fichas de ataque. */
+  private prepMinions(w: SimWorld) {
+    if (this.minFrameT === w.time) return;
+    this.minFrameT = w.time; this.minList = [];
+    for (const m of w.combatants) {
+      if (!m.alive || (m.cls !== "scout" && m.cls !== "tank" && m.cls !== "leaper")) continue;
+      let t: Combatant | undefined, d = Infinity;
+      for (const e of w.enemiesOf(m)) { const dd = dist2D(e.pos, m.pos); if (dd < d) { d = dd; t = e; } }
+      if (t && d < 16) this.minList.push({ id: m.id, target: t.id, dist: d });
+    }
   }
 
   /** Alvos do treino: um parado, um em zigue-zague e um que atira de tempos em tempos. */
