@@ -3,7 +3,7 @@ import { ABILITY_KEYS } from "./abilityKeys.ts";
 import { MELEE, MELEE_HALF, MELEE_HITSTOP_MS, MELEE_RECOVER, MELEE_WINDOW } from "./melee.ts";
 import { ULT_CHARGE } from "./constants.ts";
 import { BODY, DT, GRAVITY } from "./constants.ts";
-import { bodyBlocked, ceilingAt, emptyTerrain, groundAt, isIndexed, padAt, pushOut, segmentFirstHit, solidAt, STEP, type Terrain } from "./terrain.ts";
+import { bodyBlocked, ceilingAt, emptyTerrain, groundAt, groundUnder, isIndexed, padAt, pushOut, segmentFirstHit, solidAt, STEP, type Terrain } from "./terrain.ts";
 import type { Combatant, DamageOpts, FxEvent, HeroKit, Input, Projectile, ProjectileSpec, Team, World } from "./kit.ts";
 import { emptyInput } from "./kit.ts";
 import { add, clamp, dist, dist2D, distToSegment, dot, flat, len, makeRng, norm, scale, sub, v, yawDir, yawOf, type V } from "./math.ts";
@@ -57,6 +57,8 @@ export class SimWorld implements World {
   private safe = new WeakMap<Combatant, V>();
   /** Ponto de reaparecimento de emergência: o primeiro ponto de nascimento válido do mapa. */
   fallbackSpawn: V | null = null;
+  /** Quantas vezes a rede de segurança precisou recolocar um corpo (nos testes de física tem de ficar em zero). */
+  rescues = 0;
   stats = new Map<string, Stat>();
   /** Quem feriu cada alvo e quando: quem ajudou nos últimos 6 s antes da morte ganha a assistência (não entra no quem-matou). */
   private recentHits = new Map<string, Map<string, number>>();
@@ -274,7 +276,7 @@ export class SimWorld implements World {
   }
   /** Chão sob o corpo: gruda nele, ou o deixa no ar; passa por jump-pad. */
   private settle(c: Combatant, wasGrounded: boolean) {
-    const g = groundAt(this.terrain, c.pos.x, c.pos.z, wasGrounded ? c.pos.y : c.pos.y - 0.05);
+    const feet = wasGrounded ? c.pos.y : c.pos.y - 0.05, g = this.bounds ? groundUnder(this.terrain, c.pos.x, c.pos.z, c.radius, feet) : groundAt(this.terrain, c.pos.x, c.pos.z, feet);
     if (c.pos.y <= g || (wasGrounded && c.vel.y <= 0 && c.pos.y - g < STEP)) { c.pos.y = g; if (c.vel.y < 0) { c.vel.y = 0; this.clearStatus(c, "padFlight"); } c.grounded = true; } else c.grounded = false;
     if (c.grounded && c.ctrl !== "dummy") {
       const pad = padAt(this.terrain, c.pos.x, c.pos.z);
@@ -292,7 +294,7 @@ export class SimWorld implements World {
     const sp = Math.hypot(c.vel.x, c.vel.y, c.vel.z), n = Math.min(12, Math.max(1, Math.ceil((sp * this.dt) / SUBSTEP))), dt = this.dt / n;
     let grounded = wasGrounded;
     for (let i = 0; i < n; i++) {
-      const y0 = c.pos.y;
+      const y0 = c.pos.y, px = c.pos.x, pz = c.pos.z, free = !bodyBlocked(this.terrain, c.pos, c.radius, c.height);
       c.pos.x += c.vel.x * dt; c.pos.y += c.vel.y * dt; c.pos.z += c.vel.z * dt;
       if (c.vel.y > 0) { const ceil = ceilingAt(this.terrain, c.pos.x, c.pos.z, c.radius, y0 + c.height, c.pos.y + c.height); if (ceil !== undefined) { c.pos.y = ceil - c.height - 0.002; c.vel.y = 0; } }
       if (c.pos.y + c.height > b.maxY) { c.pos.y = b.maxY - c.height; if (c.vel.y > 0) c.vel.y = 0; }
@@ -300,8 +302,37 @@ export class SimWorld implements World {
       this.settle(c, grounded);
       grounded = c.grounded;
       this.clampToWorld(c);
+      if (free && bodyBlocked(this.terrain, c.pos, c.radius, c.height)) { this.unwedge(c, px, y0, pz); grounded = c.grounded; }
     }
     this.keepSafe(c);
+  }
+
+  /**
+   * O sub-passo terminou com o corpo preso entre duas quinas (um vão mais estreito que ele: duas muretas a 75 cm uma da outra,
+   * por exemplo), onde o empurrão de uma caixa joga o corpo para dentro da outra. Em vez de teletransportar, o movimento que
+   * levou até ali é desfeito: primeiro só o eixo que entrou no vão, depois os dois. É o "deslizar" de qualquer jogo de tiro.
+   */
+  private unwedge(c: Combatant, px: number, py: number, pz: number) {
+    const nx = c.pos.x, ny = c.pos.y, nz = c.pos.z, t = this.terrain;
+    const tries: [number, number, number, boolean, boolean][] = [[nx, ny, pz, false, true], [px, ny, nz, true, false], [px, ny, pz, true, true], [px, py, pz, true, true]];
+    for (const [x, y, z, cutX, cutZ] of tries) {
+      const p = { x, y, z }; pushOut(t, p, c.radius, c.height);
+      if (bodyBlocked(t, p, c.radius, c.height)) continue;
+      c.pos = p; if (cutX) c.vel.x = 0; if (cutZ) c.vel.z = 0;
+      this.settle(c, c.grounded);
+      return;
+    }
+  }
+
+  /** Chão livre perto de (x,z) para quem cai do céu ou se teletransporta: nunca dentro de parede, nunca fora do mundo. */
+  standAt(x: number, z: number): V {
+    const b = this.bounds, t = this.terrain, rad = BODY.radius;
+    if (!b) return v(x, 0, z);
+    for (let r = 0; r <= 14; r += 0.5) for (let k = 0, n = r === 0 ? 1 : 16; k < n; k++) {
+      const a = (k / n) * Math.PI * 2, px = clamp(x + Math.cos(a) * r, b.minX + rad, b.maxX - rad), pz = clamp(z + Math.sin(a) * r, b.minZ + rad, b.maxZ - rad), y = groundAt(t, px, pz, 0);
+      if (!bodyBlocked(t, { x: px, y, z: pz }, rad, 2.2)) return v(px, y, pz);
+    }
+    return { ...(this.fallbackSpawn ?? v(0, 0, 0)) };
   }
 
   /** Rede de segurança: se algo (teleporte de herói, empurrão em quina) deixar o corpo enterrado ou fora do mundo, ele volta a um ponto livre. */
@@ -312,6 +343,7 @@ export class SimWorld implements World {
     this.rescue(c);
   }
   private rescue(c: Combatant) {
+    this.rescues++;
     const b = this.bounds as WorldBounds, t = this.terrain;
     const bad = !Number.isFinite(c.pos.x + c.pos.y + c.pos.z);
     const px = bad ? 0 : clamp(c.pos.x, b.minX + c.radius, b.maxX - c.radius), pz = bad ? 0 : clamp(c.pos.z, b.minZ + c.radius, b.maxZ - c.radius);

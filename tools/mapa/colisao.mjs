@@ -34,7 +34,7 @@ function mark(g, col, lo, hi) {
 }
 
 /** Voxeliza um triângulo (3 pontos [x,y,z] em metros) na grade. `maxTop` limita a altura marcada (copas de árvore). */
-export function voxelizeTri(g, A, B, C, maxTop = Infinity) {
+export function voxelizeTri(g, A, B, C, maxTop = Infinity, fromGround = false) {
   const minx = Math.min(A[0], B[0], C[0]), maxx = Math.max(A[0], B[0], C[0]), minz = Math.min(A[2], B[2], C[2]), maxz = Math.max(A[2], B[2], C[2]);
   const ix0 = Math.max(0, Math.floor((minx - g.ox) / HX)), ix1 = Math.min(g.nx - 1, Math.floor((maxx - g.ox) / HX));
   const iz0 = Math.max(0, Math.floor((minz - g.oz) / HX)), iz1 = Math.min(g.nz - 1, Math.floor((maxz - g.oz) / HX));
@@ -49,7 +49,7 @@ export function voxelizeTri(g, A, B, C, maxTop = Infinity) {
     if (ymin > maxTop) continue;
     ymax = Math.min(ymax, maxTop);
     const lo = Math.floor(ymin / HV - 1e-6), hi = Math.max(lo, Math.ceil(ymax / HV - 1e-6) - 1);
-    mark(g, iz * g.nx + ix, lo, hi);
+    mark(g, iz * g.nx + ix, fromGround ? 0 : lo, hi);
   }
 }
 
@@ -184,4 +184,83 @@ export function sealWorld(g, maxY) {
   // colunas sólidas baixas (barril, caixa): o interior oco fecha até o chão
   for (let c = 0; c < n; c++) { if (blocked[c] || outside[c] || sealed[c]) continue; const b = columnBounds(g, c); if (b && b.lo > 0 && b.lo * HV < 0.6) { markRange(g, c, 0, b.lo); hollowClosed++; } }
   return { cityArea: best, outsideCols: filledOut, sealedCols: filledSealed, forbiddenCols: forbiddenBld, hollowClosed, cityMask: cityEro, allowedBuildings: allowed.size, buildings: bl.sizes.length, blocked, sealed, outside };
+}
+
+/** Cercas e grades: o desenho são ripas soltas a alturas diferentes; para o jogo cada coluna é parede inteira do chão ao topo (nada de subir nas ripas nem ficar entre elas). */
+export const SOLID_COLUMN = new Set(["Fence", "Tree"]);
+
+/**
+ * Árvore: só o tronco colide. O eixo do tronco é o centro dos vértices rente ao chão; o que passa de 0,5 m dele (a copa baixa,
+ * que começa a 70 cm) vira ar, senão cada árvore saía como um monte de caixinhas soltas onde o corpo encalha.
+ */
+export function trunkTest(p) {
+  let sx = 0, sz = 0, n = 0;
+  for (let i = 0; i < p.P.length; i += 3) if (p.P[i + 1] < 0.35) { sx += p.P[i]; sz += p.P[i + 2]; n++; }
+  if (!n) return () => false;
+  const cx = sx / n, cz = sz / n;
+  return (A, B, C) => [A, B, C].every((q) => Math.hypot(q[0] - cx, q[2] - cz) <= 0.5) && Math.min(A[1], B[1], C[1]) <= 1.6;
+}
+
+/**
+ * Fecha toda folga vertical menor que o corpo (1,8 m + margem): sob toldos, beirais, degraus de escada de incêndio, mesas, entre uma
+ * mureta e a laje de cima. Ninguém cabe ali, mas o empurrão horizontal e o teto brigavam nesses vãos e o corpo encalhava.
+ * Devolve quantos vãos foram fechados.
+ */
+export function closeNarrowGaps(g, gapM = 1.9) {
+  const need = Math.ceil(gapM / HV); let closed = 0;
+  for (let c = 0; c < g.nx * g.nz; c++) {
+    const iv = intervals(g, c); if (!iv.length) continue;
+    if (iv[0][0] > 0 && iv[0][0] < need) { mark(g, c, 0, iv[0][0] - 1); closed++; }
+    for (let k = 0; k + 1 < iv.length; k++) if (iv[k + 1][0] - iv[k][1] - 1 < need) { mark(g, c, iv[k][1] + 1, iv[k + 1][0] - 1); closed++; }
+  }
+  return closed;
+}
+
+/**
+ * Fecha frestas horizontais mais estreitas que o corpo (menos de ~1 m entre dois sólidos que passam do degrau de 55 cm). O corpo
+ * entra nelas pela quina, não cabe, e fica entalado ou, pior, flutuando sobre a mureta ao lado. Fechamento morfológico (dilata e erode)
+ * da máscara de colunas ocupadas entre 0,55 e 1,8 m; o que o fechamento preenche vira pilar até 1,9 m.
+ */
+export function closeNarrowSlots(g, r = 2, lo = 0.55, hi = 1.8, fillTo = 1.9) {
+  const n = g.nx * g.nz, l0 = Math.ceil(lo / HV), l1 = Math.floor(hi / HV);
+  const solid = new Uint8Array(n);
+  for (let c = 0; c < n; c++) for (const [a, b] of intervals(g, c)) if (a <= l1 && b >= l0) { solid[c] = 1; break; }
+  const off = []; for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dz * dz <= r * r) off.push([dx, dz]);
+  const pass = (src, grow) => {
+    const out = new Uint8Array(n);
+    for (let z = 0; z < g.nz; z++) for (let x = 0; x < g.nx; x++) {
+      let any = 0, all = 1;
+      for (const [dx, dz] of off) { const xx = x + dx, zz = z + dz; const v = xx < 0 || zz < 0 || xx >= g.nx || zz >= g.nz ? (grow ? 0 : 1) : src[zz * g.nx + xx]; if (v) any = 1; else all = 0; }
+      out[z * g.nx + x] = grow ? any : all;
+    }
+    return out;
+  };
+  const closed = pass(pass(solid, true), false);
+  let filled = 0;
+  for (let c = 0; c < n; c++) if (closed[c] && !solid[c]) { mark(g, c, 0, Math.ceil(fillTo / HV)); filled++; }
+  return filled;
+}
+
+/** Voxeliza todas as peças que colidem e fecha o mundo (compartilhado pelo gerador de colisão e pelo conversor visual). */
+export function buildCollisionGrid(parts, NO_COLLIDE, TREE, maxYWorld) {
+  let minX = 1e9, minZ = 1e9, maxX = -1e9, maxZ = -1e9, maxY = 0;
+  for (const p of parts) for (let i = 0; i < p.P.length; i += 3) { minX = Math.min(minX, p.P[i]); maxX = Math.max(maxX, p.P[i]); minZ = Math.min(minZ, p.P[i + 2]); maxZ = Math.max(maxZ, p.P[i + 2]); maxY = Math.max(maxY, p.P[i + 1]); }
+  const g = makeGrid(minX, minZ, maxX, maxZ, maxY);
+  let used = 0, skipped = 0;
+  for (const p of parts) {
+    if (NO_COLLIDE.has(p.base)) { skipped++; continue; }
+    const tree = TREE.has(p.base), trunk = tree ? trunkTest(p) : null;
+    for (let t = 0; t < p.ids.length; t += 3) {
+      const a = p.ids[t] * 3, b = p.ids[t + 1] * 3, c = p.ids[t + 2] * 3;
+      const A = [p.P[a], p.P[a + 1], p.P[a + 2]], B = [p.P[b], p.P[b + 1], p.P[b + 2]], C = [p.P[c], p.P[c + 1], p.P[c + 2]];
+      const top = Math.max(A[1], B[1], C[1]), bot = Math.min(A[1], B[1], C[1]);
+      if (top <= 0.12) continue;            // piso (rua, calçada, terra): o chão do mundo já é y=0
+      if (trunk && !trunk(A, B, C)) continue; // copa e galhos
+      voxelizeTri(g, A, B, C, tree ? 3.2 : Infinity, SOLID_COLUMN.has(p.base)); used++;
+    }
+  }
+  const shell = new Uint32Array(g.bits); // a casca antes de fechar: serve para separar parede e telhado do que é miolo
+  const seal = sealWorld(g, maxYWorld);
+  const gaps = closeNarrowGaps(g), slots = closeNarrowSlots(g);
+  return { g, seal, shell, used, skipped, gaps, slots, bounds: { minX, maxX, minZ, maxZ, maxY } };
 }

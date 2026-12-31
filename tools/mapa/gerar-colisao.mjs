@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import sharp from "sharp";
 import { loadCity } from "./load.mjs";
-import { HV, HX, intervals, makeGrid, sealWorld, toBoxes, toWorld, voxelizeTri } from "./colisao.mjs";
+import { HV, HX, buildCollisionGrid, intervals, toBoxes, toWorld } from "./colisao.mjs";
 
 const diag = process.argv[2];
 const { parts, dropped, NO_COLLIDE, TREE } = loadCity();
@@ -10,24 +10,10 @@ console.log("peças:", parts.length, "removidas (Shrek/zumbi/memes/pele):", drop
 let minX = 1e9, minZ = 1e9, maxX = -1e9, maxZ = -1e9, maxY = 0;
 for (const p of parts) for (let i = 0; i < p.P.length; i += 3) { minX = Math.min(minX, p.P[i]); maxX = Math.max(maxX, p.P[i]); minZ = Math.min(minZ, p.P[i + 2]); maxZ = Math.max(maxZ, p.P[i + 2]); maxY = Math.max(maxY, p.P[i + 1]); }
 console.log(`limites visuais: x ${minX.toFixed(1)}..${maxX.toFixed(1)}  z ${minZ.toFixed(1)}..${maxZ.toFixed(1)}  altura máx ${maxY.toFixed(1)} m`);
-const g = makeGrid(minX, minZ, maxX, maxZ, maxY);
-console.log("grade:", g.nx, "x", g.nz, "colunas,", g.levels, "níveis,", (g.bits.length * 4 / 1e6).toFixed(0), "MB");
-let used = 0, skipped = 0;
-for (const p of parts) {
-  if (NO_COLLIDE.has(p.base) || p.material.endsWith("Glass") && false) { skipped++; continue; }
-  const tree = TREE.has(p.base);
-  for (let t = 0; t < p.ids.length; t += 3) {
-    const a = p.ids[t] * 3, b = p.ids[t + 1] * 3, c = p.ids[t + 2] * 3;
-    const A = [p.P[a], p.P[a + 1], p.P[a + 2]], B = [p.P[b], p.P[b + 1], p.P[b + 2]], C = [p.P[c], p.P[c + 1], p.P[c + 2]];
-    const top = Math.max(A[1], B[1], C[1]), bot = Math.min(A[1], B[1], C[1]);
-    if (top <= 0.12) continue;            // piso (rua, calçada, terra): o chão do mundo já é y=0
-    if (tree && bot > 1.6) continue;      // copa
-    voxelizeTri(g, A, B, C, tree ? 3.2 : Infinity); used++;
-  }
-}
-console.log("triângulos voxelizados:", used, "peças sem colisão:", skipped);
 const MAXY = 34;
-const seal = sealWorld(g, MAXY + 4);
+const { g, seal, used, skipped, gaps, slots } = buildCollisionGrid(parts, NO_COLLIDE, TREE, MAXY + 4);
+console.log("grade:", g.nx, "x", g.nz, "colunas,", g.levels, "níveis; triângulos voxelizados:", used, "peças sem colisão:", skipped, "vãos estreitos fechados:", gaps, "frestas fechadas:", slots);
+
 console.log("cidade (área livre central):", seal.cityArea.toFixed(0), "m2; colunas fora:", seal.outsideCols, "câmaras fechadas:", seal.sealedCols, "prédios proibidos:", seal.forbiddenCols, "ocos fechados:", seal.hollowClosed, "prédios jogáveis", seal.allowedBuildings, "de", seal.buildings);
 const t0 = Date.now(); const boxes = toBoxes(g).map((b) => toWorld(g, b));
 console.log("caixas:", boxes.length, `(${Date.now() - t0} ms)`);

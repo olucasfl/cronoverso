@@ -120,6 +120,23 @@ export function pushOut(t: Terrain, pos: { x: number; y: number; z: number }, ra
   }
 }
 
+/**
+ * Chão sob o corpo todo (círculo de raio `rad`), não só sob o centro: uma caixa cujo topo está a até um degrau dos pés e que o círculo
+ * encosta sustenta o corpo. É o que o pushOut já assume (ele deixa passar quem está "por cima" do degrau), então o corpo nunca fica
+ * flutuando ao lado de uma mureta sem poder descer nem subir. Só os mapas de malha usam.
+ */
+export function groundUnder(t: Terrain, x: number, z: number, rad: number, feetY: number): number {
+  let g = groundAt(t, x, z, feetY);
+  const ix = indexOf(t), r = rad - 0.02;
+  const test = (b: Box) => {
+    if (b.top <= g || b.top > feetY + STEP || feetY < b.y0 - STEP) return;
+    const nx = Math.max(b.x - b.hx, Math.min(x, b.x + b.hx)), nz = Math.max(b.z - b.hz, Math.min(z, b.z + b.hz));
+    if (Math.hypot(x - nx, z - nz) < r) g = b.top;
+  };
+  if (ix) for (const k of near(ix, x - rad, z - rad, x + rad, z + rad)) test(t.boxes[k]); else for (const b of t.boxes) test(b);
+  return g;
+}
+
 /** O jump-pad sob o corpo, se houver. */
 export function padAt(t: Terrain, x: number, z: number): Pad | undefined {
   return t.pads.find((p) => Math.hypot(x - p.x, z - p.z) <= p.r);

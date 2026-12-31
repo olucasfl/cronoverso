@@ -114,6 +114,8 @@ export interface World {
   inCircle(owner: Combatant, center: V, radius: number): Combatant[];
   /** Alvos dentro de um cone horizontal. */
   inCone(owner: Combatant, origin: V, dir: V, range: number, halfAngle: number): Combatant[];
+  /** Só nos mapas de malha (com limites): o chão livre e alcançável mais perto de (x,z), dentro do mundo. Nos outros mapas não existe. */
+  standAt?(x: number, z: number): V;
   /** Alvos tocados por um segmento grosso (raio, feixe). */
   inCapsule(owner: Combatant, a: V, b: V, radius: number): Combatant[];
   rayEnd(a: V, b: V): { end: V; blocked: boolean };

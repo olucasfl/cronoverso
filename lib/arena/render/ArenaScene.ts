@@ -8,6 +8,7 @@ import { PRACA_THEME, buildPraca, pavingTexture } from "./PracaVelha";
 import { ILHA_THEME, buildIlha, ilhaFloorTexture } from "./IlhaGrega";
 import { CIDADE_THEME, buildCidade, cidadeFloorTexture } from "./CidadeNeon";
 import { PALACIO_THEME, buildPalacio, palacioFloorTexture } from "./PalacioDourado";
+import { FRUZER_THEME, buildFruzer } from "./CidadeFruzer";
 import { TERRACO_THEME, buildTerraco, terracoFloorTexture } from "./TerracoCeleste";
 
 /** Cenário de cada arena: tudo gerado por código (texturas em canvas, instâncias), sem PointLight e com piso escuro para os efeitos aditivos aparecerem. */
@@ -153,7 +154,7 @@ function windowsTexture() {
 
 export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, layout?: MapLayout): ArenaScene {
   const own: { dispose(): void }[] = (dsp = []);
-  const map = layout ?? MAPS[id], R = map.radius, ilha = map.scenery === "ilha", cidade = map.scenery === "cidade", terraco = map.scenery === "terraco", palacio = map.scenery === "palacio", praca = map.scenery === "praca" || ilha || cidade || palacio || terraco, th: Theme = terraco ? TERRACO_THEME : palacio ? PALACIO_THEME : cidade ? CIDADE_THEME : ilha ? ILHA_THEME : praca ? PRACA_THEME : THEMES[id];
+  const map = layout ?? MAPS[id], R = map.radius, ilha = map.scenery === "ilha", cidade = map.scenery === "cidade", terraco = map.scenery === "terraco", palacio = map.scenery === "palacio", fruzer = map.scenery === "fruzer", praca = map.scenery === "praca" || ilha || cidade || palacio || terraco || fruzer, th: Theme = fruzer ? FRUZER_THEME : terraco ? TERRACO_THEME : palacio ? PALACIO_THEME : cidade ? CIDADE_THEME : ilha ? ILHA_THEME : praca ? PRACA_THEME : THEMES[id];
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(th.fog, th.fogDensity);
   renderer.toneMappingExposure = th.exposure;
@@ -164,7 +165,10 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, layout
   const sun = new THREE.DirectionalLight(th.sun, th.sunI);
   sun.position.set(-18, 34, 14);
   sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); // 2048 dobrava o custo da passada de sombra; o preset de gráficos ajusta depois
-  const sc = sun.shadow.camera; const e = R + 4; sc.left = -e; sc.right = e; sc.top = e; sc.bottom = -e; sc.near = 4; sc.far = Math.max(90, R * 2 + 60);
+  // cidade retangular: a sombra cobre o retângulo jogável, centrado nele (a luz e o alvo andam juntos)
+  const fb = fruzer ? map.bounds : undefined, fcx = fb ? (fb.minX + fb.maxX) / 2 : 0, fcz = fb ? (fb.minZ + fb.maxZ) / 2 : 0;
+  if (fb) { sun.position.set(fcx - 18, 34, fcz + 14); sun.target.position.set(fcx, 0, fcz); scene.add(sun.target); }
+  const sc = sun.shadow.camera; const e = fb ? Math.max(fb.maxX - fb.minX, fb.maxZ - fb.minZ) / 2 + 2 : R + 4; sc.left = -e; sc.right = e; sc.top = e; sc.bottom = -e; sc.near = 4; sc.far = Math.max(90, R * 2 + 60);
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
   scene.add(sun);
   // contorno de luz (rim) vindo do lado oposto à câmera típica: separa o herói do fundo
@@ -179,11 +183,11 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, layout
   // mapa do topo: só a face de cima recebe a textura circular
   const top = new THREE.Mesh(keep(new THREE.CircleGeometry(R, 64).rotateX(-Math.PI / 2)), floorMat);
   top.position.y = 0.002; top.receiveShadow = true;
-  scene.add(floor, top);
+  if (!fruzer) scene.add(floor, top);
 
   // borda luminosa
   const edge = new THREE.Mesh(keep(new THREE.TorusGeometry(R, 0.12, 8, 96).rotateX(Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: th.line })));
-  edge.position.y = 0.06; scene.add(edge);
+  edge.position.y = 0.06; if (!fruzer) scene.add(edge);
 
   // obstáculos com colisão: colunas ou muretas, por tema
   const colMat = keep(new THREE.MeshStandardMaterial({ map: id === "santuario" ? keep(marbleTexture()) : null, color: id === "bifrost" ? th.accent : id === "santuario" ? "#e8edf5" : id === "heliporto" ? "#6a7384" : id === "neon" ? "#251a40" : "#2a3858", metalness: id === "bifrost" ? 0.85 : 0.25, roughness: id === "bifrost" ? 0.35 : 0.6 }));
@@ -208,8 +212,8 @@ export function buildArena(renderer: THREE.WebGLRenderer, id: ArenaMapId, layout
 
   // terreno do modo: lajes, muretas e rampas (volumes idênticos aos da simulação)
   if (praca) {
-    if (terraco) buildTerraco(scene, map, keep); else if (palacio) buildPalacio(scene, map, keep); else if (cidade) buildCidade(scene, map, keep); else if (ilha) buildIlha(scene, map, keep); else buildPraca(scene, map, keep);
-    buildTerrain(scene, { ...map.terrain, boxes: [] }, colMat, glowMat, keep); // só as rampas
+    if (fruzer) buildFruzer(scene, map, keep); else if (terraco) buildTerraco(scene, map, keep); else if (palacio) buildPalacio(scene, map, keep); else if (cidade) buildCidade(scene, map, keep); else if (ilha) buildIlha(scene, map, keep); else buildPraca(scene, map, keep);
+    if (!fruzer) buildTerrain(scene, { ...map.terrain, boxes: [] }, colMat, glowMat, keep); // só as rampas
   } else buildTerrain(scene, map.terrain, colMat, glowMat, keep);
 
   // cenário ao redor (instanciado)
