@@ -469,7 +469,7 @@ test("horda: recorde de onda e de abates vai para o localStorage", () => {
 
 // ---------------------------------------------------------------- GERAL
 test("todos os 6 modos montam o elenco certo, saem da contagem e têm placar próprio", () => {
-  const sizes: Record<GameModeId, number> = { treino: 1, duelo: 2, arena2v2: 4, dominacao: 6, caos: 4, horda: 4 };
+  const sizes: Record<GameModeId, number> = { treino: 3, /* jogador + os 2 heróis do Sparring */ duelo: 2, arena2v2: 4, dominacao: 6, caos: 4, horda: 4 };
   for (const mode of Object.keys(sizes) as GameModeId[]) {
     const m = mk(mode);
     assert.equal(m.world.combatants.filter((c) => c.hero !== "dummy").length, sizes[mode], mode);

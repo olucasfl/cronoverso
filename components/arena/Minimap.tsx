@@ -61,6 +61,11 @@ export function Minimap({ source }: { source: { current: (() => MiniData) | null
         g.beginPath(); g.arc(X(p.x), Z(p.z), 7, 0, Math.PI * 2); g.fill();
         g.fillStyle = "#fff"; g.fillText(p.label, X(p.x), Z(p.z) + 0.5);
       }
+      // estações do treino: círculo na cor da zona com a inicial
+      if (d.zonas) for (const z of d.zonas) {
+        g.strokeStyle = z.cor; g.globalAlpha = 0.85; g.lineWidth = 1.4; g.beginPath(); g.arc(X(z.x), Z(z.z), Math.max(5, z.r * k), 0, Math.PI * 2); g.stroke();
+        g.globalAlpha = 0.18; g.fillStyle = z.cor; g.fill(); g.globalAlpha = 1; g.fillStyle = z.cor; g.fillText(z.letra, X(z.x), Z(z.z) + 0.5);
+      }
       // pedestais: pronto = cheio; recarregando = anel enchendo; apagado = pontinho cinza
       for (const p of d.peds) {
         const col = PED_COLOR[p.kind] ?? "#fff", x = X(p.x), z = Z(p.z), rr = p.kind === "supreme" ? 5 : 4;

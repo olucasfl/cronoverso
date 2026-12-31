@@ -307,7 +307,8 @@ export function minionKit(cls: MinionCls): HeroKit {
       }
       if (cls === "drone") { const hy = k.winding ? 1 : MINION.drone.hover; self.pos.y += (hy - self.pos.y) * Math.min(1, 4 * w.dt); self.vel.y = 0; self.grounded = false; }
       if (w.hasStatus(self, "stun")) return;
-      if (self.alive && (cls === "scout" || cls === "leaper" || cls === "tank" || cls === "gunner")) poder(self, k, cls, input, w, dm);
+      // `dormant`: inimigo de estação do Treino que ainda não acordou (nem os poderes automáticos disparam)
+      if (self.alive && !(self.kit as { dormant?: boolean }).dormant && (cls === "scout" || cls === "leaper" || cls === "tank" || cls === "gunner")) poder(self, k, cls, input, w, dm);
       if (!input.lmb || k.winding || w.time < k.next) return;
       const aim = norm(flat(input.aim)); // golpe sempre no plano
       if (cls === "leaper") {

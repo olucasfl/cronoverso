@@ -15,6 +15,7 @@ import { rosterFor } from "./modes.ts";
 import { jsonSafe, revive, type NetEv, type NetMatch } from "./netstate.ts";
 import type { AbilityKey, ArenaMapId, Difficulty, GameModeId, HeroId } from "./types";
 import { SimWorld, makeCombatant } from "./world.ts";
+import { TREINO_ACORDA, TREINO_HORDA, TREINO_LARGADA, TREINO_RESPAWN, TREINO_SPARRING, zonaDe, type TreinoZona } from "./treino-zonas.ts";
 
 /** Vaga de uma partida online (além do anfitrião): humano remoto ou bot, com herói e time da sala. */
 export interface OnlineSlot { id: string; name: string; hero: HeroId; team: Team; human: boolean }
@@ -60,6 +61,7 @@ export interface HudSnap {
   control?: { team: Team | null; progress: number; contested: boolean; overtime: boolean; pctA: number; pctB: number };
   beacons: { id: number; mine: boolean; progress: number; left: number }[];
   /** Treino: recarga rápida ligada. */ cdFast: boolean;
+  /** Treino: bots e inimigos só passeiam, sem atacar (para testar combos e mira sem ser interrompido). */ botsOff: boolean;
   hitmarker: number; /** O último acerto foi pesado (45 de dano ou mais): a mira pulsa maior. */ hitHeavy: boolean; killmarker: number; damageTaken: number;
   /** Tabela do Tab: todos os jogadores com as estatísticas ao vivo. */
   table: TableRow[]; mineTeam: Team; elapsed: number; mapId: string; modeTimer: number | null; humans: number;
@@ -75,7 +77,7 @@ export const RULES = {
   dom: { time: 240, rate: 1.5, capture: 3, respawn: 5, shield: 2, goal: 100, hold: 99, otCap: 90 },
   caos: { kills: 12, time: 180, respawn: 3, heal: 60, cdCut: 2, leaderUlt: 15, shield: 1, otCap: 90 },
   horda: { firstBreak: 8, breakTime: WAVE_BREAK, orbHeal: 100, orbUlt: 25 },
-  treino: { regenAfter: 2, regenRate: 160, dummyRespawn: 1.2 },
+  treino: { regenAfter: 2, regenRate: 160, dummyRespawn: 3 },
 } as const;
 
 const NAMES = ["Alfa", "Bravo", "Delta", "Eco", "Foxtrot", "Gama", "Hotel"];
@@ -268,6 +270,7 @@ export class Match {
         this.names.set(id, ["Alvo parado", "Alvo em zigue-zague", "Alvo atirador"][i]);
         this.dummies.set(id, { total: 0, log: [] });
       });
+      this.buildTrainSlots();
       return;
     }
     if (this.cfg.online) {
@@ -323,7 +326,7 @@ export class Match {
   /** Ponto de nascimento: por time/vaga, e no Caos o ponto mais longe de quem está vivo. */
   private spawnFor(c: Combatant): Spawn {
     const M = this.cfg.mode;
-    if (M === "treino") return v(0, 0, 14);
+    if (M === "treino") { const h = this.trainHome.get(c.id)?.home; return h ? v(h.x, 0, h.z) : v(0, 0, 14); }
     if (M === "horda") { const i = this.slot.get(c.id) ?? 0; return [v(0, 0, 0), v(-3, 0, 2.5), v(3, 0, 2.5), v(0, 0, 5)][i % 4]; }
     if (c.team === "solo") {
       const alive = this.world.combatants.filter((o) => o !== c && o.alive && o.hero !== "dummy");
@@ -373,6 +376,12 @@ export class Match {
   cycleHero() { this.swapHero(HERO_CYCLE[(HERO_CYCLE.indexOf(this.hero) + 1) % HERO_CYCLE.length]); }
   /** Treino: recarga rápida liga/desliga (as recargas correm 5× mais depressa o tempo todo). */
   private cdFast = false;
+  /** Treino: moradores das estações (um posto por inimigo; o inimigo que cai volta inteiro ao mesmo posto). */
+  private tslots: { zona: TreinoZona["id"]; kind: "minion" | "hero"; cls?: Exclude<import("./horde.ts").MinionCls, "tower">; tema?: "i" | "p" | "c"; home: { x: number; z: number }; idx: number; id: string; deadAt: number }[] = [];
+  private trainHome = new Map<string, { zona: TreinoZona["id"]; home: { x: number; z: number } }>();
+  private trainAwake = new Set<string>();
+  private botsOff = false;
+  toggleBots() { if (this.cfg.mode !== "treino") return; this.botsOff = !this.botsOff; this.alert(this.botsOff ? "Inimigos passivos: só passeiam" : "Inimigos ativos: atacam quando você chega perto", "info"); }
   toggleCdFast() { if (this.cfg.mode !== "treino") return; this.cdFast = !this.cdFast; this.alert(this.cdFast ? "Recarga rápida ligada" : "Recarga rápida desligada", "info"); }
   fillUlt() { if (this.cfg.mode === "treino") { this.player.ult = 100; this.alert("Ultimate carregada", "good"); } }
   dummyInfo(id: string) {
@@ -449,7 +458,7 @@ export class Match {
       else if (c.ctrl === "remote") { const ri = this.remoteInputs.get(c.id) ?? emptyInput(); w.setInput(c.id, acting && c.alive ? ri : emptyInput()); if (acting) this.emoteIn(c, ri); }
       else if (c.ctrl === "bot" || (this.cfg.auto && c === this.player)) {
         const bc = myTeamBeacon(c.team);
-        w.setInput(c.id, acting && c.alive ? this.ai.think(c, w, { point: this.cfg.mode === "dominacao" ? this.map.point : undefined, chasePlayerId: undefined, terrain: this.map.terrain, pillars: this.map.obstacles, heals: this.healSpots(), covers: this.coverPoints, path: this.map.winding ? this.botPath : undefined, revive: bc ? { x: bc.pos.x, z: bc.pos.z } : undefined, follow: this.cfg.mode === "horda" && this.player.alive && c !== this.player ? { x: this.player.pos.x, z: this.player.pos.z } : undefined }) : emptyInput());
+        w.setInput(c.id, acting && c.alive ? (this.trainIdle(c) ?? this.ai.think(c, w, { point: this.cfg.mode === "dominacao" ? this.map.point : undefined, chasePlayerId: undefined, terrain: this.map.terrain, pillars: this.map.obstacles, heals: this.healSpots(), covers: this.coverPoints, path: this.map.winding ? this.botPath : undefined, revive: bc ? { x: bc.pos.x, z: bc.pos.z } : undefined, follow: this.cfg.mode === "horda" && this.player.alive && c !== this.player ? { x: this.player.pos.x, z: this.player.pos.z } : undefined })) : emptyInput());
       }
     }
     if (this.cfg.mode === "treino") this.dummyBrains();
@@ -464,6 +473,8 @@ export class Match {
 
   private minionInput(c: Combatant): Input {
     const w = this.world;
+    const idle = this.trainIdle(c);
+    if (idle) return idle;
     const inp = this.minInputs.get(c.id) ?? emptyInput();
     this.minInputs.set(c.id, inp);
     inp.lmb = false; inp.move = { x: 0, z: 0 };
@@ -580,13 +591,95 @@ export class Match {
     }
   }
 
+  // ---------- estações do treino ----------
+  /** Heróis do Sparring: os dois primeiros da fila que não são o herói do jogador. */
+  private sparHero(idx: number): HeroId {
+    const rest = HERO_CYCLE.filter((h) => h !== this.hero);
+    return rest[(idx * 2 + (this.hero === "armadura" ? 1 : 0)) % rest.length];
+  }
+  private buildTrainSlots() {
+    this.tslots = [];
+    TREINO_HORDA.forEach((q, i) => this.tslots.push({ zona: "horda", kind: "minion", cls: q.cls, tema: q.tema, home: { x: q.x, z: q.z }, idx: i, id: "", deadAt: -1 }));
+    TREINO_SPARRING.forEach((q, i) => this.tslots.push({ zona: "sparring", kind: "hero", home: { x: q.x, z: q.z }, idx: i, id: "", deadAt: -1 }));
+    for (const sl of this.tslots) this.spawnTrainSlot(sl);
+  }
+  private spawnTrainSlot(sl: (typeof this.tslots)[number]) {
+    const w = this.world;
+    if (sl.kind === "minion" && sl.cls) {
+      const id = `${sl.tema}${this.mid++}`;
+      const c = w.add(makeCombatant(id, "dummy", "b", 1, v(sl.home.x, 0, sl.home.z), "bot"), minionKit(sl.cls));
+      this.shapeMinion(c, sl.cls, 1); // vida da classe na onda 1, a mesma da Horda
+      c.yaw = yawOf(v(-c.pos.x, 0, 14 - c.pos.z));
+      sl.id = id;
+    } else {
+      const h = this.sparHero(sl.idx);
+      const c = this.addBot(h, "b", `Sparring ${HEROES[h].nome}`);
+      c.pos = v(sl.home.x, 0, sl.home.z); c.yaw = yawOf(v(-c.pos.x, 0, 14 - c.pos.z));
+      sl.id = c.id;
+    }
+    this.trainHome.set(sl.id, { zona: sl.zona, home: sl.home });
+    sl.deadAt = -1;
+  }
+  /** Corpo some depois de uns segundos; passado o tempo de volta o inimigo reaparece no posto com a vida cheia. */
+  private trainSlotsTick(dt: number) {
+    const w = this.world;
+    if (!this.nav && !this.replica && this.map.terrain.boxes.length) this.nav = NavGrid.forMap(this.map);
+    if (this.nav && w.time - this.navAt >= 0.4) { this.navAt = w.time; this.nav.flow(this.friendlies().filter((f) => f.alive).map((f) => f.pos)); }
+    for (const sl of this.tslots) {
+      if (sl.deadAt < 0) continue;
+      const since = w.time - sl.deadAt;
+      if (sl.kind === "minion" && sl.id && since >= TREINO_RESPAWN.corpo) { w.remove(sl.id); this.trainHome.delete(sl.id); this.trainAwake.delete(sl.id); this.minInputs.delete(sl.id); this.minRoute.delete(sl.id); sl.id = ""; }
+      if (since < TREINO_RESPAWN.volta) continue;
+      if (sl.kind === "minion") this.spawnTrainSlot(sl);
+      else {
+        const c = w.combatants.find((o) => o.id === sl.id);
+        if (!c) { this.spawnTrainSlot(sl); continue; }
+        const h = this.sparHero(sl.idx);
+        if (c.hero !== h) this.pendingHero.set(c.id, h);
+        this.resetCombatant(c); this.trainAwake.delete(c.id); sl.deadAt = -1;
+        w.fx("spawn", c, { at: { ...c.pos } });
+      }
+    }
+    void dt;
+  }
+  /**
+   * Morador de estação parado: passeia perto do posto e só vira inimigo quando o jogador chega perto da zona (ou quando é ferido).
+   * Devolve null quando é para lutar de verdade (o cérebro de bot ou de inimigo da Horda assume).
+   */
+  private trainIdle(c: Combatant): Input | null {
+    if (this.cfg.mode !== "treino") return null;
+    const slot = this.trainHome.get(c.id);
+    if (!slot) return null;
+    const w = this.world, z = zonaDe(slot.zona), p = this.player;
+    const dc = p.alive ? Math.hypot(p.pos.x - z.x, p.pos.z - z.z) : Infinity, trig = z.r + TREINO_ACORDA;
+    const was = this.trainAwake.has(c.id);
+    // quem apanhou de longe também acorda (atirador de 40 m), com folga maior para desistir
+    const hurt = c.hp < c.maxHp;
+    const awake = !this.botsOff && p.alive && (dc < trig || ((was || hurt) && dc < trig * (hurt ? 2.6 : TREINO_LARGADA)));
+    (c.kit as { dormant?: boolean }).dormant = !awake;
+    if (awake) { this.trainAwake.add(c.id); return null; }
+    this.trainAwake.delete(c.id);
+    const inp = emptyInput();
+    if (c.hp < c.maxHp && Math.hypot(c.pos.x - slot.home.x, c.pos.z - slot.home.z) < 5) c.hp = Math.min(c.maxHp, c.hp + c.maxHp * 0.25 * w.dt); // em casa, recupera
+    // passeio: a cada ~4 s um ponto novo perto do posto; de vez em quando o herói corre
+    const hs = hash(c.id), k = Math.floor((w.time + (hs % 7)) / 4);
+    const h01 = (n: number) => { let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
+    const a = h01(hs * 7 + k * 131) * Math.PI * 2, rr = 1 + h01(hs + k * 977) * 3.5;
+    const tx = slot.home.x + Math.cos(a) * rr, tz = slot.home.z + Math.sin(a) * rr;
+    const dx = tx - c.pos.x, dz = tz - c.pos.z, d = Math.hypot(dx, dz);
+    const run = c.cls ? false : h01(hs + k * 31) < 0.3;
+    if (d > 0.8) { const sp = c.cls === "drone" ? 0.5 : run ? 1 : 0.45; inp.move = { x: (dx / d) * sp, z: (dz / d) * sp }; inp.aim = norm(v(dx, 0, dz)); }
+    else inp.aim = norm(v(-c.pos.x, 0, 14 - c.pos.z));
+    return inp;
+  }
+
   /** Alvos do treino: um parado, um em zigue-zague e um que atira de tempos em tempos. */
   private dummyBrains() {
     const w = this.world, t = w.time;
     const zig = w.combatants.find((c) => c.id === "dummy1");
     if (zig?.alive) { zig.pos.x = Math.sin(t * 0.9) * 3.5; zig.yaw = 0; }
     const sh = w.combatants.find((c) => c.id === "dummy2");
-    if (sh?.alive && this.phase === "live" && t - this.shotAt >= 3 && this.player.alive) {
+    if (sh?.alive && !this.botsOff && this.phase === "live" && t - this.shotAt >= 3 && this.player.alive) {
       this.shotAt = t;
       const from = add(sh.pos, v(0, 1.4, 0)), dir = norm(sub(add(this.player.pos, v(0, 1.2, 0)), from));
       w.fx("telegraph", sh, { kind: "line", at: from, dir, length: 30, seconds: 0.4 });
@@ -674,6 +767,7 @@ export class Match {
       mo.count = (mo.count ?? 0) + 1;
       if (mo.count >= (mo.target ?? Infinity)) this.completeObjective();
     }
+    if (mode === "treino") { const ts = this.tslots.find((q) => q.id === victim.id); if (ts) { ts.deadAt = w.time; return; } }
     if (victim.cls || (victim.boss && mode === "horda")) { this.deadAt.set(victim.id, w.time); return; }
     if (victim.ctrl === "dummy") { this.respawnAt.set(victim.id, w.time + RULES.treino.dummyRespawn); return; }
     if (mode === "treino") { this.respawnAt.set(victim.id, w.time + 1); return; }
@@ -788,6 +882,7 @@ export class Match {
 
   private treino(dt: number) {
     const w = this.world, p = this.player;
+    this.trainSlotsTick(dt);
     for (const c of w.combatants) if (c.ctrl === "dummy" && c.alive && c.hp < c.maxHp && w.time - (this.lastCombat.get(c.id) ?? -9) > RULES.treino.regenAfter) c.hp = c.maxHp;
     if (p.alive && w.time - (this.lastCombat.get(p.id) ?? -9) > RULES.treino.regenAfter) {
       if (p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + RULES.treino.regenRate * dt);
@@ -1338,7 +1433,7 @@ export class Match {
       phase: this.phase, mode: M, hero, time: w.time, timer, countdown: Math.max(0, Math.ceil(this.phaseT)),
       hp: p.hp, maxHp: p.maxHp, bonus: w.bonusOf(p), ult: p.ult, alive: p.alive, respawnIn: Math.max(0, (this.respawnAt.get(p.id) ?? 0) - w.time), shielded: w.hasStatus(p, "intangible") && M !== "treino",
       abilities, melee: { remaining: p.meleeCd ?? 0, total: MELEE[hero].cd }, resources: KITS[hero].hud?.(p).resources ?? [], charges: KITS[hero].hud?.(p).charges ?? [], statuses: Object.keys(p.status).filter((s) => w.hasStatus(p, s)),
-      round: this.round, scoreA: this.scores.a, scoreB: this.scores.b, cdFast: this.cdFast, scoreLabel: M === "horda" ? `ONDA ${Math.max(1, this.wave)}` : M === "treino" ? "TREINO LIVRE" : "", target,
+      round: this.round, scoreA: this.scores.a, scoreB: this.scores.b, cdFast: this.cdFast, botsOff: this.botsOff, scoreLabel: M === "horda" ? `ONDA ${Math.max(1, this.wave)}` : M === "treino" ? "TREINO LIVRE" : "", target,
       overtime: this.overtime, zone: this.zoneRadius,
       strip: fighters.slice(0, 12).map((c) => ({ id: c.id, hero: c.hero, hpPct: c.alive ? c.hp / c.maxHp : 0, alive: c.alive, team: c.team, you: c === p })),
       board,

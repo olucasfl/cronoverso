@@ -41,7 +41,7 @@ function ScoreBoard({ snap }: { snap: HudSnap }) {
       return (
         <div className="ar-score" data-mode="treino">
           <p className="ar-score-wave">Treino livre</p>
-          <p className="ar-score-target">H troca de herói · U enche a Ultimate · T recarga rápida{snap.cdFast ? " (ligada)" : ""} · sem tempo</p>
+          <p className="ar-score-target">H troca de herói · U enche a Ultimate · T recarga rápida{snap.cdFast ? " (ligada)" : ""} · B inimigos {snap.botsOff ? "passivos" : "ativos"}</p>
         </div>
       );
     case "duelo":
@@ -238,7 +238,7 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab, 
       <EnergyBar hero={snap.hero} resources={snap.resources} />
       {myBeacon && <div className="ar-revive"><span>Reviver aliado: fique perto do sinalizador ({myBeacon.left.toFixed(0)}s)</span><i><u style={{ transform: `scaleX(${myBeacon.progress})` }} /></i></div>}
       {snap.shielded && <p className="ar-shield">Proteção de renascimento</p>}
-      {snap.mode === "treino" && <p className="ar-chips"><kbd>H</kbd> Trocar herói <kbd>U</kbd> Ultimate 100% <kbd>T</kbd> Recarga rápida</p>}
+      {snap.mode === "treino" && <p className="ar-chips"><kbd>H</kbd> Trocar herói <kbd>U</kbd> Ultimate 100% <kbd>T</kbd> Recarga rápida <kbd>B</kbd> Inimigos {snap.botsOff ? "passivos" : "ativos"}</p>}
       {active.length > 0 && <ul className="ar-status">{active.map((s) => <li key={s}>{STATUS_LABEL[s] ?? s}</li>)}</ul>}
 
       {/* números de dano flutuantes */}

@@ -25,6 +25,8 @@ import TouchControls from "./TouchControls";
 import { HEROES } from "@/lib/arena/heroes";
 import { clearCooldowns, VISUALS } from "@/lib/arena/kits";
 import { loadRecord, nextRecord, saveRecord } from "@/lib/arena/records";
+import { createTracers } from "@/lib/arena/render/tracers";
+import { buildTreinoZonas } from "@/lib/arena/render/TreinoZonas";
 import { Minions } from "@/lib/arena/render/Minions";
 import { Poeira } from "@/lib/arena/render/Poeira";
 import { vibrar, vibrador } from "@/lib/arena/vibrar";
@@ -80,23 +82,33 @@ function liftDark(inst: HeroInstance) {
   });
 }
 
-/** Sentinela de treino: silhueta robótica (cabeça, ombros, tronco, núcleo brilhante) com cor de destaque por alvo. */
+/** Alvo do Treino: boneco acolchoado com alvo de tiro no peito, base e capacete na cor do papel (parado, zigue-zague, atirador). */
+let _bullseye: THREE.CanvasTexture | null = null;
+function bullseye() {
+  if (_bullseye) return _bullseye;
+  const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d")!;
+  [["#f2f2f2", 64], ["#d8362d", 52], ["#f2f2f2", 40], ["#d8362d", 28], ["#f2f2f2", 16], ["#d8362d", 7]].forEach(([col, r]) => { x.fillStyle = col as string; x.beginPath(); x.arc(64, 64, r as number, 0, Math.PI * 2); x.fill(); });
+  return (_bullseye = new THREE.CanvasTexture(c));
+}
 function makeSentinel(color: number, h: number) {
-  const g = new THREE.Group();
-  const body = new THREE.MeshStandardMaterial({ color: 0x2a3550, metalness: 0.7, roughness: 0.35 });
-  const trim = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.1, roughness: 0.3 });
+  const g = new THREE.Group(), k = h / 1.8;
+  const cloth = new THREE.MeshStandardMaterial({ color: 0xe8e2d2, roughness: 0.85 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2b3446, metalness: 0.6, roughness: 0.4 });
+  const trim = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.9, roughness: 0.35 });
   const part = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, (y - 0.5) * h, z); m.castShadow = true; g.add(m); return m; };
-  part(new THREE.CylinderGeometry(0.42, 0.5, 0.08 * h, 12), body, 0, 0.04);                    // base
-  part(new THREE.BoxGeometry(0.16, 0.34 * h, 0.16), body, 0, 0.22);                               // coluna
-  part(new THREE.BoxGeometry(0.62, 0.38 * h, 0.34), body, 0, 0.55);                               // tronco
-  part(new THREE.SphereGeometry(0.2, 12, 8), trim, 0, 0.58, 0.17);                                // núcleo
-  part(new THREE.SphereGeometry(0.2, 12, 8), body, -0.43, 0.7);                                   // ombros
-  part(new THREE.SphereGeometry(0.2, 12, 8), body, 0.43, 0.7);
-  part(new THREE.BoxGeometry(0.12, 0.3 * h, 0.12), body, -0.48, 0.5);                             // braços
-  part(new THREE.BoxGeometry(0.12, 0.3 * h, 0.12), body, 0.48, 0.5);
-  part(new THREE.SphereGeometry(0.22, 14, 10), body, 0, 0.86);                                    // cabeça
-  part(new THREE.BoxGeometry(0.3, 0.06, 0.1), trim, 0, 0.87, 0.18);                               // visor
-  part(new THREE.TorusGeometry(0.46, 0.02, 6, 28).rotateX(Math.PI / 2), trim, 0, 0.8);            // anel de ombros
+  part(new THREE.CylinderGeometry(0.6 * k, 0.68 * k, 0.1 * k, 20), dark, 0, 0.03);                    // base
+  part(new THREE.TorusGeometry(0.6 * k, 0.045 * k, 8, 36).rotateX(Math.PI / 2), trim, 0, 0.065);      // anel do papel
+  part(new THREE.CylinderGeometry(0.07 * k, 0.07 * k, 0.5 * k, 8), dark, 0, 0.17);                    // haste
+  part(new THREE.CylinderGeometry(0.36 * k, 0.3 * k, 0.74 * k, 16), cloth, 0, 0.5);                   // tronco acolchoado
+  const board = new THREE.Mesh(new THREE.CircleGeometry(0.27 * k, 28), new THREE.MeshBasicMaterial({ map: bullseye(), toneMapped: false }));
+  board.position.set(0, (0.53 - 0.5) * h, 0.335 * k); g.add(board);                                  // alvo no peito
+  part(new THREE.SphereGeometry(0.17 * k, 12, 10), cloth, -0.42 * k, 0.7);                    // ombros
+  part(new THREE.SphereGeometry(0.17 * k, 12, 10), cloth, 0.42 * k, 0.7);
+  part(new THREE.CapsuleGeometry(0.09 * k, 0.26 * k, 4, 8), cloth, -0.5 * k, 0.53).rotation.z = 0.12;
+  part(new THREE.CapsuleGeometry(0.09 * k, 0.26 * k, 4, 8), cloth, 0.5 * k, 0.53).rotation.z = -0.12;
+  part(new THREE.SphereGeometry(0.2 * k, 16, 12), cloth, 0, 0.9);                                     // cabeça
+  part(new THREE.SphereGeometry(0.215 * k, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), trim, 0, 0.915);  // capacete na cor do papel
+  part(new THREE.BoxGeometry(0.26 * k, 0.05 * k, 0.1 * k), dark, 0, 0.885, 0.17 * k);                 // viseira
   return g;
 }
 
@@ -191,7 +203,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const tags = useRef<HTMLDivElement>(null);
   const fpsEl = useRef<HTMLSpanElement>(null);
   const tipEl = useRef<HTMLDivElement>(null);
-  const ctl = useRef<{ resume(): void; pause(): void; setAudio(p: Partial<AudioPrefs>): void; restaurarAudio(): AudioPrefs; previewAudio(c: Canal): void; setQualidade(q: Qualidade): void; aplicarGraficos(): void; finalizar(): void; emote(i: number): void; treino(a: "hero" | "ult" | "cd"): void } | null>(null);
+  const ctl = useRef<{ resume(): void; pause(): void; setAudio(p: Partial<AudioPrefs>): void; restaurarAudio(): AudioPrefs; previewAudio(c: Canal): void; setQualidade(q: Qualidade): void; aplicarGraficos(): void; finalizar(): void; emote(i: number): void; treino(a: "hero" | "ult" | "cd" | "bots"): void } | null>(null);
   const [snap, setSnap] = useState<HudSnap | null>(null);
   const [tab, setTab] = useState(false);
   /** Roda de gestos (B): null = fechada; número = vaga em destaque (-1 = nenhuma). */
@@ -290,6 +302,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const hud = new HudBridge({ setSnap, setBanners, setAlerts, setPops, setKills }, (x, y, z) => toScreen(x, y, z), () => sfx.banner());
     const cam = new CameraController(camera, world, prefs, match.phase === "countdown");
     const fxRoot = new THREE.Group(); scene.add(fxRoot);
+    const tracers = createTracers(scene, (o) => o.team !== player.team);
+    const zonas = cfg.mode === "treino" ? buildTreinoZonas(scene) : null;
     interface Warn { mesh: THREE.Group; fill: THREE.Mesh; ring: THREE.Mesh; r: number; t: number; dur: number; blast: boolean }
     const warns: Warn[] = [];
     const mkWarn = (x: number, z: number, r: number, dur: number, blast: boolean, color: string) => {
@@ -366,7 +380,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       if (d) im.down.add(e.code); else im.down.delete(e.code);
       if (route(e.code, d) && !paused) e.preventDefault();
       if (d && !paused && e.code === "KeyC") definirPref("ombro", prefs.ombro === "direita" ? "esquerda" : "direita");
-      if (d && !paused && cfg.mode === "treino") { if (e.code === "KeyH") match.cycleHero(); else if (e.code === "KeyU") match.fillUlt(); else if (e.code === "KeyT") match.toggleCdFast(); }
+      if (d && !paused && cfg.mode === "treino") { if (e.code === "KeyH") match.cycleHero(); else if (e.code === "KeyU") match.fillUlt(); else if (e.code === "KeyT") match.toggleCdFast(); else if (e.code === "KeyB") match.toggleBots(); }
       if (d && specActive && !paused) {
         if (!freeCam && (e.code === "KeyA" || e.code === "ArrowLeft")) cycleFollow(-1);
         else if (!freeCam && (e.code === "KeyD" || e.code === "ArrowRight")) cycleFollow(1);
@@ -528,7 +542,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const api = {
       match, world, player,
       emote: (i: number) => usarEmote(i),
-      treino: (a: "hero" | "ult" | "cd") => { if (cfg.mode !== "treino") return; if (a === "hero") match.cycleHero(); else if (a === "ult") match.fillUlt(); else match.toggleCdFast(); },
+      treino: (a: "hero" | "ult" | "cd" | "bots") => { if (cfg.mode !== "treino") return; if (a === "hero") match.cycleHero(); else if (a === "ult") match.fillUlt(); else if (a === "bots") match.toggleBots(); else match.toggleCdFast(); },
       resume: () => { if (ended) return; setPausedBoth(false); lock(); },
       // líder: termina agora, valendo o placar de agora (a tela final sobe para todos pelo estado da partida)
       finalizar: () => { match.finishNow(); if (!ended) { setPausedBoth(false); lock(); } },
@@ -910,6 +924,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         }
         for (const e of events) {
           const oc = world.combatants.find((x) => x.id === e.owner);
+          // clarão no ponto do impacto: tiro que acerta precisa aparecer (golpes de perto já têm o próprio efeito)
+          if (oc && e.kind === "hit" && e.data.at && !["melee", "granada"].includes(String(e.data.tag))) { const q = e.data.at as { x: number; y: number; z: number }; const tg = world.combatants.find((x) => x.id === e.data.target); tracers.flash(q.x, q.y > 0.1 ? q.y : (tg ? tg.pos.y + tg.height * 0.55 : 1), q.z, oc, Math.min(2.2, 0.8 + ((e.data.amount as number) ?? 0) / 60)); }
           if (oc) {
             const own = oc.id === player.id;
             if (e.kind === "emote") { const em = emoteDe(e.data.id); if (em && !(own && performance.now() - emoteLocalAt < 2500)) tocarEmote(oc, em); }
@@ -997,8 +1013,13 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         if (c.cls) continue;
         if (c.hero === "dummy") {
           const m = dummyMeshes.get(c.id); if (!m) continue;
-          m.visible = c.alive && !ended; m.position.set(c.pos.x, c.pos.y + c.height / 2, c.pos.z);
-          const ud = m.userData as { tag: HTMLDivElement; fill: HTMLElement; st: HTMLElement; last: string };
+          const ud = m.userData as { tag: HTMLDivElement; fill: HTMLElement; st: HTMLElement; last: string; dead?: number; rise?: number };
+          // cai para trás ao ser derrubado e volta de pé, crescendo do chão, quando o alvo renasce
+          if (!c.alive) { ud.dead = Math.min(1.5, (ud.dead ?? 0) + dt); ud.rise = 0; }
+          else if ((ud.dead ?? 0) > 0) { ud.rise = 0.4; ud.dead = 0; } else ud.rise = Math.max(0, (ud.rise ?? 0) - dt);
+          const fall = c.alive ? 0 : Math.min(1, (ud.dead ?? 0) / 0.35), grow = c.alive ? 1 - (ud.rise ?? 0) / 0.4 : 1;
+          m.visible = !ended && (c.alive || (ud.dead ?? 0) < 1.5);
+          m.position.set(c.pos.x, c.pos.y + c.height / 2 - fall * c.height * 0.38, c.pos.z); m.rotation.x = -fall * 1.45; m.scale.setScalar(Math.max(0.05, grow));
           const info = match.dummyInfo(c.id);
           const txt = info ? `Dano ${info.total} · DPS ${info.dps}` : "";
           if (txt !== ud.last) { ud.last = txt; ud.st.textContent = txt; }
@@ -1235,6 +1256,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       renderer.info.reset(); // autoReset desligado: o contador soma todas as passadas do quadro (sombra, bloom, cena)
       if (shadowTick++ % gfx.sombraACada === 0) renderer.shadowMap.needsUpdate = true;
       const tE = performance.now();
+      tracers.update(world, paused ? 0 : dt);
       if (bloom) bloom.render(); else renderer.render(scene, camera);
       const tF = performance.now();
       tm.a += tB - tA; tm.b += tC - tB; tm.c += tD - tC; tm.d += tE - tD; tm.e += tF - tE; tm.n++;
@@ -1261,7 +1283,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       if (document.pointerLockElement === canvas) document.exitPointerLock?.();
       for (const v of views.values()) { v.visual.dispose(); v.inst.dispose(); }
       for (const m of dummyMeshes.values()) m.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) { x.geometry.dispose(); (x.material as THREE.Material).dispose(); } });
-      minions.dispose(); ambiente.dispose(); pads?.dispose(); flash.dispose(scene); poeira.dispose(scene); arena.dispose(); noise.dispose(); canvas.removeEventListener("webglcontextlost", aoPerderGpu); canvas.removeEventListener("webglcontextrestored", aoVoltarGpu); bloom?.dispose(); bloom = null; renderer.dispose(); canvas.remove();
+      tracers.dispose(); zonas?.dispose(); minions.dispose(); ambiente.dispose(); pads?.dispose(); flash.dispose(scene); poeira.dispose(scene); arena.dispose(); noise.dispose(); canvas.removeEventListener("webglcontextlost", aoPerderGpu); canvas.removeEventListener("webglcontextrestored", aoVoltarGpu); bloom?.dispose(); bloom = null; renderer.dispose(); canvas.remove();
       delete (window as unknown as { __arenaGame?: unknown }).__arenaGame;
       delete (window as unknown as { __arenaNet?: unknown }).__arenaNet;
       gnet?.close(); netRef.current = null;
@@ -1316,7 +1338,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           editing={ajustandoToque} onDoneEditing={() => setAjustandoToque(false)}
           onGestos={() => setRodaToque(-1)}
           corpo={!!HEROES[snap.hero]?.alcanceCorpo}
-          treino={cfg.mode === "treino" ? { cdFast: !!snap.cdFast, onHero: () => ctl.current?.treino("hero"), onUlt: () => ctl.current?.treino("ult"), onCd: () => ctl.current?.treino("cd") } : undefined}
+          treino={cfg.mode === "treino" ? { cdFast: !!snap.cdFast, botsOff: !!snap.botsOff, onBots: () => ctl.current?.treino("bots"), onHero: () => ctl.current?.treino("hero"), onUlt: () => ctl.current?.treino("ult"), onCd: () => ctl.current?.treino("cd") } : undefined}
         />
       )}
       {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}

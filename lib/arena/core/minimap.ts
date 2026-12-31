@@ -3,10 +3,12 @@ import type { PedestalKind } from "./maps.ts";
 import { yawDir } from "./math.ts";
 import type { Terrain } from "./terrain.ts";
 
+import { TREINO_ZONAS } from "./treino-zonas.ts";
 export interface MiniPed { x: number; z: number; kind: PedestalKind; state: "ready" | "cooling" | "off"; pct: number; warn: boolean }
 export interface MiniData {
   radius: number; terrain: Terrain; pillars: { x: number; z: number; r: number }[];
   portals: { x: number; z: number; label: string; active: boolean }[];
+  /** Treino: as estações (círculos coloridos com a inicial do nome). */ zonas?: { x: number; z: number; r: number; cor: string; letra: string }[];
   point: { x: number; z: number; r: number } | null; zone: number | null;
   peds: MiniPed[];
   me: { x: number; z: number; dx: number; dz: number; alive: boolean };
@@ -34,6 +36,7 @@ export function miniData(m: Match): MiniData {
   return {
     radius: m.map.viewRadius ?? m.map.radius, terrain: m.map.terrain, pillars: m.map.obstacles,
     portals: m.map.portals.map((q) => ({ ...q, active: m.waveSpawn.includes(q.label) })),
+    zonas: M === "treino" ? TREINO_ZONAS.map((z) => ({ x: z.x, z: z.z, r: z.r, cor: z.cor, letra: z.nome.charAt(0) })) : undefined,
     point: M === "dominacao" ? m.map.point : null, zone: m.zoneRadius, peds,
     me: { x: p.pos.x, z: p.pos.z, dx: d.x, dz: d.z, alive: p.alive }, allies, foes,
   };
