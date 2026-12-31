@@ -613,7 +613,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     let podiumBuilt = false;
     let podiumCrown: THREE.Group | null = null;
     const podiumCards = new Map<string, HTMLElement>(), podiumTags = new Map<string, HTMLElement>(), _pv = new THREE.Vector3();
-    const podiumSlots: { id: string; x: number; z: number; lx: number; rows: Summary["rows"][number]; won: boolean; nextAt: number }[] = [];
+    const podiumSlots: { id: string; x: number; z: number; lx: number; rows: Summary["rows"][number]; won: boolean; nextAt: number; ci: number }[] = [];
     /** Onde o pódio fica: centro, giro e largura. A câmera e a plataforma seguem isto (antes era fixo e caía dentro de paredes em alguns mapas). */
     const podiumSpot = { x: 0, z: 0, yaw: 0 };
     /** Procura um canto da arena com céu aberto em cima e visão livre da câmera até cada lugar do pódio (testa raios contra o cenário). */
@@ -655,7 +655,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       plat.position.set(spot.x, 0.2, spot.z); plat.rotation.y = spot.yaw; plat.receiveShadow = true; podiumGroup.add(plat);
       const edge = new THREE.Mesh(new THREE.BoxGeometry(rows.length * 2.2 + 1, 0.06, 0.1), new THREE.MeshBasicMaterial({ color: "#ffc21a" })); edge.position.set(spot.x + 1.8 * sn, 0.43, spot.z + 1.8 * cs); edge.rotation.y = spot.yaw; podiumGroup.add(edge);
       // x, z de cada lugar já em coordenadas do mundo (giradas pelo ângulo do pódio)
-      rows.forEach((r, i) => { const lx = (i - (rows.length - 1) / 2) * 2.2, lz = r.mvp ? 0.5 : 0; podiumSlots.push({ id: r.id, x: spot.x + lx * cs + lz * sn, z: spot.z - lx * sn + lz * cs, lx, rows: r, won: r.mvp || s.mode === "horda" || (s.result === "win" ? r.team === myTeam : s.result === "lose" ? r.team !== myTeam : false), nextAt: 0 }); });
+      rows.forEach((r, i) => { const lx = (i - (rows.length - 1) / 2) * 2.2, lz = r.mvp ? 0.5 : 0; podiumSlots.push({ id: r.id, x: spot.x + lx * cs + lz * sn, z: spot.z - lx * sn + lz * cs, lx, rows: r, won: r.mvp || s.mode === "horda" || (s.result === "win" ? r.team === myTeam : s.result === "lose" ? r.team !== myTeam : false), nextAt: 0, ci: 0 }); });
+      // as poses do pódio se repartem entre todos: 2 de vitória e 3 de derrota, em rodízio (ninguém ao lado repete a mesma)
+      { let w = 0, l = 0; for (const sl of podiumSlots) sl.ci = sl.won ? w++ % 2 : l++ % 3; }
       for (const c of world.combatants) { const v = views.get(c.id); if (v && !podiumSlots.some((p) => p.id === c.id)) v.inst.pivot.visible = false; }
       for (const m of dummyMeshes.values()) m.visible = false;
       tags.current?.replaceChildren();
@@ -1102,8 +1104,19 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           const pan = v.inst.anim;
           if (pan) {
             pan.setMaster(1); pan.setArms(0);
-            if (slot.nextAt === 0) { pan.setBase(slot.won ? "combat_idle" : pan.has("defeat") ? "defeat" : "idle", { fade: 0.2 }); }
-            if (t >= slot.nextAt) { if (slot.won) pan.playOver("victory", { mask: "all", fadeIn: 0.25, fadeOut: 0.4 }); slot.nextAt = t + (slot.won ? 4.5 + (slot.lx + 5) * 0.3 : 99); }
+            // vencedor: um dos 2 clipes de vitória (alterna a cada repetição); perdedor: um dos 3 de derrota, que termina e segura a última pose
+            const nomeP = slot.won ? `podio_vitoria_${slot.ci}` : `podio_derrota_${slot.ci}`;
+            if (pan.has(nomeP)) {
+              if (slot.nextAt === 0 || (slot.won && t >= slot.nextAt)) {
+                if (slot.nextAt !== 0) slot.ci = (slot.ci + 1) % 2;
+                const nm = slot.won ? `podio_vitoria_${slot.ci}` : nomeP;
+                pan.setBase(nm, { fade: 0.3, restart: true });
+                slot.nextAt = t + (slot.won ? (nm.endsWith("_0") ? 4.5 : 8.5) + 1.5 + (slot.lx + 5) * 0.2 : 1e9);
+              }
+            } else {
+              if (slot.nextAt === 0) { pan.setBase(slot.won ? "combat_idle" : pan.has("defeat") ? "defeat" : "idle", { fade: 0.2 }); }
+              if (t >= slot.nextAt) { if (slot.won) pan.playOver("victory", { mask: "all", fadeIn: 0.25, fadeOut: 0.4 }); slot.nextAt = t + (slot.won ? 4.5 + (slot.lx + 5) * 0.3 : 99); }
+            }
           }
           v.poser.pose(spec as PoseSpec, dt, Math.sin(t * 1.7));
           v.inst.pivot.rotation.y = py - slot.lx * 0.05;
