@@ -1116,7 +1116,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         api.perf.fps = fps; api.perf.samples.push(fps); if (api.perf.samples.length > 600) api.perf.samples.shift(); api.perf.min = Math.min(api.perf.min, fps);
         if (fpsEl.current) fpsEl.current.textContent = gnet ? `${fps} FPS · ${gnet.label()}` : `${fps} FPS`;
       }
-      hud.flush(dt, ui, match, paused); // interface a ~15 Hz ou na hora quando há eventos
+      hud.flush(dt, ui, match, paused, specActive && viewed !== player ? viewed : undefined); // interface a ~15 Hz ou na hora quando há eventos
     };
     raf = requestAnimationFrame(loop);
 

@@ -726,3 +726,22 @@ test("keybinds: T e C são teclas fixas (recarga rápida e troca de ombro)", asy
   const { RESERVED } = await import("./keybinds.ts");
   assert.ok(RESERVED.includes("KeyT") && RESERVED.includes("KeyC"));
 });
+
+// ---------------------------------------------------------------- RESUMO DA HORDA E ESPECTADOR
+test("horda: o resumo só lista o esquadrão aliado (inimigos e Sombrios não viram jogadores)", () => {
+  const m = mk("horda"); live(m);
+  // um herói do time inimigo, como as variantes Sombrias de elite, que entram em `fighters()`
+  const sombrio = m.world.combatants.find((c) => c !== m.player && c.team === m.teams.player && c.hero !== "dummy" && !c.cls)!;
+  sombrio.team = m.teams.foe;
+  const rows = m.summary().rows;
+  assert.ok(rows.length > 0 && rows.every((r) => r.team === m.teams.player), "só o time aliado");
+  assert.ok(!rows.some((r) => r.id === sombrio.id));
+});
+test("snapshot(subject): vida e herói saem de quem está sendo espectado", () => {
+  const m = mk("horda"); live(m);
+  const ally = m.world.combatants.find((c) => c !== m.player && c.team === m.player.team && c.hero !== "dummy")!;
+  ally.hp = Math.floor(ally.maxHp / 2);
+  const s = m.snapshot(ally);
+  assert.equal(s.hp, ally.hp); assert.equal(s.maxHp, ally.maxHp); assert.equal(s.hero, ally.hero);
+  assert.equal(m.snapshot().hp, m.player.hp);
+});
