@@ -670,7 +670,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const raw = (now - last) / 1000;
-      const dt = Math.min(0.05, raw); last = now;
+      const dt = Math.min(0.05, raw) * ((window as unknown as { __arenaSlow?: number }).__arenaSlow ?? 1); last = now; // __arenaSlow: câmera lenta só para capturas
       if (!paused && !ended) { const ne = escalador.quadro(raw); if (ne !== null) { renderer.setPixelRatio(Math.max(0.5, baseRatio * ne)); fit(); api.perf.escala = ne; } }
       if (!paused) t += dt;
       const real = readPad();
@@ -930,7 +930,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           const lo = stepLoco(v.loco, c, dt); // diagonal, pulo e pouso (só visual)
           applyLoco(spec as Spec, v.loco, c, !!v.inst.anim?.has(GROUP));
           // animações do Mixamo: máquina de estados (base) + sobreposição de ataque (tronco e braços); sem elas vale a pose procedural
-          const an = v.inst.anim, special = isSpecial(c);
+          const an = v.inst.anim, sp0 = isSpecial(c), drive = !!an && sp0 && v.brain.drives(an, c), special = sp0 && !drive; // `drive`: esquiva/balanço do Aranha tocam clipes do Mixamo
           if (an) {
             for (const e of events) {
               if (e.owner === c.id) {
@@ -938,12 +938,12 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
                 if (FLASH_EV.has(e.kind) && v.inst.rig.handR) { v.inst.rig.handR.getWorldPosition(_fp); flash.fire(_fp, FLASH_COR[c.hero] ?? "#fff", e.kind === "beamStart" ? 1.1 : 0.7); }
                 if (c === player && FLASH_EV.has(e.kind)) cam.recoil();
               }
-              else if (e.kind === "hit" && e.data.target === c.id && !special) v.brain.onHurt(an, ((e.data.amount as number) ?? 0) / c.maxHp, t);
+              else if (e.kind === "hit" && e.data.target === c.id && !sp0) v.brain.onHurt(an, ((e.data.amount as number) ?? 0) / c.maxHp, t);
             }
             const inp = world.inputOf(c.id); v.brain.update(an, c, v.loco, dt, t, special, inp?.aim.y ?? 0, inputBusy(inp), p?.arms ?? 0);
           }
           const yawOff = an && !special ? v.brain.yawOffset : c.grounded && !special ? lo.yawOffset : 0;
-          v.inst.pivot.rotation.set(pp + flip, c.yaw + Math.PI + spin + yawOff, roll + (an && !special ? v.brain.roll : 0));
+          v.inst.pivot.rotation.set(drive ? pp : pp + flip, c.yaw + Math.PI + (drive ? 0 : spin) + yawOff, (drive ? 0 : roll) + (an && !special ? v.brain.roll : 0));
           // esqueleto e mixer só no ritmo que o combatente merece (ver `frustum` acima); o jogador e quem a câmera segue animam todo quadro
           let passo = dt;
           if (c !== viewed && c !== player) {

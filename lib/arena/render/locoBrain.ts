@@ -46,7 +46,7 @@ const MELEE_CLIPS = [
 /** Variação leve de velocidade (±7%) em cada ataque: o mesmo clipe nunca sai idêntico duas vezes seguidas. */
 const jitter = () => 0.93 + Math.random() * 0.14;
 /** Eventos que não são ação do herói (sem janela de braços procedurais). */
-const NOT_ACTION = /hit|stop|bounce|catch|block|parry|expire|end$|projectile|spidersense|predator|telegraph|field|chain|thunder|orb|swap|respawn|death|revive|round|boss|jump|land/i;
+const NOT_ACTION = /dodge|zip|hit|stop|bounce|catch|block|parry|expire|end$|projectile|spidersense|predator|telegraph|field|chain|thunder|orb|swap|respawn|death|revive|round|boss|jump|land/i;
 
 /** Algum comando do jogador (andar, pular, atirar, habilidade). Girar a mira não conta. */
 export function inputBusy(i: Input | undefined | null): boolean {
@@ -73,6 +73,17 @@ export class LocoBrain {
   private bank = 0; private offset = 0; private wallFace = 0; private armsUntil = -9; private axis = 0;
   /** Giro extra do corpo (rad) e inclinação nas curvas (rad), para o chamador aplicar no pivô. */
   yawOffset = 0; roll = 0;
+  private rolling = false; private rollFace = 0;
+
+  /**
+   * Estados que a simulação trava (`moveLock`) mas em que um clipe do Mixamo manda no corpo: esquiva (`roll`) e balanço (`swing`) do Aranha.
+   * Enquanto vale, quem chama trata o herói como não-especial (animador com peso 1) e não aplica giro nem pose procedural de corpo.
+   */
+  drives(an: Animator, c: Combatant): boolean {
+    if (c.hero !== "tecelao") return false;
+    const k = c.kit as { dodgeActive?: boolean; zip?: { active: boolean; swing?: number } | null };
+    return (!!k.dodgeActive && an.has("roll")) || (!!k.zip?.active && k.zip.swing !== undefined && an.has("swing"));
+  }
 
   /** Chamar com cada evento da simulação cujo dono é este herói. */
   onEvent(an: Animator, hero: string, kind: string, t: number) {
@@ -119,6 +130,14 @@ export class LocoBrain {
     an.setMaster(special ? 0 : 1);
     an.setArms(t < this.armsUntil || forceArms > 0.01 ? 1 : 0);
     an.aimPitch = Math.asin(clamp(aimY, -1, 1)) * 0.8;
+    // esquiva do Aranha: o rolamento do Mixamo (só o trecho do giro, acelerado até durar a esquiva) e o corpo vira para o lado da esquiva
+    const kk = c.kit as { dodgeActive?: boolean; dodgeDir?: { x: number; z: number } };
+    const rollNow = c.hero === "tecelao" && !!kk.dodgeActive && an.has("roll");
+    if (rollNow && !this.rolling) an.playOver("roll", { from: 0.5, speed: 2.6, mask: "all", fadeIn: 0.04, fadeOut: 0.12 });
+    else if (!rollNow && this.rolling) an.cancelOver(0.12);
+    this.rolling = rollNow;
+    const rollTarget = rollNow && kk.dodgeDir ? wrap(Math.atan2(-kk.dodgeDir.x, -kk.dodgeDir.z) - c.yaw) : 0;
+    this.rollFace += wrap(rollTarget - this.rollFace) * Math.min(1, 25 * dt);
     if (special) { this.prevYaw = c.yaw; this.yawOffset = 0; this.roll = 0; this.bank = 0; return; }
 
     if (this.meleeEnd > 0 && t > this.meleeEnd) { this.meleeEnd = 0; if (an.overName?.startsWith("melee_")) an.cancelOver(0.14); }
@@ -149,7 +168,10 @@ export class LocoBrain {
 
     let name: string, fade: number = ANIM.fade, immediate = false;
     const cling = c.hero === "tecelao" && (c.kit as { cling?: boolean }).cling === true;
-    if (cling && an.has("wall_up")) {
+    const kz = (c.kit as { zip?: { active: boolean; swing?: number } | null }).zip;
+    const swinging = c.hero === "tecelao" && !!kz?.active && kz.swing !== undefined && an.has("swing");
+    if (swinging) { name = "swing"; immediate = true; fade = 0.12; } // balanço: laço de pêndulo do Mixamo
+    else if (cling && an.has("wall_up")) {
       // Aderência: sobe, desce ou fica pendurado na parede (clipes do Mixamo); o corpo vira de frente para ela
       name = c.vel.y > 1 ? "wall_up" : c.vel.y < -2.6 && an.has("wall_down") ? "wall_down" : an.has("fall_idle") ? "fall_idle" : "wall_up"; immediate = true; fade = 0.12;
     } else if (!c.grounded) { name = c.vel.y > 0.6 && st.airT < 0.7 ? "jump" : "fall"; immediate = true; fade = name === "jump" ? 0.06 : 0.15; }
@@ -193,6 +215,7 @@ export class LocoBrain {
     const wall = c.hero === "tecelao" && (c.kit as { cling?: boolean }).cling === true ? (c.kit as { clingDir: { x: number; z: number } }).clingDir : null;
     this.wallFace += ((wall ? wrap(Math.atan2(-wall.x, -wall.z) - c.yaw) : 0) - this.wallFace) * Math.min(1, 12 * dt);
     if (Math.abs(this.wallFace) > 0.01) this.yawOffset = this.wallFace;
+    if (Math.abs(this.rollFace) > 0.01) this.yawOffset = this.rollFace;
 
     // inclina nas curvas
     const rate = this.prevYaw === null ? 0 : wrap(c.yaw - this.prevYaw) / Math.max(dt, 1e-3);

@@ -385,10 +385,11 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
       case "flip": { act.flipT = t; act.flipDur = d.dur; act.flipDir = d.dir; spawnRing(t, self.pos.x, self.pos.y, self.pos.z, 0.2, 1.1, 0.3, FIBRA); break; }
       case "zip": {
         act.zipHand = d.hand; act.zipAnchor.set(d.target.x, d.target.y, d.target.z); act.zipEndT = -9; spawnSplat(t, d.target.x, d.target.y, d.target.z, 0.7, false, 0.5);
-        if (d.swing && inst.layer.has(SWING_CLIP)) {
-          // balanço: a animação do modelo (agacha, estica e fica pendurado) toca por cima da pose procedural
+        const clipSwing = !!inst.anim?.has("swing");
+        if (d.swing && (clipSwing || inst.layer.has(SWING_CLIP))) {
+          // balanço: com o clipe `swing` do Mixamo o animador manda no corpo (locoBrain); sem ele vale a animação do modelo por cima da pose
           act.swing = true; act.swingT = t; act.swingRel = -9;
-          inst.layer.play(SWING_CLIP, { from: 0, speed: 1.35, fade: 0.08 });
+          if (!clipSwing) inst.layer.play(SWING_CLIP, { from: 0, speed: 1.35, fade: 0.08 });
           // sem anel na âncora: durante o balanço o centro da tela fica limpo, só o fio
         }
         break;
@@ -401,7 +402,7 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
         if (act.swing) {
           // soltou a corda: o resto do clipe (corpo estica, braços abertos) vira o lançamento
           act.swing = false; act.swingRel = t;
-          inst.layer.resume(SWING_REL, 1.25);
+          if (inst.layer.playing === SWING_CLIP) inst.layer.resume(SWING_REL, 1.25);
         }
         break;
       }
@@ -645,7 +646,7 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
 
       // esquiva: rolamento para frente/trás ou parafuso lateral
       const dp = (t - act.dodgeT) / act.dodgeDur;
-      if (dp >= 0 && dp < 1) {
+      if (dp >= 0 && dp < 1 && !inst.anim?.has("roll")) { // com o clipe `roll` o rolamento é do animador (locoBrain)
         blend(TUCK, 0.9);
         if (Math.abs(act.dodgeFwd) >= Math.abs(act.dodgeSide)) flip = Math.sign(act.dodgeFwd || 1) * TAU * ease(dp);
         else roll = -Math.sign(act.dodgeSide) * TAU * ease(dp);
@@ -654,9 +655,9 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
       // web-zip: um braço aponta para a âncora, o corpo se estica atrás
       const z = k.zip;
       const L = inst.layer;
-      if (z?.active && act.swing && L.playing === SWING_CLIP) {
+      if (z?.active && act.swing && (inst.anim?.has("swing") || L.playing === SWING_CLIP)) {
         // o clipe manda nos ossos; aqui só inclina o corpo com a velocidade e segura a pose de pêndulo
-        if (L.time >= SWING_HOLD) L.hold(SWING_HOLD + 0.03 * Math.sin(t * 2.6));
+        if (L.playing === SWING_CLIP && L.time >= SWING_HOLD) L.hold(SWING_HOLD + 0.03 * Math.sin(t * 2.6));
         pitch = -0.3 * Math.max(-1, Math.min(1, self.vel.y / 14)) + 0.1;
       } else if (z?.active) {
         blend(ZIP_TRAIL, 0.9);
