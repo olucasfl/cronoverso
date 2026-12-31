@@ -1,6 +1,6 @@
 import { HEROES } from "../heroes/index.ts";
 import { MELEE } from "./melee.ts";
-import { KITS } from "../kits.ts";
+import { clearCooldowns, cutCooldown, KITS } from "../kits.ts";
 import { BotController, TUNING } from "./ai.ts";
 import { ULT_CHARGE } from "./constants.ts";
 import { makeObjective, objectiveSnap, type ObjSnap, tickGenerators, fountainDrain, FOUNTAIN, type Objective } from "./objective.ts";
@@ -297,7 +297,7 @@ export class Match {
     switch (o.kind) {
       case "health": if (c.hp >= c.maxHp) return null; w.heal(c, o.amount); return `+${o.amount} HP`;
       case "ult": c.ult = Math.min(100, c.ult + o.amount); return `+${o.amount}% Ultimate`;
-      case "cdr": for (const k of CD_KEYS) c.cd[k] = Math.max(0, c.cd[k] - o.amount); return `-${o.amount}s nas recargas`;
+      case "cdr": for (const k of CD_KEYS) cutCooldown(c, k, o.amount); return `-${o.amount}s nas recargas`;
       case "haste": w.applyStatus(c, "haste", 6, 1 + o.amount / 100); w.applyStatus(c, "dmgBoost", 6, 1 + o.amount / 100); return `+${o.amount}% velocidade e dano`;
       case "supreme": c.ult = Math.min(100, c.ult + o.amount); w.applyStatus(c, "tempHp", 10, 80); return `Orbe Supremo: +${o.amount}% Ultimate e escudo`;
       case "supply": if (c.hp >= c.maxHp && c.ult >= 100) return null; w.heal(c, o.amount); c.ult = Math.min(100, c.ult + 25); return "Suprimento: vida e Ultimate";
@@ -660,7 +660,7 @@ export class Match {
       this.respawnAt.set(victim.id, w.time + RULES.caos.respawn);
       if (killer && killer !== victim && killer.alive) {
         w.heal(killer, RULES.caos.heal);
-        for (const k of CD_KEYS) killer.cd[k] = Math.max(0, killer.cd[k] - RULES.caos.cdCut);
+        for (const k of CD_KEYS) cutCooldown(killer, k, RULES.caos.cdCut);
         if (wasLeader) { killer.ult = Math.min(100, killer.ult + RULES.caos.leaderUlt); if (killer === this.player) this.alert("Líder derrubado: +15% extra de Ultimate", "good"); }
         if (killer === this.player) this.alert("Sifão: +60 HP e recargas reduzidas", "good");
       }
@@ -764,10 +764,10 @@ export class Match {
     for (const c of w.combatants) if (c.ctrl === "dummy" && c.alive && c.hp < c.maxHp && w.time - (this.lastCombat.get(c.id) ?? -9) > RULES.treino.regenAfter) c.hp = c.maxHp;
     if (p.alive && w.time - (this.lastCombat.get(p.id) ?? -9) > RULES.treino.regenAfter) {
       if (p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + RULES.treino.regenRate * dt);
-      for (const k of CD_KEYS) p.cd[k] = 0;
+      clearCooldowns(p, CD_KEYS);
       if (typeof p.kit.fuel === "number") p.kit.fuel = 4; // combustível da Armadura
     }
-    if (this.cdFast && p.alive) for (const k of CD_KEYS) if (p.cd[k] > 0) p.cd[k] = Math.max(0, p.cd[k] - dt * (TREINO_CD_FAST - 1));
+    if (this.cdFast && p.alive) for (const k of CD_KEYS) if (p.cd[k] > 0) cutCooldown(p, k, dt * (TREINO_CD_FAST - 1));
     this.dpsPeak = Math.max(this.dpsPeak, this.dpsLog.reduce((s, x) => s + x.a, 0) / 3);
     if (!p.alive && !this.respawnAt.has(p.id)) this.respawnAt.set(p.id, w.time + 1);
   }
@@ -1105,7 +1105,7 @@ export class Match {
     if (!this.nav && !this.replica && this.map.terrain.boxes.length) this.nav = new NavGrid(this.map.terrain, this.map.obstacles, this.map.radius);
     if (this.nav && w.time - this.navAt >= 0.4) { this.navAt = w.time; this.nav.flow(this.friendlies().filter((f) => f.alive).map((f) => f.pos)); }
     const foes = w.combatants.filter((c) => c.team === "b" && c.alive);
-    for (const f of this.friendlies()) if (f.alive && w.hasStatus(f, "overcharge")) for (const k of CD_KEYS) f.cd[k] = Math.max(0, f.cd[k] - dt * VICTORY_OVERCHARGE.cdrate);
+    for (const f of this.friendlies()) if (f.alive && w.hasStatus(f, "overcharge")) for (const k of CD_KEYS) cutCooldown(f, k, dt * VICTORY_OVERCHARGE.cdrate);
     for (const b of foes) {
       if (!b.boss) continue;
       if (!this.furious.has(b.id) && b.hp <= b.maxHp * 0.5) {
@@ -1114,7 +1114,7 @@ export class Match {
         this.banner("boss", "FÚRIA", `${this.names.get(b.id) ?? "Chefe"} acelera`);
         w.fx("boss_fury", b, {});
       }
-      if (this.furious.has(b.id)) for (const k of CD_KEYS) b.cd[k] = Math.max(0, b.cd[k] - dt * 0.35); // recargas 35% mais rápidas
+      if (this.furious.has(b.id)) for (const k of CD_KEYS) cutCooldown(b, k, dt * 0.35); // recargas 35% mais rápidas
       if (!this.replica) this.bossSignature(b);
     }
     if (H.phase === "break") {

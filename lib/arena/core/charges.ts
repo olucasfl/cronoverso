@@ -31,8 +31,20 @@ export function spendCharge(p: ChargePool, now: number): boolean {
 /** Devolve `k` cargas de uma vez (abate, coleta). */
 export function refundCharge(p: ChargePool, k = 1): void { p.n = Math.min(p.max, p.n + k); if (p.n >= p.max) p.t = 0; }
 
-/** Encurta a espera da próxima carga em `s` segundos. */
-export function cutRecharge(p: ChargePool, s: number): void { if (p.n < p.max) p.t = Math.max(0, p.t - s); }
+/**
+ * Encurta a espera em `s` segundos. Se o corte passa do que faltava para a próxima carga, essa carga volta e o resto
+ * abate a seguinte (antes o tempo zerava e a recarga recomeçava do total, então a carga nunca voltava).
+ */
+export function cutRecharge(p: ChargePool, s: number): void {
+  let left = s;
+  while (left > 0 && p.n < p.max) {
+    if (p.t > left) { p.t -= left; return; }
+    left -= p.t; p.n++; p.t = p.n < p.max ? p.regen : 0;
+  }
+}
+
+/** Enche todas as cargas de uma vez (recomeço, Treino sem recarga). */
+export function fillCharges(p: ChargePool): void { p.n = p.max; p.t = 0; p.nextAt = 0; }
 
 /** Segundos para o ícone da habilidade: espera entre usos se ainda há carga; senão, o tempo até a próxima carga. */
 export function iconCooldown(p: ChargePool, now: number): number { return p.n > 0 ? Math.max(0, p.nextAt - now) : Math.max(0, p.t); }

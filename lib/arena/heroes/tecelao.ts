@@ -1,4 +1,4 @@
-import { canSpend, cutRecharge, iconCooldown, newCharges, spendCharge, stepCharges, type ChargePool } from "../core/charges.ts";
+import { canSpend, cutRecharge, fillCharges, iconCooldown, newCharges, spendCharge, stepCharges, type ChargePool } from "../core/charges.ts";
 import { BODY, FOV, GRAVITY } from "../core/constants.ts";
 import type { Combatant, HeroKit, Input, World } from "../core/kit.ts";
 import { clamp, dist, dist2D, dot, flat, len, norm, scale, sub, v, yawDir, type V } from "../core/math.ts";
@@ -549,6 +549,17 @@ export const TECELAO_KIT: HeroKit = {
     }
     if (input.pressed.V && self.cd.V <= 0) { self.cd.V = CD.V; castField(self, s, input, w); }
     if (input.pressed.R && self.ult >= 100) ultimate(self, s, w, rooted);
+  },
+
+  // bônus de recarga de fora (Treino, coleta, Sobrecarga...): as cargas do Balanço de Teia e da esquiva também andam
+  cutCd(self, key, seconds) {
+    const s = st(self), pool = key === "SHIFT" ? s.fio : key === "RMB" ? s.dodge : null;
+    if (!pool) return;
+    cutRecharge(pool, seconds);
+    self.cd[key] = pool.n > 0 ? 0 : pool.t; // o próximo quadro refaz o ícone com a espera entre usos
+  },
+  refillCd(self) {
+    const s = st(self); fillCharges(s.fio); fillCharges(s.dodge); self.cd.SHIFT = 0; self.cd.RMB = 0;
   },
 
   // Instinto Predador: cada abate encurta em 2,5 s as recargas que estão correndo.
