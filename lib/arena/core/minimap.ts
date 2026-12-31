@@ -32,7 +32,7 @@ export function miniData(m: Match): MiniData {
     if (Math.hypot(c.pos.x - p.pos.x, c.pos.z - p.pos.z) <= MINI_SIGHT || c.boss) foes.push({ x: c.pos.x, z: c.pos.z, boss: !!c.boss });
   }
   return {
-    radius: m.map.radius, terrain: m.map.terrain, pillars: m.map.obstacles,
+    radius: m.map.viewRadius ?? m.map.radius, terrain: m.map.terrain, pillars: m.map.obstacles,
     portals: m.map.portals.map((q) => ({ ...q, active: m.waveSpawn.includes(q.label) })),
     point: M === "dominacao" ? m.map.point : null, zone: m.zoneRadius, peds,
     me: { x: p.pos.x, z: p.pos.z, dx: d.x, dz: d.z, alive: p.alive }, allies, foes,

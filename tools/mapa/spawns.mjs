@@ -8,7 +8,7 @@ import { yawOf } from "../../lib/arena/core/math.ts";
 
 const T = fruzerTerrain(), B = FRUZER_BOUNDS;
 const nav = new NavGrid(T, [], 60, 0.45, 1, B);
-const N = nav.n, cell = nav.cell;
+const cell = nav.cell;
 const cx = (i) => B.minX + (i + 0.5) * cell, cz = (j) => B.minZ + (j + 0.5) * cell;
 const nx = Math.ceil((B.maxX - B.minX) / cell), nz = Math.ceil((B.maxZ - B.minZ) / cell);
 const free = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz && !nav.isBlocked(cx(i), cz(j));
@@ -24,7 +24,6 @@ const see = (a, b, ya = 1.6, yb = 1.6) => lineClear(T, a.x, ya, a.z, b.x, yb, b.
 const seeAny = (a, b) => see(a, b, 1.6, 1.6) || see(a, b, 0.4, 0.4) || see(a, b, 1.6, 0.4) || see(a, b, 0.4, 1.6) || see(a, b, 3, 1.6) || see(a, b, 1.6, 3);
 
 const R2 = (n) => Math.round(n * 2) / 2; // pontos em múltiplos de 0,5 m
-const cellOf = (p) => ({ x: p.x, z: p.z });
 const costFrom = (p) => { nav.flow([p]); const c = new Float32Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) c[j * nx + i] = nav.cost(cx(i), cz(j)); return c; };
 const at = (c, x, z) => c[Math.min(nz - 1, Math.max(0, Math.floor((z - B.minZ) / cell))) * nx + Math.min(nx - 1, Math.max(0, Math.floor((x - B.minX) / cell)))];
 const A0 = { x: Number(process.env.AX ?? -4.1), z: Number(process.env.AZ ?? 35.4) }, B0 = { x: Number(process.env.BX ?? 11.9), z: Number(process.env.BZ ?? -19.6) };

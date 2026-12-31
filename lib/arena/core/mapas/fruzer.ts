@@ -61,7 +61,7 @@ export function fruzerStructure(mode: "duelo" | "arena2v2" | "caos"): Partial<Ma
       ];
   return {
     // `radius` só dita o anel da Morte Súbita (centro no meio da cidade); o limite do mundo é `bounds`
-    radius: ZONE_RADIUS, scenery: "fruzer", winding: true, bounds: { ...FRUZER_BOUNDS },
+    radius: ZONE_RADIUS, viewRadius: FRUZER.cityRadius + 4, scenery: "fruzer", winding: true, bounds: { ...FRUZER_BOUNDS },
     spawnsA: A.map((p) => ({ ...p })), spawnsB: B.map((p) => ({ ...p })), ffa: FFA.map((p) => ({ ...p })),
     obstacles: [], decor: [], terrain: fruzerTerrain(), pedestals, highSpots: [], point: { x: S.ult.x, z: S.ult.z, r: 6 },
   };

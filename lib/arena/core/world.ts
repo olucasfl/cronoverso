@@ -3,7 +3,7 @@ import { ABILITY_KEYS } from "./abilityKeys.ts";
 import { MELEE, MELEE_HALF, MELEE_HITSTOP_MS, MELEE_RECOVER, MELEE_WINDOW } from "./melee.ts";
 import { ULT_CHARGE } from "./constants.ts";
 import { BODY, DT, GRAVITY } from "./constants.ts";
-import { bodyBlocked, ceilingAt, emptyTerrain, groundAt, groundUnder, isIndexed, padAt, pushOut, segmentFirstHit, solidAt, STEP, type Terrain } from "./terrain.ts";
+import { bodyBlocked, ceilingAt, emptyTerrain, groundAt, groundUnder, padAt, pushOut, segmentFirstHit, solidAt, STEP, type Terrain } from "./terrain.ts";
 import type { Combatant, DamageOpts, FxEvent, HeroKit, Input, Projectile, ProjectileSpec, Team, World } from "./kit.ts";
 import { emptyInput } from "./kit.ts";
 import { add, clamp, dist, dist2D, distToSegment, dot, flat, len, makeRng, norm, scale, sub, v, yawDir, yawOf, type V } from "./math.ts";

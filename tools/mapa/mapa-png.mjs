@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { FRUZER } from "../../lib/arena/core/mapas/fruzer.data.ts";
 
 const out = process.argv[2] ?? "planta.png", marks = process.argv[3] ? JSON.parse(fs.readFileSync(process.argv[3], "utf8")) : [];
-const { cell, vcell, ox, oz, boxes, bounds } = FRUZER, S = 6; // 6 px por célula de 0,25 m? usa 4 px por metro
+const { cell, vcell, ox, oz, boxes, bounds } = FRUZER;
 const PX = 8; // px por metro
 const W = Math.ceil((bounds.maxX - bounds.minX + 6) * PX), H = Math.ceil((bounds.maxZ - bounds.minZ + 6) * PX);
 const X0 = bounds.minX - 3, Z0 = bounds.minZ - 3;

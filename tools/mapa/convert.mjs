@@ -14,7 +14,7 @@ import { FRUZER } from "../../lib/arena/core/mapas/fruzer.data.ts";
 
 const out = process.argv[2] ?? "public/models/arena/mapas/fruzer/fruzer.glb";
 const ERR_NEAR = Number(process.argv[3] ?? 0.004), ERR_FAR = Number(process.argv[4] ?? 0.03);
-const TILE = 28, TEX = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../..", "tmp-atlas.png");
+const TILE = 28;
 const { parts, dropped, NO_COLLIDE, TREE } = loadCity();
 // miolo dos cômodos fechados (piso, móveis): ninguém entra lá e só se enxerga por uma janela, então sai do arquivo
 const { g: GR, seal, shell } = buildCollisionGrid(parts, NO_COLLIDE, TREE, 38);

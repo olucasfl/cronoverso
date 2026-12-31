@@ -253,7 +253,7 @@ export function buildCollisionGrid(parts, NO_COLLIDE, TREE, maxYWorld) {
     for (let t = 0; t < p.ids.length; t += 3) {
       const a = p.ids[t] * 3, b = p.ids[t + 1] * 3, c = p.ids[t + 2] * 3;
       const A = [p.P[a], p.P[a + 1], p.P[a + 2]], B = [p.P[b], p.P[b + 1], p.P[b + 2]], C = [p.P[c], p.P[c + 1], p.P[c + 2]];
-      const top = Math.max(A[1], B[1], C[1]), bot = Math.min(A[1], B[1], C[1]);
+      const top = Math.max(A[1], B[1], C[1]);
       if (top <= 0.12) continue;            // piso (rua, calçada, terra): o chão do mundo já é y=0
       if (trunk && !trunk(A, B, C)) continue; // copa e galhos
       voxelizeTri(g, A, B, C, tree ? 3.2 : Infinity, SOLID_COLUMN.has(p.base)); used++;

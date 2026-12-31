@@ -53,6 +53,8 @@ export interface MapLayout {
   scenery?: "praca" | "ilha" | "cidade" | "palacio" | "terraco" | "fruzer";
   /** Limites retangulares do mundo (mapas de malha, que não são redondos): paredes invisíveis e teto de voo. Sem isto vale o círculo `radius`. */
   bounds?: { minX: number; maxX: number; minZ: number; maxZ: number; maxY: number };
+  /** Raio do desenho do minimapa quando ele precisa ser maior que o anel da Morte Súbita (`radius`). */
+  viewRadius?: number;
   /** Enfeites sem colisão (árvores, postes). */
   decor?: { kind: "tree" | "lamp" | "sign" | "light"; x: number; z: number; /** Só placa: altura, direção da face (rad) e texto. */ y?: number; ry?: number; label?: string; w?: number }[];
 }
