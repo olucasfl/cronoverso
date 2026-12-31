@@ -142,7 +142,7 @@ export class Match {
   private portalRoutes = new Map<string, { x: number; z: number }[][]>();
   private minRoute = new Map<string, { pts: { x: number; z: number }[]; until: number }>();
   /** Movimento dos inimigos da Horda: velocidade suavizada (inércia) e cache da linha de visão de cada um. */
-  private minSt = new Map<string, { vx: number; vz: number; los: boolean; losAt: number; noLosT: number }>();
+  private minSt = new Map<string, { vx: number; vz: number; los: boolean; losAt: number; noLosT: number; px: number; pz: number; pt: number; navUntil: number }>();
   /** Fichas de ataque corpo a corpo: no máximo 3 por alvo atacam juntos; os outros cercam em anel e esperam a vez. */
   private tokens = new AttackTokens(3, 1.2);
   /** Diretor da Horda: inimigos da onda que ainda não entraram, quando sai o próximo grupo e o estresse medido do grupo. */
@@ -480,8 +480,17 @@ export class Match {
       else { dir = flat(v(wp.x - c.pos.x, 0, wp.z - c.pos.z)); want = { move: 1, attack: c.cls === "gunner" && bd < 24 }; scripted = true; }
     }
     const hs = hash(c.id);
-    const st = this.minSt.get(c.id) ?? { vx: 0, vz: 0, los: true, losAt: -9, noLosT: 0 };
+    const st = this.minSt.get(c.id) ?? { vx: 0, vz: 0, los: true, losAt: -9, noLosT: 0, px: c.pos.x, pz: c.pos.z, pt: w.time, navUntil: -1 };
     this.minSt.set(c.id, st);
+    // encostou numa quina andando em linha reta e não sai do lugar: por 2,5 s segue o campo de caminho em vez da reta
+    if (w.time - st.pt > 1.5) {
+      if (Math.hypot(c.pos.x - st.px, c.pos.z - st.pz) < 0.6 && want.move > 0 && !scripted && c.cls !== "drone" && c.cls !== "tower") st.navUntil = w.time + 2.5;
+      st.px = c.pos.x; st.pz = c.pos.z; st.pt = w.time;
+    }
+    if (w.time < st.navUntil && this.nav) {
+      const nd = this.nav.dir(c.pos.x, c.pos.z);
+      if (nd) { dir = v(nd.x, 0, nd.z); want = { move: 1, attack: false }; scripted = true; }
+    }
     const melee = c.cls === "scout" || c.cls === "tank" || c.cls === "leaper";
     const ranged = c.cls === "gunner" || c.cls === "sniper";
     let lat = 0, canAttack = true;
