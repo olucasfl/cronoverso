@@ -186,9 +186,14 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
       const ph = t * (4 + sp * 0.9), sn = Math.sin(ph) * k, idle = 1 - k;
       acc.uAR[2] += sn * 0.55; acc.fAR[2] += sn * 0.25; acc.fAR[1] += Math.abs(sn) * 0.12;
       acc.uAL[2] -= sn * 0.12; acc.uAL[1] += Math.abs(sn) * 0.05; acc.fAL[1] += Math.abs(sn) * 0.08;
-      acc.spin += sn * 0.14 + Math.sin(t * 1.1) * 0.05 * idle;
-      acc.pitch += Math.abs(Math.cos(ph)) * 0.025 * k + Math.sin(t * 1.7) * 0.012 * idle;
-      o.lift = self.grounded ? Math.abs(Math.cos(ph)) * 0.04 * k : 0;
+      // com os clipes do Mixamo quem dá a torção, o balanço do peso e a subida e descida do corpo é o próprio clipe; estes ciclos
+      // procedurais giravam o corpo todo uns 8 graus a cada passo, fora de fase com os pés (o "travado" do Capitão ao andar)
+      if (inst.anim) o.lift = 0;
+      else {
+        acc.spin += sn * 0.14 + Math.sin(t * 1.1) * 0.05 * idle;
+        acc.pitch += Math.abs(Math.cos(ph)) * 0.025 * k + Math.sin(t * 1.7) * 0.012 * idle;
+        o.lift = self.grounded ? Math.abs(Math.cos(ph)) * 0.04 * k : 0;
+      }
     }
     const kk = 1 - Math.exp(-16 * dt);
     guardW += ((s.guard ? 1 : 0) - guardW) * kk;

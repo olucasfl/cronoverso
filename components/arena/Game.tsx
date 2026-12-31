@@ -32,6 +32,7 @@ import { instantiateHero, type HeroInstance } from "@/lib/arena/render/AssetPipe
 import { locoPose } from "@/lib/arena/render/locoPose";
 import { HeroPoser, type PoseSpec } from "@/lib/arena/render/Rig";
 import { LocoBrain, inputBusy } from "@/lib/arena/render/locoBrain";
+import { probeBody } from "@/lib/arena/render/animProbe";
 import { SelectiveBloom } from "@/lib/arena/render/SelectiveBloom";
 import { MuzzleFlash } from "@/lib/arena/render/MuzzleFlash";
 import { InputManager } from "@/lib/arena/InputManager";
@@ -498,6 +499,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       wave: (n: number) => { match.wave = n - 1; match.hs.phase = "break"; match.hs.timer = 0.05; },
       hurtBoss: (pct: number) => { for (const c of world.combatants) if (c.boss && c.alive) c.hp = c.maxHp * pct; },
       state: () => ({ phase: match.phase, t: world.time, hp: player.hp, ult: player.ult, pos: { ...player.pos }, scores: { ...match.scores }, wave: match.wave, enemies: world.combatants.filter((c) => c.team !== player.team && c.alive).length }),
+      /** Medição da animação do jogador (corpo, tronco e pés em relação à mira): usada pelos scripts de verificação. */
+      animProbe: () => { const v = views.get(player.id); return v ? probeBody(v.inst, player, v.brain) : null; },
+      clipHeadings: () => views.get(player.id)?.inst.anim?.headings() ?? null,
       perf: { fps: 0, min: 999, samples: [] as number[], escala: 1 },
       /** Auditoria de draw calls: malhas visíveis do cenário agrupadas por tipo de geometria e material (ignora personagens e efeitos). */
       meshReport: () => {
@@ -626,7 +630,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const raw = (now - last) / 1000;
-      const dt = Math.min(0.05, raw); last = now;
+      const dt = (window as unknown as { __arenaFixedDt?: number }).__arenaFixedDt ?? Math.min(0.05, raw); last = now; // __arenaFixedDt: só para medir animação passo a passo
       if (!paused && !ended) { const ne = escalador.quadro(raw); if (ne !== null) { renderer.setPixelRatio(Math.max(0.5, baseRatio * ne)); fit(); api.perf.escala = ne; } }
       if (!paused) t += dt;
       const real = readPad();
@@ -882,7 +886,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           if (an) {
             for (const e of events) {
               if (e.owner === c.id) {
-                v.brain.onEvent(an, c.hero, e.kind, t);
+                v.brain.onEvent(an, c.hero, e.kind, t, e.data);
                 if (FLASH_EV.has(e.kind) && v.inst.rig.handR) { v.inst.rig.handR.getWorldPosition(_fp); flash.fire(_fp, FLASH_COR[c.hero] ?? "#fff", e.kind === "beamStart" ? 1.1 : 0.7); }
                 if (c === player && FLASH_EV.has(e.kind)) cam.recoil();
               }
@@ -901,6 +905,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
             if (cada) { const acc = (poseAcc.get(c.id) ?? 0) + dt; if (acc < cada) { poseAcc.set(c.id, acc); passo = 0; } else { poseAcc.set(c.id, 0); passo = acc; } }
           }
           if (passo > 0) v.poser.pose(spec as PoseSpec, passo, Math.sin(t * 1.7));
+          if (c === player) { const tr = (window as unknown as { __arenaTrace?: unknown[] }).__arenaTrace; if (tr) tr.push({ t: +t.toFixed(3), ...probeBody(v.inst, c, v.brain) }); }
           if (!paused) v.visual.update(c, events, dt, t);
         }
         if (v.aura) pulseAura(v.aura, t);
@@ -968,6 +973,12 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       if (!ended) {
         if (specActive && viewed !== player) { im.yaw = viewed.yaw; im.pitch = -0.12; }
         camAxes = cam.place({ dt, viewed, player, pos: rp(viewed), yaw: im.yaw, pitch: im.pitch, paused, specActive, phase: match.phase, phaseT: match.phaseT });
+        // câmera de depuração para os scripts de verificação (nunca definida no jogo): órbita em torno do jogador, yaw relativo à mira
+        const dbgCam = (window as unknown as { __arenaCamDbg?: { yaw: number; dist: number; h: number } }).__arenaCamDbg;
+        if (dbgCam) {
+          const a = im.yaw + dbgCam.yaw, p = rp(viewed);
+          camera.position.set(p.x + Math.sin(a) * dbgCam.dist, p.y + dbgCam.h, p.z + Math.cos(a) * dbgCam.dist); camera.lookAt(p.x, p.y + 1.0, p.z);
+        }
         if (camAxes && specActive && isSpecRole && freeCam) {
           const { fwdA, rt } = camAxes;
           // câmera livre aérea: WASD + mouse, Shift acelera

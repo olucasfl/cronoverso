@@ -1,19 +1,13 @@
 import type { Combatant, Input } from "../core/kit";
 import type { Animator } from "./Animator";
 import type { LocoState } from "./locomotion";
+import { GAIT, gaitMix, idleWeight, newGait, normalize, stepGait, type GaitTable } from "./gait";
 
 const wrap = (a: number) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
-/** Ajustes de sensação da locomoção com clipes. */
+/** Ajustes de sensação da locomoção com clipes (a mistura de passada fica em gait.ts). */
 export const ANIM = {
-  /** Limites (m/s) entre andar, correr e correr forte. */
-  walkMax: 3.3, runMax: 6.6,
-  /** Faixa do `timeScale` que casa a passada com a velocidade real. */
-  tsMin: 0.55, tsMax: 1.8,
-  /** Tempo mínimo (s) que um estado novo precisa durar antes de trocar (evita tremida na borda). */
-  dwell: 0.1,
-  fade: 0.18,
   /** Inclinação nas curvas: rad por rad/s de giro, e o máximo. */
   bankK: 0.035, bankMax: 0.12,
 } as const;
@@ -26,7 +20,8 @@ interface Over { clip: string; from: number; speed: number; recoil?: number }
  */
 export const OVERS: Record<string, Record<string, Over>> = {
   armadura: {
-    shot: { clip: "attack_repulsor", from: 0.87, speed: 1.6, recoil: 0.05 }, salvo: { clip: "attack_repulsor", from: 0.87, speed: 1.6, recoil: 0.05 },
+    // tiro e mísseis: sem clipe. O repulsor é tiro contínuo; repetir um clipe de lançamento a cada disparo era o "movimento repetido e travado"
+    // e abria os dois braços. O braço da palma fica apontado (pose do herói, ver armadura.vfx.ts) e o outro segue o clipe de andar.
     beamCharge: { clip: "ability_beam", from: 0.5, speed: 1.2 }, beamStart: { clip: "ability_beam", from: 1.09, speed: 1.0 },
   },
   tecelao: { webshot: { clip: "attack_web", from: 0.565, speed: 1.7, recoil: 0.04 } },
@@ -55,17 +50,30 @@ export function inputBusy(i: Input | undefined | null): boolean {
 /** Parado em combate por tanto tempo (s): só então o herói faz um gesto curto de descanso, uma vez. Antes disso fica na guarda calma. */
 const REST_MIN = 14, REST_VAR = 4, REST_MAX_PLAY = 3.5;
 
+const tables = new WeakMap<Animator, GaitTable>();
+/** Clipes de passada de cada direção, do mais lento ao mais rápido, com a velocidade e a duração reais já religadas ao herói. */
+function tableOf(an: Animator): GaitTable {
+  let t = tables.get(an);
+  if (!t) {
+    const mk = (names: string[]) => names.filter((n) => an.has(n)).map((n) => ({ name: n, speed: an.speedOf(n) || 1, dur: an.durationOf(n) || 1 })).sort((a, b) => a.speed - b.speed);
+    t = { fwd: mk(["walk", "run", "sprint"]), left: mk(["strafe_left_walk", "strafe_left"]), right: mk(["strafe_right_walk", "strafe_right"]), back: mk(["walk_back", "run_back"]) };
+    for (const k of ["fwd", "left", "right", "back"] as const) if (!t[k].length) t[k] = t.fwd.length ? t.fwd : [{ name: "idle", speed: 1, dur: 1 }];
+    tables.set(an, t);
+  }
+  return t;
+}
+
 export class LocoBrain {
   /** Golpe rápido (F): alterna soco e chutes; o clipe é cortado logo depois da janela de dano. */
   private meleeN = 0; private meleeEnd = 0;
   private quietSince = 0; private restGoal = REST_MIN + Math.random() * REST_VAR; private restAt = -1; private restClip = "";
-  private cand = ""; private candT = 0; private th = 0; private prevYaw: number | null = null;
-  private bank = 0; private offset = 0; private armsUntil = -9; private axis = 0;
+  private gait = newGait(); private air = ""; private prevYaw: number | null = null;
+  private bank = 0; private armsUntil = -9; private armsUntilR = -9;
   /** Giro extra do corpo (rad) e inclinação nas curvas (rad), para o chamador aplicar no pivô. */
   yawOffset = 0; roll = 0;
 
   /** Chamar com cada evento da simulação cujo dono é este herói. */
-  onEvent(an: Animator, hero: string, kind: string, t: number) {
+  onEvent(an: Animator, hero: string, kind: string, t: number, data?: Record<string, unknown>) {
     this.quietSince = t; this.cancelRest(an);
     if (kind === "meleeSwing") {
       const c = MELEE_CLIPS[this.meleeN++ % MELEE_CLIPS.length];
@@ -78,7 +86,11 @@ export class LocoBrain {
       if (o.recoil) an.recoil(o.recoil);
       return;
     }
-    if (!NOT_ACTION.test(kind)) this.armsUntil = t + 0.5;
+    if (!NOT_ACTION.test(kind)) {
+      // Homem de Ferro: o tiro básico e os mísseis usam só o braço direito; a rajada (Q) usa os dois
+      if (hero === "armadura" && (kind === "shot" || kind === "salvo") && data?.tag !== "Q") this.armsUntilR = t + 0.5;
+      else this.armsUntil = t + 0.5;
+    }
   }
 
   private hurtAt = -9;
@@ -106,7 +118,7 @@ export class LocoBrain {
 
   update(an: Animator, c: Combatant, st: LocoState, dt: number, t: number, special: boolean, aimY: number, busy = false) {
     an.setMaster(special ? 0 : 1);
-    an.setArms(t < this.armsUntil ? 1 : 0);
+    an.setArms(t < this.armsUntil ? 1 : 0, t < this.armsUntil || t < this.armsUntilR ? 1 : 0);
     an.aimPitch = Math.asin(clamp(aimY, -1, 1)) * 0.8;
     if (special) { this.prevYaw = c.yaw; this.yawOffset = 0; this.roll = 0; this.bank = 0; return; }
 
@@ -127,39 +139,30 @@ export class LocoBrain {
       if (an.overName === this.restClip) an.cancelOver(0.35);
       this.restAt = -1; this.quietSince = t; this.restGoal = REST_MIN + Math.random() * REST_VAR;
     }
+    // locomoção: o corpo olha SEMPRE para a mira (yawOffset 0); o que muda com a direção do movimento são só os pesos dos clipes
+    // de passada (frente, lados, ré) e a velocidade do ciclo. Nada troca de repente: cada peso anda no máximo dt/fade por quadro.
     const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
     const fwd = c.vel.x * fx + c.vel.z * fz, lat = c.vel.x * fz - c.vel.z * fx; // lat > 0 = para a esquerda do herói
-    const want = sp > 1.1 ? Math.atan2(lat, fwd) : 0;
-    this.th = wrap(this.th + wrap(want - this.th) * Math.min(1, 10 * dt));
-
-    let name: string, fade: number = ANIM.fade, immediate = false;
-    if (!c.grounded) { name = c.vel.y > 0.6 && st.airT < 0.7 ? "jump" : "fall"; immediate = true; fade = name === "jump" ? 0.06 : 0.15; }
-    else if (st.landT !== Infinity && st.landPower > 0.5 && sp < 6) { name = "land"; immediate = true; fade = 0.05; }
-    else if (sp < 0.9) name = an.has("combat_idle") ? "combat_idle" : "idle";
-    else {
-      const a = Math.abs(this.th), left = this.th > 0;
-      if (a < 0.75) name = sp < ANIM.walkMax ? "walk" : sp < ANIM.runMax ? "run" : "sprint";
-      else if (a > 2.35) name = sp < 2.6 ? "walk_back" : "run_back";
-      else name = sp < ANIM.walkMax ? (left ? "strafe_left_walk" : "strafe_right_walk") : (left ? "strafe_left" : "strafe_right");
+    stepGait(this.gait, fwd, lat, dt);
+    const idleName = an.has("play_idle") ? "play_idle" : an.has("combat_idle") ? "combat_idle" : "idle";
+    let air = "";
+    if (!c.grounded) air = c.vel.y > 0.6 && st.airT < 0.7 ? "jump" : "fall";
+    else if (st.landT !== Infinity && st.landPower > 0.5 && sp < 6) air = "land";
+    if (air) {
+      if (air !== this.air) {
+        const fade = air === "jump" ? 0.06 : air === "land" ? 0.05 : 0.15;
+        an.setBase(air, { fade, speed: air === "jump" ? 1.3 : air === "land" ? 2.4 : 1, restart: air === "jump" && st.airT < 0.06 });
+      }
+    } else {
+      const table = tableOf(an);
+      const iw = idleWeight(sp), g = gaitMix(table, this.gait.theta, sp);
+      const targets: Record<string, number> = {};
+      if (iw > 0) targets[idleName] = iw;
+      for (const k in g.weights) targets[k] = g.weights[k] * (1 - iw);
+      an.setMix(normalize(targets), GAIT.fade, g.rate);
     }
-    if (!an.has(name)) name = "idle";
-
-    if (name !== this.cand) { this.cand = name; this.candT = 0; } else this.candT += dt;
-    if (name !== an.base && (immediate || this.candT >= ANIM.dwell || !an.base)) {
-      const loco = (n: string | null) => !!n && /walk|run|sprint|strafe/.test(n);
-      an.setBase(name, { fade, sync: loco(name) && loco(an.base), speed: name === "jump" ? 1.3 : name === "land" ? 2.4 : 1, restart: name === "jump" && st.airT < 0.06 });
-    }
-    // passada casada com a velocidade: zero escorregar
-    if (/walk|run|sprint|strafe/.test(name)) {
-      const cs = an.speedOf(name) || 1;
-      an.setBaseSpeed(clamp(sp / cs, ANIM.tsMin, ANIM.tsMax));
-    }
-
-    // diagonais: o corpo gira o que as pernas não cobrem
-    this.axis = /strafe_left/.test(name) ? Math.PI / 2 : /strafe_right/.test(name) ? -Math.PI / 2 : /back/.test(name) ? Math.sign(this.th || 1) * Math.PI : 0;
-    const off = c.grounded && sp > 1.1 ? clamp(wrap(this.th - this.axis) * 0.5, -0.5, 0.5) : 0;
-    this.offset += (off - this.offset) * Math.min(1, 10 * dt);
-    this.yawOffset = this.offset;
+    this.air = air;
+    this.yawOffset = 0;
 
     // inclina nas curvas
     const rate = this.prevYaw === null ? 0 : wrap(c.yaw - this.prevYaw) / Math.max(dt, 1e-3);

@@ -320,6 +320,15 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
     mixArm(ur, -rest.ul[0], rest.ul[1], rest.ul[2], fbR, 1, al.y, al.z, -0.12);
     mixArm(fr, -rest.fl[0], rest.fl[1], rest.fl[2], fbR, 1, al.y, al.z, -0.05);
     if (shieldPose && !beam) { fr[0] = -rest.fl[0]; fl[0] = rest.fl[0]; }
+    // repulsor: o braço da palma fica apontado e treme de leve enquanto atira (um movimento só, sem repetir clipe); cada disparo dá um
+    // recuo curtíssimo do cotovelo. O HeroPoser suaviza o alvo (~70 ms), então a vibração é lenta e larga para ainda aparecer.
+    if (fbR > 0.02 && !beam) {
+      const shake = fbR * 0.2, kick = fbR * Math.exp(-Math.max(0, now - k.lastShotT) / 0.07);
+      const sx = Math.sin(t * 74) * 0.6 + Math.sin(t * 51 + 1.7) * 0.4, sy = Math.sin(t * 66 + 0.6) * 0.6 + Math.sin(t * 43) * 0.4;
+      ur[0] += sx * shake * 0.6; ur[1] += sy * shake * 0.6;
+      fr[0] += sx * shake; fr[1] += sy * shake;
+      fr[1] -= kick * 0.5; fr[2] -= kick * 0.5;
+    }
 
     // pernas e altura
     const tl = arr(P.thighL), tr = arr(P.thighR), cl = arr(P.calfL), cr = arr(P.calfR), ftl = arr(P.footL), ftr = arr(P.footR);
