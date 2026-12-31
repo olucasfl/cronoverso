@@ -223,7 +223,13 @@ class StrandPool {
 
 interface Ring { mesh: THREE.Mesh; on: boolean; t0: number; dur: number; x: number; y: number; z: number; r0: number; r1: number }
 interface Splat { on: boolean; t0: number; dur: number; x: number; y: number; z: number; size: number; red: boolean }
-interface Bolt { on: boolean; id: number; hand: number; mesh: THREE.Mesh; t0: number }
+/**
+ * Fio do disparo: linha do pulso à ponta com um deslocamento por ponto (mola amortecida acoplada aos vizinhos = onda de corda).
+ * A linha base segue a ponta sem estourar; o deslocamento é que balança, sacode e cai. Depois do acerto a ponta fica grudada,
+ * a mão larga o fio, ele se recolhe até a ponta cedendo ao peso e some.
+ */
+const BN = 16;
+interface Bolt { on: boolean; id: number; hand: number; mesh: THREE.Object3D; t0: number; live: boolean; drop: number; off: Float32Array; vel: Float32Array; head: THREE.Vector3; dir: THREE.Vector3; tail: THREE.Vector3 }
 interface Web { net: THREE.LineSegments; disc: THREE.LineSegments; on: boolean; id: string; root: boolean; t0: number; fade: number }
 interface FieldVis { group: THREE.Group; disc: THREE.LineSegments; fill: THREE.Mesh; on: boolean; id: number; t0: number; r: number; dur: number; dying: number }
 interface Capsule { mesh: THREE.Mesh; on: boolean; t0: number; dur: number; from: THREE.Vector3; to: THREE.Vector3; hand: number }
@@ -251,10 +257,11 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
     return { mesh, on: false, t0: 0, dur: 1, x: 0, y: 0, z: 0, r0: 0, r1: 1 };
   });
   const splats: Splat[] = Array.from({ length: 8 }, () => ({ on: false, t0: 0, dur: 0.4, x: 0, y: 0, z: 0, size: 1, red: false }));
-  const bolts: Bolt[] = Array.from({ length: 3 }, () => {
-    const mesh = new THREE.Mesh(mkGeo(new THREE.SphereGeometry(0.11, 8, 6)), mkMat(new THREE.MeshBasicMaterial({ color: FIBRA, toneMapped: false })));
-    mesh.visible = false; mesh.frustumCulled = false; root.add(mesh);
-    return { on: false, id: 0, hand: 0, mesh, t0: 0 };
+  const bolts: Bolt[] = Array.from({ length: 5 }, () => {
+    // ponta: uma teia de aranha pequena (raios e anéis finos) de frente para a direção do voo, girando
+    const mesh = new THREE.LineSegments(mkGeo(discGeometry(10, [0.35, 0.65, 1])), mkMat(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false })));
+    mesh.visible = false; mesh.frustumCulled = false; mesh.scale.setScalar(0.34); root.add(mesh);
+    return { on: false, id: 0, hand: 0, mesh, t0: 0, live: false, drop: -1, off: new Float32Array(BN * 3), vel: new Float32Array(BN * 3), head: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1), tail: new THREE.Vector3() };
   });
   const netGeo = mkGeo(netGeometry());
   const web12 = mkGeo(discGeometry(12, [0.3, 0.55, 0.8, 1]));
@@ -347,6 +354,18 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
       case "webshot": {
         const b = bolts.find((q) => !q.on) ?? bolts[0];
         b.on = true; b.id = d.id; b.hand = d.hand; b.t0 = t; act.shotT = t; act.shotHand = d.hand;
+        b.live = true; b.drop = -1;
+        // o disparo sai com um chute lateral e um para cima/baixo: a corda chicoteia e acalma sozinha
+        wristOf(d.hand, self, wrist);
+        const f = d.dir as { x: number; y: number; z: number };
+        b.head.set(wrist.x + f.x, wrist.y + f.y, wrist.z + f.z); b.dir.set(f.x, f.y, f.z); b.tail.copy(wrist);
+        let sx = f.z, sz = -f.x; const sl = Math.hypot(sx, sz) || 1; sx /= sl; sz /= sl;
+        const side = d.hand ? -1 : 1;
+        for (let i = 0; i < BN; i++) {
+          const bell = Math.sin(Math.PI * (i / (BN - 1)));
+          b.off[i * 3] = sx * 0.35 * bell * side; b.off[i * 3 + 1] = 0.12 * bell; b.off[i * 3 + 2] = sz * 0.35 * bell * side;
+          b.vel[i * 3] = sx * 2.2 * bell * side; b.vel[i * 3 + 1] = 0.9 * bell; b.vel[i * 3 + 2] = sz * 2.2 * bell * side;
+        }
         break;
       }
       case "webhit": {
@@ -416,18 +435,48 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
   function updateEffects(self: Combatant, k: TecKit, t: number, dt: number) {
     strands.begin();
 
-    // fio do disparo (Q): do pulso até a bolota, com a cauda limitada a 6 m
+    // fio do disparo: linha do pulso à ponta + onda de corda (ver `BN`). A ponta é uma teia girando.
+    const step = Math.min(dt, 0.05);
     for (const b of bolts) {
       if (!b.on) continue;
-      const p = world.projectiles.find((q) => q.id === b.id && !q.dead);
-      if (!p) { b.on = false; b.mesh.visible = false; continue; }
-      b.mesh.visible = true; b.mesh.position.set(p.pos.x, p.pos.y, p.pos.z);
-      wristOf(b.hand, self, wrist);
-      let sx = wrist.x, sy = wrist.y, sz = wrist.z;
-      const l = Math.hypot(p.pos.x - sx, p.pos.y - sy, p.pos.z - sz);
-      if (l > 6) { const f = 6 / l; sx = p.pos.x + (sx - p.pos.x) * f; sy = p.pos.y + (sy - p.pos.y) * f; sz = p.pos.z + (sz - p.pos.z) * f; }
-      strands.seg(sx, sy, sz, p.pos.x, p.pos.y, p.pos.z, 0.045, DARK);
-      strands.seg(sx, sy, sz, p.pos.x, p.pos.y, p.pos.z, 0.022, WHITE);
+      const p = b.live ? world.projectiles.find((q) => q.id === b.id && !q.dead) : undefined;
+      if (b.live && p) { b.head.set(p.pos.x, p.pos.y, p.pos.z); b.dir.set(p.vel.x, p.vel.y, p.vel.z).normalize(); }
+      else if (b.live) { b.live = false; b.drop = t; wristOf(b.hand, self, b.tail); }
+      const since = b.live ? 0 : t - b.drop;
+      if (!b.live && since > 0.5) { b.on = false; b.mesh.visible = false; continue; }
+      // ponta de trás: na mão enquanto voa e logo depois do acerto; depois larga e o fio se recolhe até a ponta
+      const held = b.live || since < 0.1;
+      if (held) wristOf(b.hand, self, b.tail);
+      const rec = held ? 0 : Math.min(1, (since - 0.1) / 0.32), rk = rec * rec * (3 - 2 * rec);
+      const tx = b.tail.x + (b.head.x - b.tail.x) * rk, ty = b.tail.y + (b.head.y - b.tail.y) * rk, tz = b.tail.z + (b.head.z - b.tail.z) * rk;
+      const len = Math.hypot(b.head.x - tx, b.head.y - ty, b.head.z - tz);
+      // mola amortecida acoplada aos vizinhos: sag (peso) pequeno no ar e maior depois que a mão solta
+      const sag = (b.live ? 0.015 : 0.05 + 0.5 * rec) * Math.min(1, len / 6), K = 150, KC = 260, C = 5.5;
+      const n = Math.max(1, Math.ceil(step / 0.006)), h = step / n;
+      for (let it = 0; it < n; it++) for (let i = 1; i < BN - 1; i++) {
+        const bell = Math.sin(Math.PI * (i / (BN - 1)));
+        for (let c = 0; c < 3; c++) {
+          const o = b.off[i * 3 + c], tgt = c === 1 ? -sag * bell : 0;
+          const a = -K * (o - tgt) - C * b.vel[i * 3 + c] + KC * (b.off[(i - 1) * 3 + c] + b.off[(i + 1) * 3 + c] - 2 * o);
+          b.vel[i * 3 + c] += a * h;
+        }
+        for (let c = 0; c < 3; c++) b.off[i * 3 + c] += b.vel[i * 3 + c] * h;
+      }
+      const fade = b.live ? 1 : Math.max(0, 1 - Math.max(0, since - 0.1) / 0.4), r = 0.0105 * (0.4 + 0.6 * fade);
+      let px = tx, py = ty, pz = tz;
+      for (let i = 1; i < BN; i++) {
+        const k = i / (BN - 1), x = tx + (b.head.x - tx) * k + b.off[i * 3], y = ty + (b.head.y - ty) * k + b.off[i * 3 + 1], z = tz + (b.head.z - tz) * k + b.off[i * 3 + 2];
+        strands.seg(px, py, pz, x, y, z, r * 1.9, DARK, true);
+        strands.seg(px, py, pz, x, y, z, r, WHITE);
+        px = x; py = y; pz = z;
+      }
+      // ponta: a teia gira de frente para o voo e some no acerto (o estouro de teia assume)
+      b.mesh.visible = b.live;
+      if (b.live) {
+        b.mesh.position.copy(b.head);
+        b.mesh.quaternion.setFromUnitVectors(Y, b.dir);
+        b.mesh.rotateY((t - b.t0) * 14);
+      }
     }
 
     // fio do web-zip: elástico, balança no começo e estica quando o corpo acelera
