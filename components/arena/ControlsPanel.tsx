@@ -12,7 +12,7 @@ export function ControlsPanel({ hero, binds, onChange, onBack }: { hero: HeroId;
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
   const H = HEROES[hero];
   const ab = (k: AbilityKey) => H.habilidades.find((a) => a.key === k)?.nome;
-  const title = (a: Action) => ROWS(H.basico.nome, ab).flatMap((g) => g.rows).find((r) => r.action === a)?.title ?? a;
+  const title = (a: Action) => ROWS(H.basico.nome, ab, !!H.alcanceCorpo).flatMap((g) => g.rows).find((r) => r.action === a)?.title ?? a;
 
   useEffect(() => {
     if (!listen) return;
@@ -43,7 +43,7 @@ export function ControlsPanel({ hero, binds, onChange, onBack }: { hero: HeroId;
       <p className="ar-eyebrow">Controles · {H.nome}</p>
       <p className="ar-ctl-help">Clique numa tecla e aperte a nova. Dá para usar teclado e botões do mouse. Se a tecla já tiver dono, as duas ações trocam de lugar.</p>
       <div className="ar-ctl-scroll">
-        {ROWS(H.basico.nome, ab).map((g) => (
+        {ROWS(H.basico.nome, ab, !!H.alcanceCorpo).map((g) => (
           <section key={g.group}>
             <h3>{g.group}</h3>
             {g.rows.map((r) => (
@@ -74,14 +74,14 @@ export function ControlsPanel({ hero, binds, onChange, onBack }: { hero: HeroId;
   );
 }
 
-const ROWS = (basico: string, ab: (k: AbilityKey) => string | undefined): { group: string; rows: Row[] }[] => [
+const ROWS = (basico: string, ab: (k: AbilityKey) => string | undefined, corpo = false): { group: string; rows: Row[] }[] => [
   { group: "Movimento", rows: [
     { action: "forward", title: "Frente" }, { action: "back", title: "Trás" }, { action: "left", title: "Esquerda" }, { action: "right", title: "Direita" },
     { action: "jump", title: "Pular", sub: "toque duplo: acrobacia" },
   ] },
   { group: "Combate", rows: [
-    { action: "lmb", title: "Ataque básico", sub: basico }, { action: "rmb", title: "Defesa", sub: ab("RMB") },
-    { action: "melee", title: "Golpe rápido", sub: "soco/chute curto; corta o tiro e fecha inimigo colado" },
+    { action: "lmb", title: corpo ? "Bater" : "Ataque básico", sub: basico }, { action: "rmb", title: "Defesa", sub: ab("RMB") },
+    ...(corpo ? [] : [{ action: "melee" as const, title: "Golpe rápido", sub: "soco/chute curto; corta o tiro e fecha inimigo colado" }]),
     { action: "Q", title: "Poder Q", sub: ab("Q") }, { action: "E", title: "Poder E", sub: ab("E") },
     { action: "SHIFT", title: "Poder Shift", sub: ab("SHIFT") }, { action: "V", title: "Poder V", sub: ab("V") },
   ] },

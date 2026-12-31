@@ -18,6 +18,7 @@ export const BASTIAO: HeroDefinition = {
   velocidade: 7.9,
   velocidadePct: 105,
   basico: { nome: "Combo Sentinela", dano: 48, texto: "Combo de 3 golpes de escudo (48, 52 e 64) em arco de 120° e 5,5 m. O terceiro bate o escudo e solta uma onda de ar azul-prateada com leve empurrão." },
+  alcanceCorpo: 5.5,
   danoIndice: 3,
   passiva: {
     nome: "Absorção de Vibranium",

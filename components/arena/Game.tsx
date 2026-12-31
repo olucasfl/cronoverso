@@ -763,8 +763,11 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         const eye = { x: player.pos.x, y: player.pos.y + 1.55, z: player.pos.z };
         const pts: { x: number; y: number; z: number }[] = [];
         for (const c of world.combatants) if (c.alive && c.team !== player.team) pts.push({ x: c.pos.x, y: c.pos.y + c.height * 0.62, z: c.pos.z });
-        const rate = touch.fire ? 9 : 1.6, a = assistAim(im.yaw, im.pitch, eye, pts, touch.assist ? 1 - Math.exp(-dt * rate) : 0, touch.fire ? 0.24 : 0.16, 34);
-        im.yaw = a.yaw; im.pitch = clamp(a.pitch, -1.1, 1.1); autoFire = touch.autoFire && a.onTarget;
+        // herói só de corpo a corpo (Hulk, Capitão): a mira só puxa para quem está perto e o golpe automático só sai ao alcance do ataque
+        const reach = HEROES[player.hero as HeroId]?.alcanceCorpo;
+        const rate = touch.fire ? 9 : 1.6, a = assistAim(im.yaw, im.pitch, eye, pts, touch.assist ? 1 - Math.exp(-dt * rate) : 0, touch.fire ? 0.24 : 0.16, reach ? reach + 2.5 : 34);
+        im.yaw = a.yaw; im.pitch = clamp(a.pitch, -1.1, 1.1);
+        autoFire = touch.autoFire && (reach ? assistAim(im.yaw, im.pitch, eye, pts, 0, 0.6, reach + 0.3, 0.6).onTarget : a.onTarget);
       }
       const pd: PadState = touch.active
         ? { ...EMPTY_PAD, connected: true, moveX: touch.moveX, moveY: touch.moveY, fire: touch.fire || autoFire, jump: touch.jump, Q: touch.Q, E: touch.E, SHIFT: touch.SHIFT, V: touch.V, R: touch.R, RMB: touch.RMB }
@@ -1312,6 +1315,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           ult={snap.ult} onPause={() => ctl.current?.pause()} hidden={paused && !ajustandoToque}
           editing={ajustandoToque} onDoneEditing={() => setAjustandoToque(false)}
           onGestos={() => setRodaToque(-1)}
+          corpo={!!HEROES[snap.hero]?.alcanceCorpo}
           treino={cfg.mode === "treino" ? { cdFast: !!snap.cdFast, onHero: () => ctl.current?.treino("hero"), onUlt: () => ctl.current?.treino("ult"), onCd: () => ctl.current?.treino("cd") } : undefined}
         />
       )}

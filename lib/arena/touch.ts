@@ -43,7 +43,7 @@ export function saveTouchPrefs() {
 /** Mira assistida: devolve o novo yaw/pitch puxado para o alvo (ou os mesmos valores). */
 export function assistAim(
   yaw: number, pitch: number, eye: { x: number; y: number; z: number },
-  foes: { x: number; y: number; z: number }[], strength: number, coneRad: number, range: number,
+  foes: { x: number; y: number; z: number }[], strength: number, coneRad: number, range: number, onTargetRad = 0.1,
 ): { yaw: number; pitch: number; onTarget: boolean } {
   let best: { dy: number; dp: number; ang: number } | null = null;
   for (const f of foes) {
@@ -55,5 +55,5 @@ export function assistAim(
     if (ang < coneRad && (!best || ang < best.ang)) best = { dy: dyaw, dp, ang };
   }
   if (!best) return { yaw, pitch, onTarget: false };
-  return { yaw: yaw + best.dy * strength, pitch: pitch + best.dp * strength, onTarget: best.ang < 0.1 };
+  return { yaw: yaw + best.dy * strength, pitch: pitch + best.dp * strength, onTarget: best.ang < onTargetRad };
 }

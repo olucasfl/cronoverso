@@ -78,6 +78,8 @@ export interface HeroDefinition {
   velocidadePct: number;
   /** Ataque básico (botão esquerdo do mouse). */
   basico: { nome: string; dano: number; texto: string };
+  /** Só corpo a corpo (Hulk, Capitão): alcance do ataque básico em metros. No celular o botão vira "Bater" e o golpe automático só dispara quando o inimigo está ao alcance; sem este campo o herói atira de longe. */
+  alcanceCorpo?: number;
   /** Índice de dano de 1 a 5, só para a barra do lobby. */
   danoIndice: number;
   passiva: { nome: string; texto: string };

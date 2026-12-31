@@ -22,6 +22,7 @@ export const COLOSSO: HeroDefinition = {
   velocidade: 7.5,
   velocidadePct: 100,
   basico: { nome: "Punhos de Gamma", dano: 52, texto: "Combo de 4 golpes (52, 58, 68 e 115) em arco de 104° e 4,2 m. O 4º é um esmagão que empurra e acerta em área, mas só sai se os 3 primeiros acertaram. Com a Fúria cheia o combo fica mais rápido." },
+  alcanceCorpo: 4.2,
   danoIndice: 5,
   passiva: {
     nome: "Fúria Crescente",

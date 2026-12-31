@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronsUp, Crosshair } from "lucide-react";
+import { ChevronsUp, Crosshair, HandFist } from "lucide-react";
 import { saveTouchPrefs, touch, type TouchState } from "@/lib/arena/touch";
 import { carregarLayout, escalar, manterNaTela, mover, mudou, salvarLayout, varsCss, type Ajuste, type BotaoId, type Layout } from "@/lib/arena/toqueLayout";
 import { vibrar } from "@/lib/arena/vibrar";
@@ -11,7 +11,7 @@ import { shortName } from "./ui/abilityIcons";
 
 type BtnKey = BotaoId;
 export interface TouchAbility { key: string; remaining: number; total: number; nome: string }
-interface Props { hero: HeroId; abilities: TouchAbility[]; ult: number; onPause(): void; onGestos?(): void; /** Treino livre: os atalhos H, U e T viram botões. */ treino?: { cdFast: boolean; onHero(): void; onUlt(): void; onCd(): void }; hidden?: boolean; editing?: boolean; onDoneEditing?(): void }
+interface Props { hero: HeroId; abilities: TouchAbility[]; ult: number; onPause(): void; onGestos?(): void; /** Treino livre: os atalhos H, U e T viram botões. */ /** Herói só de corpo a corpo: o botão de tiro vira "Bater" e o golpe rápido separado some. */ corpo?: boolean; treino?: { cdFast: boolean; onHero(): void; onUlt(): void; onCd(): void }; hidden?: boolean; editing?: boolean; onDoneEditing?(): void }
 
 const RING = 2 * Math.PI * 21;
 
@@ -56,7 +56,7 @@ function Btn({ k, className, children, look, aj, edit, cap, ...rest }: { cap?: s
   );
 }
 
-export default function TouchControls({ hero, abilities, ult, onPause, onGestos, treino, hidden, editing, onDoneEditing }: Props) {
+export default function TouchControls({ hero, abilities, ult, onPause, onGestos, corpo, treino, hidden, editing, onDoneEditing }: Props) {
   const [stick, setStick] = useState<{ bx: number; by: number; tx: number; ty: number } | null>(null);
   const stickRef = useRef<{ bx: number; by: number; tx: number; ty: number } | null>(null);
   const soltarStick = () => { moveId.current = null; stickRef.current = null; touch.moveX = touch.moveY = 0; setStick(null); };
@@ -147,14 +147,14 @@ export default function TouchControls({ hero, abilities, ult, onPause, onGestos,
         ) : <div className="tc-stick-hint" aria-hidden="true"><span /></div>}
       </div>
 
-      <Btn k="fire" className="tc-btn tc-fire" cap="Atirar" look aj={layout.fire} edit={edit("fire")}><Crosshair className="tc-ic tc-ic-fire" strokeWidth={2.4} aria-hidden="true" /></Btn>
+      <Btn k="fire" className="tc-btn tc-fire" cap={corpo ? "Bater" : "Atirar"} look aj={layout.fire} edit={edit("fire")}>{corpo ? <HandFist className="tc-ic tc-ic-fire" strokeWidth={2.4} aria-hidden="true" /> : <Crosshair className="tc-ic tc-ic-fire" strokeWidth={2.4} aria-hidden="true" />}</Btn>
       <Btn k="jump" className="tc-btn tc-jump" cap="Pular" aj={layout.jump} edit={edit("jump")}><ChevronsUp className="tc-ic" strokeWidth={2.4} aria-hidden="true" /></Btn>
-      <Btn k="melee" className="tc-btn tc-melee" cap="Golpe" aj={layout.melee} edit={edit("melee")}><AbilityGlyph hero={hero} k="melee" className="tc-ic" /></Btn>
+      {!corpo && <Btn k="melee" className="tc-btn tc-melee" cap="Golpe" aj={layout.melee} edit={edit("melee")}><AbilityGlyph hero={hero} k="melee" className="tc-ic" /></Btn>}
       {slot("V", "V")}{slot("Q", "Q")}{slot("E", "E")}{slot("SHIFT", "SHIFT")}{slot("R", "R")}{slot("RMB", "RMB")}
 
       {editing && (
         <div className="tc-edit" role="dialog" aria-label="Ajustar botões">
-          <p>Toque num botão e arraste. Selecionado: <b>{sel === "fire" ? "Atirar" : sel === "jump" ? "Pular" : sel === "melee" ? "Golpe" : sel}</b></p>
+          <p>Toque num botão e arraste. Selecionado: <b>{sel === "fire" ? (corpo ? "Bater" : "Atirar") : sel === "jump" ? "Pular" : sel === "melee" ? "Golpe" : sel}</b></p>
           <div>
             <button type="button" className="tc-chip" onClick={() => tamanho(-1)} aria-label="Diminuir botão">Menor</button>
             <button type="button" className="tc-chip" onClick={() => tamanho(1)} aria-label="Aumentar botão">Maior</button>
@@ -171,7 +171,7 @@ export default function TouchControls({ hero, abilities, ult, onPause, onGestos,
         </div>
       )}
       <div className="tc-top" hidden={editing}>
-        <button type="button" className="tc-chip" data-on={prefs.autoFire ? "1" : "0"} onClick={() => flip("autoFire")}>Tiro auto</button>
+        <button type="button" className="tc-chip" data-on={prefs.autoFire ? "1" : "0"} onClick={() => flip("autoFire")}>{corpo ? "Golpe auto" : "Tiro auto"}</button>
         <button type="button" className="tc-chip" data-on={prefs.assist ? "1" : "0"} onClick={() => flip("assist")}>Mira assistida</button>
         {onGestos && <button type="button" className="tc-chip" onClick={onGestos} aria-label="Abrir gestos">Gestos</button>}
         <button type="button" className="tc-pause" aria-label="Pausar" onClick={onPause}><span /><span /></button>
