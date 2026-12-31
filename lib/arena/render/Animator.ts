@@ -450,7 +450,8 @@ export class Animator {
   get armsBlend() { return Math.max(this.armsOv, this.armsOvR); }
 
   /** Máquina de estados da base: `crossFadeTo` com casamento de fase entre ciclos de passada. */
-  setBase(name: string, o: { fade?: number; speed?: number; sync?: boolean; restart?: boolean } = {}) {
+  /** `from`: segundo do clipe onde começa (pula a preparação de um salto, por exemplo). */
+  setBase(name: string, o: { fade?: number; speed?: number; sync?: boolean; restart?: boolean; from?: number } = {}) {
     const fade = o.fade ?? 0.18;
     const prevName = this.cur;
     const prev = prevName && prevName !== GROUP ? this.baseAct.get(prevName)! : null;
@@ -460,9 +461,10 @@ export class Animator {
       this.gT = 1; this.gRate = 1 / Math.max(0.02, fade); this.cur = GROUP; return;
     }
     const next = this.baseAct.get(name); if (!next) return;
-    if (prevName === name) { next.timeScale = o.speed ?? 1; if (o.restart) { next.reset().play(); } return; }
+    if (prevName === name) { next.timeScale = o.speed ?? 1; if (o.restart) { next.reset(); if (o.from) next.time = o.from; next.play(); } return; }
     next.reset(); next.enabled = true; next.timeScale = o.speed ?? 1; next.setEffectiveWeight(1);
     if (prev && o.sync) next.time = (prev.time % prev.getClip().duration) / prev.getClip().duration * next.getClip().duration;
+    if (o.from) next.time = o.from;
     next.play();
     if (prev) prev.crossFadeTo(next, fade, false);
     // fadeIn multiplica o peso-base: com ele em 0 o clipe nunca ganhava peso e o corpo ficava sem pose (afundava no chão ao parar)

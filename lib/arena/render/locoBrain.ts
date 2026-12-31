@@ -68,10 +68,14 @@ const REST_CLIPS = ["lobby_idle", "victory", "ability_acrobatic", "combat_idle",
 /** Paradas longas do corpo todo (~14 s, do Mixamo): tocam inteiras, com fusão lenta; os gestos de cima do corpo acima são cortados em REST_MAX_PLAY. */
 const REST_LONG = new Set(["idle_extra_a", "idle_extra_b"]);
 
+/** Saltos do Mixamo (arco inteiro, ~0,7 s no ar): começam logo antes de o pé sair do chão, para o pico cair no pico do salto do jogo. */
+const JUMPS = new Set(["jump", "jump_stand", "jump_run"]);
+const JUMP_FROM: Record<string, number> = { jump_stand: 0.6, jump_run: 0.4 };
+
 export class LocoBrain {
   /** Golpe rápido (F): alterna soco e chutes; o clipe é cortado logo depois da janela de dano. */
   private meleeBag: number[] = []; private meleeLast = -1; private meleeEnd = 0;
-  private idleName = "combat_idle"; private restBag: number[] = []; private restLast = -1;
+  private jumpClip = ""; private idleName = "combat_idle"; private restBag: number[] = []; private restLast = -1;
   private quietSince = 0; private restGoal = REST_MIN + Math.random() * REST_VAR; private restAt = -1; private restClip = "";
   private cand = ""; private candT = 0; private th = 0; private prevYaw: number | null = null;
   private bank = 0; private offset = 0; private wallFace = 0; private armsUntil = -9; private armsUntilL = -9; private armsUntilR = -9; private axis = 0;
@@ -182,12 +186,18 @@ export class LocoBrain {
     let name: string, fade: number = ANIM.fade, immediate = false;
     const cling = c.hero === "tecelao" && (c.kit as { cling?: boolean }).cling === true;
     const kz = (c.kit as { zip?: { active: boolean; swing?: number } | null }).zip;
+    if (c.grounded) this.jumpClip = "";
     const swinging = c.hero === "tecelao" && !!kz?.active && kz.swing !== undefined && an.has("swing");
     if (swinging) { name = "swing"; immediate = true; fade = 0.12; } // balanço: laço de pêndulo do Mixamo
     else if (cling && an.has("wall_up")) {
       // Aderência: sobe, desce ou fica pendurado na parede (clipes do Mixamo); o corpo vira de frente para ela
       name = c.vel.y > 1 ? "wall_up" : c.vel.y < -2.6 && an.has("wall_down") ? "wall_down" : an.has("fall_idle") ? "fall_idle" : "wall_up"; immediate = true; fade = 0.12;
-    } else if (!c.grounded) { name = c.vel.y > 0.6 && st.airT < 0.7 ? "jump" : "fall"; immediate = true; fade = name === "jump" ? 0.06 : 0.15; }
+    } else if (!c.grounded) {
+      // salto: no instante da decolagem escolhe o clipe pelo ritmo do corpo (parado ou correndo) e o toca até o pouso, sem os braços para o alto do antigo "jump"
+      if (st.airT < 0.06 && c.vel.y > 0.6) this.jumpClip = sp > 2 && an.has("jump_run") ? "jump_run" : an.has("jump_stand") ? "jump_stand" : "jump";
+      else if (st.airT >= 0.06 && !this.jumpClip && c.vel.y > 0.6 && st.airT < 0.7) this.jumpClip = "jump";
+      name = this.jumpClip && st.airT < 1.1 ? this.jumpClip : "fall"; immediate = true; fade = name === "fall" ? 0.15 : 0.06;
+    }
     else if (st.landT !== Infinity && st.landPower >= LOCO.hardPower && sp < 6 && an.has("land_hard")) { name = "land_hard"; immediate = true; fade = 0.06; }
     else if (st.landT !== Infinity && st.landPower > 0.5 && sp < 6) { name = "land"; immediate = true; fade = 0.05; }
     else if (sp < 0.9 && REST_IDLE.has(c.hero) && an.has("lobby_idle")) name = "lobby_idle"; // a guarda de boxe do clipe de combate não é pose de descanso
@@ -211,7 +221,7 @@ export class LocoBrain {
     if (name !== this.cand) { this.cand = name; this.candT = 0; } else this.candT += dt;
     if (name !== an.base && (immediate || this.candT >= ANIM.dwell || !an.base)) {
       const loco = (n: string | null) => !!n && (n === GROUP || /walk|run|sprint|strafe/.test(n));
-      an.setBase(name, { fade, sync: loco(name) && loco(an.base), speed: name === "jump" ? 1.3 : name === "land" ? 2.4 : name === "land_hard" ? 2.6 : 1, restart: (name === "jump" && st.airT < 0.06) || name === "land_hard" });
+      an.setBase(name, { fade, sync: loco(name) && loco(an.base), speed: name === "jump" ? 1.3 : name === "jump_stand" ? 1.05 : name === "jump_run" ? 1 : name === "land" ? 2.4 : name === "land_hard" ? 2.6 : 1, restart: (JUMPS.has(name) && st.airT < 0.06) || name === "land_hard", from: JUMP_FROM[name] });
     }
     // passada casada com a velocidade: zero escorregar
     if (name === GROUP) an.setLoco(this.th, sp);
