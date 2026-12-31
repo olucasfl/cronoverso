@@ -96,6 +96,9 @@ export class LocoBrain {
       if (an.has(c.clip)) { an.playOver(c.clip, { speed: c.speed * jitter(), from: c.from, mask: "upper", fadeIn: 0.04, fadeOut: 0.14 }); this.meleeEnd = t + 0.42; this.armsUntil = t + 0.45; }
       return;
     }
+    // Golpe Sísmico do Capitão: pulo alto do Mixamo (agacha, salta, cai); o clipe sobe junto com a simulação e solta na batida
+    if (hero === "bastiao" && kind === "bastiao_quake" && data?.jump && an.has("quake_jump")) { an.playOver("quake_jump", { from: 0.55, speed: 0.95, mask: "all", fadeIn: 0.08, fadeOut: 0.3 }); return; }
+    if (hero === "bastiao" && kind === "bastiao_slam" && an.overName === "quake_jump") { an.cancelOver(0.4); return; }
     const o = OVERS[hero]?.[kind];
     if (o && an.has(o.clip)) {
       an.playOver(o.clip, { speed: o.speed * jitter(), from: o.from, mask: o.mask ?? "upper" });

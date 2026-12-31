@@ -1,4 +1,5 @@
 import { BODY, FOV, GRAVITY, HITSTOP_MS } from "../core/constants.ts";
+import { canSpend, cutRecharge, fillCharges, iconCooldown, newCharges, spendCharge, stepCharges, type ChargePool } from "../core/charges.ts";
 import type { Combatant, DamageOpts, HeroKit, Input, Projectile, World } from "../core/kit.ts";
 import { add, dist, dot, flat, len, norm, scale, sub, v, yawDir, yawOf, type V } from "../core/math.ts";
 import type { HeroDefinition } from "../core/types";
@@ -26,8 +27,8 @@ export const BASTIAO: HeroDefinition = {
     { key: "Q", nome: "Arremesso de Escudo Ricochete", texto: "Lança o escudo girando: 70 no primeiro alvo e 48 em cada ricochete (até 3 alvos, do mais perto ao mais longe). Em alvo no ar, derruba por 1,5 s. Com o escudo fora, a Muralha fica indisponível até ele voltar.", recarga: 6, numeros: "70 de dano, ricochete 48 em até 3 alvos" },
     { key: "RMB", nome: "Muralha de Vibranium", texto: "Segure o botão direito para erguer o escudo: projéteis causam só 10% do dano e golpes e explosões, 40%. O escudo aguenta 300 de integridade e racha em 3 estágios (75%, 50% e 25%). Se quebrar, você fica atordoado 0,5 s e 6 s sem escudo; ele volta com metade. Sem apanhar por 2 s, regenera 35 por segundo. Anda 30% mais devagar.", recarga: 0.3, numeros: "300 de integridade; projétil 10%, área e corpo a corpo 40%" },
     { key: "E", nome: "Formação", texto: "Você e os aliados em 12 m ganham velocidade e vida extra azul por 4 s. Sem aliados, só você.", recarga: 12, numeros: "+25% de velocidade e +75 de escudo por 4 s" },
-    { key: "SHIFT", nome: "Salto de Supersoldado", texto: "Avança 14 m exatamente na direção da mira, inclusive para o alto contra voadores, com o escudo à frente barrando projéteis. Causa 55 de dano e empurra; quem for atingido no ar cai (1,2 s).", recarga: 7, numeros: "55 de dano + empurrão; derruba voador" },
-    { key: "V", nome: "Golpe Sísmico de Escudo", texto: "Salta curto e bate o escudo no chão: onda de choque circular de 5,5 m que causa 75 de dano, joga os inimigos para o alto por 0,4 s e destrói projéteis na área.", recarga: 9, numeros: "75 de dano em 5,5 m + arremesso" },
+    { key: "SHIFT", nome: "Salto de Supersoldado", texto: "Avança 14 m exatamente na direção da mira, inclusive para o alto contra voadores, com o escudo à frente barrando projéteis. Causa 55 de dano e empurra; quem for atingido no ar cai (1,2 s). Guarda até 3 cargas: cada investida gasta uma e cada carga volta sozinha em 7 s.", recarga: 7, numeros: "3 cargas, 7 s por carga · 55 de dano + empurrão; derruba voador" },
+    { key: "V", nome: "Golpe Sísmico de Escudo", texto: "Salta alto (uns 4 m) e desce batendo o escudo no chão: onda de choque circular de 5,5 m que causa 75 de dano, joga os inimigos para o alto por 0,4 s e destrói projéteis na área.", recarga: 9, numeros: "75 de dano em 5,5 m + arremesso" },
     { key: "R", nome: "Liberdade Inabalável", texto: "Prepara por 0,5 s, investe 16 m sem ser parado por controle, empurra quem está na frente (40) e fecha com uma pancada de 130 em 7 m que lança para o alto. Depois, 8 s de Escudo Eterno: a Muralha não quebra, +120 de vida extra, arremessos sem recarga com 4 ricochetes, e aliados em 12 m ganham +30% de velocidade e -25% de dano.", recarga: 0, numeros: "40 na investida, 130 na pancada; 8 s de Escudo Eterno" },
   ],
   dica: "Apanhe no escudo e responda: a Muralha racha, a Energia Cinética enche e o 3º golpe vira onda. Quebrar o escudo custa 6 s.",
@@ -78,7 +79,7 @@ export interface BastiaoState {
   /** Energia Cinética (0 a 100), carregada pelo dano que a guarda barra; `slowSeen` evita cortar a mesma lentidão duas vezes. */
   kinetic: number; slowSeen: unknown;
   /** Golpe Sísmico (V): salto curto e pancada no chão. */
-  quake: { t0: number; hitAt: number; done: boolean } | null;
+  quake: { t0: number; hitAt: number; dive: boolean; done: boolean } | null;
   /** Pose do arremesso da Ultimate; o escudo em si é o projétil `proj`. */
   ult: { t0: number; until: number } | null;
   /** O escudo está fora da mão (Q). */
@@ -90,7 +91,10 @@ export interface BastiaoState {
   eternalUntil: number;
   /** Liberdade Inabalável: preparo, investida imparável e pancada. */
   ultSeq: { phase: "prep" | "charge" | "slam"; go: number; until: number; slamAt: number; slamDone: boolean; dir: V; hit: string[] } | null;
+  /** Investida de Escudo (Shift) em cargas: até 3 seguidas, cada carga volta em SHIFT_CHARGES.regen s. */
+  shift: ChargePool;
 }
+export const SHIFT_CHARGES = { max: 3, regen: 7, gap: 0.8 };
 
 /** Números de balanceamento (fonte: tabela do herói). */
 export const BASTIAO_TUNING = {
@@ -105,7 +109,7 @@ export const BASTIAO_TUNING = {
   cryRadius: 12, cryHaste: 1.25, cryShield: 75, crySeconds: 4,
   qDamage: 70, qBounceDamage: 48, qReturnDamage: 40, qSpeed: 30, qOut: 1.1, qBounceRange: 14, qMaxTargets: 3, qMaxEternal: 4, qLock: 1.5, qAssist: 0.42, qRadius: 0.65,
   dashSpeed: 26, dashTime: 0.55, dashWind: 0.12, dashRamp: 0.18, dashDamage: 55, dashKnock: 12, dashProbe: 1.15, dashDown: 1.2, dashMaxUp: 0.87, dashMaxDown: -0.5,
-  quakeRadius: 5.5, quakeDamage: 75, quakeLeap: 7.5, quakeDelay: 0.38, quakeEnd: 0.6, quakeStun: 0.4, quakeUp: 8, quakeKnock: 3,
+  quakeRadius: 5.5, quakeDamage: 75, quakeLeap: 13.5, quakeDelay: 0.56, quakeDive: 6, quakeEnd: 1.4, quakeStun: 0.4, quakeUp: 8, quakeKnock: 3,
   /** Liberdade Inabalável: preparo, investida (`ultCharge` m em `ultChargeTime` s, imune a controle), pancada final e o Escudo Eterno. */
   ultPrep: 0.5, ultCharge: 16, ultChargeTime: 0.45, ultProbe: 1.5, ultPush: 40, ultPushKnock: 14, ultSlamDelay: 0.2, ultSlamEnd: 0.6,
   ultSlamDamage: 130, ultSlamRadius: 7, ultSlamUp: 10, ultSlamStun: 0.4,
@@ -324,6 +328,7 @@ export const BASTIAO_KIT: HeroKit = {
       guard: false, guardT0: -9, guardEnd: 0, guardLeft: 0, combo: 0, comboT: -9,
       swing: null, dash: null, quake: null, ult: null, kinetic: 0, slowSeen: null, thrown: false, proj: null, speedMult: BASTIAO.velocidade / BODY.walk,
       wall: T.wallMax, wallStage: 0, wallHitT: -9, brokenUntil: 0, eternalUntil: 0, ultSeq: null,
+      shift: newCharges(SHIFT_CHARGES.max, SHIFT_CHARGES.regen, SHIFT_CHARGES.gap),
     };
     Object.assign(self.kit, st);
   },
@@ -332,6 +337,7 @@ export const BASTIAO_KIT: HeroKit = {
     const s = S(self);
     const base = BASTIAO.velocidade / BODY.walk;
     s.speedMult = base;
+    stepCharges(s.shift, w.dt); self.cd.SHIFT = iconCooldown(s.shift, w.time); // o ícone mostra a espera entre duas investidas ou o tempo até a próxima carga
     // `stun` bloqueia tudo; `root` e `slow` não silenciam (só travam o andar na simulação)
     if (w.hasStatus(self, "stun")) { cancelActions(self, s); s.guardLeft = 0; if (s.proj?.dead) { s.proj = null; s.thrown = false; } return; }
     if (s.thrown && (!s.proj || s.proj.dead)) { s.thrown = false; s.proj = null; }
@@ -384,10 +390,11 @@ export const BASTIAO_KIT: HeroKit = {
     // --- Golpe Sísmico: salto curto e pancada; o corpo fica parado no ar até a onda sair ---
     if (s.quake) {
       const q = s.quake;
-      if (!q.done && w.time >= q.hitAt) {
-        q.done = true; self.vel.x = 0; self.vel.z = 0; if (!self.grounded) self.vel.y = -16;
-        quakeImpact(self, w);
-      }
+      // moveLock desliga a gravidade do mundo: ela é nossa durante o salto
+      if (!self.grounded) self.vel.y -= GRAVITY * w.dt;
+      // sobe até o ápice (~3,8 m), desce e bate o escudo ao tocar o chão (com tempo limite, para nunca travar no ar)
+      if (!q.dive && w.time >= q.hitAt) { q.dive = true; self.vel.x = 0; self.vel.z = 0; if (!self.grounded) self.vel.y = Math.min(self.vel.y, 0) - T.quakeDive; }
+      if (q.dive && !q.done && (self.grounded || w.time >= q.hitAt + 0.9)) { q.done = true; self.vel.x = 0; self.vel.z = 0; quakeImpact(self, w); }
       if (w.time >= q.t0 + T.quakeEnd) { s.quake = null; self.moveLock = false; }
       else return;
     }
@@ -415,8 +422,8 @@ export const BASTIAO_KIT: HeroKit = {
       return;
     }
     // --- Investida de Escudo ---
-    if (input.pressed.SHIFT && self.cd.SHIFT <= 0) {
-      self.cd.SHIFT = cdOf("SHIFT"); s.guard = false; s.swing = null;
+    if (input.pressed.SHIFT && canSpend(s.shift, w.time)) {
+      spendCharge(s.shift, w.time); self.cd.SHIFT = iconCooldown(s.shift, w.time); s.guard = false; s.swing = null;
       const aim = norm(input.aim);
       const fl = norm(aimFlat(input)), dir = Math.hypot(fl.x, fl.z) > 0.01 ? fl : yawDir(self.yaw);
       const y = Math.max(T.dashMaxDown, Math.min(T.dashMaxUp, aim.y));
@@ -429,9 +436,9 @@ export const BASTIAO_KIT: HeroKit = {
     // --- Golpe Sísmico de Escudo ---
     if (input.pressed.V && self.cd.V <= 0 && !s.thrown) {
       self.cd.V = cdOf("V"); s.guard = false; s.swing = null;
-      s.quake = { t0: w.time, hitAt: w.time + T.quakeDelay, done: false };
+      s.quake = { t0: w.time, hitAt: w.time + T.quakeDelay, dive: false, done: false };
       self.moveLock = true; self.vel = v(0, T.quakeLeap, 0); self.grounded = false;
-      w.fx("bastiao_quake", self, { at: { ...self.pos }, delay: T.quakeDelay });
+      w.fx("bastiao_quake", self, { at: { ...self.pos }, delay: T.quakeDelay, jump: true });
       return;
     }
     // --- Arremesso de Escudo ---
@@ -513,6 +520,13 @@ export const BASTIAO_KIT: HeroKit = {
     if (opts.tag === "basic2") w.fx("hitstop", self, { ms: HITSTOP_MS / 2 });
   },
 
+  // bônus de recarga de fora (Treino, coleta, abates, Sobrecarga) chegam às cargas da investida
+  cutCd(self, key, seconds) {
+    if (key !== "SHIFT") return;
+    const s = S(self); cutRecharge(s.shift, seconds); self.cd.SHIFT = s.shift.n > 0 ? 0 : s.shift.t;
+  },
+  refillCd(self) { fillCharges(S(self).shift); self.cd.SHIFT = 0; },
+
   guarding(self) { return S(self).guard; },
 
   fov(self) {
@@ -523,7 +537,7 @@ export const BASTIAO_KIT: HeroKit = {
 
   hud(self) {
     const s = S(self);
-    return { resources: [
+    return { charges: [{ key: "SHIFT", n: s.shift.n, max: s.shift.max, t: s.shift.t }], resources: [
       { label: "Muralha", value: s.brokenUntil ? 0 : s.wall, max: T.wallMax },
       { label: "Escudo", value: s.thrown ? 0 : 1, max: 1 },
       { label: "Energia cinética", value: s.kinetic, max: 100 },

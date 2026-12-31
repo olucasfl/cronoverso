@@ -6,7 +6,7 @@ import { norm, v, type V } from "../core/math.ts";
 const norm3 = norm;
 import { SimWorld, makeCombatant } from "../core/world.ts";
 import type { AbilityKey } from "../core/types";
-import { BASTIAO, BASTIAO_KIT } from "./bastiao.ts";
+import { BASTIAO, BASTIAO_KIT, type BastiaoState } from "./bastiao.ts";
 
 const FWD = v(0, 0, -1);
 
@@ -192,7 +192,8 @@ test("Shift: a investida atravessa e acerta cada inimigo do caminho uma vez (55 
   const { b, dummy, run } = setup();
   const d1 = dummy("d1", v(0, 0, -4)), d2 = dummy("d2", v(0, 0, -5.4));
   run(1, ["SHIFT"]);
-  assert.ok(b.cd.SHIFT > 5.9);
+  assert.equal((b.kit as unknown as BastiaoState).shift.n, 2, "gastou uma das 3 cargas");
+  assert.ok((b.kit as unknown as BastiaoState).shift.t > 6.9, "a carga gasta volta em 7 s");
   run(60);
   assert.equal(d1.hp, 945);
   assert.equal(d2.hp, 945);
@@ -243,17 +244,18 @@ test("V Golpe Sísmico: salta, bate no chão e causa 75 em 5,5 m, joga para o al
   run(1, ["V"]);
   assert.ok(b.cd.V > 8.4);
   assert.ok(b.kit.quake);
-  run(10);
-  assert.ok(b.pos.y > 0.3, "saltou");
+  let alto = 0; for (let i = 0; i < 30; i++) { run(1); alto = Math.max(alto, b.pos.y); }
+  assert.ok(alto > 2.5, `salta alto (${alto.toFixed(2)} m)`);
   assert.equal(near.hp, 1000, "ainda não bateu");
-  for (let i = 0; i < 40 && near.hp === 1000; i++) run(1);
+  for (let i = 0; i < 120 && near.hp === 1000; i++) run(1);
+  assert.ok(b.grounded || b.pos.y < 0.3, "bate ao tocar o chão");
   assert.equal(near.hp, 925); assert.equal(side.hp, 925);
   assert.equal(far.hp, 1000);
   assert.ok(near.vel.y > 4, `joga para o alto (vy=${near.vel.y})`);
   assert.equal(w.hasStatus(near, "stun"), true);
   assert.equal(p.dead, true);
   assert.ok(w.events.some((e) => e.kind === "bastiao_slam"));
-  run(40);
+  run(70);
   assert.equal(b.kit.quake, null);
   assert.equal(b.moveLock, false);
 });
@@ -458,4 +460,19 @@ test("Q: o escudo que já acertou na ida não bate de novo na volta no mesmo alv
   run(1, ["Q"]); run(200);
   assert.equal(d.hp, 930);
   assert.equal(w.damageLog.filter((l) => l.target === "d").length, 1);
+});
+
+test("Shift tem 3 cargas: três investidas seguidas (0,8 s entre elas), a quarta só quando uma carga volta (7 s)", () => {
+  const { b, run } = setup();
+  const investe = () => { run(1, ["SHIFT"]); run(70); };
+  investe(); investe(); investe();
+  assert.equal((b.kit as unknown as BastiaoState).shift.n, 0);
+  assert.ok(b.cd.SHIFT > 3, "sem cargas o ícone mostra o tempo até a próxima");
+  run(1, ["SHIFT"]); assert.equal(b.kit.dash, null, "sem carga não investe");
+  run(60 * 7);
+  assert.ok((b.kit as unknown as BastiaoState).shift.n >= 1, "uma carga volta em 7 s");
+  run(1, ["SHIFT"]); assert.ok(b.kit.dash, "e dá uma investida");
+  BASTIAO_KIT.cutCd!(b, "SHIFT", 30); assert.ok((b.kit as unknown as BastiaoState).shift.n >= 2);
+  BASTIAO_KIT.refillCd!(b); assert.equal((b.kit as unknown as BastiaoState).shift.n, 3);
+  assert.equal(BASTIAO_KIT.hud!(b).charges?.[0].max, 3);
 });
