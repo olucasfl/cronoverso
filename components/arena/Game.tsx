@@ -58,7 +58,7 @@ const ABS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R", "RMB"];
 
 /** Abertura da partida: a câmera orbita o herói por 2,5 s e, dos 2,1 s em diante, encaixa atrás das costas. */
 
-interface View { stepPh?: number; dyingT: number; brain: LocoBrain; loco: LocoState; sil?: THREE.Mesh; aura?: THREE.Group; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
+interface View { /** Grupo só deste herói para os efeitos dele: some junto com o corpo, e os efeitos seguem sendo atualizados mesmo escondidos (nada fica congelado no ar). */ vroot: THREE.Group; stepPh?: number; dyingT: number; brain: LocoBrain; loco: LocoState; sil?: THREE.Mesh; aura?: THREE.Group; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
 /** Trajes escuros (Tecelão): um brilho de base azulado para o preto não virar silhueta nos mapas noturnos. */
 function liftDark(inst: HeroInstance) {
   inst.model.traverse((o) => {
@@ -408,7 +408,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         if (!alive) { inst.dispose(); return; }
         scene.add(inst.pivot); inst.pivot.rotation.order = "YXZ";
         const poser = new HeroPoser(inst);
-        const visual = VISUALS[c.hero as HeroId]({ inst, fxRoot, camera, world, noise });
+        const vroot = new THREE.Group(); vroot.name = `fx-${c.id}`; fxRoot.add(vroot);
+        const visual = VISUALS[c.hero as HeroId]({ inst, fxRoot: vroot, camera, world, noise });
         if (c.hero === "tecelao" && !c.boss) liftDark(inst);
         applyRim(inst.model, rimColor(c.team, player.team, c === player), c === player ? 0.5 : 0.6);
         let aura: THREE.Group | undefined;
@@ -417,7 +418,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         // contorno de aliado atrás de paredes: cápsula azul leve, só aparece quando a linha de visão está bloqueada
         const sil = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, Math.max(0.2, c.height - 0.8), 4, 12), new THREE.MeshBasicMaterial({ color: "#2fc4ff", transparent: true, opacity: 0.34, depthTest: false, depthWrite: false }));
         sil.position.y = c.height / 2; sil.renderOrder = 998; sil.visible = false; inst.pivot.add(sil);
-        views.set(c.id, { dyingT: -1, brain: new LocoBrain(), loco: newLoco(), id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill, sil, aura });
+        views.set(c.id, { vroot, dyingT: -1, brain: new LocoBrain(), loco: newLoco(), id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill, sil, aura });
       }).catch(() => loading.delete(c.id));
     };
 
@@ -532,6 +533,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       bonus: (n: number) => { world.giveBonus(player, n, { seconds: 60, cap: 300 }); },
       resetCd: () => { for (const k of ABS) player.cd[k] = 0; },
       finish: (r: "win" | "lose") => match.finish(r),
+      kill: () => { world.damage(player, 1e9, player, { pierce: true, tag: "dbg" }); },
       skip: () => { if (match.phase === "countdown") match.phaseT = 0.02; },
       teleport: (x: number, z: number) => { player.pos.x = x; player.pos.z = z; },
       orbs: () => match.orbs.map((o) => ({ kind: o.kind, active: o.active, x: o.pos.x, y: o.pos.y, z: o.pos.z, amount: o.amount })),
@@ -898,7 +900,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       const hide = new Set(views.keys());
       for (const c of world.combatants) {
         let v = views.get(c.id);
-        if (v && c.hero !== "dummy" && v.hero !== c.hero) { v.tag.remove(); v.visual.dispose(); v.sil?.geometry.dispose(); disposeAura(v.aura); (v.sil?.material as THREE.Material | undefined)?.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(c.id); v = undefined; }
+        if (v && c.hero !== "dummy" && v.hero !== c.hero) { v.tag.remove(); v.visual.dispose(); fxRoot.remove(v.vroot); v.sil?.geometry.dispose(); disposeAura(v.aura); (v.sil?.material as THREE.Material | undefined)?.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(c.id); v = undefined; }
         if (c.cls) continue;
         if (c.hero === "dummy") {
           const m = dummyMeshes.get(c.id); if (!m) continue;
@@ -921,13 +923,15 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         const dying = v.dyingT >= 0 && v.dyingT < 1.8 && !!dan && !ended;
         const showBody = c.alive || ended || dying;
         v.inst.pivot.visible = showBody;
+        v.vroot.visible = showBody && !ended; // efeitos somem com o corpo (e no pódio); abaixo eles continuam rodando para acabar sozinhos
         if (dying && !c.alive) {
           const { pitch: _a, roll: _b, spin: _c, flip: _d, ...sp } = locoPose(c, t); void _a; void _b; void _c; void _d;
           v.inst.pivot.rotation.set(0, c.yaw + Math.PI, 0);
           v.poser.pose(sp as PoseSpec, dt, 0);
+          if (!paused) v.visual.update(c, events, dt, t);
           v.tag.style.display = "none"; continue;
         }
-        if (!showBody) { v.tag.style.display = "none"; continue; }
+        if (!showBody) { if (!paused) v.visual.update(c, events, dt, t); v.tag.style.display = "none"; continue; }
         if (!ended) {
           const rc = rp(c); v.inst.pivot.position.set(rc.x, rc.y, rc.z);
           const p = v.visual.pose?.(c, t, dt) ?? null;
@@ -960,7 +964,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           }
           if (passo > 0) v.poser.pose(spec as PoseSpec, passo, Math.sin(t * 1.7));
           if (!paused) v.visual.update(c, events, dt, t);
-        }
+        } else if (!paused) v.visual.update(c, events, dt, t); // fim de partida: termina os efeitos em andamento (não ficam presos no ar)
         if (v.aura) pulseAura(v.aura, t);
         if (v.sil) {
           let show = false;
@@ -978,7 +982,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         v.hpFill.style.transform = `scaleX(${clamp(c.hp / c.maxHp, 0, 1)})`;
       }
       // remove visuais de combatantes que saíram da simulação (corpos antigos da horda)
-      for (const id2 of hide) { const v = views.get(id2); if (!v) continue; v.tag.remove(); v.visual.dispose(); v.sil?.geometry.dispose(); disposeAura(v.aura); (v.sil?.material as THREE.Material | undefined)?.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(id2); }
+      for (const id2 of hide) { const v = views.get(id2); if (!v) continue; v.tag.remove(); v.visual.dispose(); fxRoot.remove(v.vroot); v.sil?.geometry.dispose(); disposeAura(v.aura); (v.sil?.material as THREE.Material | undefined)?.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(id2); }
       for (const [id2, m] of dummyMeshes) if (!world.combatants.some((c) => c.id === id2)) { (m.userData as { tag: HTMLDivElement }).tag.remove(); scene.remove(m); dummyMeshes.delete(id2); }
 
       // orbes e ponto
