@@ -5,7 +5,7 @@ export interface ArenaPrefs { hero: HeroId; mode: GameModeId; difficulty: Diffic
 
 export const DEFAULT_PREFS: ArenaPrefs = { hero: "armadura", mode: "treino", difficulty: "medio" };
 
-const HEROES: HeroId[] = ["armadura", "tecelao", "bastiao", "estrondo"];
+const HEROES: HeroId[] = ["armadura", "tecelao", "bastiao", "estrondo", "colosso"];
 const MODES: GameModeId[] = ["treino", "duelo", "arena2v2", "dominacao", "caos", "horda"];
 const DIFFS: Difficulty[] = ["facil", "medio", "dificil"];
 

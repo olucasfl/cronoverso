@@ -4,7 +4,7 @@ import { IMAGEM_HEROI } from "@/lib/imagens";
 import type { HeroId } from "@/lib/arena/core/types";
 
 /** Cada herói da Arena é o personagem do Cronoverso: a foto é a mesma do perfil e do ranking. */
-export const PERSONAGEM_DO_HEROI: Record<HeroId, string> = { armadura: "tony-stark", tecelao: "peter-parker", bastiao: "steve-rogers", estrondo: "thor" };
+export const PERSONAGEM_DO_HEROI: Record<HeroId, string> = { armadura: "tony-stark", tecelao: "peter-parker", bastiao: "steve-rogers", estrondo: "thor", colosso: "bruce" };
 
 /** Foto do personagem; se a imagem não carregar, mostra o `fallback` (por padrão, a inicial do herói; nunca o símbolo antigo). */
 export function HeroPhoto({ hero, fallback, className = "ar-foto" }: { hero: HeroId; fallback?: ReactNode; className?: string }) {

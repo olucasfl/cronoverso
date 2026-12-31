@@ -79,7 +79,7 @@ export const RULES = {
 } as const;
 
 const NAMES = ["Alfa", "Bravo", "Delta", "Eco", "Foxtrot", "Gama", "Hotel"];
-const HERO_CYCLE: HeroId[] = ["armadura", "tecelao", "bastiao", "estrondo"];
+const HERO_CYCLE: HeroId[] = ["armadura", "tecelao", "bastiao", "estrondo", "colosso"];
 const CD_KEYS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "RMB"];
 /** Treino com recarga rápida: as recargas correm 5× (o tempo normal já conta 1×). */
 const TREINO_CD_FAST = 5;
@@ -699,7 +699,7 @@ export class Match {
    * Estrondo: tempestade de raios sobre o grupo. Armadura: chuva de mísseis. Bastião: abalo sísmico em volta. Tecelão: armadilhas de teia.
    */
   private bossSignature(b: Combatant) {
-    const w = this.world, SIG: Record<string, number> = { estrondo: 9, armadura: 10, bastiao: 11, tecelao: 8 };
+    const w = this.world, SIG: Record<string, number> = { estrondo: 9, armadura: 10, bastiao: 11, tecelao: 8, colosso: 11 };
     const cd = SIG[b.hero]; if (!cd) return;
     const next = this.sigAt.get(b.id) ?? w.time + 6;
     if (!this.sigAt.has(b.id)) this.sigAt.set(b.id, next);
@@ -727,10 +727,12 @@ export class Match {
       for (let i = 0; i < 5; i++) { const t = targets[i % targets.length], p = i < targets.length ? { x: t.pos.x, z: t.pos.z } : around(t, 8); strike(p.x, p.z, 2.6, 42, 1.1 + i * 0.12); }
     } else if (b.hero === "bastiao") {
       strike(b.pos.x, b.pos.z, 7, 48, 1.1);
+    } else if (b.hero === "colosso") {
+      for (let i = 0; i < 3; i++) { const t = targets[i % targets.length], p = i < targets.length ? { x: t.pos.x, z: t.pos.z } : around(t, 7); strike(p.x, p.z, 4.5, 45, 1.2 + i * 0.35); }
     } else {
       for (const t of targets) strike(t.pos.x, t.pos.z, 3, 22, 0.9, (f) => w.applyStatus(f, "webbed", 1.8));
     }
-    this.banner("boss", "GOLPE DO CHEFE", ({ estrondo: "Tempestade sombria", armadura: "Chuva de mísseis", bastiao: "Abalo sísmico", tecelao: "Armadilhas de teia" } as Record<string, string>)[b.hero] ?? "");
+    this.banner("boss", "GOLPE DO CHEFE", ({ estrondo: "Tempestade sombria", armadura: "Chuva de mísseis", bastiao: "Abalo sísmico", colosso: "Pisotada gama", tecelao: "Armadilhas de teia" } as Record<string, string>)[b.hero] ?? "");
   }
 
   private fighters() { return this.world.combatants.filter((c) => c.hero !== "dummy" && !c.cls && !(c.boss && c.team === "b" && this.cfg.mode === "horda")); }
@@ -964,7 +966,7 @@ export class Match {
     for (let i = 0; i < plan.boss; i++) {
       const h = bossHero(plan.wave, i), id = `boss${this.mid++}`;
       const c = w.add(makeCombatant(id, h, "b", Math.round(HEROES[h].hp * BOSS_HP_MULT * bossHpScale(plan.wave) * this.party().boss), place(), "bot"), KITS[h]);
-      c.boss = true; c.scale = BOSS_SCALE; c.radius *= BOSS_SCALE; c.height *= BOSS_SCALE;
+      c.boss = true; c.scale = (c.scale ?? 1) * BOSS_SCALE; c.radius *= BOSS_SCALE; c.height *= BOSS_SCALE;
       this.banner("boss", `${HEROES[h].nome} Sombrio`, "Chefe da onda " + plan.wave);
       this.names.set(id, `${HEROES[h].nome} Sombrio`);
       c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
@@ -972,7 +974,7 @@ export class Match {
     for (let i = 0; i < eliteCount(plan.wave, this.party()); i++) {
       const h = bossHero(plan.wave + 2, i), id = `elite${this.mid++}`;
       const c = w.add(makeCombatant(id, h, "b", Math.round(HEROES[h].hp * ELITE.hpMult * plan.hpScale), place(pickFor("elite")), "bot"), KITS[h]);
-      c.elite = true; c.scale = ELITE.scale; c.radius *= ELITE.scale; c.height *= ELITE.scale;
+      c.elite = true; c.scale = (c.scale ?? 1) * ELITE.scale; c.radius *= ELITE.scale; c.height *= ELITE.scale;
       this.names.set(id, `${HEROES[h].nome} Sombrio`); c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
     }
     const counts = (["scout", "leaper", "sniper", "drone", "gunner", "tank"] as const).map((cls) => [cls, plan[cls]] as [Exclude<MinionCls, "tower">, number]);

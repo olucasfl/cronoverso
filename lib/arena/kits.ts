@@ -2,12 +2,13 @@ import type { Combatant, HeroKit } from "./core/kit.ts";
 import type { AbilityKey, HeroId } from "./core/types";
 import { ARMADURA_KIT, createArmaduraVisual } from "./heroes/armadura.ts";
 import { BASTIAO_KIT, createBastiaoVisual } from "./heroes/bastiao.ts";
+import { COLOSSO_KIT, createColossoVisual } from "./heroes/colosso.ts";
 import { ESTRONDO_KIT, createEstrondoVisual } from "./heroes/estrondo.ts";
 import { TECELAO_KIT, createTecelaoVisual } from "./heroes/tecelao.ts";
 import type { VisualFactory } from "./render/visual.ts";
 
-export const KITS: Record<HeroId, HeroKit> = { armadura: ARMADURA_KIT, tecelao: TECELAO_KIT, bastiao: BASTIAO_KIT, estrondo: ESTRONDO_KIT };
-export const VISUALS: Record<HeroId, VisualFactory> = { armadura: createArmaduraVisual, tecelao: createTecelaoVisual, bastiao: createBastiaoVisual, estrondo: createEstrondoVisual };
+export const KITS: Record<HeroId, HeroKit> = { armadura: ARMADURA_KIT, tecelao: TECELAO_KIT, bastiao: BASTIAO_KIT, estrondo: ESTRONDO_KIT, colosso: COLOSSO_KIT };
+export const VISUALS: Record<HeroId, VisualFactory> = { armadura: createArmaduraVisual, tecelao: createTecelaoVisual, bastiao: createBastiaoVisual, estrondo: createEstrondoVisual, colosso: createColossoVisual };
 
 const kitOf = (c: Combatant): HeroKit | undefined => (KITS as Partial<Record<string, HeroKit>>)[c.hero];
 /**

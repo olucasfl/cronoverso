@@ -1,6 +1,6 @@
 /** Contratos da Arena de Heróis. Sem dependência de three nem de React: a simulação roda em Node. */
 
-export type HeroId = "armadura" | "tecelao" | "bastiao" | "estrondo";
+export type HeroId = "armadura" | "tecelao" | "bastiao" | "estrondo" | "colosso";
 export type AbilityKey = "Q" | "E" | "SHIFT" | "V" | "R" | "RMB";
 export type GameModeId = "treino" | "duelo" | "arena2v2" | "dominacao" | "caos" | "horda";
 export type Difficulty = "facil" | "medio" | "dificil";

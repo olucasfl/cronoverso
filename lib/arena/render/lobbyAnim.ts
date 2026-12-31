@@ -47,6 +47,15 @@ const GESTURES: Record<HeroId, Gesture[]> = {
       { t: 0 }, { t: 0.5, pose: { upperArmR: [-0.3, 0.05, 0.9], foreArmR: [-0.2, 0.3, 0.9], upperArmL: [0.5, -0.4, 0.4], foreArmL: [0.3, -0.2, 0.85], thighL: [0.35, -0.9, 0.35], calfL: [0.12, -0.9, -0.4] }, torso: [-0.25, 0.12, -0.05], head: [-0.2, 0, 0] },
       { t: 1.8, pose: { upperArmR: [-0.3, 0.05, 0.9], foreArmR: [-0.2, 0.3, 0.9] }, torso: [-0.25, 0.12, -0.05] }, { t: 2.6 }] },
   ],
+  colosso: [
+    { nome: "bate o peito", dur: 2.4, keys: [
+      { t: 0 }, { t: 0.4, pose: { upperArmL: [0.2, 0.4, 0.8], foreArmL: [-0.5, 0.2, 0.8], upperArmR: [-0.2, 0.4, 0.8], foreArmR: [0.5, 0.2, 0.8] }, torso: [0, -0.08, 0], head: [0, -0.2, 0] },
+      { t: 0.7, pose: { upperArmL: [0.3, -0.2, 0.9], foreArmL: [-0.7, 0.1, 0.7], upperArmR: [-0.3, -0.2, 0.9], foreArmR: [0.7, 0.1, 0.7] }, torso: [0, 0.05, 0] }, { t: 2.4 }] },
+    { nome: "estala os punhos", dur: 2.2, keys: [
+      { t: 0 }, { t: 0.6, pose: { upperArmL: [0.1, -0.5, 0.85], foreArmL: [-0.4, 0.4, 0.8], upperArmR: [-0.1, -0.5, 0.85], foreArmR: [0.4, 0.4, 0.8] }, torso: [0, 0.05, 0], head: [0, 0.1, 0] }, { t: 2.2 }] },
+    { nome: "olha em volta", dur: 2.6, keys: [
+      { t: 0 }, { t: 0.8, torso: [0.25, 0.02, 0], head: [0.45, 0, 0] }, { t: 1.8, torso: [-0.25, 0.02, 0], head: [-0.45, 0, 0] }, { t: 2.6 }] },
+  ],
   estrondo: [
     { nome: "gira o martelo", dur: 2.6, keys: [
       { t: 0 }, { t: 0.4, pose: { upperArmR: [-0.35, -0.5, 0.7], foreArmR: [-0.15, -0.1, 0.95] }, torso: [-0.1, 0.04, 0] },
@@ -80,6 +89,7 @@ const LOBBY_CLIPS: Record<HeroId, string[]> = {
   tecelao: ["attack_web", "ability_acrobatic", "victory"],
   bastiao: ["attack_shield_bash", "ability_throw", "victory"],
   estrondo: ["attack_hammer", "ability_lightning", "victory"],
+  colosso: ["roar", "clap", "victory"],
 };
 /** Gestos extras de qualquer herói (clipes compartilhados): ampliam o sorteio de 3 para 6 e quebram a sensação de repetição. */
 const EXTRA_CLIPS = ["melee_punch", "melee_kick", "melee_kick2"];

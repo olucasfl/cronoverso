@@ -9,6 +9,7 @@ const ELENCO: { id: HeroId; nome: string; cor: string }[] = [
   { id: "tecelao", nome: "Homem-Aranha", cor: "#ff4057" },
   { id: "bastiao", nome: "Capitão América", cor: "#2f7bff" },
   { id: "estrondo", nome: "Thor", cor: "#2fc4ff" },
+  { id: "colosso", nome: "Hulk", cor: "#3ddc5a" },
 ];
 
 /** O único lugar do site com o botão Jogar: um cartão animado no topo do perfil (Conta), direto para a Arena. Só aparece para quem tem conta; a Home não tem botão de jogar. */
@@ -21,7 +22,7 @@ export function ArenaPortal() {
       <div className="arena-portal-txt">
         <small>Jogo do Cronoverso</small>
         <h2 id="arena-portal-titulo">Arena de Heróis</h2>
-        <p>4 heróis, 6 modos e partidas online com amigos.</p>
+        <p>5 heróis, 6 modos e partidas online com amigos.</p>
       </div>
       <Link href="/arena" className="arena-portal-jogar">Jogar</Link>
     </section>

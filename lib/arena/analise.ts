@@ -12,7 +12,7 @@ import type { Difficulty, GameModeId, HeroId } from "./core/types.ts";
  * Limite honesto: os bots só andam no chão. Torres, lajes e telhados aparecem como "nunca visitados" mesmo quando jogadores
  * humanos os usam, então o mapa de calor mostra por onde a IA luta, não por onde as pessoas jogam.
  */
-export const HEROIS: HeroId[] = ["armadura", "tecelao", "bastiao", "estrondo"];
+export const HEROIS: HeroId[] = ["armadura", "tecelao", "bastiao", "estrondo", "colosso"];
 export const MODOS_ANALISADOS: GameModeId[] = ["duelo", "arena2v2", "dominacao", "caos", "horda"];
 
 export interface PartidaBots {

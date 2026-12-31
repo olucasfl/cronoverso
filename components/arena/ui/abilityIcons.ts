@@ -1,5 +1,5 @@
 import {
-  ArrowDownToLine, ChevronsUp, CircleDot, CloudLightning, Crosshair, Eye, Grid3x3, Hammer, HandFist, Megaphone, Network, Orbit, Radio, Rocket, Shield, ShieldCheck, Skull, Sun, Waypoints, Wind, Zap, Link2,
+  ArrowDownToLine, ChevronsUp, CircleDot, CloudLightning, Crosshair, Footprints, Flame, Hand, Mountain, Eye, Grid3x3, Hammer, HandFist, Megaphone, Network, Orbit, Radio, Rocket, Shield, ShieldCheck, Skull, Sun, Waypoints, Wind, Zap, Link2,
   type LucideIcon,
 } from "lucide-react";
 import type { AbilityKey, HeroId } from "@/lib/arena/core/types";
@@ -10,6 +10,7 @@ const ICONS: Record<HeroId, Partial<Record<AbilityKey, LucideIcon>>> = {
   tecelao: { RMB: Eye, Q: Link2, E: Crosshair, SHIFT: Waypoints, V: Grid3x3, R: Network },
   bastiao: { Q: CircleDot, RMB: Shield, E: Megaphone, SHIFT: ChevronsUp, V: ArrowDownToLine, R: ShieldCheck },
   estrondo: { RMB: Shield, Q: Hammer, E: Orbit, SHIFT: Wind, V: Zap, R: CloudLightning },
+  colosso: { RMB: Shield, Q: Radio, E: Mountain, SHIFT: Footprints, V: Hand, R: Flame },
 };
 
 export const MELEE_ICON: LucideIcon = HandFist;
@@ -25,6 +26,7 @@ const SHORT: Record<HeroId, Partial<Record<AbilityKey, string>>> = {
   tecelao: { RMB: "Reflexo", Q: "Casulo", E: "Estilingue", SHIFT: "Balanço", V: "Campo", R: "Teia Total" },
   bastiao: { Q: "Arremesso", RMB: "Muralha", E: "Formação", SHIFT: "Salto", V: "Golpe", R: "Liberdade" },
   estrondo: { RMB: "Barreira", Q: "Martelo", E: "Campo", SHIFT: "Voo", V: "Trovão", R: "Despertar" },
+  colosso: { RMB: "Guarda", Q: "Palmada", E: "Salto", SHIFT: "Investida", V: "Agarrão", R: "Fúria" },
 };
 export function shortName(hero: HeroId | "dummy", key: AbilityKey): string {
   return hero === "dummy" ? "" : SHORT[hero][key] ?? "";

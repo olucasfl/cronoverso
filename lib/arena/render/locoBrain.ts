@@ -90,6 +90,7 @@ export class LocoBrain {
    * Enquanto vale, quem chama trata o herói como não-especial (animador com peso 1) e não aplica giro nem pose procedural de corpo.
    */
   drives(an: Animator, c: Combatant): boolean {
+    if (c.hero === "colosso") return c.moveLock; // salto, investida, agarrão, palmada e rugido: os clipes mandam no corpo todo, sem a pose procedural de ação
     if (c.hero !== "tecelao") return false;
     const k = c.kit as { dodgeActive?: boolean; zip?: { active: boolean; swing?: number } | null };
     return (!!k.dodgeActive && an.has("roll")) || (!!k.zip?.active && k.zip.swing !== undefined && an.has("swing"));
@@ -110,6 +111,7 @@ export class LocoBrain {
     // balanço do Aranha: soltar a corda estica o corpo (fim do clipe Swing To Land); o pulo da corda tem o mortal próprio
     if (hero === "tecelao" && kind === "zipEnd" && data?.swing && an.has("sw_rel")) { an.playOver("sw_rel", { mask: "all", speed: 1.1, fadeIn: 0.07, fadeOut: 0.22 }); return; }
     if (hero === "tecelao" && kind === "swingJump" && an.overName === "sw_rel") { an.cancelOver(0.1); return; }
+    if (hero === "colosso" && this.colossoEvent(an, kind, data)) return;
     const o = OVERS[hero]?.[kind];
     if (o && an.has(o.clip)) {
       an.playOver(o.clip, { speed: o.speed * jitter(), from: o.from, mask: o.mask ?? "upper" });
@@ -124,6 +126,44 @@ export class LocoBrain {
     }
     if (!NOT_ACTION.test(kind)) this.armsUntil = t + 0.5;
   }
+
+  /**
+   * Hulk: cada golpe do combo toca o clipe do 2003 (ou, na Fúria Total, o do Mixamo) com o auge no instante do dano da simulação
+   * (`swingHit` em colosso.ts). Salto, investida e agarrão mandam no corpo todo pelo estado do kit (ver `update`).
+   */
+  private colossoEvent(an: Animator, kind: string, data?: Record<string, unknown>): boolean {
+    if (kind === "colosso_swing") {
+      const step = (data?.step as number) ?? 0, fury = !!data?.fury;
+      const clip = (fury ? "fury" : "atk") + step;
+      if (!an.has(clip)) return true;
+      // `from` = auge do clipe − instante do golpe na simulação (>0 só quando o clipe bate antes do dano)
+      const from = fury ? [0.24, 0.12, 0.2, 0][step] : [0, 0.11, 0.14, 0][step];
+      an.playOver(clip, { speed: (fury ? 1.1 : 1.05) * jitter(), from, mask: step >= 2 ? "all" : "upper", fadeIn: 0.05, fadeOut: 0.2 });
+      this.armsUntil = -9;
+      return true;
+    }
+    if (kind === "colosso_clap_start" && an.has("clap")) { an.playOver("clap", { speed: 1.1, from: 0, mask: "all", fadeIn: 0.05, fadeOut: 0.2 }); return true; }
+    if (kind === "colosso_grab_start" && an.has("grab")) { an.playOver("grab", { speed: 1.6, from: 0, mask: "all", fadeIn: 0.05, fadeOut: 0.15 }); return true; }
+    if (kind === "colosso_throw" && an.has("throw")) { an.playOver("throw", { speed: 1.5, from: 0.1, mask: "all", fadeIn: 0.05, fadeOut: 0.25 }); return true; }
+    if (kind === "colosso_vslam" && an.has("slam_grab")) { an.playOver("slam_grab", { speed: 1.5, from: 0.9, mask: "all", fadeIn: 0.05, fadeOut: 0.3 }); return true; }
+    if (kind === "colosso_roar_start" && an.has("roar")) { an.playOver("roar", { speed: 1.6, from: 0, mask: "all", fadeIn: 0.06, fadeOut: 0.3 }); return true; }
+    return false;
+  }
+
+  private colossoName = ""; private colossoPrev = "";
+  /** Salto Esmagador e Investida de Touro: o corpo todo segue o clipe da fase atual do kit. Devolve false fora deles. */
+  private colossoBase(an: Animator, c: Combatant): boolean {
+    const k = c.kit as { leap?: { phase: string } | null; charge?: { go: number } | null };
+    let n = "";
+    if (k.leap) n = k.leap.phase === "rec" ? "smash_land" : "jump_stand";
+    else if (k.charge) n = "charge";
+    if (n && !an.has(n)) n = "";
+    const key = k.leap ? (k.leap.phase === "rec" ? "rec" : "go") : k.charge ? "charge" : "";
+    this.colossoRestart = key !== this.colossoPrev && !!key; this.colossoPrev = key;
+    this.colossoName = n;
+    return !!n;
+  }
+  private colossoRestart = false;
 
   private hurtAt = -9;
   /** Dano recebido: reação leve ou pesada por cima da locomoção. Ataque em andamento não é interrompido (só leve) e há um intervalo mínimo. */
@@ -205,6 +245,8 @@ export class LocoBrain {
     else if (cling && an.has("wall_up")) {
       // Aderência: sobe, desce ou fica pendurado na parede (clipes do Mixamo); o corpo vira de frente para ela
       name = c.vel.y > 1 ? "wall_up" : c.vel.y < -2.6 && an.has("wall_down") ? "wall_down" : an.has("fall_idle") ? "fall_idle" : "wall_up"; immediate = true; fade = 0.12;
+    } else if (c.hero === "colosso" && this.colossoBase(an, c)) {
+      name = this.colossoName; immediate = true; fade = 0.07;
     } else if (!c.grounded) {
       // salto: no instante da decolagem escolhe o clipe pelo ritmo do corpo (parado ou correndo) e o toca até o pouso, sem os braços para o alto do antigo "jump"
       if (st.airT < 0.06 && c.vel.y > 0.6) this.jumpClip = sp > 2 && an.has("jump_run") ? "jump_run" : an.has("jump_stand") ? "jump_stand" : "jump";
@@ -234,13 +276,13 @@ export class LocoBrain {
     if (name !== this.cand) { this.cand = name; this.candT = 0; } else this.candT += dt;
     if (name !== an.base && (immediate || this.candT >= ANIM.dwell || !an.base)) {
       const loco = (n: string | null) => !!n && (n === GROUP || /walk|run|sprint|strafe/.test(n));
-      an.setBase(name, { fade, sync: loco(name) && loco(an.base), speed: name === "sw_hang" || name === "sw_sit" ? 0.5 : name === "jump" ? 1.3 : name === "jump_stand" ? 1.05 : name === "jump_run" ? 1 : name === "land" ? 2.4 : name === "land_hard" ? 2.6 : 1, restart: (JUMPS.has(name) && st.airT < 0.06) || name === "land_hard" || (name === "sw_launch" && ((kz as { t?: number } | null)?.t ?? 1) < 0.06), from: JUMP_FROM[name] });
+      an.setBase(name, { fade, sync: loco(name) && loco(an.base), speed: name === "sw_hang" || name === "sw_sit" ? 0.5 : name === "jump" ? 1.3 : name === "jump_stand" ? 1.05 : name === "jump_run" ? 1 : name === "land" ? 2.4 : name === "land_hard" ? 2.6 : name === "charge" ? 1.8 : name === "smash_land" ? 1.4 : 1, restart: (JUMPS.has(name) && st.airT < 0.06) || name === "land_hard" || ((name === "jump_stand" || name === "smash_land" || name === "charge") && this.colossoRestart) || (name === "sw_launch" && ((kz as { t?: number } | null)?.t ?? 1) < 0.06), from: c.hero === "colosso" ? (name === "smash_land" ? 0.1 : name === "jump_stand" || name === "jump_run" ? 0.15 : undefined) : JUMP_FROM[name] });
     }
     // passada casada com a velocidade: zero escorregar
     if (name === GROUP) an.setLoco(this.th, sp);
     else if (/walk|run|sprint|strafe/.test(name)) {
       const cs = an.speedOf(name) || 1;
-      an.setBaseSpeed(clamp(sp / cs, ANIM.tsMin, ANIM.tsMax));
+      an.setBaseSpeed(clamp(sp / cs, ANIM.tsMin, c.hero === "colosso" ? 2.4 : ANIM.tsMax));
     }
 
     // diagonais: o corpo gira o que as pernas não cobrem

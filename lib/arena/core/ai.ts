@@ -33,6 +33,7 @@ const PROFILE: Record<HeroId, { prefer: [number, number]; attack: number; shiftM
   tecelao: { prefer: [3, 8], attack: 20, shiftMin: 9, guardKey: "RMB", guardHold: 0 },
   bastiao: { prefer: [3, 6], attack: 5, shiftMin: 8, guardKey: "RMB", guardHold: 1.8 },
   estrondo: { prefer: [8, 16], attack: 24, shiftMin: 10, guardKey: "RMB", guardHold: 1.2 },
+  colosso: { prefer: [2, 5], attack: 5, shiftMin: 8, guardKey: "RMB", guardHold: 1.3 },
 };
 
 type Mode = "engage" | "retreat" | "cover" | "disengage";
@@ -443,6 +444,14 @@ export class BotController {
         else if (ready("SHIFT") && d2 > 3 && d2 < 9 && los && roll()) inp.pressed.SHIFT = true; // só entra de investida perto
         else if (ready("V") && d2 < 14 && los && roll()) inp.pressed.V = true;
         else if (ready("RMB") && d2 > 7 && d2 < 24 && los && w.rng() < 0.25) this.guard(b, inp, { guardKey: "RMB", guardHold: 1.8 }, t);
+        break;
+      }
+      case "colosso": { // sem ataque à distância: fecha com salto ou investida e luta de perto
+        if (d2 > 10 && d2 < 22 && los && ready("E") && roll()) inp.pressed.E = true;
+        else if (d2 > prof_shift(self) && d2 < 14 && los && ready("SHIFT") && roll()) inp.pressed.SHIFT = true;
+        else if ((d2 < 7 || (d2 < 10 && target.pos.y > 1.2)) && ready("Q") && los && roll()) inp.pressed.Q = true;
+        else if (d2 < 4 && ready("V") && los && roll()) inp.pressed.V = true;
+        else if (d2 < 3.2 && ready("RMB") && w.rng() < 0.1) this.guard(b, inp, { guardKey: "RMB", guardHold: 1.1 }, t);
         break;
       }
       case "estrondo": {

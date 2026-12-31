@@ -45,6 +45,20 @@ export const LORE: Record<HeroId, HeroLore> = {
     fracos: ["Depende de acumular pilhas de Carga Estática para o dano alto", "O Golpe Trovão e a Ultimate mostram o círculo no chão 0,6 s antes: dá tempo de esquivar", "Com o martelo arremessado, o ataque básico fica indisponível"],
     curiosidade: "Com 3 pilhas no alvo, o Golpe Trovão ou o Arremesso do Mjölnir causam quase o dobro do dano.",
   },
+  colosso: {
+    identidade: "Bruce Banner · o cientista que não pode ficar com raiva",
+    historia: [
+      "Bruce Banner era um físico nuclear brilhante, até que um experimento com raios gama saiu errado e ele se jogou na frente da explosão para salvar um garoto. Sobreviveu, mas algo ficou dentro dele: quando a raiva sobe, o corpo cresce, a pele fica verde e quem aparece é o Hulk.",
+      "Os dois nunca concordaram sobre nada. Bruce quer paz; o Hulk quer que o deixem em paz. Com o tempo, os Vingadores aprenderam que o melhor lugar para ele é bem na frente de tudo o que é grande e perigoso demais para os outros.",
+    ],
+    estilo: "Brigador de perto. Anda direto para cima, aguenta o que vier e fica mais forte a cada soco que dá e que leva.",
+    dificuldade: "Fácil",
+    combina: "Times com quem atira de longe: ele puxa a atenção, quebra a formação inimiga e abre espaço para os outros.",
+    sofre: "Quem atira e se afasta: ele não tem nenhum ataque à distância, só saltos e investidas que dá para ler.",
+    fortes: ["A maior vida do elenco e golpes que atingem em área", "A Fúria cresce com o combate e vira dano e velocidade", "Salto Esmagador e Investida fecham a distância rápido", "O Agarrão tira um inimigo da luta e o usa como projétil"],
+    fracos: ["Nenhum ataque à distância", "O círculo do Salto aparece desde o início: dá para sair", "Bater na parede com a Investida o deixa atordoado", "Corpo grande: é fácil de acertar"],
+    curiosidade: "Correr em linha reta enche o Embalo e vale até 30% de velocidade; virar de lado joga tudo fora.",
+  },
   armadura: {
     identidade: "Tony Stark · gênio, bilionário e inventor",
     historia: [

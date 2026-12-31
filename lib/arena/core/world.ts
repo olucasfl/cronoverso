@@ -20,11 +20,14 @@ export interface WorldBounds { minX: number; maxX: number; minZ: number; maxZ: n
 /** Maior deslocamento por sub-passo da física fina: abaixo da espessura da parede mais fina do mapa (25 cm) e do degrau. */
 const SUBSTEP = 0.2;
 
+/** Tamanho do Hulk em relação aos outros heróis. */
+export const HULK_SCALE = 1.3;
 export function makeCombatant(id: string, hero: HeroId | "dummy", team: Team, hp: number, pos: V = v(), ctrl: Combatant["ctrl"] = "dummy"): Combatant {
   const cd = {} as Combatant["cd"];
   for (const k of ABILITY_KEYS) cd[k] = 0;
+  const big = hero === "colosso" ? HULK_SCALE : 1; // o Hulk é maior que os outros: o corpo e o visual crescem juntos
   return {
-    id, team, hero, pos: { ...pos }, vel: v(), yaw: 0, radius: BODY.radius, height: BODY.height,
+    id, team, hero, pos: { ...pos }, vel: v(), yaw: 0, radius: BODY.radius * big, height: BODY.height * big, ...(big !== 1 ? { scale: big } : {}),
     hp, maxHp: hp, alive: true, grounded: true, cd, ult: 0, status: {}, gravityScale: 1, moveLock: false, kit: {}, ctrl,
   };
 }

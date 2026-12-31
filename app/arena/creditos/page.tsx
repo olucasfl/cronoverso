@@ -8,6 +8,7 @@ const MODELOS = [
   { heroi: "Capitão América", modelo: "Capitan America (idle)", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
   { heroi: "Capitão América (escudo)", modelo: "Escudo Capitán América", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
   { heroi: "Thor", modelo: "Thor (texturizado e riggado)", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
+  { heroi: "Hulk", modelo: "Cartoonic Hulk (texturizado e riggado)", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
 ];
 
 /** Animações: pacotes do Mixamo (Adobe), convertidos para clipes compactos e religados a cada herói. */
@@ -19,7 +20,7 @@ export default function Creditos() {
       <p><Link href="/arena">← Voltar à Arena</Link></p>
       <h1>Créditos da Arena de Heróis</h1>
       <p>
-        A Arena é um projeto de fã, sem fins comerciais. Os heróis são Homem de Ferro, Homem-Aranha, Capitão América e Thor,
+        A Arena é um projeto de fã, sem fins comerciais. Os heróis são Homem de Ferro, Homem-Aranha, Capitão América, Thor e Hulk,
         com as mesmas fotos do Cronoverso. Sem ligação com os titulares dos personagens.
       </p>
       <table>
@@ -36,7 +37,13 @@ export default function Creditos() {
         </tbody>
       </table>
       <h2>Animações</h2>
-      <p>{ANIMACOES}. Os arquivos originais não vão para o repositório; só os clipes convertidos (<code>public/models/arena/anims/clips.json</code>). Cada clipe usado está listado em <code>tools/anims/selecao.json</code>.</p>
+      <p>{ANIMACOES}. Os golpes, o salto, a investida, o agarrão, a palmada e o rugido do Hulk usam clipes do jogo &quot;The Hulk&quot; (2003) e do Mixamo.</p>
+      <p>
+        This work is based on &quot;<a href="https://sketchfab.com/3d-models/the-hulk-2003-video-game-fmv-tex-and-anims-e670eaa8f7c447e886bf538c05d45f2c" rel="noopener noreferrer" target="_blank">The Hulk 2003: Video Game | FMV Tex And Anims</a>&quot;
+        by <a href="https://sketchfab.com/TurkishDude" rel="noopener noreferrer" target="_blank">TurkishDude</a> licensed under{" "}
+        <a href="http://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer" target="_blank">CC-BY-4.0</a>. Só as animações foram usadas, convertidas para o esqueleto do Hulk da Arena.
+      </p>
+      <p>Os arquivos originais não vão para o repositório; só os clipes convertidos (<code>public/models/arena/anims/clips.json</code>). Cada clipe usado está listado em <code>tools/anims/selecao.json</code>.</p>
       <h2>Sons</h2>
       <p>
         Os efeitos de arma e habilidade vêm de faixas baixadas de bancos de áudio gratuitos (Pixabay e Freesound: dragon-studio, yodguard, universfield,

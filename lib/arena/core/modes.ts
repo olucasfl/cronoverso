@@ -27,7 +27,7 @@ export const DIFFICULTIES: DifficultyInfo[] = [
 
 export interface RosterSlot { nome: string; hero: import("./types").HeroId | null; team: "ally" | "foe" | "solo"; rotulo: string }
 
-const ORDER: import("./types").HeroId[] = ["armadura", "tecelao", "bastiao", "estrondo"];
+const ORDER: import("./types").HeroId[] = ["armadura", "tecelao", "bastiao", "estrondo", "colosso"];
 
 /** Quem aparece na partida de cada modo: o jogador e os bots (heróis escolhidos em sequência, sem repetir o seu). */
 export function rosterFor(mode: import("./types").GameModeId, hero: import("./types").HeroId): RosterSlot[] {

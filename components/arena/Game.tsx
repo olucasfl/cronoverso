@@ -17,6 +17,7 @@ import { crossed, loadPrefs, type AudioPrefs, type Canal } from "@/lib/arena/aud
 import { createGameNet, type NetBoot } from "@/lib/arena/online/net/gameNet";
 import { Match, type Orb, type OnlineSlot, type Alert, type Banner, type HudSnap, type KillEntry, type MatchConfig, type Summary } from "@/lib/arena/core/match";
 import { clamp, flat, yawDir } from "@/lib/arena/core/math";
+import { HULK_SCALE } from "@/lib/arena/core/world";
 import type { AbilityKey, HeroId } from "@/lib/arena/core/types";
 import { readPad, EMPTY_PAD, type PadState } from "@/lib/arena/gamepad";
 import { touch, isTouchDevice, loadTouchPrefs, assistAim } from "@/lib/arena/touch";
@@ -280,7 +281,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const scene = arena.scene;
     const poeira = new Poeira(scene);
     const flash = new MuzzleFlash(scene);
-    const FLASH_COR: Record<string, string> = { armadura: "#9fe8ff", tecelao: "#ffffff", bastiao: "#9ec8ff", estrondo: "#ffe9a0" };
+    const FLASH_COR: Record<string, string> = { armadura: "#9fe8ff", tecelao: "#ffffff", bastiao: "#9ec8ff", estrondo: "#ffe9a0", colosso: "#b6ff6a" };
     const FLASH_EV = new Set(["shot", "salvo", "webshot", "boltShot", "beamStart", "meleeSwing"]);
     const _fp = new THREE.Vector3();
     const minions = new Minions(scene);
@@ -456,7 +457,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         if (c.hero === "tecelao" && !c.boss) liftDark(inst);
         applyRim(inst.model, rimColor(c.team, player.team, c === player), c === player ? 0.5 : 0.6);
         let aura: THREE.Group | undefined;
-        if (c.boss || c.elite) { inst.pivot.scale.setScalar(c.scale ?? 1); aura = corruptBoss(inst, c.scale ?? 1); }
+        const extra = (c.scale ?? 1) / (c.hero === "colosso" ? HULK_SCALE : 1); // o modelo do Hulk já nasce maior
+        if (extra !== 1) inst.pivot.scale.setScalar(extra);
+        if (c.boss || c.elite) aura = corruptBoss(inst, extra);
         const { tag, fill } = makeTag(c);
         // contorno de aliado atrás de paredes: cápsula azul leve, só aparece quando a linha de visão está bloqueada
         const sil = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, Math.max(0.2, c.height - 0.8), 4, 12), new THREE.MeshBasicMaterial({ color: "#2fc4ff", transparent: true, opacity: 0.34, depthTest: false, depthWrite: false }));
