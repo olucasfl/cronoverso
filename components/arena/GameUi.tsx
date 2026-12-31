@@ -17,7 +17,7 @@ import { AbilityBar } from "./ui/AbilityBar";
 import { KillFeed } from "./ui/KillFeed";
 import { Announcer, ToastStack } from "./ui/Announcer";
 import { DeathBanner } from "./ui/DeathBanner";
-import { ResourceChip } from "./ui/ResourceChip";
+import { EnergyBar, ResourceChip } from "./ui/ResourceChip";
 import "./ui/ux.css";
 import "./ui/telas.css";
 import { EscShell, type EscItem } from "./ui/EscShell";
@@ -235,6 +235,7 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab, 
 
       <ToastStack className="ux-toasts-hud" items={alerts.slice(-3)} />
       <ResourceChip hero={snap.hero} resources={snap.resources} />
+      <EnergyBar hero={snap.hero} resources={snap.resources} />
       {myBeacon && <div className="ar-revive"><span>Reviver aliado: fique perto do sinalizador ({myBeacon.left.toFixed(0)}s)</span><i><u style={{ transform: `scaleX(${myBeacon.progress})` }} /></i></div>}
       {snap.shielded && <p className="ar-shield">Proteção de renascimento</p>}
       {snap.mode === "treino" && <p className="ar-chips"><kbd>H</kbd> Trocar herói <kbd>U</kbd> Ultimate 100% <kbd>T</kbd> Recarga rápida</p>}

@@ -7,7 +7,7 @@ import type { HeroId } from "@/lib/arena/core/types";
  * Só aparece quando importa (combustível gasto, guarda carregando...). As cargas de habilidade (ex.: fios de teia) ficam no próprio botão.
  */
 const PRIMARIO: Record<HeroId, { label: RegExp; glyph: "flame" | "shield" | "bolt" } | null> = {
-  armadura: { label: /Combust|Superaquec/, glyph: "flame" },
+  armadura: null, // a energia do voo agora é a EnergyBar
   bastiao: { label: /Energia/, glyph: "shield" },
   estrondo: { label: /Tempestade/, glyph: "bolt" },
   tecelao: null,
@@ -29,6 +29,23 @@ export function ResourceChip({ hero, resources }: { hero: HeroId; resources: Hud
   return (
     <div className="ux-chip" data-on={show ? "1" : "0"} data-hot={hot ? "1" : "0"} data-low={!hot && cfg.glyph === "flame" && f < 0.3 ? "1" : "0"} data-full={f > 0.995 ? "1" : "0"} role="img" aria-label={`${r.label}: ${Math.round(f * 100)}%`}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d={GLYPH[cfg.glyph]} /></svg>
+      <i><b style={{ transform: `scaleX(${f})` }} /></i>
+    </div>
+  );
+}
+
+/** Energia que acaba (combustível do voo, fôlego na parede): barra bem simples no centro de baixo. Só aparece quando começa a gastar,
+ *  regenera à vista e some de novo quando volta a 100%. Fica vermelha ao superaquecer e amarela quando está acabando. */
+const ENERGIA: Partial<Record<HeroId, RegExp>> = { armadura: /Combust|Superaquec/, tecelao: /Fôlego/ };
+export function EnergyBar({ hero, resources }: { hero: HeroId; resources: HudSnap["resources"] }) {
+  const re = ENERGIA[hero];
+  const r = re ? resources.find((x) => re.test(x.label)) : undefined;
+  if (!r) return null;
+  const f = Math.max(0, Math.min(1, r.value / r.max)), hot = r.label === "Superaquecido";
+  const show = hot || f < 0.995;
+  return (
+    <div className="ux-energia" data-on={show ? "1" : "0"} data-hot={hot ? "1" : "0"} data-low={!hot && f < 0.3 ? "1" : "0"} role="img" aria-label={`Energia: ${Math.round(f * 100)}%`}>
+      <small>{hot ? "Superaquecido" : "Energia"}</small>
       <i><b style={{ transform: `scaleX(${f})` }} /></i>
     </div>
   );

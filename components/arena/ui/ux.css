@@ -192,3 +192,13 @@
 .ar-game[data-touch="1"] .ux-dead-keys { display: none; } .ar-game[data-touch="1"] .ux-dead-back b { font-size: 2rem; }
 @media (max-height: 460px) { .ux-dead-core { gap: 0.4rem; transform: none; } .ux-dead-skull { width: 4rem; height: 4rem; } .ux-dead-skull svg { width: 2.4rem; height: 2.4rem; } .ux-dead-back b { font-size: 1.8rem; } .ux-dead-killer .ar-por { width: 2.6rem; height: 2.6rem; } .ux-dead-killer b { font-size: 1.1rem; } }
 @media (prefers-reduced-motion: reduce) { .ux-dead-flash, .ux-dead-skull i, .ux-dead-vig { animation: none; } .ux-dead-vig, .ux-dead-dark { opacity: 1; } .ux-dead-skull, .ux-dead-killer, .ux-dead-back, .ux-dead-keys { animation: none; } }
+
+/* energia que acaba (voo, fôlego): barra simples no centro de baixo; só opacity/transform */
+.ux-energia { position: absolute; left: 50%; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 5.6rem); transform: translateX(-50%); display: grid; justify-items: center; gap: 0.2rem; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.ux-energia[data-on="1"] { opacity: 0.95; }
+.ux-energia small { font: 800 0.62rem "Saira Condensed", sans-serif; letter-spacing: 0.22em; text-transform: uppercase; color: var(--ux-text); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+.ux-energia i { display: block; width: 11rem; height: 0.4rem; border-radius: 0.2rem; background: rgba(255, 255, 255, 0.2); overflow: hidden; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
+.ux-energia b { display: block; width: 100%; height: 100%; background: #6fd6ff; transform-origin: left; transition: transform 0.12s linear; }
+.ux-energia[data-low="1"] b { background: var(--ux-gold); }
+.ux-energia[data-hot="1"] b { background: var(--ux-foe); } .ux-energia[data-hot="1"] small { color: var(--ux-foe); }
+@media (prefers-reduced-motion: reduce) { .ux-energia, .ux-energia b { transition: none; } }
