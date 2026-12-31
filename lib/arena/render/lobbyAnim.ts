@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { EMOTE_LOBBY_BASE, emoteDe } from "../emotes.ts";
 import type { HeroId } from "../core/types";
 import type { HeroInstance } from "./AssetPipeline";
 import { HeroPoser, type PoseSpec, type SegKey, type V3 } from "./Rig";
@@ -125,6 +126,10 @@ export class LobbyActor {
   /** Dispara um gesto (índice dado, ou sorteado). Devolve o índice usado. */
   play(idx?: number): number {
     const an = this.inst.anim, clips = LOBBY_CLIPS[this.id];
+    // 100+ = dança da roda de gestos (corpo todo; o mesmo índice vale para a sala toda)
+    const em = idx !== undefined && idx >= EMOTE_LOBBY_BASE ? emoteDe(idx - EMOTE_LOBBY_BASE) : null;
+    if (em && an?.has(em.clip)) { an.playOver(em.clip, { mask: "all", fadeIn: 0.25, fadeOut: 0.4 }); this.next = RARO_MIN + Math.random() * RARO_VAR + em.dur; return idx!; }
+    if (idx !== undefined && idx >= EMOTE_LOBBY_BASE) return idx;
     if (an?.has("lobby_idle")) {
       const pool = [...clips, ...EXTRA_CLIPS], n = pool.length;
       // clique/rede manda o índice (0..2, o mesmo para a sala toda); o sorteio sozinho usa o saco e nunca repete o último

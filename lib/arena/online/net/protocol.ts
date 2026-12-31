@@ -76,6 +76,8 @@ export function sanitizarInput(raw: unknown): Input {
     move: { x: mx, z: mz }, aim: { x: ax, y: ay, z: az },
     jump: o.jump === true, jumpPressed: o.jumpPressed === true, doubleJump: o.doubleJump === true,
     lmb: o.lmb === true, lmbPressed: o.lmbPressed === true, melee: o.melee === true, pressed: marcas(o.pressed), held: marcas(o.held),
+    emote: fin(o.emote) && Number.isInteger(o.emote) && o.emote >= 0 && o.emote <= 16 ? o.emote : 0,
+    emoteN: fin(o.emoteN) && Number.isInteger(o.emoteN) && o.emoteN >= 0 && o.emoteN < 1e9 ? o.emoteN : 0,
   };
 }
 

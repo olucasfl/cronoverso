@@ -775,3 +775,16 @@ test("horda: o aviso da missão aparece no intervalo, antes de a onda começar, 
   assert.equal(s.preview, undefined, "o aviso grande some quando a onda começa");
   assert.equal(s.objective?.title, pv.mission.title, "o cartão do canto tem o mesmo texto do aviso");
 });
+
+test("gesto: o pedido na entrada vira um evento `emote` para todos, uma vez por contador, com intervalo mínimo", () => {
+  const m = new Match({ mode: "treino", hero: "armadura", difficulty: "medio", seed: 5 });
+  live(m);
+  const emotes = () => m.world.events.filter((e) => e.kind === "emote");
+  const pede = (n: number, id = 3) => { const i = emptyInput(); i.emote = id; i.emoteN = n; for (let k = 0; k < 3; k++) m.step(i); };
+  pede(1); assert.equal(emotes().length, 1);
+  assert.equal(emotes()[0].owner, m.player.id); assert.equal(emotes()[0].data.id, 2, "vaga 3 = índice 2");
+  pede(1); assert.equal(emotes().length, 1, "mesmo contador não repete");
+  run(m, 0.7); pede(2, 1); assert.equal(emotes().length, 2);
+  pede(3, 1); assert.equal(emotes().length, 2, "dentro de 0,6 s não vale");
+  run(m, 0.7); const e = emptyInput(); e.emote = 0; e.emoteN = 4; m.step(e); assert.equal(emotes().length, 2, "emote 0 = nenhum");
+});

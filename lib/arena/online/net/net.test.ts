@@ -282,6 +282,8 @@ test("rede: quem sai e volta à partida recebe snapshots de novo", () => {
 
 test("rede: a entrada é saneada (vetor gigante, NaN, campos faltando) antes de chegar à simulação", async () => {
   const { sanitizarInput, sanitizarCmds, snapshotValido } = await import("./protocol.ts");
+  assert.deepEqual([sanitizarInput({ emote: 3, emoteN: 7 }).emote, sanitizarInput({ emote: 3, emoteN: 7 }).emoteN], [3, 7]);
+  assert.deepEqual([sanitizarInput({ emote: 99, emoteN: -1 }).emote, sanitizarInput({ emote: "x", emoteN: 1.5 }).emoteN], [0, 0], "lixo vira nenhum");
   const i = sanitizarInput({ move: { x: 30, z: 40 }, aim: { x: 0, y: 0, z: 0 }, lmb: "sim", pressed: { Q: true, HACK: true, E: 1 } });
   assert.ok(Math.abs(Math.hypot(i.move.x, i.move.z) - 1) < 1e-9);
   assert.deepEqual(i.aim, { x: 0, y: 0, z: -1 });

@@ -10,6 +10,8 @@ export class InputManager {
   yaw = Math.PI; pitch = -0.12;
   readonly down = new Set<string>();
   readonly pressedQ: Partial<Record<AbilityKey, boolean>> = {};
+  /** Gesto pedido (vaga + 1) e contador do pedido; vão na entrada para o anfitrião disparar o evento. */
+  emote = 0; emoteN = 0;
   lmbDown = false; rmbDown = false; lmbPressed = false; meleePressed = false; jumpPressed = false; doubleJump = false; lastJump = -9;
   padPrev = { jump: false, fire: false, pause: false, Q: false, E: false, SHIFT: false, V: false, R: false, RMB: false };
 

@@ -192,6 +192,15 @@ export class Match {
   private pendingJoin: OnlineSlot[] = [];
   /** Entrada mais recente de cada humano remoto (partida online). */
   readonly remoteInputs = new Map<string, Input>();
+  private emoteSeen = new Map<string, number>(); private emoteAt = new Map<string, number>();
+  /** Gesto pedido na entrada de quem joga: vira o evento `emote` (todos veem, inclusive pela rede). Contador que não mudou = já tratado; no máximo um gesto a cada 0,6 s. */
+  private emoteIn(c: Combatant, inp: Input) {
+    if (!inp.emoteN || inp.emoteN === (this.emoteSeen.get(c.id) ?? 0)) return;
+    this.emoteSeen.set(c.id, inp.emoteN);
+    if (!inp.emote || !c.alive || this.phase === "over" || this.replica) return;
+    const w = this.world; if (w.time - (this.emoteAt.get(c.id) ?? -9) < 0.6) return;
+    this.emoteAt.set(c.id, w.time); w.fx("emote", c, { id: inp.emote - 1 });
+  }
 
   constructor(cfg: MatchConfig) {
     this.cfg = cfg;
@@ -435,9 +444,9 @@ export class Match {
     const acting = this.phase === "live" || this.phase === "suddenDeath";
     const myTeamBeacon = (team: Team) => this.beacons.find((b) => b.team === team);
     for (const c of w.combatants) {
-      if (c === this.player && !this.cfg.auto) w.setInput(c.id, acting && c.alive ? playerInput : emptyInput());
+      if (c === this.player && !this.cfg.auto) { w.setInput(c.id, acting && c.alive ? playerInput : emptyInput()); this.emoteIn(c, playerInput); }
       else if (c.cls) w.setInput(c.id, acting && c.alive ? this.minionInput(c) : emptyInput());
-      else if (c.ctrl === "remote") w.setInput(c.id, acting && c.alive ? (this.remoteInputs.get(c.id) ?? emptyInput()) : emptyInput());
+      else if (c.ctrl === "remote") { const ri = this.remoteInputs.get(c.id) ?? emptyInput(); w.setInput(c.id, acting && c.alive ? ri : emptyInput()); if (acting) this.emoteIn(c, ri); }
       else if (c.ctrl === "bot" || (this.cfg.auto && c === this.player)) {
         const bc = myTeamBeacon(c.team);
         w.setInput(c.id, acting && c.alive ? this.ai.think(c, w, { point: this.cfg.mode === "dominacao" ? this.map.point : undefined, chasePlayerId: undefined, terrain: this.map.terrain, pillars: this.map.obstacles, heals: this.healSpots(), covers: this.coverPoints, path: this.map.winding ? this.botPath : undefined, revive: bc ? { x: bc.pos.x, z: bc.pos.z } : undefined, follow: this.cfg.mode === "horda" && this.player.alive && c !== this.player ? { x: this.player.pos.x, z: this.player.pos.z } : undefined }) : emptyInput());

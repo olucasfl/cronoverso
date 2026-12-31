@@ -1,6 +1,7 @@
-// Poses do pódio (vitória e derrota) -> mesclam no clips.json que já existe, sem mexer nos outros clipes.
+// Clipes avulsos (poses do pódio, gestos/danças) -> mesclam no clips.json que já existe, sem mexer nos outros clipes.
 // Usa o esqueleto de referência gravado no próprio clips.json (src), então não precisa do X Bot nem dos pacotes originais.
-// Uso (de dentro de cronoverso/): node tools/anims/podio.mjs Defeated.fbx Defeat.fbx Defeat_1.fbx Victory.fbx Victory_1.fbx
+// Uso (de dentro de cronoverso/): node tools/anims/podio.mjs nome=arquivo.fbx [nome=arquivo.fbx ...]
+//   ex.: podio_vitoria_0=Victory.fbx emote_soul=Northern_Soul_Spin_Combo.fbx
 globalThis.document ??= { createElementNS: () => ({ style: {}, addEventListener() {}, removeEventListener() {}, set src(_v) {}, get src() { return ""; } }), createElement: () => ({ style: {}, getContext: () => null }) };
 import fs from "node:fs";
 import * as THREE from "three";
@@ -38,10 +39,8 @@ function converter(arq) {
   return { dur: +dur.toFixed(3), n, fps: FPS, loop: false, speed: 0, q: b64(q), hy: b64(hy), _h0: +(h0 * unidade).toFixed(3), _tracks: clip.tracks.length };
 }
 
-const [defeated, defeat, defeat1, victory, victory1] = process.argv.slice(2);
-const ENT = { podio_derrota_0: defeated, podio_derrota_1: defeat, podio_derrota_2: defeat1, podio_vitoria_0: victory, podio_vitoria_1: victory1 };
-for (const [nome, arq] of Object.entries(ENT)) {
-  if (!arq) continue;
+for (const par of process.argv.slice(2)) {
+  const i = par.indexOf("="), nome = par.slice(0, i), arq = par.slice(i + 1);
   const c = converter(arq);
   console.log(nome.padEnd(18), `${c.dur}s`, `${c.n}q`, `quadril ${c._h0} m (ref ${hipsH})`, `${c._tracks} trilhas`, `${((c.q.length + c.hy.length) / 1024).toFixed(0)} KB`);
   delete c._h0; delete c._tracks; j.clips[nome] = c;

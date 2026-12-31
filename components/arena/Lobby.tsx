@@ -1,7 +1,9 @@
 "use client";
 
 import { modoParaSala } from "@/lib/arena/online/modoSala";
-import { useEffect, useRef, useState } from "react";
+import { RodaGestos } from "./ui/RodaGestos";
+import { EMOTES } from "@/lib/arena/emotes";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Difficulty, GameModeId, HeroId } from "@/lib/arena/core/types";
 import { DIFFICULTIES, MODES, MODE_RULES } from "@/lib/arena/core/modes";
 import { HEROES, HERO_ORDER } from "@/lib/arena/heroes";
@@ -196,6 +198,29 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
     return () => window.removeEventListener("keydown", k);
   }, [drawer]);
 
+  // roda de gestos (B segurado; soltar usa): só com o palco à vista
+  const [roda, setRoda] = useState<number | null>(null);
+  const [emoteReq, setEmoteReq] = useState<{ i: number; n: number } | null>(null);
+  const palcoCoberto = opcoes || drawer || tab === "modos" || tab === "social" || tab === "sala";
+  const rodaRef = useRef<number | null>(null);
+  useEffect(() => { rodaRef.current = roda; }, [roda]);
+  const usarGesto = useCallback((i: number) => { setRoda(null); if (EMOTES[i]) setEmoteReq({ i, n: Date.now() }); }, []);
+  useEffect(() => {
+    const campo = (t: EventTarget | null) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable);
+    const kd = (e: KeyboardEvent) => {
+      if (campo(e.target)) return;
+      if (e.code === "KeyB" && !e.repeat && !palcoCoberto) { setRoda((r) => (r === null ? -1 : r)); e.preventDefault(); return; }
+      if (rodaRef.current === null) return;
+      if (e.code === "Escape") { setRoda(null); e.preventDefault(); return; }
+      const m = /^(?:Digit|Numpad)([1-8])$/.exec(e.code);
+      if (m) { usarGesto(Number(m[1]) - 1); e.preventDefault(); }
+    };
+    const ku = (e: KeyboardEvent) => { if (e.code === "KeyB" && rodaRef.current !== null) { const i = rodaRef.current; if (i >= 0) usarGesto(i); else setRoda(null); } };
+    const sai = () => setRoda(null);
+    window.addEventListener("keydown", kd); window.addEventListener("keyup", ku); window.addEventListener("blur", sai);
+    return () => { window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); window.removeEventListener("blur", sai); };
+  }, [palcoCoberto, usarGesto]);
+
   const info = (() => {
     if (ab === "P") return { nome: h.passiva.nome, tag: "Passiva", texto: h.passiva.texto, nums: "" };
     if (ab === "LMB") return { nome: h.basico.nome, tag: "Ataque básico", texto: h.basico.texto, nums: `${h.basico.dano} de dano` };
@@ -205,8 +230,9 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
 
   return (
     <div className="ar-lobby" data-tab={tab} data-detalhe={tab === "herois" && detalhe ? "1" : "0"} style={{ ["--cor" as string]: h.cor }}>
-      <Lobby3D onGesto={online.enviarGesto} gesto={online.gesto} perfil={tab === "herois" && detalhe} coberto={opcoes || drawer || tab === "modos" || tab === "social" || tab === "sala"} heroId={hero} modo={mode} titulo={tab === "herois" ? undefined : ""} squad={tab === "jogar" ? squad : null} onSlot={aoClicarVaga} onPerfil={aoClicarSlot} onReady={onReady} onFps={setFps} />
+      <Lobby3D emoteReq={emoteReq} onGesto={online.enviarGesto} gesto={online.gesto} perfil={tab === "herois" && detalhe} coberto={opcoes || drawer || tab === "modos" || tab === "social" || tab === "sala"} heroId={hero} modo={mode} titulo={tab === "herois" ? undefined : ""} squad={tab === "jogar" ? squad : null} onSlot={aoClicarVaga} onPerfil={aoClicarSlot} onReady={onReady} onFps={setFps} />
       <div className="ar-vignette" aria-hidden="true" />
+      {roda !== null && <RodaGestos livre sel={roda} onSel={setRoda} onUsar={usarGesto} onFechar={() => setRoda(null)} />}
 
       <header className="ar-top">
         <ExitLink />

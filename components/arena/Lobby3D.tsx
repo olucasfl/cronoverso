@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { EMOTE_LOBBY_BASE } from "@/lib/arena/emotes";
 import * as THREE from "three";
 import type { GameModeId, HeroId } from "@/lib/arena/core/types";
 import { DEFAULT_MAP, layoutFor } from "@/lib/arena/core/maps";
@@ -14,7 +15,7 @@ import { buildStage } from "@/lib/arena/render/StageScene";
 
 /** Uma vaga do palco do esquadrão (4 pedestais). hero = null → vaga livre com botão "+". */
 export interface SlotView { key: string; /** id do usuário (para gestos sincronizados) */ uid?: string; hero: HeroId | null; team: "a" | "b" | "ffa" | "coop"; nome: string; host: boolean; ready: boolean; you: boolean; bot: boolean; /** Sem sala: esconde "aguardando". */ offline?: boolean; /** Perfil que abre ao clicar no nome (só jogadores de verdade). */ username?: string }
-interface Props { onGesto?: (g: number) => void; gesto?: { de: string; g: number; n: number } | null; perfil?: boolean; /** Algo (Opções, modos, social) cobre a tela: o palco desenha a 10 quadros por segundo. */ coberto?: boolean; heroId: HeroId; squad?: SlotView[] | null; onSlot?: (i: number) => void; onRemove?: (i: number) => void; onPerfil?: (s: SlotView) => void; onReady?: () => void; onFps?: (fps: number) => void; /** Modo escolhido: o fundo do palco é o mapa dele. */ modo?: GameModeId; /** Nome gigante ao fundo; sem valor, usa o nome do herói. */ titulo?: string }
+interface Props { /** Dança da roda de gestos pedida pelo jogador (vaga e instante): toca no seu herói e avisa a sala. */ emoteReq?: { i: number; n: number } | null; onGesto?: (g: number) => void; gesto?: { de: string; g: number; n: number } | null; perfil?: boolean; /** Algo (Opções, modos, social) cobre a tela: o palco desenha a 10 quadros por segundo. */ coberto?: boolean; heroId: HeroId; squad?: SlotView[] | null; onSlot?: (i: number) => void; onRemove?: (i: number) => void; onPerfil?: (s: SlotView) => void; onReady?: () => void; onFps?: (fps: number) => void; /** Modo escolhido: o fundo do palco é o mapa dele. */ modo?: GameModeId; /** Nome gigante ao fundo; sem valor, usa o nome do herói. */ titulo?: string }
 /** Coroa dourada do líder da sala (vetor, sem emoji). */
 export function Coroa({ className }: { className?: string }) {
   return (
@@ -43,9 +44,9 @@ interface Current { id: HeroId; inst: HeroInstance; actor: LobbyActor }
 const FOV = 30;
 
 /** Palco cinematográfico em tela cheia: cenário real, herói grande visto de baixo, nome gigante atrás dele. */
-export function Lobby3D({ onGesto, gesto, perfil = false, coberto = false, heroId, squad, onSlot, onRemove, onPerfil, onReady, onFps, titulo, modo }: Props) {
+export function Lobby3D({ emoteReq, onGesto, gesto, perfil = false, coberto = false, heroId, squad, onSlot, onRemove, onPerfil, onReady, onFps, titulo, modo }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const api = useRef<{ setHero: (id: HeroId) => void; setModo: (m: GameModeId) => void; setTitulo: (t?: string) => void; setSquad: (s: SlotView[] | null) => void; setPerfil: (on: boolean) => void; playFor: (uid: string, g: number) => void } | null>(null);
+  const api = useRef<{ setHero: (id: HeroId) => void; setModo: (m: GameModeId) => void; setTitulo: (t?: string) => void; setSquad: (s: SlotView[] | null) => void; setPerfil: (on: boolean) => void; playEmote: (i: number) => void; playFor: (uid: string, g: number) => void } | null>(null);
   const tagRefs = useRef<(HTMLDivElement | null)[]>([]);
   const squadRef = useRef<SlotView[] | null>(squad ?? null);
   const slotRef = useRef(onSlot);
@@ -55,6 +56,7 @@ export function Lobby3D({ onGesto, gesto, perfil = false, coberto = false, heroI
   const gestoRef = useRef(onGesto);
   useEffect(() => { gestoRef.current = onGesto; });
   useEffect(() => { if (gesto) api.current?.playFor(gesto.de, gesto.g); }, [gesto]);
+  useEffect(() => { if (emoteReq) api.current?.playEmote(emoteReq.i); }, [emoteReq]);
   const readyRef = useRef(onReady);
   const fpsRef = useRef(onFps);
   const cobertoRef = useRef(coberto);
@@ -242,7 +244,12 @@ export function Lobby3D({ onGesto, gesto, perfil = false, coberto = false, heroI
       renderer.toneMappingExposure = 1.0;
     };
     const playFor = (uid: string, g: number) => { members.forEach((m, i) => { if (m && squadRef.current?.[i]?.uid === uid) m.actor.play(g); }); };
-    api.current = { setHero, setModo, setTitulo, setSquad, setPerfil, playFor };
+    const playEmote = (i: number) => {
+      const g = EMOTE_LOBBY_BASE + i;
+      members.forEach((m, k) => { if (m && squadRef.current?.[k]?.you) { m.actor.play(g); gestoRef.current?.(g); } });
+      if (current && !members.some((m) => m)) { current.actor.play(g); gestoRef.current?.(g); }
+    };
+    api.current = { setHero, setModo, setTitulo, setSquad, setPerfil, playFor, playEmote };
 
     let raf = 0, last = performance.now(), t = 0, frames = 0, fpsT = 0;
     (window as unknown as { __lobbyStats?: () => unknown }).__lobbyStats = () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length ?? 0, pixelRatio: renderer.getPixelRatio() });

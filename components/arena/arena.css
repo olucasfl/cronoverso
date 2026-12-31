@@ -971,3 +971,26 @@
 .ar-lore-fa b { display: block; font: 800 0.85rem "Saira Condensed", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #2a3566; }
 .ar-lore-fa ul { margin: 0.3rem 0 0; padding-left: 1.05rem; font: 500 0.95rem/1.35 "Rajdhani", sans-serif; color: #1b2550; }
 @media (max-width: 760px) { .ar-lore-fa { grid-template-columns: 1fr; } .ar-lore-vis div { grid-template-columns: 1fr; gap: 0; } }
+
+/* roda de gestos (tecla B): lobby e partida */
+.ar-roda { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; align-content: center; gap: 0.8rem; background: radial-gradient(ellipse at center, #060a14b0 0%, #060a14e6 75%); pointer-events: none; animation: ar-roda-in 0.16s ease-out both; }
+.ar-roda[data-livre="1"] { pointer-events: auto; }
+.ar-roda-tabs { display: flex; align-items: center; gap: 0.9rem; padding: 0.25rem 1rem; background: #0b1220e6; border-top: 3px solid #ffc21a; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); font: 800 0.95rem "Saira Condensed", sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: #fff; }
+.ar-roda-tabs span { font: 600 0.72rem "Barlow", sans-serif; letter-spacing: 0.12em; color: #8fa3c4; }
+.ar-roda-disco { position: relative; width: min(440px, 76vmin); aspect-ratio: 1; }
+.ar-roda-disco svg { width: 100%; height: 100%; overflow: visible; }
+.ar-roda-nome { font: 800 15px "Saira Condensed", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; fill: #dbe6fb; paint-order: stroke; stroke: #060a14; stroke-width: 4px; }
+.ar-roda-vaga[data-sel="1"] .ar-roda-nome { fill: #ffc21a; }
+.ar-roda-vaga path { fill: #0f1a2e; stroke: #ffffff1c; stroke-width: 1.5; }
+.ar-roda-vaga { color: #dbe6fb; }
+.ar-roda-vaga[data-vazia="1"] path { fill: #0b1322; }
+.ar-roda-vaga[data-sel="1"] path { fill: #f4f7ff; stroke: #ffc21a; stroke-width: 3; }
+.ar-roda-vaga[data-sel="1"] { color: #0b1220; }
+.ar-roda-miolo { position: absolute; inset: 29%; display: grid; place-content: center; justify-items: center; gap: 0.15rem; border-radius: 50%; background: #0b1220f2; border: 2px solid #ffc21a66; text-align: center; padding: 0.4rem; }
+.ar-roda-miolo small { font: 700 0.68rem "Saira Condensed", sans-serif; letter-spacing: 0.24em; text-transform: uppercase; color: #ffc21a; }
+.ar-roda-miolo b { font: 900 italic 1.3rem/1 "Saira Condensed", sans-serif; text-transform: uppercase; letter-spacing: 0.05em; color: #fff; }
+.ar-roda-dica { margin: 0; display: flex; align-items: center; gap: 0.5rem; font: 600 0.78rem "Barlow", sans-serif; color: #a9b8d2; }
+.ar-roda-dica i { width: 4px; height: 4px; border-radius: 50%; background: #5d7094; }
+.ar-roda-dica kbd { padding: 0.05rem 0.4rem; background: #ffffff1a; border: 1px solid #ffffff33; font: 800 0.74rem "Saira Condensed", sans-serif; color: #fff; }
+@keyframes ar-roda-in { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ar-roda { animation: none; } }

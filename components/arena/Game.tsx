@@ -56,12 +56,16 @@ import { Gravador, type Corpo, type Golpe, type Repeticao } from "@/lib/arena/re
 import { registrarPartida } from "@/lib/social/friends";
 import { actionsFor, isHeld, loadBindings, saveBindings, type Bindings } from "@/lib/arena/core/keybinds";
 import { miniData, type MiniData } from "@/lib/arena/core/minimap";
+import { RodaGestos } from "./ui/RodaGestos";
+import { EMOTES, emoteDe, vagaPorPonto, type Emote } from "@/lib/arena/emotes";
 
 const ABS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R", "RMB"];
 
 /** Abertura da partida: a câmera orbita o herói por 2,5 s e, dos 2,1 s em diante, encaixa atrás das costas. */
 
-interface View { /** Grupo só deste herói para os efeitos dele: some junto com o corpo, e os efeitos seguem sendo atualizados mesmo escondidos (nada fica congelado no ar). */ vroot: THREE.Group; stepPh?: number; dyingT: number; brain: LocoBrain; loco: LocoState; sil?: THREE.Mesh; aura?: THREE.Group; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
+/** Efeitos que a simulação emite sozinhos (passivas) e não contam como o jogador agir: não interrompem o gesto. */
+const PASSIVE_FX = new Set(['trailPoint', 'emote', 'orb', 'hitstop', 'death', 'boss_warn', 'boss_strike', 'boss_fury', 'predator']);
+interface View { /** Gesto (dança) em curso: instante de início, vida de quando começou (levar dano cancela) e clipe. */ emote?: { since: number; hp: number; clip: string }; /** Grupo só deste herói para os efeitos dele: some junto com o corpo, e os efeitos seguem sendo atualizados mesmo escondidos (nada fica congelado no ar). */ vroot: THREE.Group; stepPh?: number; dyingT: number; brain: LocoBrain; loco: LocoState; sil?: THREE.Mesh; aura?: THREE.Group; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
 /** Trajes escuros (Tecelão): um brilho de base azulado para o preto não virar silhueta nos mapas noturnos. */
 function liftDark(inst: HeroInstance) {
   inst.model.traverse((o) => {
@@ -189,6 +193,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const ctl = useRef<{ resume(): void; pause(): void; setAudio(p: Partial<AudioPrefs>): void; restaurarAudio(): AudioPrefs; previewAudio(c: Canal): void; setQualidade(q: Qualidade): void; aplicarGraficos(): void; finalizar(): void } | null>(null);
   const [snap, setSnap] = useState<HudSnap | null>(null);
   const [tab, setTab] = useState(false);
+  /** Roda de gestos (B): null = fechada; número = vaga em destaque (-1 = nenhuma). */
+  const [roda, setRoda] = useState<number | null>(null);
   const miniSrc = useRef<(() => MiniData) | null>(null);
   const [kills, setKills] = useState<KillEntry[]>([]);
   const [banners, setBanners] = useState<Banner[]>([]);
@@ -327,8 +333,34 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const setPausedBoth = (p: boolean) => { paused = p; state.current.paused = p; setPaused(p); };
 
     const route = (code: string, d: boolean) => im.route(code, d);
+    // ---- roda de gestos ----
+    let rodaOn = false, rodaSel = -1, vcx = 0, vcy = 0;
+    const abrirRoda = () => { rodaOn = true; rodaSel = -1; vcx = 0; vcy = 0; setRoda(-1); };
+    const fecharRoda = () => { rodaOn = false; setRoda(null); };
+    let emoteLocalAt = -9;
+    /** Toca o gesto no corpo de quem o fez (só visual: a simulação não sabe; andar, atacar ou levar dano cancela). */
+    const tocarEmote = (c: Combatant, em: Emote) => {
+      const v = views.get(c.id), an = v?.inst.anim; if (!v || !an || !c.alive || !an.has(em.clip)) return;
+      an.playOver(em.clip, { mask: "all", fadeIn: 0.25, fadeOut: 0.4 });
+      v.emote = { since: world.time, hp: c.hp, clip: em.clip };
+    };
+    const usarEmote = (i: number) => {
+      const em = EMOTES[i]; if (!em || ended || paused || !player.alive) return;
+      im.emote = i + 1; im.emoteN++; emoteLocalAt = performance.now(); // vai na entrada: o anfitrião devolve o evento para todos
+      tocarEmote(player, em);
+    };
     const onKey = (e: KeyboardEvent, d: boolean) => {
       if (e.repeat) { if (actionsFor(state.current.binds, e.code).length && !paused) e.preventDefault(); return; }
+      // roda de gestos: B segurado abre, soltar usa a vaga em destaque; 1-8 é uso rápido; Esc fecha sem usar
+      if (e.code === "KeyB" && !specActive && !ended && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+        if (d && !paused && !rodaOn) abrirRoda(); else if (!d && rodaOn) { const i = rodaSel; fecharRoda(); if (i >= 0) usarEmote(i); }
+        e.preventDefault(); return;
+      }
+      if (rodaOn && d) {
+        if (e.code === "Escape") { fecharRoda(); e.preventDefault(); return; }
+        const m = /^(?:Digit|Numpad)([1-8])$/.exec(e.code);
+        if (m) { fecharRoda(); usarEmote(Number(m[1]) - 1); e.preventDefault(); return; }
+      }
       if (d) im.down.add(e.code); else im.down.delete(e.code);
       if (route(e.code, d) && !paused) e.preventDefault();
       if (d && !paused && e.code === "KeyC") definirPref("ombro", prefs.ombro === "direita" ? "esquerda" : "direita");
@@ -342,7 +374,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     };
     const kd = (e: KeyboardEvent) => { if (e.code === "Tab") { e.preventDefault(); if (!paused) setTab(true); return; } onKey(e, true); };
     const ku = (e: KeyboardEvent) => { if (e.code === "Tab") { e.preventDefault(); setTab(false); return; } onKey(e, false); };
-    const tabOff = () => setTab(false);
+    const tabOff = () => { setTab(false); if (rodaOn) fecharRoda(); };
     window.addEventListener("keydown", kd); window.addEventListener("keyup", ku); window.addEventListener("blur", tabOff);
     const canvas = renderer.domElement;
     // gancho de automação: sem pointer lock a partida roda igual (a mira vem de __arenaGame.look)
@@ -363,6 +395,12 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     let ignoreMouseUntil = 0;
     // Chrome às vezes entrega um movementX gigante (ao travar o mouse ou num quadro lento): vira giro de câmera sem ninguém mexer.
     const mm = (e: MouseEvent) => { if (document.pointerLockElement === canvas && !paused) {
+      if (rodaOn) { // mira parada: o mouse move um cursor virtual sobre a roda
+        if (Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return;
+        vcx += e.movementX; vcy += e.movementY; const r = Math.hypot(vcx, vcy); if (r > 140) { vcx *= 140 / r; vcy *= 140 / r; }
+        const ns = vagaPorPonto(vcx, vcy, 38); if (ns !== rodaSel) { rodaSel = ns; setRoda(ns); }
+        return;
+      }
       if (performance.now() < ignoreMouseUntil || Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return; const s = 0.0025 * state.current.sens; im.yaw -= e.movementX * s; im.pitch = clamp(im.pitch - e.movementY * s * (prefs.invertirY ? -1 : 1), -1.1, 1.1); } };
     canvas.addEventListener("contextmenu", noMenu); canvas.addEventListener("mousedown", md); window.addEventListener("mouseup", mu); window.addEventListener("mousemove", mm);
     let hadLock = false;
@@ -762,6 +800,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           input.jump = isHeld(B, "jump", im.down) || pd.jump; input.jumpPressed = im.jumpPressed; input.doubleJump = im.doubleJump;
           input.lmb = im.lmbDown || pd.fire; input.lmbPressed = im.lmbPressed; input.melee = im.meleePressed;
           input.pressed = { ...im.pressedQ };
+          input.emote = im.emote; input.emoteN = im.emoteN;
           input.held = { Q: isHeld(B, "Q", im.down) || pd.Q, E: isHeld(B, "E", im.down) || pd.E, SHIFT: isHeld(B, "SHIFT", im.down) || pd.SHIFT, V: isHeld(B, "V", im.down) || pd.V, R: isHeld(B, "R", im.down) || pd.R, RMB: im.rmbDown || pd.RMB };
           im.jumpPressed = false; im.doubleJump = false; im.lmbPressed = false; im.meleePressed = false; for (const k of Object.keys(im.pressedQ)) delete im.pressedQ[k as AbilityKey];
           const frameInput: Input = { ...input, move: { ...input.move }, aim: { ...input.aim }, pressed: { ...input.pressed }, held: { ...input.held } };
@@ -839,6 +878,13 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           if (player.grounded) fallV = 0;
           wasGround = player.grounded;
         }
+        // gesto em curso: andar, pular, cair, levar dano, morrer ou acabar o clipe encerra
+        for (const [id, v] of views) {
+          const em = v.emote; if (!em) continue;
+          const c = world.combatants.find((x) => x.id === id), an = v.inst.anim;
+          if (!c || !an || an.overName !== em.clip) { v.emote = undefined; continue; }
+          if (!c.alive || c.hp < em.hp - 0.01 || (world.time - em.since > 0.3 && (Math.hypot(c.vel.x, c.vel.z) > 0.8 || !c.grounded))) { an.cancelOver(0.15); v.emote = undefined; }
+        }
         // passos de todos, no instante em que o pé toca o chão no clipe de ciclo do Animator
         for (const c of world.combatants) {
           const v = views.get(c.id), an = v?.inst.anim;
@@ -854,6 +900,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           const oc = world.combatants.find((x) => x.id === e.owner);
           if (oc) {
             const own = oc.id === player.id;
+            if (e.kind === "emote") { const em = emoteDe(e.data.id); if (em && !(own && performance.now() - emoteLocalAt < 2500)) tocarEmote(oc, em); }
+            else if (e.kind !== "hit" || e.owner !== oc.id) { const ve = views.get(oc.id); if (ve?.emote && world.time - ve.emote.since > 0.25 && !PASSIVE_FX.has(e.kind)) { ve.inst.anim?.cancelOver(0.15); ve.emote = undefined; } } // atacar ou usar poder interrompe a dança
             if (e.kind === "flightStart") flyers.add(oc.id); else if (e.kind === "flightEnd") { flyers.delete(oc.id); snd.stopLoop(oc.id); }
             for (const so of soundsForEvent(oc.hero, e.kind, e.data)) {
               const d = Math.hypot(oc.pos.x - player.pos.x, oc.pos.z - player.pos.z), enemy = oc.team !== player.team;
@@ -1212,6 +1260,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       {snap && !summary && !momento && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} tab={tab} onReplay={morte ? () => setMorte((m) => (m ? { ...m, fechada: false } : m)) : undefined} />}
       <div className="ar-orbtip" ref={tipEl} hidden aria-hidden="true" />
       <span className="ar-fps" ref={fpsEl} aria-hidden="true" hidden={!showFps} />
+      {roda !== null && <RodaGestos sel={roda} onUsar={() => undefined} onFechar={() => undefined} />}
       {netWait && <div className="ar-netwait" role="status">Conectando à partida…</div>}
       {semSinal && !summary && (
         <div className="ar-netwait ar-netlost" role="alert">

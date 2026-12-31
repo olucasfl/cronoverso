@@ -54,6 +54,8 @@ export interface Input {
   /** Botão direito (defesa): segurado em `held.RMB`, clique em `pressed.RMB`. */
   pressed: Partial<Record<AbilityKey, boolean>>;
   held: Partial<Record<AbilityKey, boolean>>;
+  /** Gesto pedido (vaga + 1; 0 = nenhum) e contador do pedido: o servidor só dispara quando o contador muda, então pacote repetido não repete o gesto. */
+  emote?: number; emoteN?: number;
 }
 
 export const emptyInput = (): Input => ({
