@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canSpend, cutRecharge, iconCooldown, newCharges, refundCharge, spendCharge, stepCharges } from "./charges.ts";
+import { canSpend, cutRecharge, fillCharges, iconCooldown, newCharges, refundCharge, spendCharge, stepCharges } from "./charges.ts";
 
 const run = (p: ReturnType<typeof newCharges>, s: number, rate = 1) => { for (let i = 0; i < Math.round(s * 60); i++) stepCharges(p, 1 / 60, rate); };
 
@@ -49,4 +49,18 @@ test("sobrevive ao JSON (é assim que a rede replica o kit)", () => {
   const q = JSON.parse(JSON.stringify(p));
   run(p, 3.6); run(q, 3.6);
   assert.deepEqual(q, p);
+});
+
+test("cutRecharge: corte maior que a espera devolve a carga e o resto abate a seguinte (não zera e recomeça do total)", () => {
+  const p = newCharges(3, 6, 0, 0); // vazio, próxima em 6 s
+  p.t = 2; cutRecharge(p, 5); // 2 s para a primeira + 3 s da segunda
+  assert.equal(p.n, 1); assert.ok(Math.abs(p.t - 3) < 1e-9, `t=${p.t}`); // 2 s pagam a primeira, 3 s abatem a segunda
+  cutRecharge(p, 100); assert.equal(p.n, 3); assert.equal(p.t, 0);
+  const q = newCharges(2, 6, 0, 1); q.t = 4; cutRecharge(q, 4); assert.equal(q.n, 2, "corte exato também devolve");
+  const r = newCharges(2, 6); cutRecharge(r, 3); assert.equal(r.n, 2); // cheio: nada a cortar
+});
+
+test("fillCharges enche tudo e libera o intervalo", () => {
+  const p = newCharges(2, 6, 0.4, 0); p.nextAt = 99; fillCharges(p);
+  assert.equal(p.n, 2); assert.equal(p.t, 0); assert.ok(canSpend(p, 0));
 });

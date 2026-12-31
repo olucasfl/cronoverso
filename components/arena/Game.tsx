@@ -22,7 +22,7 @@ import { readPad, EMPTY_PAD, type PadState } from "@/lib/arena/gamepad";
 import { touch, isTouchDevice, loadTouchPrefs, assistAim } from "@/lib/arena/touch";
 import TouchControls from "./TouchControls";
 import { HEROES } from "@/lib/arena/heroes";
-import { VISUALS } from "@/lib/arena/kits";
+import { clearCooldowns, VISUALS } from "@/lib/arena/kits";
 import { loadRecord, nextRecord, saveRecord } from "@/lib/arena/records";
 import { Minions } from "@/lib/arena/render/Minions";
 import { Poeira } from "@/lib/arena/render/Poeira";
@@ -530,7 +530,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       camPos: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
       convergir: (on: boolean) => { convergir = on; },
       bonus: (n: number) => { world.giveBonus(player, n, { seconds: 60, cap: 300 }); },
-      resetCd: () => { for (const k of ABS) player.cd[k] = 0; },
+      resetCd: () => clearCooldowns(player, ABS),
       finish: (r: "win" | "lose") => match.finish(r),
       skip: () => { if (match.phase === "countdown") match.phaseT = 0.02; },
       teleport: (x: number, z: number) => { player.pos.x = x; player.pos.z = z; },
