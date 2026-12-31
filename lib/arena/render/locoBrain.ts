@@ -34,7 +34,7 @@ export const OVERS: Record<string, Record<string, Over>> = {
   },
   tecelao: { webshot: { clip: "attack_web", from: 0.565, speed: 1.7, recoil: 0.04 }, fieldShot: { clip: "attack_web", from: 0.565, speed: 1.25, recoil: 0.02 },
     wallJump: { clip: "wall_jump", from: 0.1, speed: 1.5, mask: "all" }, sling_kick: { clip: "flip_kick", from: 0.55, speed: 2.0, mask: "all" } },
-  bastiao: { bastiao_swing: { clip: "attack_shield_bash", from: 0.36, speed: 1.4 }, bastiao_throw: { clip: "ability_throw", from: 0.88, speed: 1.4 } },
+  bastiao: { bastiao_dash: { clip: "attack_shield_bash", from: 0.28, speed: 1.5, mask: "all" }, bastiao_swing: { clip: "attack_shield_bash", from: 0.36, speed: 1.4 }, bastiao_throw: { clip: "ability_throw", from: 0.88, speed: 1.4 } },
   estrondo: {
     swing: { clip: "attack_hammer", from: 0.51, speed: 1.4 }, hammerThrow: { clip: "attack_hammer", from: 0.51, speed: 1.4 },
     boltShot: { clip: "ability_lightning", from: 0.93, speed: 1.5, recoil: 0.03 }, ultCast: { clip: "ability_lightning", from: 0.93, speed: 1.2 },
