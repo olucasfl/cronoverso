@@ -59,6 +59,8 @@ export class SimWorld implements World {
   fallbackSpawn: V | null = null;
   /** Quantas vezes a rede de segurança precisou recolocar um corpo (nos testes de física tem de ficar em zero). */
   rescues = 0;
+  /** Quadros seguidos caindo depressa sem sair do lugar (corpo espetado numa quina onde o chão não o segura). */
+  private fallStuck = new Map<Combatant, number>();
   stats = new Map<string, Stat>();
   /** Quem feriu cada alvo e quando: quem ajudou nos últimos 6 s antes da morte ganha a assistência (não entra no quem-matou). */
   private recentHits = new Map<string, Map<string, number>>();
@@ -292,7 +294,7 @@ export class SimWorld implements World {
     const b = this.bounds as WorldBounds;
     if (![c.pos.x, c.pos.y, c.pos.z, c.vel.x, c.vel.y, c.vel.z].every(Number.isFinite)) this.rescue(c);
     const sp = Math.hypot(c.vel.x, c.vel.y, c.vel.z), n = Math.min(12, Math.max(1, Math.ceil((sp * this.dt) / SUBSTEP))), dt = this.dt / n;
-    let grounded = wasGrounded;
+    let grounded = wasGrounded; const yStart = c.pos.y;
     for (let i = 0; i < n; i++) {
       const y0 = c.pos.y, px = c.pos.x, pz = c.pos.z, free = !bodyBlocked(this.terrain, c.pos, c.radius, c.height);
       c.pos.x += c.vel.x * dt; c.pos.y += c.vel.y * dt; c.pos.z += c.vel.z * dt;
@@ -304,6 +306,12 @@ export class SimWorld implements World {
       this.clampToWorld(c);
       if (free && bodyBlocked(this.terrain, c.pos, c.radius, c.height)) { this.unwedge(c, px, y0, pz); grounded = c.grounded; }
     }
+    // rede de segurança: caindo a mais de 20 m/s sem descer um milímetro por 0,5 s = espetado numa quina; volta a um chão livre perto dali
+    if (!c.grounded && c.vel.y < -20 && Math.abs(c.pos.y - yStart) < 0.005) {
+      const k = (this.fallStuck.get(c) ?? 0) + 1;
+      if (k >= 30) { this.fallStuck.delete(c); this.rescues++; c.pos = { ...this.standAt(c.pos.x, c.pos.z) }; c.vel = v(); c.grounded = true; }
+      else this.fallStuck.set(c, k);
+    } else if (this.fallStuck.size) this.fallStuck.delete(c);
     this.keepSafe(c);
   }
 

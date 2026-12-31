@@ -33,32 +33,32 @@ test("dados: vida 250 e tabela de números", () => {
   const { me } = setup();
   assert.equal(me.maxHp, 250);
   assert.equal(ARMADURA.hp, 250);
-  assert.equal(T.basic.dmg, 22);
-  assert.equal(T.q.cd, 6); assert.equal(T.rmb.cd, 9); assert.equal(T.e.cd, 18); assert.equal(T.shift.cd, 10); assert.equal(T.v.cd, 12);
+  assert.equal(T.basic.dmg, 17);
+  assert.equal(T.q.cd, 6); assert.equal(T.rmb.cd, 9); assert.equal(T.e.cd, 22); assert.equal(T.shift.cd, 10); assert.equal(T.v.cd, 12);
   assert.equal(kit(me).fuel, 4);
   assert.equal(T.r.total / T.r.duration, 180, "Unibeam a 180 por segundo");
 });
 
-test("LMB: tiros de 22 com cadência de 0,24 s, mãos alternadas e todo 3º tiro duplo", () => {
+test("LMB: tiros de 17 com cadência de 0,3 s, mãos alternadas e todo 3º tiro duplo", () => {
   const { w, dz, input, run } = setup();
   input.lmb = true;
   run(1);
   const shots = w.damageLog.filter((d) => d.tag === "basic");
-  assert.ok(shots.length >= 5 && shots.length <= 7, `balas que acertaram: ${shots.length}`);
-  assert.ok(shots.every((s) => s.amount === 22));
-  assert.ok(dz.hp <= 5000 - 22 * shots.length);
+  assert.ok(shots.length >= 4 && shots.length <= 6, `balas que acertaram: ${shots.length}`);
+  assert.ok(shots.every((s) => s.amount === 17));
+  assert.ok(dz.hp <= 5000 - 17 * shots.length);
   const ev = w.events.filter((e) => e.kind === "shot" && e.data.tag === "basic");
   assert.ok(ev.length >= 4 && ev.length <= 5, `disparos em 1 s: ${ev.length}`);
   assert.deepEqual(ev.slice(0, 2).map((e) => e.data.side), [-1, 1], "alterna as mãos");
   assert.deepEqual(ev.slice(0, 3).map((e) => e.data.double), [false, false, true], "o 3º é duplo");
 });
 
-test("LMB: a bala explode e causa 8 em quem estiver a 2 m do impacto", () => {
+test("LMB: a bala explode e causa 6 em quem estiver a 2 m do impacto", () => {
   const { w, dz, input, run } = setup();
   const perto = w.add(makeCombatant("perto", "dummy", "b", 5000, v(1.2, 0, -10)));
   const longe = w.add(makeCombatant("longe", "dummy", "b", 5000, v(4, 0, -10)));
   input.lmb = true; run(0.2); input.lmb = false; run(0.5);
-  assert.ok(w.damageLog.some((d) => d.target === "perto" && d.tag === "splash" && d.amount === 8));
+  assert.ok(w.damageLog.some((d) => d.target === "perto" && d.tag === "splash" && d.amount === 6));
   assert.equal(longe.hp, 5000);
   assert.ok(dz.hp < 5000);
   void perto;
@@ -138,15 +138,15 @@ test("RMB: o dano barrado carrega a Ultimate (perBlocked por ponto)", () => {
   assert.ok(Math.abs(me.ult - before - 60 * ULT_CHARGE.perBlocked) < 1e-6, `ult ${me.ult - before}`);
 });
 
-test("E: Modo Overdrive dura 8 s: +30% de cadência e dano, combustível infinito, +100 de vida; recarga 18 s", () => {
+test("E: Modo Overdrive dura 7 s: +12% de cadência e dano, combustível infinito, +100 de vida; recarga 22 s", () => {
   const { w, me, dz, input, press, run } = setup();
   press("E"); run(0.1);
-  assert.ok(me.cd.E > 17.5 && me.cd.E <= 18);
+  assert.ok(me.cd.E > 21.5 && me.cd.E <= 22);
   assert.equal(w.statusValue(me, "tempHp", 0), 100);
-  assert.ok(Math.abs(w.statusValue(me, "dmgBoost", 1) - 1.3) < 1e-9);
+  assert.ok(Math.abs(w.statusValue(me, "dmgBoost", 1) - 1.12) < 1e-9);
   input.lmb = true; run(1);
   const dano = w.damageLog.filter((d) => d.tag === "basic");
-  assert.ok(Math.abs(dano[0].amount - 22 * 1.3) < 1e-6, `tiro ${dano[0].amount}`);
+  assert.ok(Math.abs(dano[0].amount - 17 * 1.12) < 1e-6, `tiro ${dano[0].amount}`);
   const antes = setup(); antes.input.lmb = true; antes.run(1);
   assert.ok(dano.length > antes.w.damageLog.filter((d) => d.tag === "basic").length, "mais tiros por segundo");
   // voo sem gastar combustível
@@ -154,19 +154,19 @@ test("E: Modo Overdrive dura 8 s: +30% de cadência e dano, combustível infinit
   press("SHIFT"); run(1.5);
   assert.equal(kit(me).flying, true);
   assert.equal(kit(me).fuel, 4, "combustível infinito");
-  run(8);
+  run(7);
   assert.equal(w.hasStatus(me, "dmgBoost"), false, "acabou");
   assert.ok(dz.hp < 5000);
 });
 
-test("E: cada abate soma 1,5 s ao Overdrive", () => {
+test("E: cada abate soma 1 s ao Overdrive", () => {
   const { w, me, dz, input, press, run } = setup();
   dz.hp = 20; dz.maxHp = 5000;
   press("E"); run(0.05);
   const fim = kit(me).odUntil;
   input.lmb = true; run(0.5);
   assert.equal(dz.alive, false);
-  assert.ok(Math.abs(kit(me).odUntil - fim - 1.5) < 1e-6);
+  assert.ok(Math.abs(kit(me).odUntil - fim - 1) < 1e-6);
   void w;
 });
 
@@ -255,7 +255,7 @@ test("root e slow não impedem mirar, atirar nem usar RMB/Q/V", () => {
   w.applyStatus(me, "root", 3); w.applyStatus(me, "slow", 3, 0.6);
   input.lmb = true; held.RMB = true;
   press("Q", "RMB", "V"); run(1.5);
-  assert.ok(dmgBy(w, "basic") >= 22);
+  assert.ok(dmgBy(w, "basic") >= 17);
   assert.equal(dmgBy(w, "Q"), 40);
   assert.ok(w.hasStatus(me, "dmgReduce"));
   assert.ok(dmgBy(w, "V") > 0);
@@ -372,7 +372,7 @@ test("Sobrecarga do Reator: +8% por carga (máx. 3), uma carga por habilidade, d
   assert.ok(Math.abs(q[2] - 40 * 1.24) < 1e-9);
   input.lmb = true; run(0.05); input.lmb = false; run(0.5);
   const b = w.damageLog.filter((d) => d.tag === "pierce").map((d) => d.amount);
-  assert.ok(Math.abs(b[0] - 42 * 1.24) < 1e-9, "com 3 cargas o tiro vira o Disparo Perfurante (42 + 24%)");
+  assert.ok(Math.abs(b[0] - 34 * 1.24) < 1e-9, "com 3 cargas o tiro vira o Disparo Perfurante (34 + 24%)");
   assert.equal(stacks(), 0, "o disparo gasta as cargas");
   run(T.overcharge.decay * 3 + 1);
   assert.equal(stacks(), 0);
@@ -389,7 +389,7 @@ test("determinismo: a mesma semente dá o mesmo resultado", () => {
   assert.deepEqual(go(), go());
 });
 
-test("Reator Adaptativo: com 3 cargas o próximo LMB atravessa todos os inimigos (42) e zera as cargas", () => {
+test("Reator Adaptativo: com 3 cargas o próximo LMB atravessa todos os inimigos (34) e zera as cargas", () => {
   const { w, me, press, held, input, run } = setup({ dummyZ: -8 });
   const d2 = makeCombatant("d2", "dummy", "b", 5000, v(0, 0, -14)); w.add(d2);
   const side = makeCombatant("side", "dummy", "b", 5000, v(8, 0, -8)); w.add(side);
@@ -397,13 +397,13 @@ test("Reator Adaptativo: com 3 cargas o próximo LMB atravessa todos os inimigos
   input.lmb = true; run(0.05); input.lmb = false; run(0.6);
   const hits = w.damageLog.filter((d) => d.tag === "pierce");
   assert.deepEqual(hits.map((h) => h.target).sort(), ["d", "d2"], "atravessou os dois, não o lateral");
-  assert.ok(hits.every((h) => Math.abs(h.amount - 42 * 1.24) < 1e-9));
+  assert.ok(hits.every((h) => Math.abs(h.amount - 34 * 1.24) < 1e-9));
   assert.equal(kit(me).over, 0);
   assert.equal(side.hp, 5000);
   held.RMB = false; void press;
   // sem cargas volta ao tiro comum
   input.lmb = true; run(0.05); input.lmb = false; run(0.6);
-  assert.ok(w.damageLog.some((d) => d.tag === "basic" && d.amount === 22));
+  assert.ok(w.damageLog.some((d) => d.tag === "basic" && d.amount === 17));
 });
 
 test("Escudo + Conversão: absorver dano dá +1 carga na hora (no máximo uma por 0,4 s) e acumula para o pulso final", () => {

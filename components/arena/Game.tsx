@@ -551,6 +551,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       restaurarAudio: () => { snd.restaurarPadrao(); syncLegacy(snd.prefs); return snd.prefs; },
       previewAudio: (c: Canal) => snd.preview(c),
       press: (k: AbilityKey) => { im.pressedQ[k] = true; },
+      /** Depuração: toca um clipe de corpo inteiro no herói do jogador (capturas de tela). */
+      debugPlay: (n: string) => { views.get(player.id)?.inst.anim?.playOver(n, { mask: "all", fadeIn: 0.6, fadeOut: 0.6 }); },
       boneNames: () => { const v = views.get(player.id); return v ? [...v.inst.bones.keys()].filter((n) => /hand|index|pinky/i.test(n)) : []; },
       orbit: (ang: number | null, dist = 3.2) => { cam.debugOrbit = ang === null ? null : { ang, dist }; },
       moveAxis: (f: number | null, r = 0) => { axisOv = f === null ? null : { f, r }; },

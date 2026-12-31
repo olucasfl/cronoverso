@@ -64,7 +64,9 @@ const REST_MIN = IDLE_POLICY.partidaGestoMin, REST_VAR = IDLE_POLICY.partidaGest
 /** Heróis que ficam na postura relaxada quando parados (o clipe `combat_idle` deles é uma guarda armada). */
 const REST_IDLE = new Set(["bastiao"]);
 // as variações `_b` e `_c` só existem no Estrondo (martelo no ombro / pronto à frente)
-const REST_CLIPS = ["lobby_idle", "victory", "ability_acrobatic", "combat_idle", "lobby_idle_b", "lobby_idle_c", "combat_idle_b", "combat_idle_c"];
+const REST_CLIPS = ["lobby_idle", "victory", "ability_acrobatic", "combat_idle", "lobby_idle_b", "lobby_idle_c", "combat_idle_b", "combat_idle_c", "idle_extra_a", "idle_extra_b"];
+/** Paradas longas do corpo todo (~14 s, do Mixamo): tocam inteiras, com fusão lenta; os gestos de cima do corpo acima são cortados em REST_MAX_PLAY. */
+const REST_LONG = new Set(["idle_extra_a", "idle_extra_b"]);
 
 export class LocoBrain {
   /** Golpe rápido (F): alterna soco e chutes; o clipe é cortado logo depois da janela de dano. */
@@ -164,10 +166,10 @@ export class LocoBrain {
         const pick = pool.length ? proximoDoSaco(this.restBag, pool.length, this.restLast) : -1;
         const clip = pick >= 0 ? pool[pick] : "";
         this.restLast = pick;
-        if (clip) { this.restClip = clip; this.restAt = t; an.playOver(clip, { mask: "upper", speed: 1.15, fadeIn: 0.25, fadeOut: 0.35 }); }
+        if (clip) { this.restClip = clip; this.restAt = t; an.playOver(clip, REST_LONG.has(clip) ? { mask: "all", speed: 1, fadeIn: 0.6, fadeOut: 0.6 } : { mask: "upper", speed: 1.15, fadeIn: 0.25, fadeOut: 0.35 }); }
         else this.quietSince = t;
       }
-    } else if (t - this.restAt > REST_MAX_PLAY || !an.overActive) {
+    } else if ((t - this.restAt > REST_MAX_PLAY && !REST_LONG.has(this.restClip)) || !an.overActive) {
       // terminou sozinho: volta à guarda e só tenta de novo depois de outro intervalo inteiro
       if (an.overName === this.restClip) an.cancelOver(0.35);
       this.restAt = -1; this.quietSince = t; this.restGoal = REST_MIN + Math.random() * REST_VAR;

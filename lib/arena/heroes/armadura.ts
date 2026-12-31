@@ -15,16 +15,16 @@ export const ARMADURA: HeroDefinition = {
   hp: 250,
   velocidade: 7.5,
   velocidadePct: 100,
-  basico: { nome: "Tiros Repulsores", dano: 22, texto: "Disparos de plasma de longo alcance, alternando as mãos, com explosão pequena no impacto (22 no alvo e 8 em quem estiver a 2 m). Todo 3º tiro sai duplo." },
+  basico: { nome: "Tiros Repulsores", dano: 17, texto: "Disparos de plasma de longo alcance, alternando as mãos, com explosão pequena no impacto (17 no alvo e 6 em quem estiver a 2 m). Todo 3º tiro sai duplo." },
   danoIndice: 4,
   passiva: {
     nome: "Reator Adaptativo",
-    texto: "Toque duplo no pulo, no ar, faz um air-dash com rastro de plasma. No ar os poderes recarregam 35% mais rápido. Cada habilidade que acerta acumula Sobrecarga do Reator: +8% de dano por carga, até 3, por 4 s. Com 3 cargas, o próximo tiro do botão esquerdo vira um Disparo Perfurante de 42 de dano que atravessa os inimigos e gasta as cargas.",
+    texto: "Toque duplo no pulo, no ar, faz um air-dash com rastro de plasma. No ar os poderes recarregam 35% mais rápido. Cada habilidade que acerta acumula Sobrecarga do Reator: +8% de dano por carga, até 3, por 4 s. Com 3 cargas, o próximo tiro do botão esquerdo vira um Disparo Perfurante de 34 de dano que atravessa os inimigos e gasta as cargas.",
   },
   habilidades: [
     { key: "Q", nome: "Canhão de Palma", texto: "Segure Q para carregar a palma (de 0,2 a 1 s) e solte: o disparo atravessa todos no caminho, cresce com a carga e derruba quem voa (sem voo por 1,5 s). Carregar vale mais que apertar.", recarga: 6, numeros: "40 a 120 de dano, atravessa, derruba voadores" },
     { key: "RMB", nome: "Escudo de Energia", texto: "Segure o botão direito: cúpula holográfica hexagonal ao redor do corpo, que reduz 60% do dano por até 3 s. Absorver dano dá +1 carga de Sobrecarga na hora e, ao soltar (ou quando o tempo acaba), a cúpula solta um pulso: 40 de dano em 5 m e um empurrão proporcional ao que ela absorveu. A recarga começa ao soltar.", recarga: 9, numeros: "-60% de dano; pulso de 40 + empurrão" },
-    { key: "E", nome: "Modo Overdrive", texto: "Por 8 s a armadura passa do limite: +30% de cadência e de dano, combustível de voo infinito e +100 de vida bônus. Cada abate soma 1,5 s ao Overdrive.", recarga: 18, numeros: "8 s: +30% cadência e dano, voo infinito, +100 de vida" },
+    { key: "E", nome: "Modo Overdrive", texto: "Por 7 s a armadura passa do limite: +12% de cadência e de dano, combustível de voo infinito e +100 de vida bônus. Cada abate soma 1 s ao Overdrive. O Overdrive é para o voo e a vida extra: quem só atira não ganha quase nada com ele.", recarga: 22, numeros: "7 s: +12% cadência e dano, voo infinito, +100 de vida" },
     { key: "SHIFT", nome: "Voo Supersônico", texto: "Arrancada aérea em alta velocidade, com trilhas nos propulsores. Combustível de 4 s. Segure pular no voo para pairar parado no ar (gasta menos combustível). Desligar o voo com mais de 15% de combustível faz o reabastecimento no chão começar mais rápido; zerar superaquece e derruba a armadura.", recarga: 10, numeros: "Voo de 4 s de combustível; pairar com pular" },
     { key: "V", nome: "Micro-Mísseis com Trava de Mira", texto: "Segure V por até 0,6 s para travar nos inimigos dentro do cone da mira (até 4 alvos; com um só alvo, todos os mísseis vão nele) e solte: quatro micro-mísseis teleguiados saem dos ombros.", recarga: 12, numeros: "4 mísseis de 20 em área de 1,8 m" },
     { key: "R", nome: "Unibeam Máximo", texto: "Carrega o reator por 0,7 s e dispara um feixe contínuo e largo por 3 s. Durante o feixe a mira gira devagar, você fica imune a controle e leva 50% menos dano. Termina com uma explosão na ponta do feixe.", recarga: 0, numeros: "180 de dano/s por 3 s + explosão de 80 em 5 m" },
@@ -72,14 +72,14 @@ const ab = (k: AbilityKey) => ARMADURA.habilidades.find((h) => h.key === k)!;
 /** Números do kit. hp, dano básico e recargas vêm da tabela ARMADURA; o resto é ajuste fino deste herói. */
 export const ARMADURA_TUNING = {
   /** Tiros Repulsores: mais cadência, explosão pequena e todo 3º tiro duplo (as duas mãos). */
-  basic: { dmg: ARMADURA.basico.dano, interval: 0.24, speed: 70, radius: 0.12, life: 1.1, splash: 8, splashRadius: 2, doubleEvery: 3 },
+  basic: { dmg: ARMADURA.basico.dano, interval: 0.3, speed: 70, radius: 0.12, life: 1.1, splash: 6, splashRadius: 2, doubleEvery: 3 },
   /** Canhão de Palma: segurar de `minHold` a `maxHold` s; o dano vai de `min` a `max` e a bala atravessa. */
   q: { cd: ab("Q").recarga, speed: 90, radius: 0.3, life: 1, minHold: 0.2, maxHold: 1, min: 40, max: 120, grow: 0.25, knock: 1.5 },
   rmb: { cd: ab("RMB").recarga, seconds: 3, reduce: 0.6, minHold: 0.6 },
   /** Pulso final do escudo: dano fixo e empurrão que cresce com o dano absorvido (`full` = absorção que dá o empurrão máximo). */
   pulse: { radius: 5, dmg: 40, pushMin: 7, pushMax: 16, full: 150 },
   /** Modo Overdrive: duração, bônus de cadência e dano, vida bônus e tempo somado por abate. */
-  e: { cd: ab("E").recarga, seconds: 8, boost: 1.3, bonus: 100, kill: 1.5 },
+  e: { cd: ab("E").recarga, seconds: 7, boost: 1.12, bonus: 100, kill: 1 },
   /** Voo: 4 s de combustível; zerar = superaquecimento (cai e fica sem voo). Pairar (pular segurado) gasta `hoverBurn` do normal. */
   shift: { cd: ab("SHIFT").recarga, fuel: 4, speed: 19, lock: 1.5, minHold: 0.25, regen: 0.6, regenDelay: 1, minFuel: 0.9, overheat: 5, hoverBurn: 0.4 },
   v: { cd: ab("V").recarga, count: 4, dmg: 20, gap: 0.1, splash: 1.8, speed: 30, turn: 4, life: 3 },
@@ -87,7 +87,7 @@ export const ARMADURA_TUNING = {
   r: { charge: 0.7, duration: 3, tickEvery: 0.1, total: 540, length: 40, width: 0.6, reduce: 0.5, endDmg: 80, endRadius: 5 },
   dash: { speed: 20, seconds: 0.22, cooldown: 1.2 },
   /** Disparo Perfurante: com 3 cargas de Sobrecarga o próximo tiro atravessa e gasta as cargas. */
-  pierce: { dmg: 42, speed: 90, radius: 0.22, life: 1.2 },
+  pierce: { dmg: 34, speed: 90, radius: 0.22, life: 1.2 },
   /** Escudo: absorver dano dá carga (no máximo uma por `gap`). */
   conv: { gap: 0.4 },
   /** Voo: desligar com mais de `early` do combustível acelera o reabastecimento; superaquecer causa um pouso de impacto. */
