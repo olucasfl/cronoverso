@@ -952,3 +952,18 @@
 /* acerto pesado (45+ de dano): a mira pulsa maior e em dourado */
 .ar-hud[data-hit="2"] .ar-cross i { background: #ffc21a; transform: scale(2.1); }
 .ar-hud[data-hit="2"] .ar-cross u { background: #ffc21a; transform: scale(2.4); }
+
+/* aba Lore: história, visão geral e pontos fortes e fracos */
+.ar-lore { display: grid; gap: 0.75rem; align-content: start; }
+.ar-lore-id { margin: 0; font: 800 1.05rem "Saira Condensed", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #1f7fb0; }
+.ar-lore .ar-prof-text p + p { margin-top: 0.4rem; }
+.ar-lore-vis { display: grid; gap: 0.35rem; margin: 0; padding: 0.6rem 0.8rem; background: rgba(42, 53, 102, 0.07); border-left: 4px solid #2a3566; }
+.ar-lore-vis div { display: grid; grid-template-columns: 7.5rem 1fr; gap: 0.6rem; }
+.ar-lore-vis dt { font: 800 0.8rem "Saira Condensed", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #2a3566; align-self: start; padding-top: 0.15rem; }
+.ar-lore-vis dd { margin: 0; font: 500 0.98rem/1.35 "Rajdhani", sans-serif; color: #1b2550; }
+.ar-lore-fa { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.ar-lore-fa > div { padding: 0.55rem 0.7rem; border-top: 4px solid; background: rgba(255, 255, 255, 0.55); }
+.ar-lore-fa [data-k="forte"] { border-color: #1fa86a; } .ar-lore-fa [data-k="fraco"] { border-color: #d6453d; }
+.ar-lore-fa b { display: block; font: 800 0.85rem "Saira Condensed", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #2a3566; }
+.ar-lore-fa ul { margin: 0.3rem 0 0; padding-left: 1.05rem; font: 500 0.95rem/1.35 "Rajdhani", sans-serif; color: #1b2550; }
+@media (max-width: 760px) { .ar-lore-fa { grid-template-columns: 1fr; } .ar-lore-vis div { grid-template-columns: 1fr; gap: 0; } }
