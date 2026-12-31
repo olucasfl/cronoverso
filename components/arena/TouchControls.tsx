@@ -58,6 +58,8 @@ function Btn({ k, className, children, look, aj, edit, cap, ...rest }: { cap?: s
 
 export default function TouchControls({ hero, abilities, ult, onPause, hidden, editing, onDoneEditing }: Props) {
   const [stick, setStick] = useState<{ bx: number; by: number; tx: number; ty: number } | null>(null);
+  const stickRef = useRef<{ bx: number; by: number; tx: number; ty: number } | null>(null);
+  const soltarStick = () => { moveId.current = null; stickRef.current = null; touch.moveX = touch.moveY = 0; setStick(null); };
   const [prefs, setPrefs] = useState({ assist: touch.assist, autoFire: touch.autoFire });
   const [layout, setLayout] = useState<Layout>(carregarLayout);
   const [sel, setSel] = useState<BtnKey>("fire");
@@ -116,26 +118,27 @@ export default function TouchControls({ hero, abilities, ult, onPause, hidden, e
         className="tc-move"
         onPointerDown={(e) => {
           e.preventDefault(); tryFullscreen(); if (moveId.current !== null) return; moveId.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId);
-          const r = e.currentTarget.getBoundingClientRect(); setStick({ bx: e.clientX - r.left, by: e.clientY - r.top, tx: e.clientX - r.left, ty: e.clientY - r.top });
+          const r = e.currentTarget.getBoundingClientRect(); const n0 = { bx: e.clientX - r.left, by: e.clientY - r.top, tx: e.clientX - r.left, ty: e.clientY - r.top }; stickRef.current = n0; setStick(n0);
         }}
         onPointerMove={(e) => {
           if (moveId.current !== e.pointerId) return;
           // o retângulo e o ponto são lidos aqui: dentro do atualizador de estado o currentTarget do evento já é nulo
           const r = e.currentTarget.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-          setStick((s) => {
-            if (!s) return s;
-            let dx = px - s.bx, dy = py - s.by; const d = Math.hypot(dx, dy);
-            if (d > R_STICK) { dx = (dx / d) * R_STICK; dy = (dy / d) * R_STICK; }
-            // ao esticar demais, a base acompanha o dedo (o polegar não precisa voltar ao centro)
-            const nb = d > R_STICK * 1.6 ? { bx: s.bx + (px - s.bx) * 0.15, by: s.by + (py - s.by) * 0.15 } : { bx: s.bx, by: s.by };
-            const m = Math.hypot(dx, dy) / R_STICK, dead = 0.12;
-            const f = m < dead ? 0 : (m - dead) / (1 - dead);
-            touch.moveX = m > 0 ? (dx / (m * R_STICK)) * f : 0; touch.moveY = m > 0 ? (dy / (m * R_STICK)) * f : 0;
-            return { ...nb, tx: nb.bx + dx, ty: nb.by + dy };
-          });
+          // a conta e a escrita em `touch` acontecem agora, não dentro do atualizador de estado: ele roda no render, depois do
+          // pointerup, e devolvia o movimento antigo (o herói seguia andando depois de soltar o analógico)
+          const s = stickRef.current; if (!s) return;
+          let dx = px - s.bx, dy = py - s.by; const d = Math.hypot(dx, dy);
+          if (d > R_STICK) { dx = (dx / d) * R_STICK; dy = (dy / d) * R_STICK; }
+          // ao esticar demais, a base acompanha o dedo (o polegar não precisa voltar ao centro)
+          const nb = d > R_STICK * 1.6 ? { bx: s.bx + (px - s.bx) * 0.15, by: s.by + (py - s.by) * 0.15 } : { bx: s.bx, by: s.by };
+          const m = Math.hypot(dx, dy) / R_STICK, dead = 0.12;
+          const f = m < dead ? 0 : (m - dead) / (1 - dead);
+          touch.moveX = m > 0 ? (dx / (m * R_STICK)) * f : 0; touch.moveY = m > 0 ? (dy / (m * R_STICK)) * f : 0;
+          const n = { ...nb, tx: nb.bx + dx, ty: nb.by + dy }; stickRef.current = n; setStick(n);
         }}
-        onPointerUp={(e) => { if (moveId.current === e.pointerId) { moveId.current = null; touch.moveX = touch.moveY = 0; setStick(null); } }}
-        onPointerCancel={() => { moveId.current = null; touch.moveX = touch.moveY = 0; setStick(null); }}
+        onPointerUp={(e) => { if (moveId.current === e.pointerId) soltarStick(); }}
+        onPointerCancel={soltarStick}
+        onLostPointerCapture={(e) => { if (moveId.current === e.pointerId) soltarStick(); }}
       >
         {stick ? (
           <div className="tc-stick" style={{ transform: `translate(${stick.bx - R_STICK - 8}px, ${stick.by - R_STICK - 8}px)` }}>

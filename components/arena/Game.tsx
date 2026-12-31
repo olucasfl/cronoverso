@@ -536,6 +536,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       dmg: (n: number) => { const f = world.combatants.find((c) => c.team !== player.team && c.alive); if (f) world.damage(player, n, f, { tag: "dbg" }); },
       obs: () => world.obstacles.map((o) => ({ x: o.x, z: o.z, r: o.r, h: o.h ?? 4.4 })),
       pos: () => ({ x: player.pos.x, y: player.pos.y, z: player.pos.z }),
+      /** Sonda de animação do jogador (diagnóstico): clipe-base, sobreposição, altura do pivô e do quadril. */
+      loco: () => { const v = views.get(player.id); const an = v?.inst.anim; return { base: an?.base ?? null, over: an?.overName ?? null, grounded: player.grounded, vy: player.vel.y, pivotY: v?.inst.pivot.position.y ?? null, special: isSpecial(player), moveLock: player.moveLock, gs: player.gravityScale, cling: (player.kit as { cling?: boolean }).cling ?? null, armsBlend: an?.armsBlend ?? null, dbg: an?.debug(), rot: v ? [v.inst.pivot.rotation.x, v.inst.pivot.rotation.y, v.inst.pivot.rotation.z].map((n) => +n.toFixed(2)) : null, modelY: v?.inst.model.position.y ?? null }; },
       hurtBoss: (pct: number) => { for (const c of world.combatants) if (c.boss && c.alive) c.hp = c.maxHp * pct; },
       state: () => ({ phase: match.phase, t: world.time, hp: player.hp, ult: player.ult, pos: { ...player.pos }, scores: { ...match.scores }, wave: match.wave, enemies: world.combatants.filter((c) => c.team !== player.team && c.alive).length }),
       perf: { fps: 0, min: 999, samples: [] as number[], escala: 1 },

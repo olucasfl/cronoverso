@@ -282,6 +282,8 @@ export class Animator {
 
   has(name: string) { return name === GROUP ? !!this.grp : this.baseAct.has(name); }
   get base() { return this.cur; }
+  /** Diagnóstico: ações da base com peso efetivo, habilitadas, e os pesos da mistura de locomoção. */
+  debug() { const o: Record<string, string> = {}; for (const [n, a] of this.baseAct) if (a.isScheduled() && a.enabled && a.getEffectiveWeight() > 0.001) o[n] = `${a.getEffectiveWeight().toFixed(2)}${a.enabled ? "E" : "-"}${a.isRunning() ? "R" : "-"}@${a.time.toFixed(2)}`; return { acts: o, gW: +this.gW.toFixed(2), gT: this.gT, master: +this.masterW.toFixed(2), cur: this.cur }; }
   get overlay() { return this.ov?.name ?? null; }
   /** Há um clipe de uma vez só (ataque, reação) tocando por cima da base. */
   get overActive() { return !!this.ov && this.ov.act.isRunning(); }
@@ -318,7 +320,8 @@ export class Animator {
     if (prev && o.sync) next.time = (prev.time % prev.getClip().duration) / prev.getClip().duration * next.getClip().duration;
     next.play();
     if (prev) prev.crossFadeTo(next, fade, false);
-    else if (prevName === GROUP) { next.setEffectiveWeight(0); next.fadeIn(fade); this.gT = 0; this.gRate = 1 / Math.max(0.02, fade); }
+    // fadeIn multiplica o peso-base: com ele em 0 o clipe nunca ganhava peso e o corpo ficava sem pose (afundava no chão ao parar)
+    else if (prevName === GROUP) { next.setEffectiveWeight(1); next.fadeIn(fade); this.gT = 0; this.gRate = 1 / Math.max(0.02, fade); }
     this.cur = name;
   }
   setBaseSpeed(s: number) { const a = this.cur && this.cur !== GROUP ? this.baseAct.get(this.cur) : null; if (a) a.timeScale = s; }

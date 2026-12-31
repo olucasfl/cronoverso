@@ -41,10 +41,10 @@ export function AbilityBar({ hero, snap, binds }: { hero: HeroId; snap: HudSnap;
   return (
     <div className="ux-abs" style={{ ["--hc" as string]: h.cor }}>
       <div className="ux-abs-row">
-        {snap.abilities.map((a) => (
+        {snap.abilities.filter((a) => a.key !== "RMB").map((a) => (
           <Slot key={a.key} hero={hero} k={a.key} remaining={a.remaining} total={a.total} label={shortLabel(binds[ACTION_OF[a.key]])} name={h.habilidades.find((x) => x.key === a.key)?.nome ?? ""} charges={snap.charges.find((c) => c.key === a.key)} />
         ))}
-        <Slot hero={hero} k="melee" remaining={snap.melee.remaining} total={snap.melee.total} label={shortLabel(binds.melee)} name="Golpe rápido" />
+        {/* o golpe rápido (F) e a defesa do botão direito não entram na barra do teclado: aparecem nos controles; no celular têm botão próprio */}
       </div>
       <div className="ux-ult" data-ready={ready ? "1" : "0"} title={ultName}>
         <svg viewBox="0 0 64 64" aria-hidden="true"><circle className="ux-ult-track" cx="32" cy="32" r="28" /><circle className="ux-ult-ring" cx="32" cy="32" r="28" strokeDasharray={2 * Math.PI * 28} strokeDashoffset={2 * Math.PI * 28 * (1 - Math.min(1, snap.ult / 100))} transform="rotate(-90 32 32)" /></svg>
