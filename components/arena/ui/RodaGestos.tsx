@@ -37,7 +37,7 @@ export function RodaGestos({ sel, livre = false, onSel, onUsar, onFechar }: { se
   };
   const atual = sel >= 0 ? EMOTES[sel] : undefined;
   return (
-    <div className="ar-roda" data-livre={livre ? "1" : "0"} role="dialog" aria-label="Roda de gestos" onPointerMove={mover} onClick={(e) => { if (!livre) return; if (e.target === e.currentTarget) onFechar(); else if (sel >= 0 && EMOTES[sel]) onUsar(sel); }}>
+    <div className="ar-roda" data-livre={livre ? "1" : "0"} role="dialog" aria-label="Roda de gestos" onPointerMove={mover} onPointerDown={mover} onClick={(e) => { if (!livre) return; if (e.target === e.currentTarget) onFechar(); else if (sel >= 0 && EMOTES[sel]) onUsar(sel); }}>
       <div className="ar-roda-tabs"><b>Gestos</b><span>Vestiário 1/1</span></div>
       <div className="ar-roda-disco" ref={ref}>
         <svg viewBox="0 0 380 380" aria-hidden="true">
@@ -59,7 +59,7 @@ export function RodaGestos({ sel, livre = false, onSel, onUsar, onFechar }: { se
           <b>{atual ? atual.nome : "Escolha"}</b>
         </div>
       </div>
-      <p className="ar-roda-dica"><kbd>B</kbd> soltar para usar <i /> <kbd>1</kbd>–<kbd>8</kbd> uso rápido <i /> <kbd>Esc</kbd> fechar</p>
+      {livre ? <p className="ar-roda-dica">Toque ou clique no gesto para usar <i /> fora da roda fecha</p> : <p className="ar-roda-dica"><kbd>B</kbd> soltar para usar <i /> <kbd>1</kbd>–<kbd>8</kbd> uso rápido <i /> <kbd>Esc</kbd> fechar</p>}
     </div>
   );
 }

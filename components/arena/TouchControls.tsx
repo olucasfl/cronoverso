@@ -11,7 +11,7 @@ import { shortName } from "./ui/abilityIcons";
 
 type BtnKey = BotaoId;
 export interface TouchAbility { key: string; remaining: number; total: number; nome: string }
-interface Props { hero: HeroId; abilities: TouchAbility[]; ult: number; onPause(): void; hidden?: boolean; editing?: boolean; onDoneEditing?(): void }
+interface Props { hero: HeroId; abilities: TouchAbility[]; ult: number; onPause(): void; onGestos?(): void; hidden?: boolean; editing?: boolean; onDoneEditing?(): void }
 
 const RING = 2 * Math.PI * 21;
 
@@ -56,7 +56,7 @@ function Btn({ k, className, children, look, aj, edit, cap, ...rest }: { cap?: s
   );
 }
 
-export default function TouchControls({ hero, abilities, ult, onPause, hidden, editing, onDoneEditing }: Props) {
+export default function TouchControls({ hero, abilities, ult, onPause, onGestos, hidden, editing, onDoneEditing }: Props) {
   const [stick, setStick] = useState<{ bx: number; by: number; tx: number; ty: number } | null>(null);
   const stickRef = useRef<{ bx: number; by: number; tx: number; ty: number } | null>(null);
   const soltarStick = () => { moveId.current = null; stickRef.current = null; touch.moveX = touch.moveY = 0; setStick(null); };
@@ -166,6 +166,7 @@ export default function TouchControls({ hero, abilities, ult, onPause, hidden, e
       <div className="tc-top" hidden={editing}>
         <button type="button" className="tc-chip" data-on={prefs.autoFire ? "1" : "0"} onClick={() => flip("autoFire")}>Tiro auto</button>
         <button type="button" className="tc-chip" data-on={prefs.assist ? "1" : "0"} onClick={() => flip("assist")}>Mira assistida</button>
+        {onGestos && <button type="button" className="tc-chip" onClick={onGestos} aria-label="Abrir gestos">Gestos</button>}
         <button type="button" className="tc-pause" aria-label="Pausar" onClick={onPause}><span /><span /></button>
       </div>
 

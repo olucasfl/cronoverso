@@ -190,11 +190,12 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const tags = useRef<HTMLDivElement>(null);
   const fpsEl = useRef<HTMLSpanElement>(null);
   const tipEl = useRef<HTMLDivElement>(null);
-  const ctl = useRef<{ resume(): void; pause(): void; setAudio(p: Partial<AudioPrefs>): void; restaurarAudio(): AudioPrefs; previewAudio(c: Canal): void; setQualidade(q: Qualidade): void; aplicarGraficos(): void; finalizar(): void } | null>(null);
+  const ctl = useRef<{ resume(): void; pause(): void; setAudio(p: Partial<AudioPrefs>): void; restaurarAudio(): AudioPrefs; previewAudio(c: Canal): void; setQualidade(q: Qualidade): void; aplicarGraficos(): void; finalizar(): void; emote(i: number): void } | null>(null);
   const [snap, setSnap] = useState<HudSnap | null>(null);
   const [tab, setTab] = useState(false);
   /** Roda de gestos (B): null = fechada; número = vaga em destaque (-1 = nenhuma). */
   const [roda, setRoda] = useState<number | null>(null);
+  const [rodaToque, setRodaToque] = useState<number | null>(null); // roda aberta por toque (botão Gestos); a de teclado usa `roda`
   const miniSrc = useRef<(() => MiniData) | null>(null);
   const [kills, setKills] = useState<KillEntry[]>([]);
   const [banners, setBanners] = useState<Banner[]>([]);
@@ -523,6 +524,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     let convergir = true;
     const api = {
       match, world, player,
+      emote: (i: number) => usarEmote(i),
       resume: () => { if (ended) return; setPausedBoth(false); lock(); },
       // líder: termina agora, valendo o placar de agora (a tela final sobe para todos pelo estado da partida)
       finalizar: () => { match.finishNow(); if (!ended) { setPausedBoth(false); lock(); } },
@@ -1264,6 +1266,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       <div className="ar-orbtip" ref={tipEl} hidden aria-hidden="true" />
       <span className="ar-fps" ref={fpsEl} aria-hidden="true" hidden={!showFps} />
       {roda !== null && <RodaGestos sel={roda} onUsar={() => undefined} onFechar={() => undefined} />}
+      {rodaToque !== null && <RodaGestos livre sel={rodaToque} onSel={setRodaToque} onUsar={(i) => { setRodaToque(null); ctl.current?.emote(i); }} onFechar={() => setRodaToque(null)} />}
       {netWait && <div className="ar-netwait" role="status">Conectando à partida…</div>}
       {semSinal && !summary && (
         <div className="ar-netwait ar-netlost" role="alert">
@@ -1297,6 +1300,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           abilities={snap.abilities.map((a) => ({ ...a, nome: hero.habilidades.find((x) => x.key === a.key)?.nome ?? "" }))}
           ult={snap.ult} onPause={() => ctl.current?.pause()} hidden={paused && !ajustandoToque}
           editing={ajustandoToque} onDoneEditing={() => setAjustandoToque(false)}
+          onGestos={() => setRodaToque(-1)}
         />
       )}
       {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}
