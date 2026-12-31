@@ -9,8 +9,8 @@ export const DEFAULT_BINDINGS: Bindings = {
   lmb: "Mouse0", rmb: "Mouse2", melee: "KeyF", Q: "KeyQ", E: "KeyE", SHIFT: "ShiftLeft", V: "KeyV", R: "KeyR",
 };
 
-/** Teclas fixas: pausa e atalhos do Treino não podem ser usadas em ações. */
-export const RESERVED = ["Escape", "KeyP", "KeyH", "KeyU"];
+/** Teclas fixas: pausa, troca de ombro da câmera (C) e atalhos do Treino não podem ser usadas em ações. */
+export const RESERVED = ["Escape", "KeyP", "KeyH", "KeyU", "KeyC", "KeyT"];
 
 export const STORAGE = "cronoverso:arena:keys:v1";
 
@@ -73,7 +73,7 @@ export function loadBindings(storage: Pick<Storage, "getItem"> | null = typeof l
       const p = JSON.parse(raw) as Partial<Bindings>;
       let m = { ...DEFAULT_BINDINGS, ...p };
       // controles salvos antes do golpe rápido não têm `melee`: ele ganha a primeira tecla livre, sem desfazer o que o jogador remapeou
-      if (!p.melee) { const usadas = new Set(Object.values(p)); m = { ...m, melee: ["KeyF", "KeyG", "KeyC", "KeyX", "KeyT", "KeyZ"].find((c) => !usadas.has(c)) ?? "KeyF" }; }
+      if (!p.melee) { const usadas = new Set(Object.values(p)); m = { ...m, melee: ["KeyF", "KeyG", "KeyX", "KeyZ", "KeyV", "KeyB"].find((c) => !usadas.has(c)) ?? "KeyF" }; }
       if (valid(m)) return m;
     }
   } catch { /* dados corrompidos: volta ao padrão */ }

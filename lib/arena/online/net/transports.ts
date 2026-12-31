@@ -15,6 +15,12 @@ type Sig = { from: string; to: string; kind: "offer" | "answer" | "ice"; data: u
 const ICE: RTCConfiguration = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
 /** O broadcast do Realtime tem limite de mensagens por segundo: as entradas viram ~20 pacotes/s (cada um repete os comandos recentes). */
 const RT_INPUT_EVERY_MS = 50;
+/** Snapshots pelo Realtime: 10/s por jogador. A 20/s, com 3 convidados, host e entradas passam do limite do canal e alguns jogadores ficam mudos. */
+const RT_SNAP_EVERY_MS = 95;
+/** DataChannel que abre mas deixa de entregar (NAT, troca de rede) continua "open" por muito tempo: sem nada chegando por ele, usa o Realtime. */
+const DC_STALE_MS = 1500;
+/** Enquanto o canal direto está mudo, ainda manda uma cópia por ele a cada tanto, para voltar a usá-lo se ele se recuperar. */
+const DC_PROBE_MS = 1000;
 
 export class HybridTransport implements Transport {
   readonly kind = "hybrid";
@@ -22,6 +28,7 @@ export class HybridTransport implements Transport {
   private cb?: (from: string, msg: NetMsg) => void;
   private peers = new Map<string, { pc: RTCPeerConnection; dc?: RTCDataChannel }>();
   private lastInputAt = 0; private pendingInput?: { to: string; msg: NetMsg };
+  private rxDc = new Map<string, number>(); private probeAt = new Map<string, number>(); private snapRtAt = new Map<string, number>();
   private timer?: ReturnType<typeof setInterval>;
   /** Para a tela mostrar "P2P" ou "Servidor". */
   onRoute?: (peer: string, via: "rtc" | "realtime") => void;
@@ -36,10 +43,21 @@ export class HybridTransport implements Transport {
   }
   onMessage(cb: (from: string, msg: NetMsg) => void) { this.cb = cb; }
 
+  /** O canal direto com `id` está aberto E entregando (chegou algo por ele há pouco)? */
+  private dcSaudavel(id: string, dc: RTCDataChannel | undefined): dc is RTCDataChannel {
+    if (!dc || dc.readyState !== "open") return false;
+    return performance.now() - (this.rxDc.get(id) ?? 0) <= DC_STALE_MS;
+  }
   send(to: string, msg: NetMsg) {
     const dc = this.peers.get(to)?.dc;
-    if (dc && dc.readyState === "open") { try { dc.send(JSON.stringify({ from: this.selfId, msg })); return; } catch { /* cai para o Realtime */ } }
+    if (this.dcSaudavel(to, dc)) { try { dc.send(JSON.stringify({ from: this.selfId, msg })); return; } catch { /* cai para o Realtime */ } }
+    const agora = performance.now();
+    if (dc && dc.readyState === "open" && agora - (this.probeAt.get(to) ?? 0) > DC_PROBE_MS) {
+      this.probeAt.set(to, agora);
+      try { dc.send(JSON.stringify({ from: this.selfId, msg })); } catch { /* sem teste desta vez */ }
+    }
     if (msg.t === "in") { this.pendingInput = { to, msg }; return; }
+    if (msg.t === "snap") { if (agora - (this.snapRtAt.get(to) ?? 0) < RT_SNAP_EVERY_MS) return; this.snapRtAt.set(to, agora); }
     void this.ch.send({ type: "broadcast", event: "m", payload: { from: this.selfId, to, msg } satisfies Wire });
   }
   private flushInput() {
@@ -61,9 +79,9 @@ export class HybridTransport implements Transport {
   }
   private bind(id: string, dc: RTCDataChannel) {
     const p = this.peer(id); p.dc = dc;
-    dc.onopen = () => this.onRoute?.(id, "rtc");
+    dc.onopen = () => { this.rxDc.set(id, performance.now()); this.onRoute?.(id, "rtc"); };
     dc.onclose = () => { p.dc = undefined; this.onRoute?.(id, "realtime"); };
-    dc.onmessage = (e) => { try { const w = JSON.parse(e.data as string) as { from: string; msg: NetMsg }; this.cb?.(w.from, w.msg); } catch { /* pacote inválido */ } };
+    dc.onmessage = (e) => { this.rxDc.set(id, performance.now()); try { const w = JSON.parse(e.data as string) as { from: string; msg: NetMsg }; this.cb?.(w.from, w.msg); } catch { /* pacote inválido */ } };
   }
   private signal(s: Sig) { void this.ch.send({ type: "broadcast", event: "sig", payload: s }); }
   private async connectTo(id: string) {
@@ -86,7 +104,7 @@ export class HybridTransport implements Transport {
   }
 
   /** Rota atual para um par, para o indicador de rede. */
-  routeOf(id: string): "rtc" | "realtime" { return this.peers.get(id)?.dc?.readyState === "open" ? "rtc" : "realtime"; }
+  routeOf(id: string): "rtc" | "realtime" { return this.dcSaudavel(id, this.peers.get(id)?.dc) ? "rtc" : "realtime"; }
   close() {
     if (this.timer) clearInterval(this.timer);
     for (const p of this.peers.values()) { p.dc?.close(); p.pc.close(); }

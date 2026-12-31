@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Combatant } from "../core/kit";
+import { Crowd } from "./Crowd.ts";
 
 const CAP = 40;
 
@@ -77,8 +78,11 @@ export class Minions {
   private col = new THREE.Color();
   private phase = new Map<string, number>(); private lastT = 0;
   private slots = new Map<string, Slot>();
+  /** Personagens com pele (zumbis, palhaço, Warrok...) dos inimigos corpo a corpo; os robôs abaixo cobrem o resto e quem ainda não carregou. */
+  readonly crowd: Crowd;
 
   constructor(parent: THREE.Object3D) {
+    this.crowd = new Crowd(parent);
     this.parent = parent;
     const hc = plateHeight(256, 7);
     const normal = tex(heightToNormal(hc, 3.2), false), rough = tex(heightToRough(hc, 0.34, 0.5), false);
@@ -155,12 +159,13 @@ export class Minions {
   }
 
   /** `t` = relógio de tela, `sim` = relógio da simulação (golpes e aviso de tiro). */
-  update(list: Combatant[], t: number, sim = 0) {
+  update(list: Combatant[], t: number, sim = 0, cam?: THREE.Camera) {
+    this.crowd.update(list, t, sim, cam);
     const dt = Math.min(0.1, Math.max(0, t - this.lastT)); this.lastT = t;
     for (const s of this.slots.values()) s.n = 0;
     const white = new THREE.Color(1, 1, 1), tintC = new THREE.Color(), fx = new THREE.Color();
     for (const o of list) {
-      if (!o.alive || !o.cls) continue;
+      if (!o.alive || !o.cls || this.crowd.owned.has(o.id)) continue;
       const k = o.kit as { next?: number; winding?: boolean } | undefined;
       const speed = Math.hypot(o.vel.x, o.vel.z);
       const ph = (this.phase.get(o.id) ?? o.pos.x * 3) + dt * (2 + speed * (o.cls === "scout" ? 1.5 : 1.1)); this.phase.set(o.id, ph);
@@ -217,5 +222,5 @@ export class Minions {
     for (const s of this.slots.values()) { s.mesh.count = s.n; s.mesh.instanceMatrix.needsUpdate = true; if (s.mesh.instanceColor) s.mesh.instanceColor.needsUpdate = true; }
   }
 
-  dispose() { for (const s of this.slots.values()) this.parent.remove(s.mesh); for (const d of this.dsp) d.dispose(); }
+  dispose() { this.crowd.dispose(); for (const s of this.slots.values()) this.parent.remove(s.mesh); for (const d of this.dsp) d.dispose(); }
 }

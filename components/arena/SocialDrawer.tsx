@@ -4,15 +4,20 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { HeroId } from "@/lib/arena/core/types";
 import { HEROES, HERO_ORDER } from "@/lib/arena/heroes";
-import { adicionarBot, convidarAmigo, meuEstado, removerMembro, sairDaSala } from "@/lib/arena/online/salas";
+import { convidarComChecagem } from "@/lib/arena/online/convidar";
+import { adicionarBot, meuEstado, removerMembro, sairDaSala } from "@/lib/arena/online/salas";
 import type { Atividade, Membro, Sala, TimeSala } from "@/lib/arena/online/tipos";
+import { MODES } from "@/lib/arena/core/modes";
+import { usePresencaDetalhe } from "@/lib/arena/online/useSala";
 import { somAviso } from "@/lib/avisos";
+import { NOMES_HEROIS, textoDaAtividade } from "@/lib/social/atividade";
+import { ESPERA_CONVITE_MS, segundos } from "@/lib/social/cooldown";
+import { useEspera } from "@/lib/social/useEspera";
 import { buscarPessoas, meusVinculos, pedirAmizade, responderPedido } from "@/lib/social/friends";
 import type { PessoaBusca, Vinculo } from "@/lib/social/types";
 
 type Aba = "amigos" | "adicionar" | "sala";
 
-const ATIV: Record<Atividade, string> = { lobby: "No Lobby", sala: "Em Sala (aguardando)", partida: "Em Partida", site: "No Cronoverso" };
 
 interface Props {
   logado: boolean;
@@ -33,7 +38,10 @@ interface Props {
 export function SocialDrawer({ logado, eu, sala, membros, souHost, presenca, criar, onClose, onAviso, abaInicial = "amigos" }: Props) {
   const [aba, setAba] = useState<Aba>(abaInicial);
   const [vinculos, setVinculos] = useState<Vinculo[]>([]);
-  const [convidados, setConvidados] = useState<Set<string>>(new Set());
+  const espera = useEspera("convite", ESPERA_CONVITE_MS);
+  const [enviando, setEnviando] = useState<string | null>(null);
+  const detalhes = usePresencaDetalhe();
+  const textoDe = (id: string) => textoDaAtividade(detalhes[id] ?? { atividade: presenca[id] ?? "site" }, { modo: (m) => MODES.find((x) => x.id === m)?.nome, heroi: (h) => NOMES_HEROIS[h] });
   const [q, setQ] = useState("");
   const [achados, setAchados] = useState<PessoaBusca[]>([]);
   const [copiado, setCopiado] = useState(false);
@@ -66,12 +74,17 @@ export function SocialDrawer({ logado, eu, sala, membros, souHost, presenca, cri
   const euMembro = membros.find((m) => m.user_id === eu);
 
   async function convidar(id: string) {
-    if (!sala && !(await criar())) return; // convidar já cria a sala online; se falhar, o aviso já foi mostrado
-    const r = await convidarAmigo(id);
-    const quem = vinculos.find((v) => v.id === id);
-    if (r.ok) { setConvidados((s) => new Set(s).add(id)); somAviso("enviado"); onAviso(`Convite enviado para ${quem ? nomeDe(quem) : "seu amigo"}. Ele recebe um aviso com som.`); }
-    else { somAviso("erro"); onAviso(r.aviso); }
+    if (enviando || espera.falta(id) > 0) return;
+    setEnviando(id);
+    try {
+      if (!sala && !(await criar())) return; // convidar já cria a sala online; se falhar, o aviso já foi mostrado
+      const r = await convidarComChecagem(sala, membros, id);
+      const quem = vinculos.find((v) => v.id === id);
+      if (r.ok) { espera.iniciar(id); somAviso("enviado"); onAviso(`Convite enviado para ${quem ? nomeDe(quem) : "seu amigo"}. Ele recebe um aviso com som.`); }
+      else { somAviso("erro"); onAviso(r.aviso); }
+    } finally { setEnviando(null); }
   }
+  const rotuloConvite = (id: string, base: string) => (enviando === id ? "Enviando…" : espera.falta(id) > 0 ? `De novo em ${segundos(espera.falta(id))}` : base);
   async function copiar() {
     if (!sala) return;
     const url = `${window.location.origin}/arena?sala=${sala.code}`;
@@ -87,7 +100,7 @@ export function SocialDrawer({ logado, eu, sala, membros, souHost, presenca, cri
   const Linha = ({ p, extra }: { p: PessoaBusca; extra: React.ReactNode }) => (
     <li className="ar-soc-row">
       <span className="ar-soc-dot" data-on={presenca[p.id] ? "1" : "0"} aria-hidden="true" />
-      <div><b>{nomeDe(p)}</b><small>{presenca[p.id] ? ATIV[presenca[p.id]] : "Ausente"}</small></div>
+      <div><b>{nomeDe(p)}</b><small>{presenca[p.id] ? textoDe(p.id) : "Ausente"}</small></div>
       {extra}
     </li>
   );
@@ -116,8 +129,8 @@ export function SocialDrawer({ logado, eu, sala, membros, souHost, presenca, cri
             <h3>Online · Na Arena <em>{online.length}</em></h3>
             <ul>
               {online.map((a) => <Linha key={a.id} p={a} extra={
-                <button type="button" className="ar-soc-btn" data-done={convidados.has(a.id) ? "1" : "0"} disabled={convidados.has(a.id) || (!!sala && livres <= 0 && membros.length >= 12)} onClick={() => convidar(a.id)}>
-                  {convidados.has(a.id) ? "Convite enviado ✓" : "Convidar para Sala"}
+                <button type="button" className="ar-soc-btn" data-done={espera.falta(a.id) > 0 ? "1" : "0"} aria-busy={enviando === a.id} disabled={enviando === a.id || espera.falta(a.id) > 0 || (!!sala && livres <= 0 && membros.length >= 12)} onClick={() => convidar(a.id)}>
+                  {rotuloConvite(a.id, "Convidar para Sala")}
                 </button>} />)}
               {online.length === 0 && <li className="ar-soc-none">Nenhum amigo online agora.</li>}
             </ul>
@@ -179,8 +192,8 @@ export function SocialDrawer({ logado, eu, sala, membros, souHost, presenca, cri
             <h3>Convidar amigos <em>{online.length}</em></h3>
             <ul>
               {online.filter((a) => !membros.some((m) => m.user_id === a.id)).map((a) => <Linha key={a.id} p={a} extra={
-                <button type="button" className="ar-soc-btn" data-done={convidados.has(a.id) ? "1" : "0"} disabled={convidados.has(a.id)} onClick={() => convidar(a.id)}>
-                  {convidados.has(a.id) ? "Convite enviado ✓" : "Convidar"}
+                <button type="button" className="ar-soc-btn" data-done={espera.falta(a.id) > 0 ? "1" : "0"} aria-busy={enviando === a.id} disabled={enviando === a.id || espera.falta(a.id) > 0} onClick={() => convidar(a.id)}>
+                  {rotuloConvite(a.id, "Convidar")}
                 </button>} />)}
               {online.length === 0 && <li className="ar-soc-none">Nenhum amigo online agora.</li>}
             </ul>

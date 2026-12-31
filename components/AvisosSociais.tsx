@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSessao } from "@/lib/conta";
 import { somAviso } from "@/lib/avisos";
@@ -10,8 +11,10 @@ import type { Vinculo } from "@/lib/social/types";
 export function AvisosSociais() {
   const sessao = useSessao();
   const uid = sessao?.user.id;
+  const aqui = usePathname();
   const [fila, setFila] = useState<Vinculo[]>([]);
   const [msg, setMsg] = useState("");
+  const [ocupado, setOcupado] = useState(false);
   const vistos = useRef<Set<string>>(new Set());
   const primeira = useRef(true);
 
@@ -36,25 +39,32 @@ export function AvisosSociais() {
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(""), 3200); return () => clearTimeout(t); }, [msg]);
 
   const p = fila[0];
-  if (!p && !msg) return null;
+  // na própria aba Social os pedidos já aparecem na lista (aba Pedidos), então o aviso flutuante só repetiria
+  if ((!p && !msg) || aqui === "/social") return null;
   const nome = p ? (p.username ? `@${p.username}` : p.display_name || "Alguém") : "";
 
   async function responder(aceitar: boolean) {
-    if (!p) return;
+    if (!p || ocupado) return;
+    setOcupado(true);
     const ok = await responderPedido(p.id, aceitar);
+    setOcupado(false);
     setFila((f) => f.filter((x) => x.id !== p.id));
     if (ok) { somAviso(aceitar ? "ok" : "enviado"); setMsg(aceitar ? `Agora você e ${nome} são amigos.` : "Pedido recusado."); }
     else { somAviso("erro"); setMsg("Não deu para responder agora. Tente de novo."); }
   }
 
   return (
-    <div className="aviso-toast" role="status" aria-live="polite">
+    <div className="aviso-toast" role="status" aria-live="polite" key={p?.id ?? "msg"}>
       {p ? (
         <>
-          <p><b>{nome}</b> quer ser seu amigo.{fila.length > 1 ? ` (+${fila.length - 1} pedidos)` : ""}</p>
-          <div>
-            <button type="button" className="convite-sim" onClick={() => void responder(true)}>Aceitar</button>
-            <button type="button" className="convite-nao" onClick={() => void responder(false)}>Recusar</button>
+          <div className="ct-quem">
+            <span className="ct-av" aria-hidden="true">{nome.replace(/^@/, "").slice(0, 1).toUpperCase()}</span>
+            <span className="ct-txt"><p><b>{nome}</b> quer ser seu amigo.</p><small>Aceite para chamar para jogar na Arena.</small></span>
+          </div>
+          {fila.length > 1 && <span className="ct-mais">+{fila.length - 1} {fila.length > 2 ? "pedidos" : "pedido"} esperando</span>}
+          <div className="ct-acoes">
+            <button type="button" className="convite-sim" disabled={ocupado} aria-busy={ocupado} onClick={() => void responder(true)}>{ocupado ? "Aguarde…" : "Aceitar"}</button>
+            <button type="button" className="convite-nao" disabled={ocupado} onClick={() => void responder(false)}>Recusar</button>
           </div>
         </>
       ) : <p>{msg}</p>}

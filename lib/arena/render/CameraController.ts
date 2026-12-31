@@ -4,11 +4,14 @@ import { RULES } from "../core/match";
 import type { Combatant } from "../core/kit";
 import type { HeroId } from "../core/types";
 import { flat, yawDir } from "../core/math";
+import { CAM_DIST } from "../prefs";
 
 const INTRO_ORBITA = 2.5, INTRO_ENCAIXE = 2.1;
+/** Afastamento lateral da câmera (m): por cima do ombro, deixando o herói fora da linha da mira. */
+const SHOULDER = 0.9;
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
-export interface CameraPrefs { campoDeVisao: number; efeitosCamera: boolean }
+export interface CameraPrefs { campoDeVisao: number; efeitosCamera: boolean; distanciaCamera: keyof typeof CAM_DIST; ombro: "direita" | "esquerda" }
 export interface CameraWorld { rayEnd(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }): { end: { x: number; y: number; z: number }; blocked: boolean } }
 export interface CameraFrame {
   dt: number; viewed: Combatant; player: Combatant; pos: { x: number; y: number; z: number };
@@ -20,7 +23,7 @@ export interface CameraFrame {
  * recuo vertical ao atirar e a órbita de abertura da contagem. Só visual; a simulação nunca lê nada daqui.
  */
 export class CameraController {
-  fov = 65; fovKick = 0; fovSpd = 0; shake = 0; recoilP = 0; camY = NaN; camReach = 4.4; introB: number;
+  fov = 65; fovKick = 0; fovSpd = 0; shake = 0; recoilP = 0; camY = NaN; camReach = 3; introB: number;
   constructor(private camera: THREE.PerspectiveCamera, private world: CameraWorld, private prefs: CameraPrefs, countdown: boolean) { this.introB = countdown ? 1 : 0; }
 
   /** Pancada de câmera (tremor e abertura do campo de visão). */
@@ -42,6 +45,11 @@ export class CameraController {
   }
 
   /** Posiciona a câmera atrás do ombro. Devolve a frente e a direita da mira (a câmera livre do espectador usa). */
+  /** Só para depuração: câmera orbitando o herói (ver `place`). */
+  debugOrbit: { ang: number; dist: number } | null = null;
+  /** -1 = ombro esquerdo, +1 = direito (anima entre os dois). */
+  private shoulder = 1;
+
   place(f: CameraFrame) {
     const { camera, world, prefs } = this, { dt, viewed, player, pos: rpl, yaw, pitch } = f;
     const want0 = this.fov + this.fovKick + this.fovSpd;
@@ -57,7 +65,11 @@ export class CameraController {
     // colisão: o ombro e a câmera nunca passam de parede, laje ou pilar; encurta na hora e volta devagar
     const sho = world.rayEnd({ ...head }, { x: head.x + rt.x * 0.8, y: head.y, z: head.z + rt.z * 0.8 });
     const px = sho.blocked ? sho.end.x - rt.x * 0.15 : sho.end.x, pz = sho.blocked ? sho.end.z - rt.z * 0.15 : sho.end.z;
-    const want = { x: head.x - fwdA.x * 4.4 + rt.x * 0.8, y: Math.max(0.4, head.y - fwdA.y * 4.4 + 0.2), z: head.z - fwdA.z * 4.4 + rt.z * 0.8 };
+    // distância e ombro vêm das Opções; o ombro troca de lado com suavidade (a tecla C), sem teleportar a câmera
+    const back = CAM_DIST[prefs.distanciaCamera] ?? CAM_DIST.media, side = prefs.ombro === "esquerda" ? -1 : 1;
+    this.shoulder += (side - this.shoulder) * (1 - Math.exp(-12 * dt));
+    const lat = SHOULDER * this.shoulder;
+    const want = { x: head.x - fwdA.x * back + rt.x * lat, y: Math.max(0.4, head.y - fwdA.y * back + 0.2), z: head.z - fwdA.z * back + rt.z * lat };
     const pv = { x: px, y: head.y, z: pz };
     const arm = world.rayEnd(pv, want);
     const full = Math.hypot(want.x - pv.x, want.y - pv.y, want.z - pv.z) || 1;
@@ -66,7 +78,7 @@ export class CameraController {
     this.camReach = reach < this.camReach ? reach : this.camReach + (reach - this.camReach) * (1 - Math.exp(-6 * dt));
     const kk = this.camReach / full;
     camera.position.set(pv.x + (want.x - pv.x) * kk + (Math.random() - 0.5) * sh, pv.y + (want.y - pv.y) * kk + (Math.random() - 0.5) * sh, pv.z + (want.z - pv.z) * kk + (Math.random() - 0.5) * sh);
-    const look = { x: head.x + fwdA.x * 14 + rt.x * 0.8, y: head.y + fwdA.y * 14 + this.recoilP * 14, z: head.z + fwdA.z * 14 + rt.z * 0.8 };
+    const look = { x: head.x + fwdA.x * 14 + rt.x * lat, y: head.y + fwdA.y * 14 + this.recoilP * 14, z: head.z + fwdA.z * 14 + rt.z * lat };
     // abertura: durante a contagem a câmera orbita o herói (de frente na diagonal até as costas) e encaixa na câmera normal por amortecimento
     const introOn = prefs.efeitosCamera && !f.paused && f.phase === "countdown" && viewed === player && !f.specActive;
     const el = RULES.countdown - f.phaseT;
@@ -84,6 +96,12 @@ export class CameraController {
       const b = this.introB;
       camera.position.x += (ip.x - camera.position.x) * b; camera.position.y += (ip.y - camera.position.y) * b; camera.position.z += (ip.z - camera.position.z) * b;
       look.x += (il.x - look.x) * b; look.y += (il.y - look.y) * b; look.z += (il.z - look.z) * b;
+    }
+    if (this.debugOrbit) {
+      // só depuração (varredura de locomoção): câmera em volta do herói, `ang` 0 = atrás, PI = de frente
+      const o = { x: rpl.x, y: rpl.y + 1.0, z: rpl.z }, fw = flat(yawDir(yaw)), { ang, dist } = this.debugOrbit;
+      camera.position.set(o.x - (fw.x * Math.cos(ang) - fw.z * Math.sin(ang)) * dist, o.y + 0.5, o.z - (fw.x * Math.sin(ang) + fw.z * Math.cos(ang)) * dist);
+      look.x = o.x; look.y = o.y; look.z = o.z;
     }
     camera.lookAt(look.x, look.y, look.z);
     return { fwdA, rt };

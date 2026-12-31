@@ -20,7 +20,58 @@ export const MINION = {
   tower: { nome: "Torre Sombria", hp: 1100, speed: 0.01, radius: 1.3, height: 7, dmg: 30, range: 44, cooldown: 3.4, wind: 0.9 },
 } as const;
 
-export const BOSS_HP_MULT = 3;
+/**
+ * Rostos da Horda: os inimigos corpo a corpo (batedor, saltador, blindado) sorteiam um personagem e um tamanho a partir do id.
+ * Só do id e da classe, sem gastar o `rng` da partida: a sequência das ondas não muda e o cliente online, que recebe apenas
+ * `cls` e `scale`, escolhe o mesmo rosto do servidor sem campo novo no protocolo.
+ * `alt` = altura em metros do modelo com tamanho 1; `tam` = faixa do tamanho; `hp` e `vel` multiplicam a classe.
+ */
+export interface Variant {
+  id: string; nome: string; cls: "scout" | "leaper" | "tank";
+  /** Peso em cada estilo de horda, na ordem de `TEMAS` (Infectados, Presídio, Circo). Peso baixo, mas não zero, é a "mistura" entre estilos. */
+  peso: readonly [number, number, number];
+  tam: [number, number]; hp: number; vel: number; dmg: number; alt: number;
+  /** Clipes do `clips.json`: jeito de andar, correr, disparar (acima de ~5 m/s) e o golpe. `golpe` = ritmo da animação do golpe. */
+  anim: { walk: string; run: string; sprint: string; atk: string; golpe: number };
+}
+export const VARIANTS: readonly Variant[] = [
+  { id: "prisioneiro", nome: "Prisioneiro", cls: "scout", peso: [1, 4, 0.5], tam: [0.92, 1.1], hp: 1, vel: 1, dmg: 1, alt: 1.78, anim: { walk: "horda/walk", run: "horda/injured_run", sprint: "horda/zombie_run", atk: "horda/zombie_punch", golpe: 1.2 } },
+  { id: "escoteira", nome: "Escoteira Infectada", cls: "scout", peso: [4, 0.5, 1], tam: [0.8, 0.95], hp: 0.8, vel: 1.1, dmg: 0.85, alt: 1.62, anim: { walk: "horda/walk", run: "horda/zombie_run", sprint: "horda/zombie_run", atk: "horda/zombie_attack", golpe: 1.2 } },
+  { id: "palhaco", nome: "Palhaço Pálido", cls: "scout", peso: [0.5, 1.5, 4], tam: [0.95, 1.12], hp: 1.1, vel: 1.06, dmg: 1.1, alt: 1.86, anim: { walk: "walk", run: "horda/injured_run", sprint: "run", atk: "horda/zombie_punch", golpe: 1.3 } },
+  { id: "parasita", nome: "Parasita", cls: "leaper", peso: [1, 1, 1], tam: [0.9, 1.1], hp: 1, vel: 1, dmg: 1.05, alt: 1.74, anim: { walk: "horda/walk", run: "horda/zombie_run", sprint: "horda/zombie_run", atk: "horda/zombie_attack", golpe: 1.3 } },
+  { id: "abobora", nome: "Abóbora Brutal", cls: "tank", peso: [3, 1, 2], tam: [1.05, 1.25], hp: 1, vel: 1, dmg: 1.1, alt: 2.35, anim: { walk: "horda/walk", run: "horda/injured_run", sprint: "horda/injured_run", atk: "horda/mutant_punch", golpe: 1 } },
+  { id: "warrok", nome: "Warrok", cls: "tank", peso: [1, 3, 1], tam: [1.08, 1.3], hp: 1.4, vel: 0.9, dmg: 1.35, alt: 2.7, anim: { walk: "horda/walk", run: "horda/zombie_run", sprint: "horda/zombie_run", atk: "horda/mutant_punch", golpe: 1 } },
+];
+/**
+ * Estilos de horda: cada onda sorteia os inimigos pesando um estilo (as ondas vêm em pares: 1-2 Infectados, 3-4 Presídio, 5-6 Circo, e repete).
+ * A letra do estilo é a primeira do id do inimigo ("i12", "p13", "c14"), então o cliente online enxerga o mesmo estilo sem campo novo no protocolo.
+ */
+export const TEMAS = [{ id: "i", nome: "Infectados" }, { id: "p", nome: "Presídio" }, { id: "c", nome: "Circo" }] as const;
+export const themeOf = (wave: number) => TEMAS[Math.floor(Math.max(0, wave - 1) / 2) % TEMAS.length];
+const themeIdx = (id: string) => TEMAS.findIndex((t) => t.id === id[0]);
+/** murmur3 fmix32: espalha bem ids parecidos ("m7", "m8"...). */
+export function hashId(id: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b) >>> 0; h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35) >>> 0; h ^= h >>> 16;
+  return h >>> 0;
+}
+export function variantOf(cls: string | undefined, id: string): Variant | null {
+  if (cls !== "scout" && cls !== "leaper" && cls !== "tank") return null;
+  const list = VARIANTS.filter((x) => x.cls === cls), ti = themeIdx(id);
+  const w = (x: Variant) => (ti >= 0 ? x.peso[ti] : (x.peso[0] + x.peso[1] + x.peso[2]) / 3); // id sem estilo (réplicas antigas, testes): média
+  const tot = list.reduce((a, x) => a + w(x), 0);
+  let r = ((hashId(id) & 0xffff) / 0x10000) * tot;
+  for (const x of list) { r -= w(x); if (r < 0) return x; }
+  return list[list.length - 1];
+}
+/** Tamanho sorteado (dentro de `tam`) do inimigo. */
+export function sizeOf(v: Variant, id: string): number { return v.tam[0] + (((hashId(id) >>> 16) & 0xffff) / 0x10000) * (v.tam[1] - v.tam[0]); }
+/** Vida cresce mais devagar que a altura (tamanho^1,6) e a velocidade cai um pouco nos grandes. */
+export const sizeHp = (size: number) => Math.pow(size, 1.6);
+export const sizeSpeed = (size: number) => 1 / Math.pow(size, 0.35);
+
+export const BOSS_HP_MULT = 3.6;
 export const BOSS_SCALE = 1.35;
 export const BOSS_EVERY = 5;
 /** A partir desta onda os chefes vêm em dupla; antes, um por marco. */
@@ -102,7 +153,28 @@ export function eliteCount(wave: number, party: PartyScale): number {
   if (wave < 7 || wave % BOSS_EVERY === 0) return 0;
   return 1 + (wave >= 14 ? 1 : 0) + (wave >= 22 ? 1 : 0) + (party.n >= 3 ? 1 : 0);
 }
-export const ELITE = { hpMult: 2.2, scale: 1.2 };
+export const ELITE = { hpMult: 2.6, scale: 1.2 };
+
+/**
+ * Diretor da Horda (ideia do Diretor de IA de Left 4 Dead, versão leve): a onda tem sempre os mesmos inimigos, mas só uma abertura entra de
+ * uma vez; o resto espera numa reserva e sai em grupos. O ritmo segue o estresse do grupo: calmo (vida alta, pouco dano recente, poucos
+ * inimigos vivos) empurra mais e mais rápido; tenso (vida baixa, muito dano, aliado caído) dá respiro. Nunca muda vida, dano nem a quantidade.
+ */
+export type DirectorMood = "calm" | "normal" | "tense";
+export const DIRECTOR = { openMin: 6, openFrac: 0.55, failsafe: 45, emptyMax: 3 };
+/** Quantos entram de cara. Ondas pequenas (até `openMin`) entram inteiras, como antes. */
+export const directorOpen = (total: number) => Math.min(total, Math.max(DIRECTOR.openMin, Math.ceil(total * DIRECTOR.openFrac)));
+export function directorBeat(s: { hpFrac: number; dmgFrac: number; downed: number; foes: number; open: number }): { mood: DirectorMood; interval: number; group: number } {
+  if (s.hpFrac < 0.45 || s.dmgFrac > 0.25 || s.downed > 0) return { mood: "tense", interval: 9, group: 1 };
+  if (s.hpFrac >= 0.7 && s.dmgFrac < 0.08 && s.foes <= Math.max(2, Math.round(s.open * 0.4))) return { mood: "calm", interval: 2.5, group: 4 };
+  return { mood: "normal", interval: 5, group: 2 };
+}
+/** Mistura as classes na proporção do plano (sem sorteio): a abertura e a reserva têm a mesma cara da onda. */
+export function directorOrder<T extends string>(counts: [T, number][]): T[] {
+  const items: { cls: T; k: number }[] = [];
+  for (const [cls, n] of counts) for (let i = 0; i < n; i++) items.push({ cls, k: (i + 0.5) / n });
+  return items.map((x, idx) => ({ ...x, idx })).sort((a, b) => a.k - b.k || a.idx - b.idx).map((x) => x.cls);
+}
 
 export const planTotal = (p: WavePlan) => p.scout + p.gunner + p.tank + p.leaper + p.sniper + p.drone + p.boss;
 export const BOSS_ORDER: HeroId[] = ["armadura", "bastiao", "estrondo", "tecelao"];
@@ -118,13 +190,14 @@ export function minionKit(cls: MinionCls): HeroKit {
     init(self) { self.kit = { speedMult: M.speed / 7.5, next: 0, winding: false, air: false, airAt: 0, leapNext: 0 }; if (cls === "gunner" || cls === "drone") self.gravityScale = 0; },
     update(self: Combatant, input: Input, w: World) {
       const k = self.kit as { next: number; winding: boolean; air: boolean; airAt: number; leapNext: number };
+      const dm = (self.kit as { dmgMult?: number }).dmgMult ?? 1; // rosto e tamanho do inimigo (shapeMinion)
       if (cls === "leaper" && k.air) {                       // no ar: a gravidade é nossa (moveLock) e o pouso causa o dano
         self.vel.y -= GRAVITY * w.dt;
         if ((self.grounded && w.time - k.airAt > 0.2) || w.time - k.airAt > 1.8 || !self.alive) {
           k.air = false; k.winding = false; self.moveLock = false; self.vel.x = 0; self.vel.z = 0;
           if (self.alive) {
             const at = { ...self.pos };
-            for (const t of w.inCircle(self, at, MINION.leaper.leapRadius)) w.damage(t, MINION.leaper.leapDmg, self, { tag: "leaper", knockback: scale(norm(flat(sub(t.pos, at))), 6) });
+            for (const t of w.inCircle(self, at, MINION.leaper.leapRadius)) w.damage(t, MINION.leaper.leapDmg * dm, self, { tag: "leaper", knockback: scale(norm(flat(sub(t.pos, at))), 6) });
             w.fx("minion_slam", self, { at, radius: MINION.leaper.leapRadius });
           }
         }
@@ -154,7 +227,7 @@ export function minionKit(cls: MinionCls): HeroKit {
         }
         k.next = w.time + M.cooldown;
         w.fx("minion_swing", self, { cls });
-        for (const t of w.inCone(self, self.pos, aim, MINION.leaper.range, 0.9)) w.damage(t, MINION.leaper.dmg, self, { tag: "leaper", knockback: scale(aim, 3) });
+        for (const t of w.inCone(self, self.pos, aim, MINION.leaper.range, 0.9)) w.damage(t, MINION.leaper.dmg * dm, self, { tag: "leaper", knockback: scale(aim, 3) });
         return;
       }
       if (cls === "drone") {
@@ -198,7 +271,7 @@ export function minionKit(cls: MinionCls): HeroKit {
       if (cls === "scout") {
         k.next = w.time + M.cooldown;
         w.fx("minion_swing", self, { cls });
-        for (const t of w.inCone(self, self.pos, aim, MINION.scout.range, 0.9)) w.damage(t, MINION.scout.dmg, self, { tag: "scout", knockback: scale(aim, 3) });
+        for (const t of w.inCone(self, self.pos, aim, MINION.scout.range, 0.9)) w.damage(t, MINION.scout.dmg * dm, self, { tag: "scout", knockback: scale(aim, 3) });
       } else if (cls === "tank") {
         k.winding = true; k.next = w.time + M.cooldown;
         const at = { ...self.pos }, dir = aim;
@@ -207,7 +280,7 @@ export function minionKit(cls: MinionCls): HeroKit {
           k.winding = false;
           if (!self.alive) return;
           const c = add(self.pos, scale(dir, 2));
-          for (const t of ww.inCircle(self, c, MINION.tank.range)) ww.damage(t, MINION.tank.dmg, self, { tag: "tank", knockback: scale(dir, 7) });
+          for (const t of ww.inCircle(self, c, MINION.tank.range)) ww.damage(t, MINION.tank.dmg * dm, self, { tag: "tank", knockback: scale(dir, 7) });
           ww.fx("minion_slam", self, { at: c, radius: MINION.tank.range });
         });
       } else {

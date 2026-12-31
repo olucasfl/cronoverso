@@ -380,6 +380,16 @@
   "bytes": 6225
  },
  {
+  "slot": "estrondo/bolt_zap",
+  "origem": "whoosh-dark 0.25–0.75 + zenosounds powerful-thunder-crack 0.05–0.5 (-12 dB), passa-baixa 1,1 kHz: grave e macio",
+  "duracao_s": 0.55,
+  "pico_antes_db": -5.8,
+  "ganho_db": 4.3,
+  "pico_depois_db": -1.5,
+  "lufs": -15.2,
+  "bytes": 4811
+ },
+ {
   "slot": "estrondo/mjolnir_hit",
   "origem": "universfield cinematic-impact-hit 0–1.5",
   "duracao_s": 1.54,

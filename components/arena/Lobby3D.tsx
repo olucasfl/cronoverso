@@ -357,7 +357,7 @@ export function Lobby3D({ onGesto, gesto, perfil = false, coberto = false, heroI
   return (
     <div className="ar-stage" ref={host} role="img" aria-label={`${HEROES[heroId].nome} em pose de apresentação. Arraste para girar.`}>
       {squad && squad.slice(0, 4).map((s, i) => (
-        <div key={i} className="ar-slot-tag" ref={(el) => { tagRefs.current[i] = el; }} data-team={s.team} data-empty={s.hero ? "0" : "1"}>
+        <div key={i} className="ar-slot-tag" data-i={i} ref={(el) => { tagRefs.current[i] = el; }} data-team={s.team} data-empty={s.hero ? "0" : "1"}>
           {s.hero ? (
             <>
               {s.host && <Coroa className="ar-crown-float" />}

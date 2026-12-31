@@ -160,3 +160,96 @@ test("mira do jogador sobre o bot: ele muda o padrão (strafe, pulo ou habilidad
   assert.ok(a.reacted > 0, "reagiu à mira");
   assert.deepEqual(a, b);
 });
+
+// ---------------------------------------------------------------- percepção, utilidade, desvio, acompanhar
+const WALL = { boxes: [{ x: 0, z: -7, hx: 12, hz: 0.6, y0: 0, top: 6 }], ramps: [], pads: [] };
+
+test("percepção: atrás da parede o bot não mira onde o alvo está; mira onde o viu por último, e depois só tem um palpite grosseiro", () => {
+  const w = new SimWorld(4);
+  w.terrain = WALL;
+  const bot = w.add(makeCombatant("bot", "armadura", "b", 250, v(0, 0, 0), "bot"));
+  const me = w.add(makeCombatant("me", "bastiao", "a", 375, v(10, 0, -14), "player"));
+  const ai = new BotController("medio"); // memória de 3 s
+  const ctx = { terrain: WALL, pillars: [], heals: [], covers: [] };
+  // viu o alvo à vista antes de ele sumir atrás da parede
+  me.pos.x = 0; me.pos.z = -4; // do lado do bot: à vista
+  for (let i = 0; i < 30; i++) { ai.think(bot, w, ctx); w.step(); }
+  me.pos.x = 10; me.pos.z = -14; // foi para trás da parede
+  // logo depois de sumir, ainda mira onde o viu (x ~ 0), não em x = 10
+  let aimX = 0;
+  for (let i = 0; i < 60; i++) { const inp = ai.think(bot, w, ctx); aimX = inp.aim.x / Math.max(1e-6, Math.abs(inp.aim.z)); w.step(); }
+  assert.ok(Math.abs(aimX) < 0.35, "ainda aponta para o último lugar visto, não para a posição real (x/z = " + aimX.toFixed(2) + ")");
+  // passada a memória, o bot só tem um palpite com erro de até 7 m: a mira real (x/z = 10/14 = 0,71) não é exata
+  const hits: number[] = [];
+  for (let i = 0; i < 60 * 8; i++) { const inp = ai.think(bot, w, ctx); w.step(); if (i > 60 * 5 && i % 60 === 0) hits.push(inp.aim.x / Math.abs(inp.aim.z)); }
+  assert.ok(hits.some((h) => Math.abs(h - 10 / 14) > 0.08), "o palpite não é a posição exata: " + hits.map((h) => h.toFixed(2)).join(","));
+});
+
+test("alvo por utilidade: prefere o ferido e à vista a um inimigo só um pouco mais perto, mas não troca de alvo a cada decisão", () => {
+  const w = new SimWorld(6);
+  const bot = w.add(makeCombatant("bot", "armadura", "b", 250, v(0, 0, 0), "bot"));
+  const near = w.add(makeCombatant("near", "bastiao", "a", 375, v(0, 0, -12), "bot"));
+  const hurt = w.add(makeCombatant("hurt", "estrondo", "a", 300, v(6, 0, -13), "bot"));
+  hurt.hp = 40;
+  const ai = new BotController("dificil");
+  ai.think(bot, w);
+  assert.equal((ai as unknown as { brains: Map<string, { target: string }> }).brains.get("bot")!.target, "hurt");
+  // estabilidade: com os dois sadios e quase à mesma distância, o alvo escolhido primeiro é mantido
+  hurt.hp = hurt.maxHp;
+  let changes = 0, last = "";
+  for (let i = 0; i < 60 * 6; i++) {
+    near.pos.z = -12 + Math.sin(i / 20) * 0.6; hurt.pos.z = -12.4 + Math.cos(i / 20) * 0.6; // distâncias quase iguais, cruzando
+    ai.think(bot, w); w.step();
+    const t = (ai as unknown as { brains: Map<string, { target: string }> }).brains.get("bot")!.target;
+    if (last && t !== last) changes++; last = t;
+  }
+  assert.ok(changes <= 2, "trocas de alvo: " + changes);
+});
+
+test("foco de fogo: dois bots do mesmo time preferem o mesmo inimigo quando as outras notas empatam", () => {
+  const w = new SimWorld(8);
+  const b1 = w.add(makeCombatant("b1", "armadura", "b", 250, v(-1, 0, 0), "bot"));
+  const b2 = w.add(makeCombatant("b2", "bastiao", "b", 375, v(1, 0, 0), "bot"));
+  w.add(makeCombatant("e1", "estrondo", "a", 300, v(-2, 0, -14), "bot"));
+  w.add(makeCombatant("e2", "tecelao", "a", 300, v(2, 0, -14), "bot"));
+  const ai = new BotController("dificil");
+  for (let i = 0; i < 60 * 3; i++) { ai.think(b1, w); ai.think(b2, w); w.step(); }
+  const br = (ai as unknown as { brains: Map<string, { target: string }> }).brains;
+  assert.equal(br.get("b1")!.target, br.get("b2")!.target, "miram no mesmo");
+});
+
+test("desvio: no difícil, bem menos tiros retos acertam o bot do que sem a esquiva (a chance vem da dificuldade)", () => {
+  const shots = (dodge: number) => {
+    const saved = TUNING.dificil.dodge; TUNING.dificil.dodge = dodge;
+    try {
+      const w = new SimWorld(11);
+      const bot = w.add(makeCombatant("bot", "bastiao", "b", 1e6, v(0, 0, 0), "bot"));
+      const me = w.add(makeCombatant("me", "armadura", "a", 1e6, v(0, 0, -30), "player"));
+      const ai = new BotController("dificil");
+      let hits = 0;
+      for (let i = 0; i < 60 * 24; i++) {
+        if (i % 90 === 0) w.spawnProjectile({ owner: me, tag: "shot", pos: v(bot.pos.x, 1, bot.pos.z - 14), vel: v(0, 0, 20), radius: 0.3, life: 2, onHit: (t) => { if (t === bot) hits++; return true; } });
+        w.setInput(bot.id, ai.think(bot, w)); w.step();
+        me.pos.x = 0; me.pos.z = -30;
+      }
+      return hits;
+    } finally { TUNING.dificil.dodge = saved; }
+  };
+  const sem = shots(0), com = shots(TUNING.dificil.dodge);
+  assert.ok(sem >= 4, "sem esquiva os tiros acertam: " + sem);
+  assert.ok(com < sem, "com esquiva acertam menos: " + com + " < " + sem);
+});
+
+test("aliado sem inimigo acompanha o líder, para perto dele e não fica empilhado em cima de outro aliado", () => {
+  const w = new SimWorld(12);
+  const a1 = w.add(makeCombatant("a1", "armadura", "a", 250, v(0, 0, 0), "bot"));
+  const a2 = w.add(makeCombatant("a2", "bastiao", "a", 375, v(0.3, 0, 0.2), "bot"));
+  const ai = new BotController("medio");
+  const leader = { x: 0, z: -30 };
+  for (let i = 0; i < 60 * 12; i++) {
+    for (const c of [a1, a2]) { const inp = ai.think(c, w, { follow: leader }); c.pos.x += inp.move.x * 6 / 60; c.pos.z += inp.move.z * 6 / 60; }
+    w.step();
+  }
+  for (const c of [a1, a2]) assert.ok(Math.hypot(c.pos.x - leader.x, c.pos.z - leader.z) < 10, c.id + " chegou perto do líder: " + Math.hypot(c.pos.x, c.pos.z + 30).toFixed(1));
+  assert.ok(Math.hypot(a1.pos.x - a2.pos.x, a1.pos.z - a2.pos.z) > 1.2, "não ficam um dentro do outro");
+});

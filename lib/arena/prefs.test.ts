@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lerPrefs, PREFS_PADRAO } from "./prefs.ts";
+import { CAM_DIST, lerPrefs, PREFS_PADRAO } from "./prefs.ts";
 
 test("prefs: sem nada salvo ou com lixo, vale o padrão", () => {
   assert.deepEqual(lerPrefs(null), PREFS_PADRAO);
@@ -31,4 +31,15 @@ test("lerPrefs: opções novas têm padrão e validam o que vem do armazenamento
   assert.equal(p.convites, "amigos");
   assert.equal(p.numerosDano, false);
   assert.equal(lerPrefs(null).magnetismo, true);
+});
+
+test("prefs: câmera começa a 3 m no ombro direito e só aceita os valores conhecidos", () => {
+  assert.equal(PREFS_PADRAO.distanciaCamera, "media");
+  assert.equal(PREFS_PADRAO.ombro, "direita");
+  assert.equal(CAM_DIST.media, 3);
+  const ok = lerPrefs(JSON.stringify({ distanciaCamera: "perto", ombro: "esquerda" }));
+  assert.equal(ok.distanciaCamera, "perto"); assert.equal(ok.ombro, "esquerda");
+  const ruim = lerPrefs(JSON.stringify({ distanciaCamera: "colada", ombro: "centro" }));
+  assert.equal(ruim.distanciaCamera, "media"); assert.equal(ruim.ombro, "direita");
+  assert.ok(CAM_DIST.perto < CAM_DIST.media && CAM_DIST.media < CAM_DIST.longe);
 });

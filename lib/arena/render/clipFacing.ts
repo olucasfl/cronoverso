@@ -19,7 +19,7 @@ export const IDLE_KEEP = 0.2;
 
 /** Nomes dos clipes de ciclo de passada (a locomoção mistura estes entre si). */
 export const GAIT_CLIPS = ["walk", "run", "sprint", "strafe_left_walk", "strafe_left", "strafe_right_walk", "strafe_right", "walk_back", "run_back"] as const;
-export const isGaitClip = (name: string) => (GAIT_CLIPS as readonly string[]).includes(name);
+export const isGaitClip = (name: string) => (GAIT_CLIPS as readonly string[]).includes(name) || name.startsWith("mv_");
 
 /**
  * Janela (s do clipe) em que se mede para onde o corpo olha nos golpes e tiros: o auge, quando a simulação solta o projétil ou o dano.
@@ -36,6 +36,9 @@ export const HIT_KEEP = 0.4;
 /** Alvo de cada clipe de jogo, ou null se o clipe fica como veio (lobby, pódio, reações, golpes). */
 export function facingTarget(name: string, m: Facing): Facing | null {
   if (name === "walk" || name === "run" || name === "sprint" || name === "walk_back" || name === "run_back") return { pel: 0, chest: 0 };
+  if (/^mv_(walk|run|sprint)_[fb]$/.test(name)) return { pel: 0, chest: 0 }; // locomoção por mistura (locoBlend.ts)
+  if (/^mv_(walk|run)_l$/.test(name)) return { pel: PEL_LEAD * (Math.PI / 2), chest: 0 };
+  if (/^mv_(walk|run)_r$/.test(name)) return { pel: -PEL_LEAD * (Math.PI / 2), chest: 0 };
   if (name.startsWith("strafe_left")) return { pel: PEL_LEAD * (Math.PI / 2), chest: 0 };
   if (name.startsWith("strafe_right")) return { pel: -PEL_LEAD * (Math.PI / 2), chest: 0 };
   if (name === "play_idle") return { pel: m.pel * IDLE_KEEP, chest: m.chest * IDLE_KEEP };
@@ -85,14 +88,4 @@ export function circMean(a: ArrayLike<number>): number {
   let s = 0, c = 0;
   for (let i = 0; i < a.length; i++) { s += Math.sin(a[i]); c += Math.cos(a[i]); }
   return Math.atan2(s, c);
-}
-
-/** Fase (0..1) do menor valor de uma série de alturas de um ciclo; no empate, a média circular das fases dentro de `tol`. */
-export function lowestPhase(h: ArrayLike<number>, tol = 0.004): number {
-  const n = h.length; if (n === 0) return 0;
-  let m = Infinity; for (let i = 0; i < n; i++) m = Math.min(m, h[i]);
-  const ph: number[] = [];
-  for (let i = 0; i < n; i++) if (h[i] - m <= tol) ph.push((i / n) * Math.PI * 2);
-  const a = circMean(ph);
-  return ((a / (Math.PI * 2)) % 1 + 1) % 1;
 }

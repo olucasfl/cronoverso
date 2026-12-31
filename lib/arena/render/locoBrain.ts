@@ -1,30 +1,39 @@
+import { IDLE_POLICY } from "./idlePolicy";
 import type { Combatant, Input } from "../core/kit";
-import type { Animator } from "./Animator";
-import type { LocoState } from "./locomotion";
-import { GAIT, gaitMix, idleWeight, newGait, normalize, stepGait, type GaitTable } from "./gait";
+import { GROUP, type Animator } from "./Animator";
+import { LOCO, type LocoState } from "./locomotion";
+import { proximoDoSaco } from "./lobbySorteio";
 
 const wrap = (a: number) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
-/** Ajustes de sensação da locomoção com clipes (a mistura de passada fica em gait.ts). */
+/** Ajustes de sensação da locomoção com clipes. */
 export const ANIM = {
+  /** Limites (m/s) entre andar, correr e correr forte. */
+  walkMax: 3.3, runMax: 6.6,
+  /** Faixa do `timeScale` que casa a passada com a velocidade real. */
+  tsMin: 0.55, tsMax: 1.8,
+  /** Tempo mínimo (s) que um estado novo precisa durar antes de trocar (evita tremida na borda). */
+  dwell: 0.1,
+  fade: 0.18,
   /** Inclinação nas curvas: rad por rad/s de giro, e o máximo. */
   bankK: 0.035, bankMax: 0.12,
 } as const;
 
 /** Sobreposições por herói: evento da simulação -> clipe de tronco/braços (início em s e velocidade) + recuo. */
-interface Over { clip: string; from: number; speed: number; recoil?: number }
+interface Over { clip: string; from: number; speed: number; recoil?: number; /** "all" = corpo inteiro (pulo de parede, chute giratório); o padrão é só tronco e braços. */ mask?: "upper" | "all" }
 /**
  * `from` = ponto de soltura do clipe (medido pelo pico de extensão/velocidade da mão: tools/anims, apex) menos 0,05 s do próprio clipe,
  * para o auge do golpe cair junto com o evento da simulação (o projétil ou o dano sai no mesmo quadro).
  */
 export const OVERS: Record<string, Record<string, Over>> = {
   armadura: {
-    // tiro e mísseis: sem clipe. O repulsor é tiro contínuo; repetir um clipe de lançamento a cada disparo era o "movimento repetido e travado"
-    // e abria os dois braços. O braço da palma fica apontado (pose do herói, ver armadura.vfx.ts) e o outro segue o clipe de andar.
+    // `shot`/`salvo` (repulsor da palma) não usam mais o clipe de ataque: ele abria os dois braços e girava o tronco uns 75 graus a cada tiro.
+    // Agora só o braço direito sobe (ver `armsUntilR`) e o resto do corpo segue a locomoção; o tremor e o recuo saem do pose() do herói.
     beamCharge: { clip: "ability_beam", from: 0.5, speed: 1.2 }, beamStart: { clip: "ability_beam", from: 1.09, speed: 1.0 },
   },
-  tecelao: { webshot: { clip: "attack_web", from: 0.565, speed: 1.7, recoil: 0.04 } },
+  tecelao: { webshot: { clip: "attack_web", from: 0.565, speed: 1.7, recoil: 0.04 }, fieldShot: { clip: "attack_web", from: 0.565, speed: 1.25, recoil: 0.02 },
+    wallJump: { clip: "wall_jump", from: 0.1, speed: 1.5, mask: "all" }, sling_kick: { clip: "flip_kick", from: 0.55, speed: 2.0, mask: "all" } },
   bastiao: { bastiao_swing: { clip: "attack_shield_bash", from: 0.36, speed: 1.4 }, bastiao_throw: { clip: "ability_throw", from: 0.88, speed: 1.4 } },
   estrondo: {
     swing: { clip: "attack_hammer", from: 0.51, speed: 1.4 }, hammerThrow: { clip: "attack_hammer", from: 0.51, speed: 1.4 },
@@ -33,11 +42,12 @@ export const OVERS: Record<string, Record<string, Over>> = {
 };
 /** Golpe rápido (F): soco, chute, soco, chute lateral. `from` põe o auge do golpe ~0,1 s depois do evento, junto com a janela de dano. */
 const MELEE_CLIPS = [
-  { clip: "melee_punch", from: 0.45, speed: 2.2 }, { clip: "melee_kick", from: 0.25, speed: 2.0 },
-  { clip: "melee_punch", from: 0.45, speed: 2.2 }, { clip: "melee_kick2", from: 0.05, speed: 1.8 },
+  { clip: "melee_punch", from: 0.45, speed: 2.2 }, { clip: "melee_kick", from: 0.25, speed: 2.0 }, { clip: "melee_kick2", from: 0.05, speed: 1.8 },
 ];
+/** Variação leve de velocidade (±7%) em cada ataque: o mesmo clipe nunca sai idêntico duas vezes seguidas. */
+const jitter = () => 0.93 + Math.random() * 0.14;
 /** Eventos que não são ação do herói (sem janela de braços procedurais). */
-const NOT_ACTION = /hit|stop|bounce|catch|block|parry|expire|end$|projectile|spidersense|predator|telegraph|field|chain|thunder|orb|swap|respawn|death|revive|round|boss|jump|land/i;
+const NOT_ACTION = /dodge|zip|hit|stop|bounce|catch|block|parry|expire|end$|projectile|spidersense|predator|telegraph|field|chain|thunder|orb|swap|respawn|death|revive|round|boss|jump|land/i;
 
 /** Algum comando do jogador (andar, pular, atirar, habilidade). Girar a mira não conta. */
 export function inputBusy(i: Input | undefined | null): boolean {
@@ -48,49 +58,56 @@ export function inputBusy(i: Input | undefined | null): boolean {
   return false;
 }
 /** Parado em combate por tanto tempo (s): só então o herói faz um gesto curto de descanso, uma vez. Antes disso fica na guarda calma. */
-const REST_MIN = 14, REST_VAR = 4, REST_MAX_PLAY = 3.5;
-
-const tables = new WeakMap<Animator, GaitTable>();
-/** Clipes de passada de cada direção, do mais lento ao mais rápido, com a velocidade e a duração reais já religadas ao herói. */
-function tableOf(an: Animator): GaitTable {
-  let t = tables.get(an);
-  if (!t) {
-    const mk = (names: string[]) => names.filter((n) => an.has(n)).map((n) => ({ name: n, speed: an.speedOf(n) || 1, dur: an.durationOf(n) || 1 })).sort((a, b) => a.speed - b.speed);
-    t = { fwd: mk(["walk", "run", "sprint"]), left: mk(["strafe_left_walk", "strafe_left"]), right: mk(["strafe_right_walk", "strafe_right"]), back: mk(["walk_back", "run_back"]) };
-    for (const k of ["fwd", "left", "right", "back"] as const) if (!t[k].length) t[k] = t.fwd.length ? t.fwd : [{ name: "idle", speed: 1, dur: 1 }];
-    tables.set(an, t);
-  }
-  return t;
-}
+/** Parado, o herói só respira; um gesto de descanso aparece raramente (45–80 s de calma) e dura poucos segundos. */
+const REST_MIN = IDLE_POLICY.partidaGestoMin, REST_VAR = IDLE_POLICY.partidaGestoVar, REST_MAX_PLAY = 3.5;
+/** Gestos de descanso (parte de cima do corpo); o sorteio nunca repete o último e só usa o que o herói tem. */
+/** Heróis que ficam na postura relaxada quando parados (o clipe `combat_idle` deles é uma guarda armada). */
+const REST_IDLE = new Set(["bastiao"]);
+const REST_CLIPS = ["lobby_idle", "victory", "ability_acrobatic", "combat_idle"];
 
 export class LocoBrain {
   /** Golpe rápido (F): alterna soco e chutes; o clipe é cortado logo depois da janela de dano. */
-  private meleeN = 0; private meleeEnd = 0;
+  private meleeBag: number[] = []; private meleeLast = -1; private meleeEnd = 0;
+  private idleName = "combat_idle"; private restBag: number[] = []; private restLast = -1;
   private quietSince = 0; private restGoal = REST_MIN + Math.random() * REST_VAR; private restAt = -1; private restClip = "";
-  private gait = newGait(); private air = ""; private prevYaw: number | null = null;
-  private bank = 0; private armsUntil = -9; private armsUntilR = -9;
+  private cand = ""; private candT = 0; private th = 0; private prevYaw: number | null = null;
+  private bank = 0; private offset = 0; private wallFace = 0; private armsUntil = -9; private armsUntilL = -9; private armsUntilR = -9; private axis = 0;
   /** Giro extra do corpo (rad) e inclinação nas curvas (rad), para o chamador aplicar no pivô. */
   yawOffset = 0; roll = 0;
+  private rolling = false; private rollFace = 0;
+
+  /**
+   * Estados que a simulação trava (`moveLock`) mas em que um clipe do Mixamo manda no corpo: esquiva (`roll`) e balanço (`swing`) do Aranha.
+   * Enquanto vale, quem chama trata o herói como não-especial (animador com peso 1) e não aplica giro nem pose procedural de corpo.
+   */
+  drives(an: Animator, c: Combatant): boolean {
+    if (c.hero !== "tecelao") return false;
+    const k = c.kit as { dodgeActive?: boolean; zip?: { active: boolean; swing?: number } | null };
+    return (!!k.dodgeActive && an.has("roll")) || (!!k.zip?.active && k.zip.swing !== undefined && an.has("swing"));
+  }
 
   /** Chamar com cada evento da simulação cujo dono é este herói. */
   onEvent(an: Animator, hero: string, kind: string, t: number, data?: Record<string, unknown>) {
     this.quietSince = t; this.cancelRest(an);
     if (kind === "meleeSwing") {
-      const c = MELEE_CLIPS[this.meleeN++ % MELEE_CLIPS.length];
-      if (an.has(c.clip)) { an.playOver(c.clip, { speed: c.speed, from: c.from, mask: "upper", fadeIn: 0.04, fadeOut: 0.14 }); this.meleeEnd = t + 0.42; this.armsUntil = t + 0.45; }
+      this.meleeLast = proximoDoSaco(this.meleeBag, MELEE_CLIPS.length, this.meleeLast);
+      const c = MELEE_CLIPS[this.meleeLast];
+      if (an.has(c.clip)) { an.playOver(c.clip, { speed: c.speed * jitter(), from: c.from, mask: "upper", fadeIn: 0.04, fadeOut: 0.14 }); this.meleeEnd = t + 0.42; this.armsUntil = t + 0.45; }
       return;
     }
     const o = OVERS[hero]?.[kind];
     if (o && an.has(o.clip)) {
-      an.playOver(o.clip, { speed: o.speed, from: o.from, mask: "upper" });
+      an.playOver(o.clip, { speed: o.speed * jitter(), from: o.from, mask: o.mask ?? "upper" });
       if (o.recoil) an.recoil(o.recoil);
       return;
     }
-    if (!NOT_ACTION.test(kind)) {
-      // Homem de Ferro: o tiro básico e os mísseis usam só o braço direito; a rajada (Q) usa os dois
-      if (hero === "armadura" && (kind === "shot" || kind === "salvo") && data?.tag !== "Q") this.armsUntilR = t + 0.5;
-      else this.armsUntil = t + 0.5;
+    if (hero === "armadura" && (kind === "shot" || kind === "salvo") && data?.tag !== "Q") {
+      // tiro da palma: só o braço que atira (as mãos se alternam; a cada 3 tiros saem as duas)
+      const side = (data?.side as number | undefined) ?? 1;
+      if (data?.double || data?.tag === "salvo") { this.armsUntilL = t + 0.5; this.armsUntilR = t + 0.5; } else if (side < 0) this.armsUntilL = t + 0.5; else this.armsUntilR = t + 0.5;
+      return;
     }
+    if (!NOT_ACTION.test(kind)) this.armsUntil = t + 0.5;
   }
 
   private hurtAt = -9;
@@ -116,10 +133,18 @@ export class LocoBrain {
     this.restAt = -1; this.quietSince = Number.POSITIVE_INFINITY; // recomeça a contar na próxima parada
   }
 
-  update(an: Animator, c: Combatant, st: LocoState, dt: number, t: number, special: boolean, aimY: number, busy = false) {
+  update(an: Animator, c: Combatant, st: LocoState, dt: number, t: number, special: boolean, aimY: number, busy = false, forceArms = 0) {
     an.setMaster(special ? 0 : 1);
-    an.setArms(t < this.armsUntil ? 1 : 0, t < this.armsUntil || t < this.armsUntilR ? 1 : 0);
+    an.setArms(t < this.armsUntil || t < this.armsUntilL || forceArms > 0.01 ? 1 : 0, t < this.armsUntil || t < this.armsUntilR || forceArms > 0.01 ? 1 : 0);
     an.aimPitch = Math.asin(clamp(aimY, -1, 1)) * 0.8;
+    // esquiva do Aranha: o rolamento do Mixamo (só o trecho do giro, acelerado até durar a esquiva) e o corpo vira para o lado da esquiva
+    const kk = c.kit as { dodgeActive?: boolean; dodgeDir?: { x: number; z: number } };
+    const rollNow = c.hero === "tecelao" && !!kk.dodgeActive && an.has("roll");
+    if (rollNow && !this.rolling) an.playOver("roll", { from: 0.5, speed: 2.6, mask: "all", fadeIn: 0.04, fadeOut: 0.12 });
+    else if (!rollNow && this.rolling) an.cancelOver(0.12);
+    this.rolling = rollNow;
+    const rollTarget = rollNow && kk.dodgeDir ? wrap(Math.atan2(-kk.dodgeDir.x, -kk.dodgeDir.z) - c.yaw) : 0;
+    this.rollFace += wrap(rollTarget - this.rollFace) * Math.min(1, 25 * dt);
     if (special) { this.prevYaw = c.yaw; this.yawOffset = 0; this.roll = 0; this.bank = 0; return; }
 
     if (this.meleeEnd > 0 && t > this.meleeEnd) { this.meleeEnd = 0; if (an.overName?.startsWith("melee_")) an.cancelOver(0.14); }
@@ -130,7 +155,11 @@ export class LocoBrain {
     else if (this.restAt < 0) {
       if (this.quietSince === Number.POSITIVE_INFINITY) this.quietSince = t;
       if (t - this.quietSince >= this.restGoal && !an.overActive) {
-        const clip = an.has("lobby_idle") ? "lobby_idle" : an.has("victory") ? "victory" : "";
+        const pool = REST_CLIPS.filter((n) => an.has(n) && n !== an.base && !(n === "combat_idle" && REST_IDLE.has(c.hero)));
+        if (this.restBag.some((i) => i >= pool.length)) this.restBag.length = 0; // a lista muda com o clipe-base: descarta índices velhos
+        const pick = pool.length ? proximoDoSaco(this.restBag, pool.length, this.restLast) : -1;
+        const clip = pick >= 0 ? pool[pick] : "";
+        this.restLast = pick;
         if (clip) { this.restClip = clip; this.restAt = t; an.playOver(clip, { mask: "upper", speed: 1.15, fadeIn: 0.25, fadeOut: 0.35 }); }
         else this.quietSince = t;
       }
@@ -139,30 +168,62 @@ export class LocoBrain {
       if (an.overName === this.restClip) an.cancelOver(0.35);
       this.restAt = -1; this.quietSince = t; this.restGoal = REST_MIN + Math.random() * REST_VAR;
     }
-    // locomoção: o corpo olha SEMPRE para a mira (yawOffset 0); o que muda com a direção do movimento são só os pesos dos clipes
-    // de passada (frente, lados, ré) e a velocidade do ciclo. Nada troca de repente: cada peso anda no máximo dt/fade por quadro.
     const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
     const fwd = c.vel.x * fx + c.vel.z * fz, lat = c.vel.x * fz - c.vel.z * fx; // lat > 0 = para a esquerda do herói
-    stepGait(this.gait, fwd, lat, dt);
-    const idleName = an.has("play_idle") ? "play_idle" : an.has("combat_idle") ? "combat_idle" : "idle";
-    let air = "";
-    if (!c.grounded) air = c.vel.y > 0.6 && st.airT < 0.7 ? "jump" : "fall";
-    else if (st.landT !== Infinity && st.landPower > 0.5 && sp < 6) air = "land";
-    if (air) {
-      if (air !== this.air) {
-        const fade = air === "jump" ? 0.06 : air === "land" ? 0.05 : 0.15;
-        an.setBase(air, { fade, speed: air === "jump" ? 1.3 : air === "land" ? 2.4 : 1, restart: air === "jump" && st.airT < 0.06 });
-      }
-    } else {
-      const table = tableOf(an);
-      const iw = idleWeight(sp), g = gaitMix(table, this.gait.theta, sp);
-      const targets: Record<string, number> = {};
-      if (iw > 0) targets[idleName] = iw;
-      for (const k in g.weights) targets[k] = g.weights[k] * (1 - iw);
-      an.setMix(normalize(targets), GAIT.fade, g.rate);
+    const want = sp > 1.1 ? Math.atan2(lat, fwd) : 0;
+    this.th = wrap(this.th + wrap(want - this.th) * Math.min(1, 10 * dt));
+
+    let name: string, fade: number = ANIM.fade, immediate = false;
+    const cling = c.hero === "tecelao" && (c.kit as { cling?: boolean }).cling === true;
+    const kz = (c.kit as { zip?: { active: boolean; swing?: number } | null }).zip;
+    const swinging = c.hero === "tecelao" && !!kz?.active && kz.swing !== undefined && an.has("swing");
+    if (swinging) { name = "swing"; immediate = true; fade = 0.12; } // balanço: laço de pêndulo do Mixamo
+    else if (cling && an.has("wall_up")) {
+      // Aderência: sobe, desce ou fica pendurado na parede (clipes do Mixamo); o corpo vira de frente para ela
+      name = c.vel.y > 1 ? "wall_up" : c.vel.y < -2.6 && an.has("wall_down") ? "wall_down" : an.has("fall_idle") ? "fall_idle" : "wall_up"; immediate = true; fade = 0.12;
+    } else if (!c.grounded) { name = c.vel.y > 0.6 && st.airT < 0.7 ? "jump" : "fall"; immediate = true; fade = name === "jump" ? 0.06 : 0.15; }
+    else if (st.landT !== Infinity && st.landPower >= LOCO.hardPower && sp < 6 && an.has("land_hard")) { name = "land_hard"; immediate = true; fade = 0.06; }
+    else if (st.landT !== Infinity && st.landPower > 0.5 && sp < 6) { name = "land"; immediate = true; fade = 0.05; }
+    else if (sp < 0.9 && REST_IDLE.has(c.hero) && an.has("lobby_idle")) name = "lobby_idle"; // a guarda de boxe do clipe de combate não é pose de descanso
+    else if (sp < 0.9) {
+      // parado: guarda de combate; calmo há 8 s, relaxa uma vez para a postura de descanso e fica nela (sem ficar trocando de laço)
+      this.idleName = calm && an.has("lobby_idle") && t - this.quietSince >= 8 ? "lobby_idle" : "combat_idle";
+      // `play_idle`: a guarda de combate do herói já sem ficar virada de lado (a original segue no lobby e no pódio)
+      name = an.has(this.idleName) ? (this.idleName === "combat_idle" && an.has("play_idle") ? "play_idle" : this.idleName) : an.has("combat_idle") ? "combat_idle" : "idle";
     }
-    this.air = air;
-    this.yawOffset = 0;
+    else {
+      if (an.has(GROUP)) name = GROUP; // 8 direções por mistura contínua: sem trocar de clipe nem girar o corpo
+      else {
+        const a = Math.abs(this.th), left = this.th > 0;
+        if (a < 0.75) name = sp < ANIM.walkMax ? "walk" : sp < ANIM.runMax ? "run" : "sprint";
+        else if (a > 2.35) name = sp < 2.6 ? "walk_back" : "run_back";
+        else name = sp < ANIM.walkMax ? (left ? "strafe_left_walk" : "strafe_right_walk") : (left ? "strafe_left" : "strafe_right");
+      }
+    }
+    if (!an.has(name)) name = "idle";
+
+    if (name !== this.cand) { this.cand = name; this.candT = 0; } else this.candT += dt;
+    if (name !== an.base && (immediate || this.candT >= ANIM.dwell || !an.base)) {
+      const loco = (n: string | null) => !!n && (n === GROUP || /walk|run|sprint|strafe/.test(n));
+      an.setBase(name, { fade, sync: loco(name) && loco(an.base), speed: name === "jump" ? 1.3 : name === "land" ? 2.4 : name === "land_hard" ? 2.6 : 1, restart: (name === "jump" && st.airT < 0.06) || name === "land_hard" });
+    }
+    // passada casada com a velocidade: zero escorregar
+    if (name === GROUP) an.setLoco(this.th, sp);
+    else if (/walk|run|sprint|strafe/.test(name)) {
+      const cs = an.speedOf(name) || 1;
+      an.setBaseSpeed(clamp(sp / cs, ANIM.tsMin, ANIM.tsMax));
+    }
+
+    // diagonais: o corpo gira o que as pernas não cobrem
+    this.axis = /strafe_left/.test(name) ? Math.PI / 2 : /strafe_right/.test(name) ? -Math.PI / 2 : /back/.test(name) ? Math.sign(this.th || 1) * Math.PI : 0;
+    const off = c.grounded && sp > 1.1 && name !== GROUP ? clamp(wrap(this.th - this.axis) * 0.5, -0.5, 0.5) : 0;
+    this.offset += (off - this.offset) * Math.min(1, 10 * dt);
+    this.yawOffset = this.offset;
+    // colado na parede o corpo olha para ela; ao soltar, a rotação volta suave
+    const wall = c.hero === "tecelao" && (c.kit as { cling?: boolean }).cling === true ? (c.kit as { clingDir: { x: number; z: number } }).clingDir : null;
+    this.wallFace += ((wall ? wrap(Math.atan2(-wall.x, -wall.z) - c.yaw) : 0) - this.wallFace) * Math.min(1, 12 * dt);
+    if (Math.abs(this.wallFace) > 0.01) this.yawOffset = this.wallFace;
+    if (Math.abs(this.rollFace) > 0.01) this.yawOffset = this.rollFace;
 
     // inclina nas curvas
     const rate = this.prevYaw === null ? 0 : wrap(c.yaw - this.prevYaw) / Math.max(dt, 1e-3);

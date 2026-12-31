@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { modoParaSala } from "@/lib/arena/online/modoSala";
+import { useEffect, useRef, useState } from "react";
 import type { Difficulty, GameModeId, HeroId } from "@/lib/arena/core/types";
 import { DIFFICULTIES, MODES, MODE_RULES } from "@/lib/arena/core/modes";
 import { HEROES, HERO_ORDER } from "@/lib/arena/heroes";
@@ -11,6 +12,10 @@ import { SocialDrawer } from "./SocialDrawer";
 import { SalaChat } from "./SalaChat";
 import { adicionarBot, configurarMembro, configurarSala, criarSala, iniciarSala, meuEstado, promoverLider, quemSao, removerMembro, sairDaSala } from "@/lib/arena/online/salas";
 import { SlotManager, type Alvo } from "./SlotManager";
+import { ModosTela } from "./ui/ModosTela";
+import { SocialTela } from "./ui/SocialTela";
+import { convidarComChecagem } from "@/lib/arena/online/convidar";
+import { SalaTela, type Ocupante, type SalaCtrl } from "./ui/SalaTela";
 import { useAudioDoMotor } from "./AudioPanel";
 import { BotaoOpcoes, Opcoes } from "./Opcoes";
 import { carregarPrefs } from "@/lib/arena/prefs";
@@ -26,7 +31,7 @@ interface Props {
   online: ReturnType<typeof useSala>; presenca: Record<string, Atividade>; logado: boolean; onAviso(t: string): void;
 }
 
-type Tab = "jogar" | "herois";
+type Tab = "jogar" | "herois" | "modos" | "social" | "sala";
 type AbId = "P" | "LMB" | "RMB" | "Q" | "E" | "SHIFT" | "V" | "R";
 const AB_ORDER: AbId[] = ["P", "LMB", "RMB", "Q", "E", "SHIFT", "V", "R"];
 const AB_LABEL: Record<AbId, string> = { P: "Passiva", LMB: "LMB", RMB: "RMB", Q: "Q", E: "E", SHIFT: "Shift", V: "V", R: "R" };
@@ -125,15 +130,22 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
   const faltam = jogadores.filter((x) => !x.ready).length;
 
   async function criar() {
-    const r = await criarSala(mode, null, difficulty, hero);
+    // o Treino é solo e o banco não aceita esse modo numa sala: convidar do Treino cria a sala em Caos
+    const modo = modoParaSala(mode);
+    const r = await criarSala(modo, null, difficulty, hero);
     if (!r.ok) { onAviso(r.aviso); return false; }
+    if (modo !== mode) onMode(modo);
     await online.recarregar(); return true;
   }
   async function escolherHeroi(id: HeroId) { onHero(id); if (sala) { const r = await meuEstado(id, null, null); if (!r.ok) onAviso(r.aviso); } }
   // a dificuldade só importa quando há bot na partida: sempre fora da sala (o que faltar é completado com bots, menos no treino) e, na sala, só se alguém adicionou um
   const temBots = sala ? membros.some((x) => !!x.bot_name) : mode !== "treino";
   async function mudarDificuldade(x: Difficulty) { onDifficulty(x); if (sala && souHost) { const r = await configurarSala(null, null, x); if (!r.ok) onAviso(r.aviso); } }
-  async function escolherModo(id: GameModeId) { if (!lider) return; onMode(id); if (sala && souHost) { const r = await configurarSala(id, null, null); if (!r.ok) onAviso(r.aviso); } }
+  async function escolherModo(id: GameModeId) {
+    if (!lider) return;
+    // o Treino livre é solo: com a sala aberta ele não entra (o banco também não aceita esse modo numa sala)
+    if (id === "treino" && sala) { onAviso(membros.length > 1 ? "Tem gente na sua sala: não dá para entrar no Treino livre. Escolha outro modo." : "Você está em uma sala. Saia da sala para treinar sozinho."); return; }
+    onMode(id); if (sala && souHost) { const r = await configurarSala(id, null, null); if (!r.ok) onAviso(r.aviso); } }
   async function alternarPronto() { const r = await meuEstado(null, null, !meu?.ready); if (!r.ok) onAviso(r.aviso); }
   async function sairDoGrupo() {
     if (souHost && membros.some((x) => x.user_id && x.user_id !== eu) && !window.confirm("Sair da sala? Você volta para uma sala solo.")) return;
@@ -142,7 +154,35 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
     setBotHeroes([]); setAlvo(null);
     onAviso("Você saiu da sala. Sala solo limpa.");
   }
+  const timesNoModo = mode === "duelo" || mode === "arena2v2" || mode === "dominacao";
+  const ocupantes: Ocupante[] = sala
+    ? jogadores.map((x): Ocupante => ({ key: x.id, uid: x.user_id ?? undefined, hero: x.user_id === eu ? (meu?.hero ?? hero) : x.hero, nome: x.user_id === eu ? meuNome : nomeM(x), host: x.user_id === sala.host, ready: x.ready, you: x.user_id === eu, bot: !!x.bot_name, team: timesNoModo ? (x.team === "b" ? "b" : "a") : x.team }))
+    : [{ key: "eu", hero, nome: meuNome, host: true, ready: false, you: true, bot: false, team: "a" }, ...botHeroes.map((h, i): Ocupante => ({ key: `bot${i}`, hero: h, nome: `Bot ${i + 1}`, host: false, ready: true, you: false, bot: true, team: "a" }))];
+  const refazer = async (r: { ok: boolean; aviso?: string }) => { if (!r.ok) onAviso(r.aviso ?? "Não deu certo."); else await online.recarregar(); };
+  const salaCtrl: SalaCtrl = {
+    sala, modo: mode, dificuldade: difficulty, lider, eu, codigo: sala?.code ?? null, ocupantes, presenca, membros,
+    onModo: (id) => void escolherModo(id), onDificuldade: (d) => void mudarDificuldade(d),
+    onAddBot: (h, t) => { if (!sala) { setBotHeroes((l) => (l.length >= 3 ? l : [...l, h])); return; } void adicionarBot(h, timesNoModo ? t : null).then(refazer); },
+    onConvidar: () => setSocial(true),
+    onConvidarAmigo: (id) => { void (async () => { if (!sala && !(await criar())) return; const r = await convidarComChecagem(sala, membros, id); onAviso(r.ok ? "Convite enviado." : r.aviso); })(); },
+    onHeroi: (o, h) => { if (!sala) { const i = Number(o.key.replace("bot", "")); setBotHeroes((l) => l.map((x, k) => (k === i ? h : x))); return; } void configurarMembro(o.key, h, null).then(refazer); },
+    onTime: (key, t) => { if (sala) void configurarMembro(key, null, t).then(refazer); }, nomeDe: nomeM,
+    onRemover: (o) => { if (!sala) { setBotHeroes((l) => l.filter((_, k) => k !== Number(o.key.replace("bot", "")))); return; } void removerMembro(o.key).then(refazer); },
+    onPromover: (o) => { void promoverLider(o.key).then((r) => { onAviso(r.ok ? "Liderança passada." : r.aviso); void online.recarregar(); }); },
+    onMeuTime: (t) => { void meuEstado(null, t, null).then(refazer); },
+    onSair: () => { void sairDoGrupo(); setTab("jogar"); }, onVoltar: () => setTab("jogar"), onAviso,
+  };
   async function iniciar() { const r = await iniciarSala(); onAviso(r.ok ? "Partida online sincronizada chega na próxima etapa." : r.aviso); }
+
+  // entradas, saídas, trocas de time e de modo da sala viram pílulas rápidas no topo (e entram no histórico do Social)
+  const vistas = useRef(0);
+  useEffect(() => { vistas.current = Date.now(); }, []); // só o que chegar depois de abrir o lobby vira aviso
+  useEffect(() => {
+    const novas = online.msgs.filter((x) => x.t > vistas.current);
+    if (!novas.length) return;
+    vistas.current = Math.max(...novas.map((x) => x.t));
+    for (const x of novas) if (x.tipo === "sistema") onAviso(x.texto);
+  }, [online.msgs, onAviso]);
 
   // ESC abre as Opções, a menos que outro painel esteja aberto (esse usa o ESC para fechar a si mesmo; com as Opções abertas, quem fecha é o próprio modal)
   useEffect(() => {
@@ -166,7 +206,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
 
   return (
     <div className="ar-lobby" data-tab={tab} data-detalhe={tab === "herois" && detalhe ? "1" : "0"} style={{ ["--cor" as string]: h.cor }}>
-      <Lobby3D onGesto={online.enviarGesto} gesto={online.gesto} perfil={tab === "herois" && detalhe} coberto={opcoes || drawer || social} heroId={hero} modo={mode} titulo={m.nome} squad={tab === "jogar" ? squad : null} onSlot={aoClicarVaga} onPerfil={aoClicarSlot} onReady={onReady} onFps={setFps} />
+      <Lobby3D onGesto={online.enviarGesto} gesto={online.gesto} perfil={tab === "herois" && detalhe} coberto={opcoes || drawer || social || tab === "modos" || tab === "social" || tab === "sala"} heroId={hero} modo={mode} titulo={tab === "herois" ? undefined : ""} squad={tab === "jogar" ? squad : null} onSlot={aoClicarVaga} onPerfil={aoClicarSlot} onReady={onReady} onFps={setFps} />
       <div className="ar-vignette" aria-hidden="true" />
 
       <header className="ar-top">
@@ -174,8 +214,8 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
         <nav className="ar-tabs" aria-label="Menu da arena">
           <button type="button" aria-current={tab === "jogar" ? "page" : undefined} onClick={() => setTab("jogar")}>Jogar</button>
           <button type="button" aria-current={tab === "herois" ? "page" : undefined} onClick={() => { setTab("herois"); setDetalhe(false); }}>Heróis</button>
-          <button type="button" onClick={() => (lider ? setDrawer(true) : onAviso("Só o líder da sala troca o modo."))}>Modos</button>
-          <button type="button" className="ar-soc-open" onClick={() => setSocial(true)}>Social</button>
+          <button type="button" aria-current={tab === "modos" ? "page" : undefined} onClick={() => setTab("modos")}>Modos</button>
+          <button type="button" className="ar-soc-open" aria-current={tab === "social" ? "page" : undefined} onClick={() => setTab("social")}>Social</button>
         </nav>
         <span className="ar-fps" aria-label="Quadros por segundo">{fps && mostrarFps ? `${fps} FPS` : ""}</span>
         <BotaoOpcoes aberto={opcoes} onToggle={() => setOpcoes((v) => !v)} />
@@ -298,6 +338,19 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
       </section>
       )}
 
+      {tab === "modos" && (
+        <ModosTela mode={mode} onVoltar={() => setTab("jogar")}
+          bloqueio={(id) => (!lider ? "Só o líder da sala troca o modo." : id === "treino" && sala ? (membros.length > 1 ? "Tem gente na sua sala: o Treino livre é solo." : "Saia da sala para treinar sozinho.") : null)}
+          onUsar={(id) => { void escolherModo(id); setTab("jogar"); }} />
+      )}
+
+      {tab === "social" && (
+        <SocialTela logado={logado} eu={eu} sala={sala} membros={membros} hero={hero} souHost={souHost} presenca={presenca} convites={online.convites} quem={quem}
+          criar={criar} onAviso={onAviso} onVoltar={() => setTab("jogar")} recarregarSala={online.recarregar} />
+      )}
+
+      {tab === "sala" && <SalaTela {...salaCtrl} />}
+
       <section className="ar-action">
         <div className="ar-mode-now" style={{ ["--mc" as string]: MODE_THEME[m.id].cor, ["--mc2" as string]: MODE_THEME[m.id].cor2 }}>
           <button type="button" className="ar-mode-card" disabled={!!sala && !souHost} onClick={() => setDrawer(true)} aria-label={`Modo ${m.nome}, dificuldade ${d.nome}. Trocar modo`}>
@@ -310,6 +363,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
             {(MODE_RULES[m.id] ?? []).map((r) => <li key={r}>{r}</li>)}
           </ul>
         </div>
+        <button type="button" className="ar-manage" onClick={() => setTab("sala")}>Gerenciar sala / times</button>
         {temBots && (
           <div className="ar-diff-row" role="radiogroup" aria-label="Dificuldade dos bots" data-lock={!!sala && !souHost ? "1" : undefined}>
             <small>Bots</small>
@@ -341,7 +395,7 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
             { nome: "Amigos e convites", onClick: () => setSocial(true) },
           ]} />
       )}
-      {/* "Sair da sala" é do grupo: fica junto do chat, longe do "< Sair da arena" do topo (que deixa o jogo) */}
+      {/* "Sair da sala" é do grupo: canto inferior esquerdo, longe do botão de jogar (direita) e do "< Sair da arena" do topo (que deixa o jogo) */}
       {sala && membros.length > 1 && (
         <button type="button" className="ar-leave ar-leave-sala" onClick={() => void sairDoGrupo()}>Sair da sala</button>
       )}

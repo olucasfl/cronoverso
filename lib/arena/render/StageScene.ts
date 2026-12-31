@@ -156,6 +156,8 @@ export function buildStage(renderer: THREE.WebGLRenderer, platformRadius = 5.2):
   const title = new THREE.Mesh(track(new THREE.PlaneGeometry(13, 3.25)), track(new THREE.MeshBasicMaterial({ map: titleTex, transparent: true, depthWrite: false, fog: false, toneMapped: false })));
   title.position.set(0, 2.5, -4.2); scene.add(title);
   const setTitle = (text: string) => {
+    title.visible = !!text; // texto vazio = sem letreiro (o lobby não usa mais)
+    if (!text) return;
     const g = tc.getContext("2d")!;
     g.clearRect(0, 0, 2048, 512);
     let size = 460;

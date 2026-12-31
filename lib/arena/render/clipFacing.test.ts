@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { IDLE_KEEP, PEL_LEAD, circMean, facingFix, facingTarget, flattenOf, headingAt, isGaitClip, lowestPhase } from "./clipFacing.ts";
+import { IDLE_KEEP, PEL_LEAD, circMean, facingFix, facingTarget, flattenOf, headingAt, isGaitClip } from "./clipFacing.ts";
 
 const D = Math.PI / 180;
 
@@ -41,11 +41,6 @@ test("circMean não erra na volta do ângulo", () => {
   assert.ok(Math.abs(circMean([0.1, 0.3]) - 0.2) < 1e-9);
 });
 
-test("lowestPhase: fase do ponto mais baixo do ciclo", () => {
-  const h = Array.from({ length: 20 }, (_, i) => 1 + Math.cos(((i - 5) / 20) * Math.PI * 2)); // mínimo em i = 15
-  assert.ok(Math.abs(lowestPhase(h) - 15 / 20) < 0.02);
-});
-
 test("espera: desfaz a maior parte do giro do ciclo (o Homem de Ferro girava ~85 graus na espera)", () => {
   // heading por quadro oscilando de -15 a -100 graus (média -57), como o combat_idle dele
   const frames = Array.from({ length: 24 }, (_, i) => i * 3);
@@ -68,4 +63,13 @@ test("headingAt: interpola pelo caminho curto e prende nas pontas", () => {
   const v = [170 * D, -170 * D];
   assert.ok(Math.abs(Math.abs(headingAt(v, [0, 10], 5)) - Math.PI) < 1e-6, "passa por 180 e não por 0");
   assert.equal(headingAt([1, 2], [3, 9], 0), 1); assert.equal(headingAt([1, 2], [3, 9], 99), 2);
+});
+
+test("clipes da mistura de locomoção (mv_*): frente e trás centrados, laterais só com a pelve na direção do passo", () => {
+  const m = { pel: -0.4, chest: -0.6 };
+  assert.deepEqual(facingTarget("mv_run_f", m), { pel: 0, chest: 0 });
+  assert.deepEqual(facingTarget("mv_walk_b", m), { pel: 0, chest: 0 });
+  assert.ok(facingTarget("mv_run_l", m)!.pel > 0 && facingTarget("mv_run_r", m)!.pel < 0);
+  assert.equal(facingTarget("mv_run_l", m)!.chest, 0);
+  assert.ok(isGaitClip("mv_sprint_f"));
 });

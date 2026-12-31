@@ -367,7 +367,7 @@ test("horda: você + 3 aliados, 5 s antes da onda 1, depois inimigos das 3 class
   const cls = m4.world.combatants.filter((c) => c.cls);
   for (const k of ["scout", "gunner", "tank"] as const) assert.ok(cls.some((c) => c.cls === k), k);
   const tank = cls.find((c) => c.cls === "tank")!;
-  assert.ok(tank.maxHp >= MINION.tank.hp && tank.height === MINION.tank.height);
+  assert.ok(tank.maxHp >= MINION.tank.hp * 0.9 && Math.abs(tank.height - MINION.tank.height * (tank.scale ?? 1)) < 1e-9);
 });
 
 test("horda: intervalo de 8 s ao limpar, com 4 suprimentos táticos e aliados caídos de volta", () => {
@@ -470,7 +470,8 @@ test("todos os 6 modos montam o elenco certo, saem da contagem e têm placar pr�
   for (const mode of Object.keys(sizes) as GameModeId[]) {
     const m = mk(mode);
     assert.equal(m.world.combatants.filter((c) => c.hero !== "dummy").length, sizes[mode], mode);
-    assert.equal(m.phase, "countdown");
+    // o treino livre não tem contagem: já nasce valendo
+    assert.equal(m.phase, mode === "treino" ? "live" : "countdown", mode);
     run(m, 3.2);
     assert.ok(phase(m) === "live" || phase(m) === "over", mode);
     const s = m.snapshot();
@@ -479,6 +480,31 @@ test("todos os 6 modos montam o elenco certo, saem da contagem e têm placar pr�
     if (mode === "dominacao") assert.ok(s.control);
     if (mode === "treino") assert.ok(s.dps);
   }
+});
+
+test("treino livre nasce ao vivo, sem contagem nem banner de início", () => {
+  const m = mk("treino");
+  assert.equal(m.phase, "live");
+  assert.equal(m.snapshot().countdown, 0);
+  assert.equal(m.drainUi().banners.length, 0);
+});
+
+test("finishNow: o líder encerra e vale o placar de agora; no treino não faz nada", () => {
+  const t = mk("treino"); t.finishNow(); assert.notEqual(phase(t), "over");
+  const m = mk("caos"); live(m);
+  const alvo = bots(m)[0]; kill(m, alvo); // o jogador abate um: lidera sozinho
+  m.finishNow();
+  assert.equal(phase(m), "over");
+  assert.equal(m.summary().result, "win");
+  const d = mk("duelo"); live(d); d.finishNow(); // 0 x 0: desempata por dano, sem dano = empate
+  assert.equal(phase(d), "over"); assert.equal(d.summary().result, "end");
+});
+
+test("réplica não mostra banner de abertura (quem entra no meio não vê a partida recomeçar)", () => {
+  const r = new Match({ mode: "caos", hero: "bastiao", difficulty: "medio", seed: 5, replica: true });
+  assert.equal(r.drainUi().banners.length, 0);
+  const h = mk("caos");
+  assert.equal(h.drainUi().banners.length, 1, "o anfitrião continua anunciando o início");
 });
 
 test("avisos iguais não empilham: Sentido Aranha aparece uma vez por janela de 2 s", () => {
@@ -656,4 +682,47 @@ test("cada modo usa o mapa fixo: cfg.map é ignorado sem mapOverride", async () 
     const m = new Match({ mode: modo, hero: "armadura", difficulty: "medio", seed: 1, map: modo === "duelo" ? "bifrost" : "neon" });
     assert.equal(m.map.nome, layoutFor(modo, DEFAULT_MAP[modo]).nome, modo);
   }
+});
+
+// ---------------------------------------------------------------- ULTIMATE COMO MOMENTO
+test("ultimate: gastar a barra emite o evento interno ultUsed, sem faixa nem aviso de texto na tela", () => {
+  const m = new Match({ mode: "duelo", hero: "tecelao", difficulty: "medio", seed: 5 }); live(m); stunBots(m);
+  m.drainUi();
+  m.player.ult = 100;
+  m.step({ ...emptyInput(), aim: { x: 0, y: 0, z: -1 }, pressed: { R: true }, held: { R: true } });
+  assert.ok(m.world.events.some((e) => e.kind === "ultUsed" && e.owner === m.player.id), "evento para os efeitos visuais");
+  const ui = m.drainUi();
+  assert.equal(ui.banners.length, 0);
+  assert.ok(!ui.alerts.some((a) => /ultimate|usou/i.test(a.text)), "nenhum aviso de texto da ultimate");
+});
+
+test("acerto pesado (45+) marca a mira como pesada; leve não", () => {
+  const m = mk("treino"); live(m);
+  const d = m.world.combatants.find((c) => c.id === "dummy0")!;
+  m.world.damage(d, 60, m.player, { tag: "t" }); m.step(emptyInput());
+  assert.equal(m.snapshot().hitHeavy, true);
+  m.world.damage(d, 10, m.player, { tag: "t" }); m.step(emptyInput());
+  assert.equal(m.snapshot().hitHeavy, false);
+});
+
+// ---------------------------------------------------------------- TREINO: RECARGA RÁPIDA
+test("treino: a recarga rápida faz as recargas correrem 5× mais depressa, mesmo em combate", () => {
+  const base = (fast: boolean) => {
+    const m = mk("treino"); live(m);
+    if (fast) m.toggleCdFast();
+    m.player.cd.Q = 10;
+    // em combate o tempo todo: sem o reset de 2 s fora de combate
+    run(m, 1, () => { (m as unknown as { lastCombat: Map<string, number> }).lastCombat.set(m.player.id, m.world.time); });
+    return m.player.cd.Q;
+  };
+  const normal = base(false), rapido = base(true);
+  assert.ok(Math.abs(normal - 9) < 0.1, `normal ${normal}`);
+  assert.ok(Math.abs(rapido - 5) < 0.1, `rápido ${rapido}`);
+  const m = mk("duelo"); m.toggleCdFast();
+  assert.equal(m.snapshot().cdFast, false, "só vale no treino");
+});
+
+test("keybinds: T e C são teclas fixas (recarga rápida e troca de ombro)", async () => {
+  const { RESERVED } = await import("./keybinds.ts");
+  assert.ok(RESERVED.includes("KeyT") && RESERVED.includes("KeyC"));
 });

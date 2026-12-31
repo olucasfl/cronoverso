@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { ULT_CHARGE } from "./constants.ts";
 import { SimWorld, makeCombatant } from "./world.ts";
 import { v } from "./math.ts";
 import { emptyInput } from "./kit.ts";
@@ -70,19 +71,19 @@ test("estatísticas: dano, bloqueado, abates e mortes; pilar empurra o corpo", (
   assert.ok(Math.hypot(c.pos.x, c.pos.z - 5.5) >= 1 + c.radius - 1e-6);
 });
 
-test("carga da Ultimate: +0,6%/s, +0,175 por ponto de dano, +7,5 por abate", () => {
+test("carga da Ultimate: passiva por segundo, por ponto de dano e por abate (tabela ULT_CHARGE)", () => {
   const w = new SimWorld(1);
   const a = w.add(makeCombatant("a", "armadura", "a", 250, v(0, 0, 0), "player"));
   const foe = w.add(makeCombatant("f", "bastiao", "b", 375, v(0, 0, -5), "bot"));
   for (let i = 0; i < 60 * 10; i++) w.step();
-  assert.ok(Math.abs(a.ult - 6) < 1e-6, `passiva em 10 s: ${a.ult}`);
+  assert.ok(Math.abs(a.ult - 10 * ULT_CHARGE.perSecond) < 1e-6, `passiva em 10 s: ${a.ult}`);
   a.ult = 0;
   w.damage(foe, 100, a, { tag: "t" });
-  assert.ok(Math.abs(a.ult - 17.5) < 1e-6);
+  assert.ok(Math.abs(a.ult - 100 * ULT_CHARGE.perDamage) < 1e-6);
   a.ult = 0; foe.hp = 10;
   w.damage(foe, 10, a, { tag: "t" });
   assert.equal(foe.alive, false);
-  assert.ok(Math.abs(a.ult - (10 * 0.175 + 7.5)) < 1e-6);
+  assert.ok(Math.abs(a.ult - (10 * ULT_CHARGE.perDamage + ULT_CHARGE.kill)) < 1e-6);
 });
 
 test("carga da Ultimate: bonecos e inimigos da Horda não carregam barra", () => {
@@ -145,7 +146,10 @@ test("movimento: o vetor de entrada nunca passa de comprimento 1 (diagonal, entr
     return Math.hypot(a.pos.x, a.pos.z);
   };
   const normal = corre({ x: 0, z: -1 });
-  assert.ok(Math.abs(corre({ x: 1, z: -1 }) - normal) < 0.5, "a diagonal sem normalizar não é mais rápida");
+  // a mira padrão olha para -Z: a diagonal frente-lado é um pouco mais lenta que a frente (elipse de dirSpeed), nunca mais rápida
+  const diag = corre({ x: 1, z: -1 });
+  assert.ok(diag <= normal + 0.01, "a diagonal sem normalizar não é mais rápida");
+  assert.ok(diag >= normal * 0.9, "e também não perde mais que a elipse de direção prevê");
   assert.ok(Math.abs(corre({ x: 0, z: -500 }) - normal) < 0.5, "entrada gigante vale como 1");
   assert.equal(corre({ x: NaN, z: Infinity }) < 1, true, "entrada inválida não move nem gera NaN");
   assert.ok(Number.isFinite(corre({ x: NaN, z: NaN })));

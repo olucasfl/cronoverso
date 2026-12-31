@@ -4,7 +4,7 @@ import type { V } from "./math";
 /** Contrato entre a simulação (SimWorld) e a lógica de cada herói. Só dados simples: roda igual no navegador e no `node --test`. */
 export type Team = "a" | "b" | "solo";
 
-export interface Status { until: number; value: number }
+export interface Status { until: number; value: number; /** Só para `tempHp`: quanto a vida bônus perde por segundo (0 = só expira pelo tempo). */ decay?: number }
 
 export interface Combatant {
   id: string;
@@ -93,6 +93,8 @@ export interface DamageOpts {
   tag?: string;
   /** De onde veio (para checar guarda frontal). Padrão: posição do atacante. */
   from?: V;
+  /** Dano de projétil (o mundo preenche sozinho quando o golpe sai de um projétil); a Muralha do Capitão barra 90% disso e só 60% do resto. */
+  ranged?: boolean;
 }
 
 export interface World {
@@ -126,6 +128,8 @@ export interface World {
 export interface HudInfo {
   /** Barras extras do herói (combustível, cargas, passiva). */
   resources: { label: string; value: number; max: number }[];
+  /** Habilidades com cargas (ver charges.ts): a HUD mostra os pontos de carga perto da mira e no ícone. `t` = segundos até a próxima. */
+  charges?: { key: AbilityKey; n: number; max: number; t: number }[];
 }
 
 export interface HeroKit {

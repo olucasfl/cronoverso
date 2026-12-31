@@ -4,11 +4,13 @@ import { KITS } from "../kits.ts";
 import { BotController, TUNING } from "./ai.ts";
 import { ULT_CHARGE } from "./constants.ts";
 import { makeObjective, objectiveSnap, type ObjSnap, tickGenerators, fountainDrain, FOUNTAIN, type Objective } from "./objective.ts";
-import { BOSS_HP_MULT, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, partyScale, pickSpawnSet, eliteCount, ELITE, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
+import { BOSS_HP_MULT, DIRECTOR, directorBeat, directorOpen, directorOrder, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, partyScale, sizeHp, sizeOf, sizeSpeed, themeOf, variantOf, pickSpawnSet, eliteCount, ELITE, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
 import { emptyInput, type Combatant, type FxEvent, type Input, type Team } from "./kit.ts";
 import { DEFAULT_MAP, PORTAL_INFO, layoutFor, type MapLayout, type PedestalKind } from "./maps.ts";
 import { add, dist2D, flat, norm, scale, sub, v, yawOf, type V } from "./math.ts";
 import { NavGrid } from "./nav.ts";
+import { AttackTokens, angleAround, arriveFactor, ringPoint, separation, smoothNoise, turnToward } from "./steer.ts";
+import { lineClear } from "./terrain.ts";
 import { rosterFor } from "./modes.ts";
 import { jsonSafe, revive, type NetEv, type NetMatch } from "./netstate.ts";
 import type { AbilityKey, ArenaMapId, Difficulty, GameModeId, HeroId } from "./types";
@@ -36,11 +38,12 @@ export interface Beacon { id: number; victim: string; team: Team; pos: V; expire
 
 export interface HudSnap {
   phase: Phase; mode: GameModeId; hero: HeroId; time: number; timer: number | null; countdown: number;
-  hp: number; maxHp: number; ult: number; alive: boolean; respawnIn: number; shielded: boolean;
+  hp: number; maxHp: number; /** Vida bônus (faixa azul): absorve dano antes da vida. */ bonus: number; ult: number; alive: boolean; respawnIn: number; shielded: boolean;
   abilities: { key: AbilityKey; remaining: number; total: number }[];
   /** Golpe rápido (F): recarga restante e total. */
   melee: { remaining: number; total: number };
   resources: { label: string; value: number; max: number }[];
+  charges: { key: AbilityKey; n: number; max: number; t: number }[];
   statuses: string[];
   round: number; scoreA: number; scoreB: number; scoreLabel: string; target: number;
   overtime: boolean; zone: number | null;
@@ -52,7 +55,8 @@ export interface HudSnap {
   portals?: string[]; supremeIn?: number; objective?: ObjSnap;
   control?: { team: Team | null; progress: number; contested: boolean; overtime: boolean; pctA: number; pctB: number };
   beacons: { id: number; mine: boolean; progress: number; left: number }[];
-  hitmarker: number; killmarker: number; damageTaken: number;
+  /** Treino: recarga rápida ligada. */ cdFast: boolean;
+  hitmarker: number; /** O último acerto foi pesado (45 de dano ou mais): a mira pulsa maior. */ hitHeavy: boolean; killmarker: number; damageTaken: number;
   /** Tabela do Tab: todos os jogadores com as estatísticas ao vivo. */
   table: TableRow[]; mineTeam: Team; elapsed: number; mapId: string; modeTimer: number | null; humans: number;
 }
@@ -73,6 +77,8 @@ export const RULES = {
 const NAMES = ["Alfa", "Bravo", "Delta", "Eco", "Foxtrot", "Gama", "Hotel"];
 const HERO_CYCLE: HeroId[] = ["armadura", "tecelao", "bastiao", "estrondo"];
 const CD_KEYS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "RMB"];
+/** Treino com recarga rápida: as recargas correm 5× (o tempo normal já conta 1×). */
+const TREINO_CD_FAST = 5;
 const hash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
 
 interface Track { attempts: number; hits: number; lastLmb: number; lastHit: number }
@@ -121,7 +127,7 @@ export class Match {
   private dpsLog: { t: number; a: number }[] = [];
   private dpsTotal = 0; private dpsPeak = 0;
   private prevStatus = { root: false, stun: false, flight: false, over: false };
-  private hitmarker = 0; private killmarker = 0; private hurt = 0;
+  private hitmarker = 0; private hitHeavy = false; private killmarker = 0; private hurt = 0;
   private hitstopMs = 0;
   private control = { team: null as Team | null, capTeam: null as Team | null, cap: 0, contested: false, pctA: 0, pctB: 0 };
   private domOvertime = false;
@@ -133,6 +139,16 @@ export class Match {
   /** Rotas alternativas de cada portão até a praça (calculadas na grade de navegação) e a rota que cada inimigo escolheu. */
   private portalRoutes = new Map<string, { x: number; z: number }[][]>();
   private minRoute = new Map<string, { pts: { x: number; z: number }[]; until: number }>();
+  /** Movimento dos inimigos da Horda: velocidade suavizada (inércia) e cache da linha de visão de cada um. */
+  private minSt = new Map<string, { vx: number; vz: number; los: boolean; losAt: number; noLosT: number }>();
+  /** Fichas de ataque corpo a corpo: no máximo 3 por alvo atacam juntos; os outros cercam em anel e esperam a vez. */
+  private tokens = new AttackTokens(3, 1.2);
+  /** Diretor da Horda: inimigos da onda que ainda não entraram, quando sai o próximo grupo e o estresse medido do grupo. */
+  private reserve: Exclude<MinionCls, "tower">[] = [];
+  private reserveSpawn: ((cls: Exclude<MinionCls, "tower">) => void) | null = null;
+  private dirNext = 0; private dirLast = 0; private waveAt = 0; private dirDmg = 0; private dirPrev = new Map<string, number>();
+  dirMood: "calm" | "normal" | "tense" = "normal";
+  private minFrameT = -1; private minList: { id: string; target: string; dist: number }[] = [];
   /** Navegação dos inimigos terrestres da Horda (nasce na primeira vez que precisa; o mapa não muda). */
   /** Peso de cada portal ativo da onda (um despeja mais que os outros). */
   private spawnWeights: number[] = [];
@@ -199,6 +215,14 @@ export class Match {
     this.pickPortals();
     this.buildCovers();
     this.placeAll();
+    if (cfg.mode === "treino") {
+      // treino livre: sem contagem nem aviso de início, o jogador já entra jogando
+      this.phase = "live"; this.phaseT = 0; this.t0 = this.world.time; this.resetOrbs();
+      return;
+    }
+    // réplica (convidado ou espectador que acabou de entrar): quem manda no que aparece é o snapshot do anfitrião; um banner local
+    // de abertura faria parecer que a partida recomeçou
+    if (cfg.replica) return;
     const intro = cfg.mode === "duelo" || cfg.mode === "arena2v2" ? `ROUND ${this.round}` : "PREPARAR";
     this.banner("start", intro, cfg.mode === "horda" ? "Defendam a arena" : undefined);
   }
@@ -330,6 +354,9 @@ export class Match {
     this.alert(`Herói: ${HEROES[h].nome}`, "info");
   }
   cycleHero() { this.swapHero(HERO_CYCLE[(HERO_CYCLE.indexOf(this.hero) + 1) % HERO_CYCLE.length]); }
+  /** Treino: recarga rápida liga/desliga (as recargas correm 5× mais depressa o tempo todo). */
+  private cdFast = false;
+  toggleCdFast() { if (this.cfg.mode !== "treino") return; this.cdFast = !this.cdFast; this.alert(this.cdFast ? "Recarga rápida ligada" : "Recarga rápida desligada", "info"); }
   fillUlt() { if (this.cfg.mode === "treino") { this.player.ult = 100; this.alert("Ultimate carregada", "good"); } }
   dummyInfo(id: string) {
     const d = this.dummies.get(id); if (!d) return null;
@@ -405,7 +432,7 @@ export class Match {
       else if (c.ctrl === "remote") w.setInput(c.id, acting && c.alive ? (this.remoteInputs.get(c.id) ?? emptyInput()) : emptyInput());
       else if (c.ctrl === "bot" || (this.cfg.auto && c === this.player)) {
         const bc = myTeamBeacon(c.team);
-        w.setInput(c.id, acting && c.alive ? this.ai.think(c, w, { point: this.cfg.mode === "dominacao" ? this.map.point : undefined, chasePlayerId: undefined, terrain: this.map.terrain, pillars: this.map.obstacles, heals: this.healSpots(), covers: this.coverPoints, path: this.map.winding ? this.botPath : undefined, revive: bc ? { x: bc.pos.x, z: bc.pos.z } : undefined }) : emptyInput());
+        w.setInput(c.id, acting && c.alive ? this.ai.think(c, w, { point: this.cfg.mode === "dominacao" ? this.map.point : undefined, chasePlayerId: undefined, terrain: this.map.terrain, pillars: this.map.obstacles, heals: this.healSpots(), covers: this.coverPoints, path: this.map.winding ? this.botPath : undefined, revive: bc ? { x: bc.pos.x, z: bc.pos.z } : undefined, follow: this.cfg.mode === "horda" && this.player.alive && c !== this.player ? { x: this.player.pos.x, z: this.player.pos.z } : undefined }) : emptyInput());
       }
     }
     if (this.cfg.mode === "treino") this.dummyBrains();
@@ -433,43 +460,105 @@ export class Match {
       const nd = this.nav.dir(c.pos.x, c.pos.z);
       if (nd) { dir = v(nd.x, 0, nd.z); want = { move: 1, attack: false }; }
     }
+    let scripted = false; // rota de portal, laje do atirador ou chafariz: o roteiro manda (sem anel nem fichas)
     const rota = this.minRoute.get(c.id);
     if (rota) {
       const q = rota.pts[0];
       // chegou no ponto, o tempo da rota acabou ou o alvo já está à vista e perto: segue o jogo normal
       if (!q || w.time > rota.until || (bd < 16 && this.nav?.clear(c.pos.x, c.pos.z, target.pos.x, target.pos.z))) this.minRoute.delete(c.id);
       else if (Math.hypot(q.x - c.pos.x, q.z - c.pos.z) < 3.5) rota.pts.shift();
-      else { dir = flat(v(q.x - c.pos.x, 0, q.z - c.pos.z)); want = { move: 1, attack: false }; }
+      else { dir = flat(v(q.x - c.pos.x, 0, q.z - c.pos.z)); want = { move: 1, attack: false }; scripted = true; }
     }
     const wp = this.minWp.get(c.id);
     if (wp) {
       const dw = Math.hypot(wp.x - c.pos.x, wp.z - c.pos.z);
       // o atirador só atira quando já chegou na laje (ou se o alvo estiver bem perto)
       if (dw < 3 || w.time > wp.until) this.minWp.delete(c.id);
-      else { dir = flat(v(wp.x - c.pos.x, 0, wp.z - c.pos.z)); want = { move: 1, attack: c.cls === "gunner" && bd < 24 }; }
+      else { dir = flat(v(wp.x - c.pos.x, 0, wp.z - c.pos.z)); want = { move: 1, attack: c.cls === "gunner" && bd < 24 }; scripted = true; }
     }
     // objetivo do chafariz: um em cada três (batedor, saltador, blindado) vai atrás dele em vez de atrás de você
     const ob = this.obj;
     if (ob && ob.kind === "fountain" && !ob.failed && (c.cls === "scout" || c.cls === "leaper" || c.cls === "tank") && hash(c.id) % 3 === 0 && this.nav?.clear(c.pos.x, c.pos.z, FOUNTAIN.x, FOUNTAIN.z)) {
+      scripted = true;
       if (Math.hypot(c.pos.x, c.pos.z) > FOUNTAIN.r + 0.3) { dir = flat(v(-c.pos.x, 0, -c.pos.z)); want = { move: 1, attack: false }; }
       else want = { move: 0, attack: false };
     }
-    const side = v(-dir.z, 0, dir.x);
-    // movimento menos robótico: batedores e saltadores ziguezagueiam e só disparam na reta final; o franco-atirador não se mexe de lado
     const hs = hash(c.id);
-    const lateral = c.cls === "gunner" ? Math.sin(w.time * 0.8 + hs) * 0.7
-      : c.cls === "drone" ? Math.sin(w.time * 2.4 + hs) * 0.8
-      : c.cls === "scout" || c.cls === "leaper" ? Math.sin(w.time * 1.7 + hs) * 0.6
-      : c.cls === "sniper" ? 0 : ((hs % 3) - 1) * 0.25;
-    if ((c.cls === "scout" || c.cls === "leaper") && bd > 14 && want.move > 0) want = { ...want, move: 0.7 + 0.3 * Math.sin(w.time * 0.9 + hs * 1.3) };
-    const m = add(scale(dir, want.move), scale(side, bd > 3 ? lateral : 0));
+    const st = this.minSt.get(c.id) ?? { vx: 0, vz: 0, los: true, losAt: -9, noLosT: 0 };
+    this.minSt.set(c.id, st);
+    const melee = c.cls === "scout" || c.cls === "tank" || c.cls === "leaper";
+    const ranged = c.cls === "gunner" || c.cls === "sniper";
+    let lat = 0, canAttack = true;
+    if (!scripted && melee && bd < 16) {
+      // fichas de ataque: só os 3 mais perto atacam; os outros cercam em anel, andando devagar, e entram quando a ficha libera
+      this.prepMinions(w);
+      if (!this.tokens.request(c.id, target.id, bd, w.time, this.minList)) {
+        const ringR = 5.5 + (hs % 4) * 1.1;
+        const a0 = angleAround(target.pos.x, target.pos.z, c.pos.x, c.pos.z);
+        const p = ringPoint(target.pos.x, target.pos.z, a0 + ((hs & 1) ? 0.3 : -0.3), ringR);
+        if (this.nav && !this.nav.clear(c.pos.x, c.pos.z, p.x, p.z)) want = { move: 0, attack: false };
+        else { dir = flat(sub(p, c.pos)); want = { move: arriveFactor(dist2D(p, c.pos), 2.5, 0.2), attack: false }; }
+        canAttack = c.cls === "leaper" && bd >= MINION.leaper.leapMin; // saltador pula de longe sem precisar de ficha
+      } else lat = smoothNoise(w.time * 0.4, hs) * 0.35; // com a ficha: vai quase reto, só um leve desvio
+    } else if (!scripted && melee) {
+      lat = smoothNoise(w.time * 0.35, hs) * (bd > 24 ? 0.5 : 0.3);
+    } else if (!scripted && ranged) {
+      // só atira com linha de visão; sem ela, anda até conseguir enxergar o alvo (contorna o prédio em vez de atirar na parede)
+      if (w.time - st.losAt >= 0.25 + (hs % 5) * 0.03) {
+        st.losAt = w.time;
+        const eye = add(c.pos, v(0, 1.4, 0)), tm = add(target.pos, v(0, target.height * 0.55, 0));
+        st.los = lineClear(this.map.terrain, eye.x, eye.y, eye.z, tm.x, tm.y, tm.z, this.map.obstacles);
+      }
+      st.noLosT = st.los ? 0 : st.noLosT + w.dt;
+      if (!st.los) {
+        const nd = this.nav?.dir(c.pos.x, c.pos.z);
+        if (nd) dir = v(nd.x, 0, nd.z);
+        want = { move: 1, attack: false };
+        canAttack = st.noLosT > 5; // preso sem caminho: não fica mudo para sempre
+      } else if (c.cls === "sniper") {
+        // atirou: troca de posição antes do próximo tiro (quem fica parado é o primeiro a morrer)
+        const nextShot = (c.kit as { next?: number }).next ?? 0;
+        if (nextShot - w.time > 3.2) lat = ((hs & 1) ? 1 : -1) * 0.9;
+      } else lat = smoothNoise(w.time * 0.5, hs) * 0.85; // atirador: balança para os dois lados com pausas, sem seno
+    } else if (!scripted && c.cls === "drone") {
+      lat = bd > 6 ? smoothNoise(w.time * 0.6, hs) * 0.8 : 0; // vem em curva e fecha reto no final
+    }
+    if ((c.cls === "scout" || c.cls === "leaper") && bd > 14 && want.move > 0 && !scripted) want = { ...want, move: 0.75 + 0.25 * smoothNoise(w.time * 0.3, hs + 99) };
+    const side = v(-dir.z, 0, dir.x);
+    let m = add(scale(dir, want.move), scale(side, bd > 3 ? lat : 0));
+    if (c.cls !== "tower") {
+      // separação: ninguém anda dentro do outro (some a fila indiana e o bolo na porta)
+      const near: { x: number; z: number; r: number }[] = [];
+      for (const o of w.combatants) if (o !== c && o.cls && o.alive && Math.abs(o.pos.x - c.pos.x) < 3.5 && Math.abs(o.pos.z - c.pos.z) < 3.5) near.push({ x: o.pos.x, z: o.pos.z, r: o.radius });
+      const sp = separation(c.pos.x, c.pos.z, c.radius, near, 0.7);
+      m = add(m, scale(sp, 1.4));
+      // inércia: a direção gira aos poucos (o blindado é pesado, o batedor é ágil)
+      const ml0 = Math.hypot(m.x, m.z);
+      const want2 = ml0 > 1 ? v(m.x / ml0, 0, m.z / ml0) : m;
+      const rate = c.cls === "tank" ? 3.5 : c.cls === "sniper" ? 3 : c.cls === "gunner" ? 4 : c.cls === "drone" ? 6 : 8.5;
+      const cur = turnToward(v(st.vx, 0, st.vz), want2, rate * w.dt);
+      st.vx = cur.x; st.vz = cur.z;
+      m = cur;
+    }
     const ml = Math.hypot(m.x, m.z);
     if (ml > 0.01) inp.move = { x: m.x / Math.max(1, ml), z: m.z / Math.max(1, ml) };
     const mid = add(target.pos, v(0, target.height * 0.55, 0));
     const err = TUNING[this.cfg.difficulty].aimError * 1.4;
     inp.aim = norm(add(norm(sub(mid, add(c.pos, v(0, c.cls === "gunner" ? 1.4 : c.cls === "tower" ? 6 : 1.2, 0)))), v((w.rng() - 0.5) * err, 0, (w.rng() - 0.5) * err)));
-    inp.lmb = want.attack;
+    inp.lmb = want.attack && canAttack;
     return inp;
+  }
+
+  /** Lista (uma vez por quadro) de quem corpo a corpo está a menos de 16 m do alvo, para repartir as fichas de ataque. */
+  private prepMinions(w: SimWorld) {
+    if (this.minFrameT === w.time) return;
+    this.minFrameT = w.time; this.minList = [];
+    for (const m of w.combatants) {
+      if (!m.alive || (m.cls !== "scout" && m.cls !== "tank" && m.cls !== "leaper")) continue;
+      let t: Combatant | undefined, d = Infinity;
+      for (const e of w.enemiesOf(m)) { const dd = dist2D(e.pos, m.pos); if (dd < d) { d = dd; t = e; } }
+      if (t && d < 16) this.minList.push({ id: m.id, target: t.id, dist: d });
+    }
   }
 
   /** Alvos do treino: um parado, um em zigue-zague e um que atira de tempos em tempos. */
@@ -521,7 +610,7 @@ export class Match {
           if (ds && owner === this.player) { ds.total += amount; ds.log.push({ t: w.time, a: amount }); }
         }
         if (owner === this.player && target) {
-          this.hitmarker = 1;
+          this.hitmarker = 1; this.hitHeavy = amount >= 45;
           this.pops.push({ id: this.seq++, amount, at: { ...(e.data.at as V) }, kill: !target.alive, kind: e.data.shield ? "shield" : e.data.back ? "back" : undefined });
           if (this.cfg.mode === "treino") { this.dpsLog.push({ t: w.time, a: amount }); this.dpsTotal += amount; }
         }
@@ -678,6 +767,7 @@ export class Match {
       for (const k of CD_KEYS) p.cd[k] = 0;
       if (typeof p.kit.fuel === "number") p.kit.fuel = 4; // combustível da Armadura
     }
+    if (this.cdFast && p.alive) for (const k of CD_KEYS) if (p.cd[k] > 0) p.cd[k] = Math.max(0, p.cd[k] - dt * (TREINO_CD_FAST - 1));
     this.dpsPeak = Math.max(this.dpsPeak, this.dpsLog.reduce((s, x) => s + x.a, 0) / 3);
     if (!p.alive && !this.respawnAt.has(p.id)) this.respawnAt.set(p.id, w.time + 1);
   }
@@ -840,9 +930,9 @@ export class Match {
     };
     const add1 = (cls: Exclude<MinionCls, "tower">) => {
       if (room() <= 0) return;
-      const m = MINION[cls], id = `m${this.mid++}`;
-      const c = w.add(makeCombatant(id, "dummy", "b", Math.round(m.hp * plan.hpScale), place(pickFor(cls)), "bot"), minionKit(cls));
-      c.cls = cls; c.radius = m.radius; c.height = m.height; this.names.set(id, m.nome);
+      const id = `${themeOf(plan.wave).id}${this.mid++}`;
+      const c = w.add(makeCombatant(id, "dummy", "b", 1, place(pickFor(cls)), "bot"), minionKit(cls));
+      this.shapeMinion(c, cls, plan.hpScale);
       c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
       this.assignRoute(c);
     };
@@ -860,7 +950,35 @@ export class Match {
       c.elite = true; c.scale = ELITE.scale; c.radius *= ELITE.scale; c.height *= ELITE.scale;
       this.names.set(id, `${HEROES[h].nome} Sombrio`); c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
     }
-    (["scout", "leaper", "sniper", "drone", "gunner", "tank"] as const).forEach((cls) => { for (let i = 0; i < plan[cls]; i++) add1(cls); });
+    const counts = (["scout", "leaper", "sniper", "drone", "gunner", "tank"] as const).map((cls) => [cls, plan[cls]] as [Exclude<MinionCls, "tower">, number]);
+    const total = counts.reduce((a, [, n]) => a + n, 0), open = directorOpen(total);
+    this.reserve = []; this.reserveSpawn = add1; this.waveAt = w.time; this.dirNext = w.time + 4; this.dirLast = w.time; this.dirDmg = 0; this.dirPrev.clear(); this.dirMood = "normal";
+    if (total <= open) counts.forEach(([cls, n]) => { for (let i = 0; i < n; i++) add1(cls); }); // onda pequena: tudo de uma vez, como antes
+    else { const list = directorOrder(counts); list.slice(0, open).forEach((cls) => add1(cls)); this.reserve = list.slice(open); }
+  }
+  /** Mede o estresse do grupo e solta os próximos inimigos da reserva (só no anfitrião). */
+  private directorTick(dt: number, foes: number) {
+    const w = this.world;
+    if (!this.reserve.length || this.replica || !this.reserveSpawn) return;
+    let maxHp = 0, hp = 0, downed = 0;
+    for (const f of this.friendlies()) {
+      if (!f.alive) { downed++; continue; }
+      maxHp += f.maxHp; hp += f.hp;
+      const prev = this.dirPrev.get(f.id) ?? f.hp;
+      if (f.hp < prev) this.dirDmg += prev - f.hp;
+      this.dirPrev.set(f.id, f.hp);
+    }
+    this.dirDmg *= Math.exp(-dt / 6); // janela de uns 6 s
+    const beat = directorBeat({ hpFrac: maxHp ? hp / maxHp : 0, dmgFrac: maxHp ? this.dirDmg / maxHp : 0, downed, foes, open: directorOpen(foes + this.reserve.length) });
+    this.dirMood = beat.mood;
+    const failsafe = w.time - this.waveAt > DIRECTOR.failsafe; // a onda não pode emperrar esperando respiro
+    // sem ninguém em campo não espera o intervalo todo (no máximo DIRECTOR.emptyMax s desde o último grupo)
+    const due = w.time >= this.dirNext || (foes === 0 && w.time - this.dirLast >= Math.min(beat.interval, DIRECTOR.emptyMax));
+    if (!due && !failsafe) return;
+    const cap = this.party().maxEnemies, alive = () => w.combatants.filter((c) => c.team === "b" && c.alive).length;
+    // só solta enquanto há vaga: quem não cabe continua na reserva (o spawn descartaria o inimigo)
+    for (let i = 0; i < (failsafe ? this.reserve.length : beat.group) && this.reserve.length && alive() < cap; i++) this.reserveSpawn(this.reserve.shift()!);
+    this.dirNext = w.time + (failsafe ? 0 : beat.interval); this.dirLast = w.time;
   }
   /** Último chefe da onda caiu: levanta os aliados caídos e dá Sobrecarga da Vitória (recargas +20% por 12 s). */
   private victoryReward() {
@@ -948,26 +1066,35 @@ export class Match {
     for (const c of this.friendlies()) if (c.alive) { this.world.heal(c, c.maxHp * 0.4); c.ult = Math.min(100, c.ult + 30); }
     this.banner("point", "OBJETIVO CUMPRIDO", "Todos recuperam vida · +30% de Ultimate");
   }
+  /** Classe + rosto + tamanho do inimigo: vida, velocidade, raio e altura saem da classe, do personagem sorteado (`variantOf`) e do tamanho. */
+  private shapeMinion(c: Combatant, cls: Exclude<MinionCls, "tower">, hpScale: number) {
+    const m = MINION[cls], va = variantOf(cls, c.id), size = va ? sizeOf(va, c.id) : 1;
+    c.cls = cls; c.scale = size === 1 ? c.scale : size;
+    c.maxHp = c.hp = Math.max(1, Math.round(m.hp * hpScale * (va ? va.hp * sizeHp(size) : 1)));
+    c.radius = m.radius * size; c.height = m.height * size;
+    if (va) { const kk = c.kit as { speedMult: number; dmgMult?: number }; kk.speedMult *= va.vel * sizeSpeed(size); kk.dmgMult = va.dmg * size; }
+    this.names.set(c.id, va ? va.nome : m.nome);
+  }
   /** Reforço fora do plano (chafariz perdido): sai de um portal ativo. */
   private extraMinion(cls: "scout" | "leaper" | "gunner" | "tank" | "sniper") {
-    const w = this.world, m = MINION[cls];
+    const w = this.world;
     const portals = this.map.portals.filter((p) => this.waveSpawn.includes(p.label));
     const pt = portals[Math.floor(w.rng() * portals.length)] ?? this.map.portals[0];
-    const id = `m${this.mid++}`;
-    const c = w.add(makeCombatant(id, "dummy", "b", Math.round(m.hp * wavePlan(this.wave, this.party()).hpScale), v(pt.x * 0.97 + (w.rng() - 0.5) * 4, 0, pt.z * 0.97 + (w.rng() - 0.5) * 4), "bot"), minionKit(cls));
-    c.cls = cls; c.radius = m.radius; c.height = m.height; this.names.set(id, m.nome); c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
+    const id = `${themeOf(this.wave).id}${this.mid++}`;
+    const c = w.add(makeCombatant(id, "dummy", "b", 1, v(pt.x * 0.97 + (w.rng() - 0.5) * 4, 0, pt.z * 0.97 + (w.rng() - 0.5) * 4), "bot"), minionKit(cls));
+    this.shapeMinion(c, cls, wavePlan(this.wave, this.party()).hpScale); c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
     this.assignRoute(c);
   }
   private beginBreak() {
     const w = this.world;
     if (this.obj && this.obj.kind !== "generators" && !this.obj.failed && !this.obj.done) this.completeObjective(); // chafariz de pé ou torre caída
-    this.obj = null;
+    this.obj = null; this.reserve = [];
     this.hs.phase = "break"; this.hs.timer = this.wave === 0 ? RULES.horda.firstBreak : RULES.horda.breakTime;
     this.pickPortals();
     if (this.wave > 0) {
       for (const o of this.orbs) { o.active = true; o.readyAt = 0; o.total = 0; }
       for (const c of this.friendlies()) if (!c.alive) { this.resetCombatant(c); w.applyStatus(c, "intangible", 2, 1); }
-      this.banner("wave", `ONDA ${this.wave + 1} EM ${RULES.horda.breakTime}s`, "Orbes liberadas, aliados de volta");
+      this.banner("wave", `ONDA ${this.wave + 1} EM ${RULES.horda.breakTime}s`, `Horda ${themeOf(this.wave + 1).nome} · orbes liberadas, aliados de volta`);
       this.alert("Intervalo tático", "info");
     }
   }
@@ -1000,8 +1127,8 @@ export class Match {
         this.startObjective(plan);
         this.banner(plan.isBoss ? "boss" : "wave", plan.isBoss ? `ONDA ${this.wave}: CHEFE` : `ONDA ${this.wave}`, `${planTotal(plan)} inimigos`);
       }
-    } else if (!foes.length) this.beginBreak();
-    else this.tickObjective(dt, foes);
+    } else if (!foes.length && !this.reserve.length) this.beginBreak();
+    else { this.tickObjective(dt, foes); this.directorTick(dt, foes.length); }
     this.scores.a = this.wave;
   }
 
@@ -1020,6 +1147,24 @@ export class Match {
     const a = dano(this.world.combatants.filter((c) => c.team === "a" && c.hero !== "dummy")), b = dano(this.world.combatants.filter((c) => c.team === "b" && c.hero !== "dummy"));
     if (Math.abs(a - b) > 1) return this.finish((a > b) === (this.teams.player === "a") ? "win" : "lose");
     this.finish("end", "EMPATE");
+  }
+  /**
+   * O líder encerra a partida agora e vale o placar de agora (a tela final aparece para todos, como se o tempo tivesse acabado).
+   * Placar igual desempata por dano; sem diferença nenhuma, termina em empate. Não existe no Treino (ele nunca acaba).
+   */
+  finishNow() {
+    if (this.phase === "over" || this.cfg.mode === "treino") return;
+    const mode = this.cfg.mode;
+    if (mode === "horda") { this.finish("end", `Onda ${this.wave}`); return; }
+    if (mode === "caos") {
+      const all = this.fighters(), top = Math.max(...all.map((c) => this.kc(c)));
+      const lideres = all.filter((c) => this.kc(c) === top);
+      if (lideres.length === 1) { this.finish(lideres[0] === this.player ? "win" : "lose"); return; }
+      this.desempate(); return;
+    }
+    const { a, b } = this.scores;
+    if (a !== b) { this.finish((a > b) === (this.teams.player === "a") ? "win" : "lose"); return; }
+    this.desempate();
   }
   finish(res: Summary["result"], label?: string) {
     if (this.phase === "over") return;
@@ -1077,8 +1222,11 @@ export class Match {
 
   private lastNetEv = 0;
   /** Réplica: aplica o estado e os eventos novos vindos do servidor. `time` é o relógio do servidor no snapshot. */
+  private netPrimed = false;
   applyNet(m: NetMatch, evs: NetEv[], time: number) {
     if (!this.replica) return;
+    // quem entra com a partida rolando recebe o histórico de eventos do anfitrião: banners antigos ("LUTEM!", "ROUND 2") não podem reaparecer
+    const entrouNoMeio = !this.netPrimed && m.ph !== "countdown"; this.netPrimed = true;
     const w = this.world, p = this.player;
     w.time = time;
     this.phase = m.ph; this.phaseT = m.pt; this.scores = { a: m.sc[0], b: m.sc[1] }; this.round = m.rd; this.wave = m.wv; this.roundTimer = m.rt; this.overtime = m.ot; this.zoneRadius = m.zr; this.leaderId = m.ld;
@@ -1100,6 +1248,7 @@ export class Match {
     for (const e of evs) {
       if (e.seq <= this.lastNetEv) continue;
       this.lastNetEv = e.seq;
+      if (entrouNoMeio && e.k === "$banner") continue;
       const d = revive(e.d, (id) => w.combatants.find((c) => c.id === id)) as Record<string, unknown>;
       if (e.k === "$banner") {
         let kind = d.kind as Banner["kind"], text = String(d.text);
@@ -1113,11 +1262,11 @@ export class Match {
   }
   /** Parte "só de apresentação" do processFx: marcador de acerto, números de dano, tremor e alertas do jogador local. */
   private presentFx(kind: string, ownerId: string, d: Record<string, unknown>) {
-    const w = this.world, p = this.player;
+    const p = this.player;
     if (kind === "hit") {
       const amount = d.amount as number, target = d.target as Combatant | undefined;
       if (amount >= 45) this.hitstopMs = Math.max(this.hitstopMs, 40);
-      if (ownerId === p.id && target) { this.hitmarker = 1; this.pops.push({ id: this.seq++, amount, at: { ...(d.at as V) }, kill: !target.alive, kind: d.shield ? "shield" : d.back ? "back" : undefined }); }
+      if (ownerId === p.id && target) { this.hitmarker = 1; this.hitHeavy = amount >= 45; this.pops.push({ id: this.seq++, amount, at: { ...(d.at as V) }, kill: !target.alive, kind: d.shield ? "shield" : d.back ? "back" : undefined }); }
       if (target === p) this.hurt = 1;
     } else if (kind === "death") { if (d.by === p.id && ownerId !== p.id) this.killmarker = 1; }
     else if (kind === "hitstop") this.hitstopMs = Math.max(this.hitstopMs, Math.min(80, (d.ms as number) ?? 40));
@@ -1125,7 +1274,6 @@ export class Match {
       if (kind === "bastiao_parry") this.alert("Parry Perfeito!", "good");
       else if (kind === "spidersense") this.alert("Sentido Aranha", "info");
     }
-    void w;
   }
   /** Réplica: decaimento dos marcadores da HUD (o servidor só manda o gatilho). */
   tickPresentation(dt: number) {
@@ -1141,13 +1289,13 @@ export class Match {
     const fighters = this.fighters();
     const board = M === "caos" ? [...fighters].sort((a, b) => this.kc(b) - this.kc(a)).map((c) => ({ id: c.id, nome: this.names.get(c.id) ?? c.id, kills: this.kc(c), you: c === p, leader: c.id === this.leaderId, hero: c.hero })) : [];
     const bosses = w.combatants.filter((c) => c.boss && c.team === "b" && c.alive);
-    const foesLeft = M === "horda" ? w.combatants.filter((c) => c.team === "b" && c.alive).length : undefined;
+    const foesLeft = M === "horda" ? w.combatants.filter((c) => c.team === "b" && c.alive).length + this.reserve.length : undefined;
     const bb = (b: Beacon) => ({ id: b.id, mine: b.team === this.teams.player, progress: Math.min(1, b.progress / RULES.revive.hold), left: Math.max(0, b.expires - w.time) });
     return {
       phase: this.phase, mode: M, hero: this.hero, time: w.time, timer, countdown: Math.max(0, Math.ceil(this.phaseT)),
-      hp: p.hp, maxHp: p.maxHp, ult: p.ult, alive: p.alive, respawnIn: Math.max(0, (this.respawnAt.get(p.id) ?? 0) - w.time), shielded: w.hasStatus(p, "intangible") && M !== "treino",
-      abilities, melee: { remaining: p.meleeCd ?? 0, total: MELEE[this.hero].cd }, resources: KITS[this.hero].hud?.(p).resources ?? [], statuses: Object.keys(p.status).filter((s) => w.hasStatus(p, s)),
-      round: this.round, scoreA: this.scores.a, scoreB: this.scores.b, scoreLabel: M === "horda" ? `ONDA ${Math.max(1, this.wave)}` : M === "treino" ? "TREINO LIVRE" : "", target,
+      hp: p.hp, maxHp: p.maxHp, bonus: w.bonusOf(p), ult: p.ult, alive: p.alive, respawnIn: Math.max(0, (this.respawnAt.get(p.id) ?? 0) - w.time), shielded: w.hasStatus(p, "intangible") && M !== "treino",
+      abilities, melee: { remaining: p.meleeCd ?? 0, total: MELEE[this.hero].cd }, resources: KITS[this.hero].hud?.(p).resources ?? [], charges: KITS[this.hero].hud?.(p).charges ?? [], statuses: Object.keys(p.status).filter((s) => w.hasStatus(p, s)),
+      round: this.round, scoreA: this.scores.a, scoreB: this.scores.b, cdFast: this.cdFast, scoreLabel: M === "horda" ? `ONDA ${Math.max(1, this.wave)}` : M === "treino" ? "TREINO LIVRE" : "", target,
       overtime: this.overtime, zone: this.zoneRadius,
       strip: fighters.slice(0, 12).map((c) => ({ id: c.id, hero: c.hero, hpPct: c.alive ? c.hp / c.maxHp : 0, alive: c.alive, team: c.team, you: c === p })),
       board,
@@ -1161,7 +1309,7 @@ export class Match {
       supremeIn: (() => { const o = this.orbs.find((q) => q.every && q.active && isFinite(q.readyAt) && q.readyAt - w.time > 0 && q.readyAt - w.time <= 5); return o ? Math.ceil(o.readyAt - w.time) : undefined; })(),
       control: M === "dominacao" ? { team: this.control.team, progress: this.control.capTeam ? this.control.cap : this.control.team ? 1 : 0, contested: this.control.contested, overtime: this.domOvertime || this.overtime, pctA: this.control.pctA, pctB: this.control.pctB } : undefined,
       beacons: this.beacons.map(bb),
-      hitmarker: this.hitmarker, killmarker: this.killmarker, damageTaken: this.hurt,
+      hitmarker: this.hitmarker, hitHeavy: this.hitHeavy, killmarker: this.killmarker, damageTaken: this.hurt,
     };
   }
 }

@@ -1,3 +1,4 @@
+import { dirSpeedFactor } from "./dirSpeed.ts";
 import { ABILITY_KEYS } from "./abilityKeys.ts";
 import { MELEE, MELEE_HALF, MELEE_HITSTOP_MS, MELEE_RECOVER, MELEE_WINDOW } from "./melee.ts";
 import { ULT_CHARGE } from "./constants.ts";
@@ -27,6 +28,9 @@ export function makeCombatant(id: string, hero: HeroId | "dummy", team: Team, hp
 interface Timer { at: number; fn: (w: World) => void }
 
 /** Simulação determinística a 60 Hz: física simples, dano, status, projéteis e eventos para a camada visual. */
+/** Estados de controle de grupo: a investida imparável do Capitão os ignora. */
+const CC_STATUS = new Set(["stun", "root", "slow", "flightLock"]);
+
 export class SimWorld implements World {
   time = 0; dt = DT;
   combatants: Combatant[] = [];
@@ -69,6 +73,8 @@ export class SimWorld implements World {
   alliesOf(c: Combatant) { return this.combatants.filter((o) => o.alive && o !== c && c.team !== "solo" && o.team === c.team); }
 
   applyStatus(t: Combatant, name: string, seconds: number, value = 1) {
+    // "unstoppable" (investida da Liberdade Inabalável): imune a controle de grupo
+    if (CC_STATUS.has(name) && this.hasStatus(t, "unstoppable")) return;
     const cur = t.status[name];
     if (cur && cur.until > this.time + seconds && cur.value >= value) return;
     t.status[name] = { until: this.time + seconds, value };
@@ -77,8 +83,22 @@ export class SimWorld implements World {
   statusValue(c: Combatant, name: string, fallback = 0) { return this.hasStatus(c, name) ? c.status[name].value : fallback; }
   clearStatus(c: Combatant, name: string) { delete c.status[name]; }
 
+  /**
+   * Vida bônus (a faixa azul da barra): absorve dano antes da vida de verdade, some com o tempo e nunca passa de `cap`.
+   * `decay` = quanto perde por segundo; sem `decay`, vale inteira até `seconds`. Quem dá mais por cima soma até o teto.
+   */
+  giveBonus(t: Combatant, amount: number, o: { seconds?: number; cap?: number; decay?: number } = {}) {
+    if (!t.alive || amount <= 0) return;
+    const value = Math.min(o.cap ?? 150, this.statusValue(t, "tempHp", 0) + amount);
+    t.status.tempHp = { until: this.time + (o.seconds ?? 8), value, decay: o.decay ?? 0 };
+  }
+  bonusOf(t: Combatant) { return this.statusValue(t, "tempHp", 0); }
+
+  /** >0 enquanto um projétil está atualizando ou acertando: todo dano causado aí dentro é "à distância". */
+  private projDepth = 0;
   damage(target: Combatant, amount: number, source: Combatant, opts: DamageOpts = {}) {
     if (!target.alive || amount <= 0) return 0;
+    if (opts.ranged === undefined && this.projDepth > 0) opts = { ...opts, ranged: true };
     if (this.hasStatus(target, "intangible") && !opts.pierce) { this.stat(target).blocked += amount; return 0; }
     let shield = false, back = false;
     let final = amount * (source !== target ? this.statusValue(source, "dmgBoost", 1) : 1);
@@ -90,7 +110,7 @@ export class SimWorld implements World {
       final *= 1 - clamp(this.statusValue(target, "dmgReduce", 0), 0, 0.95);
     }
     final = Math.max(0, final);
-    // Vida extra temporária (Grito de Liderança): absorve antes da vida de verdade.
+    // Vida extra temporária (Formação do Capitão, Escudo Eterno): absorve antes da vida de verdade.
     if (final > 0 && !opts.pierce && this.hasStatus(target, "tempHp")) {
       const st = target.status.tempHp, soak = Math.min(st.value, final);
       st.value -= soak; final -= soak;
@@ -103,7 +123,7 @@ export class SimWorld implements World {
     }
     if (final <= 0) return 0;
     target.hp = Math.max(0, target.hp - final);
-    if (opts.knockback) { target.vel = add(target.vel, opts.knockback); target.grounded = false; }
+    if (opts.knockback && !this.hasStatus(target, "unstoppable")) { target.vel = add(target.vel, opts.knockback); target.grounded = false; }
     source.ult = clamp(source.ult + final * this.ultPerDamage, 0, 100);
     if (source !== target) { this.stat(source).damage += final; let m = this.recentHits.get(target.id); if (!m) this.recentHits.set(target.id, (m = new Map())); m.set(source.id, this.time); }
     this.damageLog.push({ source: source.id, target: target.id, amount: final, tag: opts.tag ?? "" });
@@ -165,8 +185,13 @@ export class SimWorld implements World {
       if (!c.alive) continue;
       for (const k of ABILITY_KEYS) if (c.cd[k] > 0) c.cd[k] = Math.max(0, c.cd[k] - this.dt);
       if (c.ctrl !== "dummy" && !c.cls) c.ult = clamp(c.ult + ULT_CHARGE.perSecond * this.dt, 0, 100);
+      const bonus = c.status.tempHp;
+      if (bonus?.decay && bonus.until > this.time) { bonus.value -= bonus.decay * this.dt; if (bonus.value <= 0) delete c.status.tempHp; }
+      const ult0 = c.ult;
       const input = this.stepMelee(c, this.inputs.get(c.id) ?? emptyInput());
       this.kits.get(c.id)?.update(c, input, this);
+      // a Ultimate gasta a barra toda dentro da atualização do kit: avisa a HUD (nome na tela, alerta para os inimigos) sem cada kit precisar emitir
+      if (ult0 >= 99.9 && c.ult < ult0 - 50 && c.ctrl !== "dummy" && !c.cls) this.fx("ultUsed", c, { hero: c.hero });
       this.physics(c, input);
     }
     this.separateBodies();
@@ -216,7 +241,8 @@ export class SimWorld implements World {
       const speed = BODY.walk * (c.ctrl === "dummy" ? 0 : this.speedMult(c)) * (this.hasStatus(c, "slow") ? 1 - clamp(this.statusValue(c, "slow", 0.5), 0, 1) : 1);
       // a simulação nunca confia no tamanho do vetor: diagonal ou entrada adulterada não passam de velocidade 1 (cliente e servidor concordam)
       const mx = Number.isFinite(input.move.x) ? input.move.x : 0, mz = Number.isFinite(input.move.z) ? input.move.z : 0, mm = Math.hypot(mx, mz), mk = mm > 1 ? 1 / mm : 1;
-      const want = rooted ? { x: 0, z: 0 } : { x: mx * mk * speed, z: mz * mk * speed };
+      const dk = dirSpeedFactor(mx, mz, input.aim.x, input.aim.z); // frente 100%, lado 92%, ré 85%
+      const want = rooted ? { x: 0, z: 0 } : { x: mx * mk * speed * dk, z: mz * mk * speed * dk };
       const acc = c.grounded ? BODY.accel : BODY.accel * 0.35;
       const dvx = want.x - c.vel.x, dvz = want.z - c.vel.z;
       const dl = Math.hypot(dvx, dvz), maxd = (Math.hypot(want.x, want.z) > 0 ? acc : BODY.decel) * this.dt;
@@ -311,7 +337,8 @@ export class SimWorld implements World {
 
   private stepProjectile(p: Projectile) {
     this.magnetize(p);
-    p.onUpdate?.(p, this.dt, this);
+    this.projDepth++;
+    try { p.onUpdate?.(p, this.dt, this); } finally { this.projDepth--; }
     p.vel.y -= p.gravity * this.dt;
     p.pos = add(p.pos, scale(p.vel, this.dt));
     p.life -= this.dt;
@@ -320,7 +347,10 @@ export class SimWorld implements World {
       const mid = add(t.pos, v(0, t.height / 2, 0));
       if (dist(mid, p.pos) <= p.radius + t.radius + t.height * 0.3) {
         p.hit.add(t.id);
-        if (p.onHit?.(t, p, this)) { p.dead = true; break; }
+        let stop: boolean | void = false;
+        this.projDepth++;
+        try { stop = p.onHit?.(t, p, this); } finally { this.projDepth--; }
+        if (stop) { p.dead = true; break; }
       }
     }
     if (p.pos.y < 0 && p.gravity > 0) { p.life = 0; }

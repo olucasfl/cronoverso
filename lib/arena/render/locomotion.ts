@@ -30,6 +30,8 @@ export const LOCO = {
   follow: 10,
   launch: 0.14,
   landTime: 0.32,
+  /** Pouso forte (queda de mais de ~7 m): o clipe `land_hard` toca por mais tempo, junto com o agachamento. */
+  hardLandTime: 0.85, hardPower: 0.85,
   /** Queda (m/s) que gera o pouso máximo. */
   hardLanding: 14,
 } as const;
@@ -60,7 +62,7 @@ export function stepLoco(st: LocoState, c: Combatant, dt: number): LocoOut {
   if (c.grounded && !st.wasGrounded) { st.landT = 0; st.landPower = clamp(-st.lastVy / LOCO.hardLanding, 0.15, 1); st.airT = Infinity; }
   if (!c.grounded && st.wasGrounded) { st.airT = 0; st.landT = Infinity; }
   if (!c.grounded) st.airT += dt;
-  if (st.landT !== Infinity) { st.landT += dt; if (st.landT > LOCO.landTime) st.landT = Infinity; }
+  if (st.landT !== Infinity) { st.landT += dt; if (st.landT > (st.landPower >= LOCO.hardPower ? LOCO.hardLandTime : LOCO.landTime)) st.landT = Infinity; }
   st.wasGrounded = c.grounded; st.lastVy = c.vel.y;
 
   const want = c.grounded && sp > LOCO.minSpeed && !isSpecial(c) ? moveAngle(c.vel.x, c.vel.z, c.yaw) : 0;
@@ -81,19 +83,23 @@ function mixKey(spec: Spec, key: string, to: V3, w: number) {
 }
 
 /** Aplica a camada sobre a pose já montada pelo herói (altera `spec`). */
-export function applyLoco(spec: Spec, st: LocoState, c: Combatant) {
+/**
+ * `clipDriven`: o corpo é animado por clipes em 8 direções (locoBlend.ts) e fica de frente para a mira, sem giro extra; então as
+ * pernas e os braços procedurais não levam mais a rotação de diagonal (era ela que desencontrava mão, escudo e martelo).
+ */
+export function applyLoco(spec: Spec, st: LocoState, c: Combatant, clipDriven = false) {
   if (isSpecial(c)) return;
   if (c.grounded) {
     // pernas na direção real do movimento; braços ficam apontando para a mira
-    const psi = st.theta * LOCO.bodyTurn, legs = st.theta - psi;
-    if (Math.abs(st.theta) > 0.02) {
+    const psi = clipDriven ? 0 : st.theta * LOCO.bodyTurn, legs = clipDriven ? 0 : st.theta - psi;
+    if (!clipDriven && Math.abs(st.theta) > 0.02) {
       for (const k of LEGS) { const v = spec[k] as V3 | undefined; if (v) spec[k] = rotY(v, legs); }
       for (const k of ARMS) { const v = spec[k] as V3 | undefined; if (v) spec[k] = rotY(v, -psi); }
     }
   }
   // pouso: agacha amortecendo, mais fundo quanto mais rápida a queda
   if (c.grounded && st.landT !== Infinity) {
-    const p = Math.sin((st.landT / LOCO.landTime) * Math.PI) * st.landPower;
+    const p = Math.max(0, Math.sin(Math.min(1, st.landT / LOCO.landTime) * Math.PI)) * st.landPower; // pouso forte dura mais (clipe), mas o agachamento procedural é só o primeiro trecho
     mixKey(spec, "thighL", [0.12, -0.45, 0.9], p); mixKey(spec, "calfL", [0.05, -0.55, -0.85], p);
     mixKey(spec, "thighR", [-0.12, -0.45, 0.9], p); mixKey(spec, "calfR", [-0.05, -0.55, -0.85], p);
     mixKey(spec, "upperArmL", [0.55, -0.55, 0.6], p * 0.8); mixKey(spec, "upperArmR", [-0.55, -0.55, 0.6], p * 0.8);

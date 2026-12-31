@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { supabase } from "@/lib/conta";
 import { avisosDaSala, limparTexto, podeEnviar } from "./eventos";
+import type { Detalhe } from "@/lib/social/atividade";
+import { assinarPresenca, detalhesAtuais, mapaAtual, mudarAtividade, registrarPresenca } from "./presenca";
 import { carregarSala, convitesPendentes, meuId, quemSao } from "./salas";
 import type { Convite, Membro, Quem, Sala, Atividade } from "./tipos";
 
@@ -106,24 +108,25 @@ export function useSala() {
   return { gesto, enviarGesto, eu, sala, membros, quem, convites, msgs, mutados, mutar, enviarChat, recarregar, souHost, nomeDe, push };
 }
 
-/** Presença no site: quem está online e fazendo o quê. Cada aba anuncia a própria atividade. */
-export function usePresenca(atividade: Atividade, eu: string | null) {
-  const [mapa, setMapa] = useState<Record<string, Atividade>>({});
-  const ch = useRef<ReturnType<NonNullable<typeof supabase>["channel"]> | null>(null);
-  useEffect(() => {
-    if (!supabase || !eu) return;
-    const c = supabase.channel("cronoverso-presenca", { config: { presence: { key: eu } } });
-    c.on("presence", { event: "sync" }, () => {
-      const st = c.presenceState() as Record<string, { atividade?: Atividade }[]>;
-      setMapa(Object.fromEntries(Object.entries(st).map(([k, v]) => [k, v[0]?.atividade ?? "site"])));
-    }).subscribe((s) => { if (s === "SUBSCRIBED") void c.track({ atividade }); });
-    ch.current = c;
-    return () => { ch.current = null; void supabase!.removeChannel(c); };
-    // o primeiro track usa a atividade do momento; mudanças vão no efeito abaixo
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eu]);
-  useEffect(() => { void ch.current?.track({ atividade }); }, [atividade]);
+/** Presença no site: quem está online e fazendo o quê. Cada aba anuncia a própria atividade (e, na Arena, o modo e o herói). */
+export function usePresenca(atividade: Atividade, eu: string | null, extra?: { modo?: string; heroi?: string }) {
+  const id = useRef(Symbol("presenca"));
+  const mapa = useSyncExternalStore(assinarPresenca, mapaAtual, () => VAZIO);
+  const modo = extra?.modo, heroi = extra?.heroi;
+  // a atividade entra só na primeira vez; mudanças seguem no efeito abaixo, sem sair e entrar na presença
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (eu) return registrarPresenca(id.current, eu, atividade, { modo, heroi }); }, [eu]);
+  useEffect(() => { mudarAtividade(id.current, atividade, { modo, heroi }); }, [atividade, modo, heroi]);
   // gancho de teste visual (mesma ideia do window.__arenaGame): permite simular amigos online sem o Realtime
   const fake = typeof window !== "undefined" ? (window as unknown as { __presenca?: Record<string, Atividade> }).__presenca : undefined;
   return fake ? { ...mapa, ...fake } : mapa;
 }
+const VAZIO: Record<string, Atividade> = {};
+
+/** O que cada amigo online está fazendo, com modo e herói. Só lê: quem publica a presença é `usePresenca`. */
+export function usePresencaDetalhe(): Record<string, Detalhe> {
+  const det = useSyncExternalStore(assinarPresenca, detalhesAtuais, () => VAZIO_DET);
+  const fake = typeof window !== "undefined" ? (window as unknown as { __presencaDetalhe?: Record<string, Detalhe> }).__presencaDetalhe : undefined;
+  return fake ? { ...det, ...fake } : det;
+}
+const VAZIO_DET: Record<string, Detalhe> = {};

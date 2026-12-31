@@ -5,8 +5,10 @@ import * as THREE from "three";
 import { Sfx } from "@/lib/arena/audio";
 import { emptyInput, type Combatant, type Input } from "@/lib/arena/core/kit";
 import { EscMenu, type SalaInfo } from "./EscMenu";
+import { Eye, Users } from "lucide-react";
 import type { OpcoesBase } from "./Opcoes";
-import { PRESETS, bloomAtivo, criarEscalador, pixelRatioDe, type Qualidade } from "@/lib/arena/graficos";
+import { definirOrcamento } from "@/lib/arena/vfxBudget";
+import { ESCALADOR, PRESETS, bloomAtivo, criarEscalador, pixelRatioDe, type Qualidade } from "@/lib/arena/graficos";
 import { qualidadeSalva } from "./Opcoes";
 import { soundEngine } from "@/lib/arena/audio/SoundEngine";
 import { soundsForEvent } from "@/lib/arena/audio/slots";
@@ -25,6 +27,7 @@ import { loadRecord, nextRecord, saveRecord } from "@/lib/arena/records";
 import { Minions } from "@/lib/arena/render/Minions";
 import { Poeira } from "@/lib/arena/render/Poeira";
 import { vibrar, vibrador } from "@/lib/arena/vibrar";
+import { convergedAim } from "@/lib/arena/core/aimRay";
 import { carregarPrefs, definirPref, prefs } from "@/lib/arena/prefs";
 import { manterTelaLigada } from "@/lib/arena/telaLigada";
 import { buildArena, type ArenaScene } from "@/lib/arena/render/ArenaScene";
@@ -40,6 +43,7 @@ import { HudBridge } from "@/lib/arena/HudBridge";
 import { CameraController } from "@/lib/arena/render/CameraController";
 import { applyRim, rimColor } from "@/lib/arena/render/rim";
 import { Ambiente, SpawnPads } from "@/lib/arena/render/Ambiente";
+import { GROUP } from "@/lib/arena/render/Animator";
 import { applyLoco, isSpecial, newLoco, stepLoco, type LocoState, type Spec } from "@/lib/arena/render/locomotion";
 import type { HeroVisual } from "@/lib/arena/render/visual";
 import "./arena.css";
@@ -155,7 +159,7 @@ interface Props {
   /** Vagas atuais da sala (muda durante a partida: troca de herói, time, espectador). */
   roster?: OnlineSlot[];
   /** Dados da sala para o menu Esc online. */
-  room?: SalaInfo;
+  room?: Omit<SalaInfo, "onFinalizar">;
   /** Anfitrião: um round começou/terminou (a sala bloqueia a troca de time só durante ele). */
   onRound?(live: boolean): void;
   /** Espectador: o anfitrião já criou o meu corpo (entrei como jogador). */
@@ -180,7 +184,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const tags = useRef<HTMLDivElement>(null);
   const fpsEl = useRef<HTMLSpanElement>(null);
   const tipEl = useRef<HTMLDivElement>(null);
-  const ctl = useRef<{ resume(): void; pause(): void; setAudio(p: Partial<AudioPrefs>): void; restaurarAudio(): AudioPrefs; previewAudio(c: Canal): void; setQualidade(q: Qualidade): void; aplicarGraficos(): void } | null>(null);
+  const ctl = useRef<{ resume(): void; pause(): void; setAudio(p: Partial<AudioPrefs>): void; restaurarAudio(): AudioPrefs; previewAudio(c: Canal): void; setQualidade(q: Qualidade): void; aplicarGraficos(): void; finalizar(): void } | null>(null);
   const [snap, setSnap] = useState<HudSnap | null>(null);
   const [tab, setTab] = useState(false);
   const miniSrc = useRef<(() => MiniData) | null>(null);
@@ -270,6 +274,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const FLASH_EV = new Set(["shot", "salvo", "webshot", "boltShot", "beamStart", "meleeSwing"]);
     const _fp = new THREE.Vector3();
     const minions = new Minions(scene);
+    if (cfg.mode === "horda") minions.crowd.warm();
     const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 400);
     const hud = new HudBridge({ setSnap, setBanners, setAlerts, setPops, setKills }, (x, y, z) => toScreen(x, y, z), () => sfx.banner());
     const cam = new CameraController(camera, world, prefs, match.phase === "countdown");
@@ -323,7 +328,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       if (e.repeat) { if (actionsFor(state.current.binds, e.code).length && !paused) e.preventDefault(); return; }
       if (d) im.down.add(e.code); else im.down.delete(e.code);
       if (route(e.code, d) && !paused) e.preventDefault();
-      if (d && !paused && cfg.mode === "treino") { if (e.code === "KeyH") match.cycleHero(); else if (e.code === "KeyU") match.fillUlt(); }
+      if (d && !paused && e.code === "KeyC") definirPref("ombro", prefs.ombro === "direita" ? "esquerda" : "direita");
+      if (d && !paused && cfg.mode === "treino") { if (e.code === "KeyH") match.cycleHero(); else if (e.code === "KeyU") match.fillUlt(); else if (e.code === "KeyT") match.toggleCdFast(); }
       if (d && specActive && !paused) {
         if (!freeCam && (e.code === "KeyA" || e.code === "ArrowLeft")) cycleFollow(-1);
         else if (!freeCam && (e.code === "KeyD" || e.code === "ArrowRight")) cycleFollow(1);
@@ -421,6 +427,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     let gfx = PRESETS.medio, shadowTick = 0;
     // resolução dinâmica: sob 55 FPS a escala interna cai (até 0,75x) e volta quando o aparelho aguenta de novo
     const escalador = criarEscalador(); let baseRatio = 1;
+    // Personagens animados dos inimigos: ficam só em Médio e Alto; se mesmo na resolução mínima o aparelho não segura, voltam os robôs (até recarregar).
+    let multidaoSemFolego = false;
     // Culling de animação: fora da tela o esqueleto anima a 10 Hz; no campo de visão e longe (> 20 m), a 30 Hz. Perto e visível: todo quadro.
     const frustum = new THREE.Frustum(), projView = new THREE.Matrix4(), cullSph = new THREE.Sphere(), poseAcc = new Map<string, number>();
     const fit = () => { const w = el.clientWidth || 1, h = el.clientHeight || 1; renderer.setSize(w, h, false); bloom?.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
@@ -457,15 +465,24 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
     // ---------- controle externo (menu de pausa e automação) ----------
     let freezeUntil = 0;
+    /** Só para teste/depuração: força o eixo de movimento (frente, direita) em vez das teclas, para andar em qualquer ângulo. */
+    let axisOv: { f: number; r: number } | null = null;
+    /** Distância (m) suavizada do raio central da câmera, para a convergência da mira não pular. */
+    let aimT = 60;
+    /** Só depuração: desliga a convergência para comparar com o tiro paralelo da câmera. */
+    let convergir = true;
     const api = {
       match, world, player,
       resume: () => { if (ended) return; setPausedBoth(false); lock(); },
+      // líder: termina agora, valendo o placar de agora (a tela final sobe para todos pelo estado da partida)
+      finalizar: () => { match.finishNow(); if (!ended) { setPausedBoth(false); lock(); } },
       pause: () => { if (ended) return; setPausedBoth(true); if (document.pointerLockElement === canvas) document.exitPointerLock?.(); for (const k of im.down) im.down.delete(k); im.lmbDown = false; },
       // Qualidade de desempenho: resolução menor e sem sombra projetada (a passada de sombra é o que mais pesa no celular).
       // Relê o preset salvo e as Opções: escala de resolução, tamanho e ritmo da sombra, e o brilho (bloom).
       aplicarGraficos: () => {
         const q: Qualidade = qualidadeSalva();
-        gfx = PRESETS[q];
+        gfx = PRESETS[q]; definirOrcamento(q);
+        minions.crowd.enabled = q !== "performance" && !multidaoSemFolego;
         baseRatio = pixelRatioDe(window.devicePixelRatio, q, prefs.escalaRes); escalador.reset();
         renderer.setPixelRatio(baseRatio); fit();
         scene.traverse((o) => {
@@ -484,11 +501,36 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       restaurarAudio: () => { snd.restaurarPadrao(); syncLegacy(snd.prefs); return snd.prefs; },
       previewAudio: (c: Canal) => snd.preview(c),
       press: (k: AbilityKey) => { im.pressedQ[k] = true; },
+      boneNames: () => { const v = views.get(player.id); return v ? [...v.inst.bones.keys()].filter((n) => /hand|index|pinky/i.test(n)) : []; },
+      orbit: (ang: number | null, dist = 3.2) => { cam.debugOrbit = ang === null ? null : { ang, dist }; },
+      moveAxis: (f: number | null, r = 0) => { axisOv = f === null ? null : { f, r }; },
+      /** Medidas do escudo e do martelo contra a mão e o antebraço do herói que o jogador controla (varredura de locomoção). */
+      probe: () => {
+        const v = views.get(player.id); if (!v) return null;
+        const inst = v.inst, an = inst.anim;
+        const q = new THREE.Quaternion(), qi = new THREE.Quaternion(), a = new THREE.Vector3(), b = new THREE.Vector3();
+        const loc = (prop: THREE.Object3D | undefined, bone: THREE.Object3D | undefined) => {
+          if (!prop || !bone || !prop.visible) return null;
+          inst.pivot.updateMatrixWorld(true);
+          bone.getWorldPosition(a); bone.getWorldQuaternion(qi).invert();
+          prop.getWorldPosition(b); b.sub(a).applyQuaternion(qi);
+          prop.getWorldQuaternion(q); q.premultiply(qi);
+          return { p: [b.x, b.y, b.z], q: [q.x, q.y, q.z, q.w] };
+        };
+        return { base: an?.base ?? null, speed: Math.hypot(player.vel.x, player.vel.z), grounded: player.grounded, shield: loc(inst.shield, inst.rig.foreArmL), hammer: loc(inst.hammer, inst.rig.handR) };
+      },
       hold: (k: string, on: boolean) => { if (on) im.down.add(k); else im.down.delete(k); },
       lmb: (on: boolean) => { if (on && !im.lmbDown) im.lmbPressed = true; im.lmbDown = on; },
       jump: (dbl = false) => { im.jumpPressed = true; if (dbl) im.doubleJump = true; },
       look: (y: number, p: number) => { im.yaw = y; im.pitch = p; },
       fillUlt: () => { player.ult = 100; },
+      toggleCdFast: () => match.toggleCdFast(),
+      foes: () => world.combatants.filter((c) => c.team !== player.team && c.alive).map((c) => ({ id: c.id, x: c.pos.x, y: c.pos.y, z: c.pos.z, hp: c.hp, max: c.maxHp })),
+      crowdOn: (on: boolean) => { minions.crowd.enabled = on; },
+      crowdStats: () => ({ n: minions.crowd.count(), ms: minions.crowd.lastMs, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
+      camPos: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
+      convergir: (on: boolean) => { convergir = on; },
+      bonus: (n: number) => { world.giveBonus(player, n, { seconds: 60, cap: 300 }); },
       resetCd: () => { for (const k of ABS) player.cd[k] = 0; },
       finish: (r: "win" | "lose") => match.finish(r),
       skip: () => { if (match.phase === "countdown") match.phaseT = 0.02; },
@@ -497,13 +539,21 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       objMarks: () => objMarks.map((m) => [m.g.visible, m.g.position.x, m.g.position.z, m.fill.scale.x]),
       openOrbs: () => { for (const o of match.orbs) { o.active = true; o.readyAt = 0; } },
       wave: (n: number) => { match.wave = n - 1; match.hs.phase = "break"; match.hs.timer = 0.05; },
+      /** Dano de teste no jogador, vindo do primeiro inimigo (capturas da Muralha do Capitão). */
+      dmg: (n: number) => { const f = world.combatants.find((c) => c.team !== player.team && c.alive); if (f) world.damage(player, n, f, { tag: "dbg" }); },
+      obs: () => world.obstacles.map((o) => ({ x: o.x, z: o.z, r: o.r, h: o.h ?? 4.4 })),
+      pos: () => ({ x: player.pos.x, y: player.pos.y, z: player.pos.z }),
+      /** Sonda de animação do jogador (diagnóstico): clipe-base, sobreposição, altura do pivô e do quadril. */
+      loco: () => { const v = views.get(player.id); const an = v?.inst.anim; return { base: an?.base ?? null, over: an?.overName ?? null, grounded: player.grounded, vy: player.vel.y, pivotY: v?.inst.pivot.position.y ?? null, special: isSpecial(player), moveLock: player.moveLock, gs: player.gravityScale, cling: (player.kit as { cling?: boolean }).cling ?? null, armsBlend: an?.armsBlend ?? null, dbg: an?.debug(), rot: v ? [v.inst.pivot.rotation.x, v.inst.pivot.rotation.y, v.inst.pivot.rotation.z].map((n) => +n.toFixed(2)) : null, modelY: v?.inst.model.position.y ?? null }; },
       hurtBoss: (pct: number) => { for (const c of world.combatants) if (c.boss && c.alive) c.hp = c.maxHp * pct; },
       state: () => ({ phase: match.phase, t: world.time, hp: player.hp, ult: player.ult, pos: { ...player.pos }, scores: { ...match.scores }, wave: match.wave, enemies: world.combatants.filter((c) => c.team !== player.team && c.alive).length }),
       /** Medição da animação do jogador (corpo, tronco e pés em relação à mira): usada pelos scripts de verificação. */
       animProbe: () => { const v = views.get(player.id); return v ? probeBody(v.inst, player, v.brain) : null; },
-      clipHeadings: () => views.get(player.id)?.inst.anim?.headings() ?? null,
+      clipHeadings: () => (views.get(player.id)?.inst.anim as unknown as { headings?: () => unknown } | undefined)?.headings?.() ?? null,
       perf: { fps: 0, min: 999, samples: [] as number[], escala: 1 },
       /** Auditoria de draw calls: malhas visíveis do cenário agrupadas por tipo de geometria e material (ignora personagens e efeitos). */
+      /** Heróis com visual na cena e quantos corpos com esqueleto existem de fato (se for maior que os heróis, há clone). */
+      viewsInfo: () => { let skinned = 0; scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned++; }); return { views: [...views.values()].map((x) => x.hero), loading: [...loading], skinned, elapsed: match.snapshot().elapsed, phase: match.snapshot().phase, guard: !!(player.kit as { guard?: boolean } | undefined)?.guard }; },
       meshReport: () => {
         const g = new Map<string, number>(); let inst = 0, total = 0;
         scene.traverse((o) => {
@@ -630,8 +680,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const raw = (now - last) / 1000;
-      const dt = (window as unknown as { __arenaFixedDt?: number }).__arenaFixedDt ?? Math.min(0.05, raw); last = now; // __arenaFixedDt: só para medir animação passo a passo
-      if (!paused && !ended) { const ne = escalador.quadro(raw); if (ne !== null) { renderer.setPixelRatio(Math.max(0.5, baseRatio * ne)); fit(); api.perf.escala = ne; } }
+      const dt = (window as unknown as { __arenaFixedDt?: number }).__arenaFixedDt ?? Math.min(0.05, raw) * ((window as unknown as { __arenaSlow?: number }).__arenaSlow ?? 1); last = now; // __arenaSlow: câmera lenta só para capturas
+      if (!paused && !ended) { const ne = escalador.quadro(raw); if (ne !== null) { renderer.setPixelRatio(Math.max(0.5, baseRatio * ne)); fit(); api.perf.escala = ne; if (ne <= ESCALADOR.min + 1e-6 && minions.crowd.enabled) { multidaoSemFolego = true; minions.crowd.enabled = false; } } }
       if (!paused) t += dt;
       const real = readPad();
       setPad((p) => (p === real.connected ? p : real.connected));
@@ -673,12 +723,19 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           if (!online || gnet!.role === "host") for (const c of world.combatants) { let q = prevPos.get(c.id); if (!q) { q = { x: 0, y: 0, z: 0 }; prevPos.set(c.id, q); } q.x = c.pos.x; q.y = c.pos.y; q.z = c.pos.z; }
           const fwd = flat(yawDir(im.yaw)); const right = { x: -fwd.z, y: 0, z: fwd.x };
           const B = state.current.binds;
-          const f = (isHeld(B, "forward", im.down) ? 1 : 0) - (isHeld(B, "back", im.down) ? 1 : 0) - (pd.connected ? pd.moveY : 0);
-          const r = (isHeld(B, "right", im.down) ? 1 : 0) - (isHeld(B, "left", im.down) ? 1 : 0) + (pd.connected ? pd.moveX : 0);
+          let f = (isHeld(B, "forward", im.down) ? 1 : 0) - (isHeld(B, "back", im.down) ? 1 : 0) - (pd.connected ? pd.moveY : 0);
+          let r = (isHeld(B, "right", im.down) ? 1 : 0) - (isHeld(B, "left", im.down) ? 1 : 0) + (pd.connected ? pd.moveX : 0);
+          if (axisOv) { f = axisOv.f; r = axisOv.r; }
           const m = Math.max(1, Math.hypot(f, r));
           input.move.x = (fwd.x * f + right.x * r) / m; input.move.z = (fwd.z * f + right.z * r) / m;
           const cp = Math.cos(im.pitch);
           input.aim = { x: -Math.sin(im.yaw) * cp, y: Math.sin(im.pitch), z: -Math.cos(im.yaw) * cp };
+          // câmera sobre o ombro: o tiro sai da cabeça rumo ao que a mira cobre (cenário ou corpo), não paralelo à câmera
+          if (convergir && !specActive && player.alive && cam.introB < 0.003 && !cam.debugOrbit) {
+            const cr = convergedAim(world, camera.position, input.aim, { x: player.pos.x, y: player.pos.y + 1.5, z: player.pos.z }, player.id, aimT);
+            aimT += (cr.t - aimT) * (1 - Math.exp(-world.dt * 16));
+            input.aim = cr.dir;
+          }
           input.jump = isHeld(B, "jump", im.down) || pd.jump; input.jumpPressed = im.jumpPressed; input.doubleJump = im.doubleJump;
           input.lmb = im.lmbDown || pd.fire; input.lmbPressed = im.lmbPressed; input.melee = im.meleePressed;
           input.pressed = { ...im.pressedQ };
@@ -711,7 +768,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         gravador.amostrar(world.time, corpos, golpes);
         if (estavaVivo && !player.alive && match.phase !== "over") {
           const r = gravador.congelar(player.id, nomes());
-          if (r) { let mapa: Pick<MiniData, "radius" | "terrain" | "point"> | null = null; try { const d = miniData(match); mapa = { radius: d.radius, terrain: d.terrain, point: d.point }; } catch { mapa = null; } setMorte({ rep: r, mapa, fechada: false }); }
+          if (r) { let mapa: Pick<MiniData, "radius" | "terrain" | "point"> | null = null; try { const d = miniData(match); mapa = { radius: d.radius, terrain: d.terrain, point: d.point }; } catch { mapa = null; } setMorte({ rep: r, mapa, fechada: true }); }
         } else if (!estavaVivo && player.alive) setMorte(null);
         estavaVivo = player.alive;
       }
@@ -785,7 +842,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           if (e.kind === "hit" && e.owner === player.id) { const amt = e.data.amount as number; if (amt >= 45) snd.play("shared/hit_crit", { own: true, tier: 1 }); else snd.play("shared/hit_normal", { own: true }); vibrar("acerto"); if (amt >= 45) { cam.shake = Math.max(cam.shake, Math.min(0.3, amt / 220)); cam.fovKick = Math.max(cam.fovKick, Math.min(3, amt / 40)); } }
           else if (e.kind === "bastiao_bounce" && e.owner === player.id) { cam.shake = Math.max(cam.shake, 0.12); }
           else if (e.kind === "bastiao_ult_hit" && e.owner === player.id) { cam.shake = Math.max(cam.shake, 0.4); }
-          else if ((e.kind === "bastiao_slam" || e.kind === "bastiao_discharge") && e.owner === player.id) { cam.shake = Math.max(cam.shake, 0.3); }
+          else if ((e.kind === "bastiao_slam" || e.kind === "bastiao_discharge") && e.owner === player.id) { cam.shake = Math.max(cam.shake, e.kind === "bastiao_slam" ? 0.5 : 0.3); }
+          else if (e.kind === "bastiao_shatter" && e.owner === player.id) { cam.shake = Math.max(cam.shake, 0.35); }
           else if (e.kind === "orb" && e.owner === player.id) sfx.orb();
           else if (e.kind === "death") { const by = e.data.by === player.id; if (by) { sfx.kill(); vibrar("abate"); } }
           else if (e.kind === "hitstop") { cam.shake = Math.max(cam.shake, 0.4); sfx.boom(); }
@@ -880,9 +938,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           const base = p ?? locoPose(c, t);
           const { pitch: pp = 0, roll = 0, spin = 0, flip = 0, ...spec } = base;
           const lo = stepLoco(v.loco, c, dt); // diagonal, pulo e pouso (só visual)
-          applyLoco(spec as Spec, v.loco, c);
+          applyLoco(spec as Spec, v.loco, c, !!v.inst.anim?.has(GROUP));
           // animações do Mixamo: máquina de estados (base) + sobreposição de ataque (tronco e braços); sem elas vale a pose procedural
-          const an = v.inst.anim, special = isSpecial(c);
+          const an = v.inst.anim, sp0 = isSpecial(c), drive = !!an && sp0 && v.brain.drives(an, c), special = sp0 && !drive; // `drive`: esquiva/balanço do Aranha tocam clipes do Mixamo
           if (an) {
             for (const e of events) {
               if (e.owner === c.id) {
@@ -890,12 +948,12 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
                 if (FLASH_EV.has(e.kind) && v.inst.rig.handR) { v.inst.rig.handR.getWorldPosition(_fp); flash.fire(_fp, FLASH_COR[c.hero] ?? "#fff", e.kind === "beamStart" ? 1.1 : 0.7); }
                 if (c === player && FLASH_EV.has(e.kind)) cam.recoil();
               }
-              else if (e.kind === "hit" && e.data.target === c.id && !special) v.brain.onHurt(an, ((e.data.amount as number) ?? 0) / c.maxHp, t);
+              else if (e.kind === "hit" && e.data.target === c.id && !sp0) v.brain.onHurt(an, ((e.data.amount as number) ?? 0) / c.maxHp, t);
             }
-            const inp = world.inputOf(c.id); v.brain.update(an, c, v.loco, dt, t, special, inp?.aim.y ?? 0, inputBusy(inp));
+            const inp = world.inputOf(c.id); v.brain.update(an, c, v.loco, dt, t, special, inp?.aim.y ?? 0, inputBusy(inp), p?.arms ?? 0);
           }
           const yawOff = an && !special ? v.brain.yawOffset : c.grounded && !special ? lo.yawOffset : 0;
-          v.inst.pivot.rotation.set(pp + flip, c.yaw + Math.PI + spin + yawOff, roll + (an && !special ? v.brain.roll : 0));
+          v.inst.pivot.rotation.set(drive ? pp : pp + flip, c.yaw + Math.PI + (drive ? 0 : spin) + yawOff, (drive ? 0 : roll) + (an && !special ? v.brain.roll : 0));
           // esqueleto e mixer só no ritmo que o combatente merece (ver `frustum` acima); o jogador e quem a câmera segue animam todo quadro
           let passo = dt;
           if (c !== viewed && c !== player) {
@@ -930,7 +988,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
       // orbes e ponto
       if (!ended) { arena.syncPedestals(match.orbs, world.time, dt); syncObj(world.time); arena.setPortals(match.waveSpawn); }
-      if (!ended) minions.update(world.combatants, t, world.time); else minions.update([], t, world.time);
+      if (!ended) minions.update(world.combatants, t, world.time, camera); else minions.update([], t, world.time, camera);
       // inimigos comuns da Horda: etiquetas de vida só nos 10 mais próximos
       const near = ended ? [] : world.combatants.filter((c) => c.cls && c.alive).map((c) => ({ c, d: Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) })).sort((a, b) => a.d - b.d).slice(0, mtags.length);
       mtags.forEach((mt, i) => {
@@ -1095,7 +1153,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       <div className="ar-tags" ref={tags} aria-hidden="true" />
       {snap && !summary && snap.phase !== "over" && !(morte && !morte.fechada && !snap.alive) && <Minimap source={miniSrc} />}
       {snap && !summary && !snap.alive && snap.phase !== "over" && morte && !morte.fechada && !paused && <RepeticaoMorte rep={morte.rep} mapa={morte.mapa} onFechar={() => setMorte((m) => (m ? { ...m, fechada: true } : m))} />}
-      {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} tab={tab} />}
+      {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} tab={tab} onReplay={morte ? () => setMorte((m) => (m ? { ...m, fechada: false } : m)) : undefined} />}
       <div className="ar-orbtip" ref={tipEl} hidden aria-hidden="true" />
       <span className="ar-fps" ref={fpsEl} aria-hidden="true" hidden={!showFps} />
       {netWait && <div className="ar-netwait" role="status">Conectando à partida…</div>}
@@ -1115,13 +1173,19 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         </div>
       )}
       {spec && !summary && (
-        <div className="ar-spec" role="status">
-          <b>{spec.modo === "livre" ? "CÂMERA LIVRE" : `ESPECTANDO: ${spec.nome}`}</b>
-          <small>{spec.modo === "livre" ? "WASD + mouse · Shift acelera · C volta para os jogadores" : `A / D ou clique para trocar${spec.papel === "espectador" ? " · C câmera livre" : ""}`}</small>
+        <div className="ux-spec" role="status">
+          <Eye size={20} aria-hidden="true" />
+          <div>
+            <small>{spec.papel === "espectador" ? "Você está assistindo" : "Você caiu"}</small>
+            <b>{spec.modo === "livre" ? "Câmera livre" : spec.nome}</b>
+            <small>{spec.modo === "livre" ? "WASD + mouse · Shift acelera · C volta aos jogadores" : `A / D ou clique para trocar${spec.papel === "espectador" ? " · C câmera livre" : ""}`}</small>
+          </div>
+          {spec.papel === "espectador" && room && <button type="button" onClick={() => ctl.current?.pause()}><Users size={16} aria-hidden="true" /> Entrar em um time</button>}
         </div>
       )}
       {touchMode && snap && !summary && !spec && snap.phase !== "over" && (
         <TouchControls
+          hero={snap.hero}
           abilities={snap.abilities.map((a) => ({ ...a, nome: hero.habilidades.find((x) => x.key === a.key)?.nome ?? "" }))}
           ult={snap.ult} onPause={() => ctl.current?.pause()} hidden={paused && !ajustandoToque}
           editing={ajustandoToque} onDoneEditing={() => setAjustandoToque(false)}
@@ -1130,8 +1194,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       {lockHint && !paused && !summary && snap?.phase !== "over" && !pad && <button type="button" className="ar-lockhint" onClick={resume}>Clique na tela para capturar o mouse</button>}
       {paused && !ajustandoToque && !summary && room && (
         <EscMenu
-          cfg={cfg} room={room} heroAtual={snap?.hero ?? cfg.hero} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
-          onResume={resume} onExit={onExit} opcoes={opcoes}
+          cfg={cfg} room={{ ...room, onFinalizar: () => ctl.current?.finalizar() }} heroAtual={snap?.hero ?? cfg.hero} binds={binds} onBinds={(b) => { setBinds(b); saveBindings(b); }}
+          onResume={resume} onExit={room?.onSair ?? onExit} opcoes={opcoes}
         />
       )}
       {paused && !ajustandoToque && !summary && !room && (

@@ -74,6 +74,10 @@
       "fps": 15,
       "loop": true
     },
+    "land_hard": {
+      "f": "locomotion/hard_landing.fbx",
+      "fps": 24
+    },
     "melee_punch": {
       "f": "magic/Standing 1H Magic Attack 02.fbx"
     },
@@ -82,6 +86,42 @@
     },
     "melee_kick2": {
       "f": "capoeira/pontera.fbx"
+    },
+    "mv_walk_f": {
+      "f": "magic/Standing Walk Forward.fbx",
+      "loop": true
+    },
+    "mv_walk_b": {
+      "f": "magic/Standing Walk Back.fbx",
+      "loop": true
+    },
+    "mv_walk_l": {
+      "f": "magic/Standing Walk Left.fbx",
+      "loop": true
+    },
+    "mv_walk_r": {
+      "f": "magic/Standing Walk Right.fbx",
+      "loop": true
+    },
+    "mv_run_f": {
+      "f": "magic/Standing Run Forward.fbx",
+      "loop": true
+    },
+    "mv_run_b": {
+      "f": "magic/Standing Run Back.fbx",
+      "loop": true
+    },
+    "mv_run_l": {
+      "f": "magic/Standing Run Left.fbx",
+      "loop": true
+    },
+    "mv_run_r": {
+      "f": "magic/Standing Run Right.fbx",
+      "loop": true
+    },
+    "mv_sprint_f": {
+      "f": "magic/Standing Sprint Forward.fbx",
+      "loop": true
     }
   },
   "armadura": {
@@ -107,13 +147,13 @@
   },
   "tecelao": {
     "lobby_idle": {
-      "f": "capoeira/ginga variation 2.fbx",
-      "fps": 20,
+      "f": "locomotion/idle.fbx",
+      "fps": 15,
       "loop": true
     },
     "combat_idle": {
-      "f": "capoeira/capoeira.fbx",
-      "fps": 20,
+      "f": "locomotion/idle.fbx",
+      "fps": 15,
       "loop": true
     },
     "attack_web": {
@@ -124,6 +164,38 @@
     },
     "victory": {
       "f": "capoeira/bencao.fbx"
+    },
+    "roll": {
+      "f": "locomotion/run_to_roll.fbx",
+      "fps": 24
+    },
+    "flip_kick": {
+      "f": "locomotion/flip_kick.fbx",
+      "fps": 24
+    },
+    "swing": {
+      "f": "locomotion/swinging.fbx",
+      "fps": 24,
+      "loop": true
+    },
+    "wall_up": {
+      "f": "locomotion/wall_climb_up.fbx",
+      "fps": 24,
+      "loop": true
+    },
+    "wall_down": {
+      "f": "locomotion/wall_climb_down.fbx",
+      "fps": 24,
+      "loop": true
+    },
+    "wall_jump": {
+      "f": "locomotion/wall_jump.fbx",
+      "fps": 24
+    },
+    "fall_idle": {
+      "f": "locomotion/fall_idle.fbx",
+      "fps": 15,
+      "loop": true
     }
   },
   "bastiao": {
@@ -145,6 +217,42 @@
     },
     "victory": {
       "f": "sword_shield/sword and shield power up.fbx"
+    },
+    "mv_walk_f": {
+      "f": "sword_shield/sword and shield walk.fbx",
+      "loop": true
+    },
+    "mv_walk_b": {
+      "f": "sword_shield/sword and shield walk (2).fbx",
+      "loop": true
+    },
+    "mv_walk_l": {
+      "f": "sword_shield/sword and shield strafe (2).fbx",
+      "loop": true
+    },
+    "mv_walk_r": {
+      "f": "sword_shield/sword and shield strafe.fbx",
+      "loop": true
+    },
+    "mv_run_f": {
+      "f": "sword_shield/sword and shield run.fbx",
+      "loop": true
+    },
+    "mv_run_b": {
+      "f": "sword_shield/sword and shield run (2).fbx",
+      "loop": true
+    },
+    "mv_run_l": {
+      "f": "sword_shield/sword and shield strafe (3).fbx",
+      "loop": true
+    },
+    "mv_run_r": {
+      "f": "sword_shield/sword and shield strafe (4).fbx",
+      "loop": true
+    },
+    "mv_sprint_f": {
+      "f": "sword_shield/sword and shield run.fbx",
+      "loop": true
     }
   },
   "estrondo": {
@@ -166,6 +274,65 @@
     },
     "victory": {
       "f": "sword_shield/sword and shield power up.fbx"
+    },
+    "mv_walk_f": {
+      "f": "sword_shield/sword and shield walk.fbx",
+      "loop": true
+    },
+    "mv_walk_b": {
+      "f": "sword_shield/sword and shield walk (2).fbx",
+      "loop": true
+    },
+    "mv_walk_l": {
+      "f": "sword_shield/sword and shield strafe (2).fbx",
+      "loop": true
+    },
+    "mv_walk_r": {
+      "f": "sword_shield/sword and shield strafe.fbx",
+      "loop": true
+    },
+    "mv_run_f": {
+      "f": "sword_shield/sword and shield run.fbx",
+      "loop": true
+    },
+    "mv_run_b": {
+      "f": "sword_shield/sword and shield run (2).fbx",
+      "loop": true
+    },
+    "mv_run_l": {
+      "f": "sword_shield/sword and shield strafe (3).fbx",
+      "loop": true
+    },
+    "mv_run_r": {
+      "f": "sword_shield/sword and shield strafe (4).fbx",
+      "loop": true
+    },
+    "mv_sprint_f": {
+      "f": "sword_shield/sword and shield run.fbx",
+      "loop": true
+    }
+  },
+  "horda": {
+    "walk": {
+      "f": "horda/walking.fbx",
+      "loop": true
+    },
+    "zombie_run": {
+      "f": "horda/zombie_run.fbx",
+      "loop": true
+    },
+    "injured_run": {
+      "f": "horda/injured_run.fbx",
+      "loop": true
+    },
+    "zombie_attack": {
+      "f": "horda/zombie_attack.fbx"
+    },
+    "zombie_punch": {
+      "f": "horda/zombie_punching.fbx"
+    },
+    "mutant_punch": {
+      "f": "horda/mutant_punch.fbx"
     }
   }
 }

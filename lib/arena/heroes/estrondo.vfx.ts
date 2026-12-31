@@ -1,4 +1,6 @@
+import { contarParticulas } from "../vfxBudget.ts";
 import * as THREE from "three";
+import { prenderMartelo } from "../render/hammerGrip.ts";
 import type { Combatant, FxEvent } from "../core/kit";
 import type { HeroVisual, VisualCtx, VisualFactory, VisualPose } from "../render/visual.ts";
 import type { V3 } from "../render/Rig";
@@ -16,7 +18,8 @@ const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _m = new THREE.Matrix4();
-const _f = new THREE.Vector3(), _g = new THREE.Vector3(), _pi = new THREE.Quaternion();
+/** Martelo na mão direita, no espaço do osso (medido uma vez com o herói parado; tools/arena/locoSweep.cjs confere que não muda). */
+const HAMMER_SOCKET = { p: new THREE.Vector3(-0.0806, 0.1759, 0.0376), q: new THREE.Quaternion(-0.1189, 0.7933, 0.1941, 0.5647) };
 const Y = new THREE.Vector3(0, 1, 0);
 const X = new THREE.Vector3(1, 0, 0);
 
@@ -209,6 +212,7 @@ class Sparks {
     this.pts.frustumCulled = false; this.pts.renderOrder = 22; parent.add(this.pts);
   }
   emit(p: { x: number; y: number; z: number }, n: number, speed: number, up = 0.5) {
+    n = contarParticulas(n); // orçamento por qualidade
     for (let k = 0; k < n; k++) {
       const i = this.head; this.head = (this.head + 1) % SPARKS;
       _a.set(rnd(-1, 1), rnd(-0.2, 1) + up, rnd(-1, 1)).normalize().multiplyScalar(speed * rnd(0.4, 1));
@@ -498,6 +502,16 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
   const putV = (k: PK, a: V3) => put(k, a[0], a[1], a[2]);
   let trailT = 0, headArcT = 0, flightEndT = 9, catchFlash = 0, hitFlash = 0, runePulse = 0;
   const kOf = (c: Combatant) => c.kit as unknown as EstrondoState;
+  /**
+   * Movimento próprio do Mjölnir, em cima da pegada na mão: molas angulares (inclina para trás ao correr, coice a cada raio,
+   * balanço parado), giro em torno do cabo (barreira, voo, ultimate, campo, e um giro raro parado) e giro no ar quando arremessado.
+   * Só depende da velocidade, nunca da direção: a varredura de 16 direções do Thor continua com o martelo no mesmo lugar.
+   */
+  const hm = { p: 0, pv: 0, r: 0, rv: 0, sa: 0, sv: 0, t: 0, next: 9 + Math.random() * 6, twirl: 0, fa: 0 };
+  const mQp = new THREE.Quaternion(), mQr = new THREE.Quaternion(), mQs = new THREE.Quaternion(), mQw = new THREE.Quaternion(), mQh = new THREE.Quaternion();
+  const mH = new THREE.Vector3(), mP = new THREE.Vector3();
+  const AX = new THREE.Vector3(1, 0, 0), AZ = new THREE.Vector3(0, 0, 1);
+  const TAU = Math.PI * 2;
   const setTgt = (h: V3) => { tgt[0] = h[0]; tgt[1] = h[1]; tgt[2] = h[2]; };
   /** Em repouso/andando o martelo acompanha o antebraço de verdade (balança com o braço, vai para trás ao correr) em vez de ficar travado. */
   let carry = false;
@@ -554,6 +568,7 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
         break;
       }
       case "chain": {
+        hm.sv += 8;
         const pts = d.points as Pt[];
         for (let i = 0; i + 1 < pts.length; i++) {
           P1.set(pts[i].x, pts[i].y, pts[i].z); P2.set(pts[i + 1].x, pts[i + 1].y, pts[i + 1].z);
@@ -566,6 +581,7 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
         break;
       }
       case "boltShot": {
+        hm.pv -= 3.2; hm.rv += (Math.random() < 0.5 ? -1 : 1) * 1.4; // coice do martelo a cada raio
         const f = d.from as Pt, to = d.to as Pt;
         P1.set(f.x, f.y, f.z); P2.set(to.x, to.y, to.z);
         const b = arc(P1, P2, 0.1, 0.22, 0.5, CYAN);
@@ -585,11 +601,12 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
         burst(at.x, at.y, at.z, 22, 8); grab(shocks)?.start(at, 1.6, 0.35);
         break;
       }
-      case "hammerCatch": catchFlash = 0.25; break;
+      case "hammerCatch": catchFlash = 0.25; hm.sv += 14; hm.pv -= 2.4; break;
       case "detonate": {
         // a carga acumulada estoura em volta do alvo: anel, faíscas e arcos radiais
         const at = d.at as Pt, r = d.radius as number;
-        grab(shocks)?.start(at, r, 0.4, CYAN); burst(at.x, at.y, at.z, 26, 8);
+        const stk = (d.stacks as number) || 1; hm.sv += 12; hm.pv -= 2;
+        grab(shocks)?.start(at, r * (0.7 + 0.2 * stk), 0.4, CYAN); burst(at.x, at.y, at.z, 14 + 8 * stk, 8);
         for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.28 + rnd(0, 1); P1.set(at.x, at.y, at.z); P2.set(at.x + Math.cos(a) * r, Math.max(0.2, at.y + rnd(-0.6, 0.6)), at.z + Math.sin(a) * r); arc(P1, P2, 0.06, 0.28, 0.5, CYAN); }
         break;
       }
@@ -727,16 +744,22 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
         hd.x += (tgt[0] - hd.x) * kk; hd.y += (tgt[1] - hd.y) * kk; hd.z += (tgt[2] - hd.z) * kk;
         hd.normalize();
         hammer.visible = !k.hammerOut;
-        if (inst.rig.handR) {
+        if (carry && prenderMartelo(inst)) {
+          // parado, andando ou correndo: o martelo está preso ao punho, acompanha o braço do clipe
+          hammer.updateWorldMatrix(true, true);
+        } else if (carry && inst.rig.handR) {
+          // soquete fixo na mão: posição e giro LOCAIS do osso, iguais em qualquer direção, velocidade ou clipe
           piv.getWorldQuaternion(_pq);
-          if (carry && inst.rig.foreArmR) {
-            _pi.copy(_pq).invert();
-            inst.rig.foreArmR.getWorldPosition(_f); inst.rig.handR.getWorldPosition(_g);
-            _f.copy(_g).sub(_f).normalize().applyQuaternion(_pi);
-            const run = Math.min(1, Math.hypot(self.vel.x, self.vel.z) / 7);
-            // meio caminho entre o antebraço e "cabeça para baixo e um pouco para trás"; ao correr a cabeça vai para trás
-            tgt[0] = _f.x * 0.45 - 0.05; tgt[1] = _f.y * 0.45 - 0.5; tgt[2] = _f.z * 0.45 + 0.28 - run * 0.62;
-          }
+          inst.rig.handR.getWorldQuaternion(_hq); inst.rig.handR.getWorldPosition(_c);
+          _c.add(_hp.copy(HAMMER_SOCKET.p).applyQuaternion(_hq));
+          _q.copy(_hq).multiply(HAMMER_SOCKET.q);
+          piv.worldToLocal(_c);
+          hammer.position.copy(_c);
+          hammer.quaternion.copy(_pq).invert().multiply(_q);
+          hammer.updateWorldMatrix(true, true);
+        } else if (inst.rig.handR) {
+          // pose procedural (ataque, voo, campo): a direção do martelo vem dos keyframes, suavizada
+          piv.getWorldQuaternion(_pq);
           inst.rig.handR.getWorldPosition(_c);
           _d.copy(hd).applyQuaternion(_pq);
           _q.setFromUnitVectors(Y, _d);
@@ -746,13 +769,43 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
           hammer.quaternion.copy(_pq).invert().multiply(_q);
           hammer.updateWorldMatrix(true, true);
         }
-        // runas pulsando: mais fortes com os acertos acumulados, ofuscantes quando carregado
-        runePulse += dt * (k.charged ? 14 : 4 + k.hits * 1.5);
-        const base = k.charged ? 0.8 : 0.35 + k.hits * 0.12 + (hitFlash > 0 ? 0.3 : 0);
-        const pulse = Math.min(1, base + 0.2 * Math.sin(runePulse) + (k.charged ? 0.15 * Math.random() : 0));
+        // ---- movimento próprio do martelo (mola em torno da mão + giro no cabo)
+        {
+          hm.t += dt;
+          const speed = Math.hypot(self.vel.x, self.vel.z), sp01 = Math.min(1, speed / 2); // satura cedo: andar de frente, de lado ou de costas dá a mesma inclinação
+          const flying = k.flightT >= 0, ultUp = k.ultT >= 0 && k.ultLanded < 0, casting = k.castVT >= 0;
+          const busy = flying || ultUp || casting || k.barrier || k.fieldT > 0 || k.boltT >= 0 || speed > 0.3;
+          const pitchT = -0.3 * sp01 + (flying ? -0.55 : 0) + Math.sin(hm.t * 1.3) * 0.02;
+          const rollT = Math.sin(hm.t * 0.9 + 1) * 0.02 + k.stacksNear * 0.015;
+          hm.pv += ((pitchT - hm.p) * 70 - hm.pv * 9) * dt; hm.p += hm.pv * dt;
+          hm.rv += ((rollT - hm.r) * 70 - hm.rv * 9) * dt; hm.r += hm.rv * dt;
+          if (!busy && hm.twirl <= 0 && hm.t >= hm.next) { hm.twirl = 0.9; hm.next = hm.t + 10 + Math.random() * 8; } // gesto raro: giro do martelo parado
+          if (hm.twirl > 0) hm.twirl -= dt;
+          const rate = k.barrier ? 14 : flying ? 22 : ultUp ? 7 : casting ? 5 : k.fieldT > 0 ? 3.5 : hm.twirl > 0 ? 9 : 0;
+          hm.sv += (rate - hm.sv) * Math.min(1, 6 * dt); hm.sa += hm.sv * dt;
+          if (rate === 0 && Math.abs(hm.sv) < 0.6) hm.sa -= (hm.sa - Math.round(hm.sa / TAU) * TAU) * Math.min(1, 8 * dt); // volta ao ângulo da mão
+          if (inst.rig.handR && (Math.abs(hm.p) + Math.abs(hm.r) > 0.002 || Math.abs(hm.sa) > 0.002)) {
+            hammer.updateWorldMatrix(true, false);
+            hammer.getWorldPosition(mP); hammer.getWorldQuaternion(mQw); inst.rig.handR.getWorldPosition(mH); inst.pivot.getWorldQuaternion(mQh);
+            // eixos do próprio martelo (cabo = Y): a inclinação é medida na mão, então é igual em qualquer direção e clipe
+            mQp.setFromAxisAngle(AX, hm.p); mQr.setFromAxisAngle(AZ, hm.r); mQs.setFromAxisAngle(Y, hm.sa);
+            mQp.multiply(mQr).multiply(mQs);                // giro local Rl
+            mQr.copy(mQw).multiply(mQp).multiply(mQs.copy(mQw).invert()); // Rw = Qw * Rl * Qw^-1
+            mP.sub(mH).applyQuaternion(mQr).add(mH); mQw.multiply(mQp);
+            inst.pivot.worldToLocal(mP);
+            hammer.position.copy(mP);
+            hammer.quaternion.copy(mQh).invert().multiply(mQw);
+            hammer.updateWorldMatrix(true, true);
+          }
+        }
+        // runas pulsando: mais fortes com as pilhas por perto, ofuscantes quando a cadeia está pronta
+        const cargo = k.stacksNear;
+        runePulse += dt * (k.charged || cargo >= 3 ? 14 : 4 + cargo * 3);
+        const base = k.charged || cargo >= 3 ? 0.8 : 0.3 + cargo * 0.17 + (hitFlash > 0 ? 0.3 : 0);
+        const pulse = Math.min(1, base + 0.2 * Math.sin(runePulse) + (k.charged || k.stacksNear >= 3 ? 0.15 * Math.random() : 0));
         for (const m of runeMats) m.color.setRGB(0.55 + 0.45 * pulse, 0.7 + 0.3 * pulse, 1);
         outlineMat.color.setHex(k.charged ? WHITE : CYAN); outlineMat.opacity = 0.35 + 0.6 * pulse;
-        if (k.charged && !k.hammerOut) {
+        if ((k.charged || k.stacksNear >= 2) && !k.hammerOut) {
           headArcT -= dt;
           if (headArcT <= 0) {
             headArcT = rnd(0.06, 0.14);
@@ -765,7 +818,7 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
       }
 
       // ---- martelo voando (Q): cópia solta que gira de ponta a ponta, com rastro de relâmpago
-      let proj: { pos: Pt; vel: Pt } | null = null;
+      let proj: { pos: Pt; vel: Pt; data: unknown } | null = null;
       if (k.hammerOut) for (const p of ctx.world.projectiles) if (p.owner === self && p.tag === "Q" && !p.dead) { proj = p; break; }
       if (flyer) {
         flyer.visible = !!proj;
@@ -774,7 +827,8 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
           _a.set(proj.vel.x, proj.vel.y, proj.vel.z).normalize();
           _b.crossVectors(_a, Y).normalize();
           _c.crossVectors(_b, _a);
-          const ang = clock * 20;
+          hm.fa += ((proj.data as { phase?: string }).phase === "back" ? -26 : 20) * dt; // vai girando para um lado e volta girando para o outro
+          const ang = hm.fa;
           _d.copy(_a).multiplyScalar(Math.cos(ang)).addScaledVector(_c, Math.sin(ang));
           flyer.quaternion.setFromUnitVectors(Y, _d);
           trailT -= dt;
@@ -912,3 +966,4 @@ export const createEstrondoVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
   };
   return api;
 };
+  const _hq = new THREE.Quaternion(), _hp = new THREE.Vector3();

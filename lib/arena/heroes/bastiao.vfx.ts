@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { HITSTOP_MS } from "../core/constants.ts";
+import { contarParticulas } from "../vfxBudget.ts";
 import type { Combatant, FxEvent } from "../core/kit";
 import type { HeroVisual, VisualCtx, VisualPose } from "../render/visual";
 import type { BastiaoState } from "./bastiao.ts";
@@ -18,7 +19,7 @@ type V3 = [number, number, number];
 interface KF { uAL: V3; fAL: V3; uAR: V3; fAR: V3; face: V3; off: number; pitch: number; spin: number }
 
 const READY: KF = { uAL: [0.3, -0.92, 0.12], fAL: [0.1, -0.4, 0.91], uAR: [-0.22, -0.95, 0.06], fAR: [-0.1, -0.6, 0.79], face: [0.45, 0.1, 0.89], off: 0.13, pitch: 0, spin: 0 };
-const GUARD: KF = { uAL: [0.05, -0.4, 0.92], fAL: [-0.75, 0.25, 0.6], uAR: [-0.3, -0.7, 0.65], fAR: [-0.1, 0.65, 0.75], face: [0, 0.05, 1], off: 0.36, pitch: 0.05, spin: 0 };
+const GUARD: KF = { uAL: [0.05, -0.4, 0.92], fAL: [-0.75, 0.25, 0.6], uAR: [-0.3, -0.7, 0.65], fAR: [-0.1, 0.65, 0.75], face: [0, 0.08, 1], off: 0.5, pitch: 0.12, spin: 0 };
 const SW0_W: KF = { uAL: [0.25, -0.5, 0.82], fAL: [-0.2, 0.15, 0.97], uAR: [-0.4, -0.85, -0.35], fAR: [-0.1, 0.2, 0.97], face: [0.2, 0.05, 1], off: 0.2, pitch: 0, spin: 0.3 };
 const SW0_S: KF = { uAL: [0.25, -0.5, 0.82], fAL: [-0.2, 0.15, 0.97], uAR: [-0.2, -0.2, 0.96], fAR: [-0.06, 0, 1], face: [0.2, 0.05, 1], off: 0.2, pitch: 0.1, spin: -0.3 };
 const SW1_W: KF = { uAL: [0.85, -0.45, -0.3], fAL: [0.3, 0.1, 0.95], uAR: [-0.3, -0.7, 0.4], fAR: [-0.1, 0.6, 0.8], face: [0.5, 0, 0.87], off: 0.15, pitch: 0, spin: -0.25 };
@@ -65,6 +66,8 @@ const WHITE = new THREE.Color(0xf4faff), BLUE = new THREE.Color(0x1f5bff), GOLD 
 // temporários de módulo (reaproveitados)
 const _pq = new THREE.Quaternion(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _n = new THREE.Vector3();
 const _e = new THREE.Vector3(), _h = new THREE.Vector3(), _p = new THREE.Vector3(), _f = new THREE.Vector3();
+/** Escudo no antebraço esquerdo, no espaço do osso (medido uma vez com o herói parado; tools/arena/locoSweep.cjs confere que não muda). */
+const SHIELD_SOCKET = { p: new THREE.Vector3(0.0164, 0.1572, -0.1656), q: new THREE.Quaternion(-0.8255, 0.5622, -0.035, 0.036) };
 const UP = new THREE.Vector3(0, 1, 0), ZERO = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
 const FLAT_Q = new THREE.Quaternion().setFromUnitVectors(Z, UP);
 
@@ -80,11 +83,71 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
     if (m && "emissive" in m) { const c = m.clone(); (o as THREE.Mesh).material = c; shieldMats.push(c); c.emissive.set(0x7a4dff); c.emissiveIntensity = 0; }
   });
   let glowK = 0;
+
+  // ---- rachaduras: 3 estágios de fitas escuras com brilho, nos dois lados do escudo, reveladas conforme a Muralha perde integridade ----
+  const crackMeshes: THREE.Mesh[] = [];
+  const crackMats: THREE.Material[] = [];
+  const crackGeos: THREE.BufferGeometry[] = [];
+  if (shield) {
+    shield.updateWorldMatrix(true, true);
+    const inv = new THREE.Matrix4().copy(shield.matrixWorld).invert(), box = new THREE.Box3(), tmp = new THREE.Box3(), mm = new THREE.Matrix4();
+    shield.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.geometry) return;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      mm.multiplyMatrices(inv, m.matrixWorld); tmp.copy(m.geometry.boundingBox!).applyMatrix4(mm); box.union(tmp);
+    });
+    const size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+    const dims = [size.x, size.y, size.z], thin = dims.indexOf(Math.min(...dims));
+    const ua = (thin + 1) % 3, va = (thin + 2) % 3;
+    const R = Math.min(dims[ua], dims[va]) * 0.5, half = dims[thin] * 0.5;
+    // caminhos em coordenadas do disco (-1..1); cada estágio acrescenta rachaduras novas partindo do ponto de impacto
+    const STAGES: number[][][][] = [
+      [[[-0.1, 0.9], [0.0, 0.55], [-0.15, 0.25], [0.1, 0.0]], [[0.0, 0.55], [0.3, 0.4], [0.5, 0.45]]],
+      [[[0.1, 0.0], [0.35, -0.3], [0.3, -0.7], [0.55, -0.9]], [[-0.15, 0.25], [-0.5, 0.15], [-0.8, 0.3]], [[0.35, -0.3], [0.7, -0.25]]],
+      [[[0.1, 0.0], [-0.25, -0.35], [-0.2, -0.8]], [[-0.5, 0.15], [-0.55, -0.2], [-0.85, -0.45]], [[0.3, 0.4], [0.45, 0.8]], [[0.5, 0.45], [0.9, 0.2]]],
+    ];
+    const strip = (paths: number[][][], w: number, off: number) => {
+      const pos: number[] = [], idx: number[] = [];
+      for (const path of paths) {
+        for (let i = 0; i < path.length - 1; i++) {
+          const [x0, y0] = path[i], [x1, y1] = path[i + 1];
+          const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = (-dy / l) * w, ny = (dx / l) * w;
+          const b = pos.length / 3;
+          for (const [x, y] of [[x0 + nx, y0 + ny], [x0 - nx, y0 - ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny]]) {
+            const c = [0, 0, 0]; c[thin] = off; c[ua] = x * R; c[va] = y * R; pos.push(c[0], c[1], c[2]);
+          }
+          idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+        }
+      }
+      return { pos, idx };
+    };
+    const matDark = new THREE.MeshBasicMaterial({ color: 0x04070d, side: THREE.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const matGlow = new THREE.MeshBasicMaterial({ color: 0x66d4ff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    crackMats.push(matDark, matGlow);
+    STAGES.forEach((paths, st) => {
+      const g = new THREE.Group(); g.visible = false; g.position.copy(ctr); g.name = `crack${st}`;
+      for (const face of [1, -1]) {
+        const off = face * (half + 0.006);
+        for (const [w, mat, sc] of [[0.028, matDark, 1], [0.07, matGlow, 1]] as const) {
+          const { pos, idx } = strip(paths, w * sc, off);
+          const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+          crackGeos.push(geo);
+          const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 3; g.add(mesh);
+        }
+      }
+      shield.add(g); crackMeshes.push(g as unknown as THREE.Mesh);
+    });
+  }
+  const crackShown = (n: number) => crackMeshes.forEach((m, i) => { m.visible = i < n; });
   // ---- escudo voador (clone leve: compartilha geometria e material com o do braço) ----
   const fly = shield ? shield.clone(true) : null;
   if (fly) { fly.visible = false; fxRoot.add(fly); }
   const spinQ = new THREE.Quaternion();
   let spinA = 0;
+  const shieldBase = shield ? shield.scale.clone() : null;
+  const sQ = new THREE.Quaternion(), sQb = new THREE.Quaternion(), sP = new THREE.Vector3(), sPb = new THREE.Vector3(), sSmooth = new THREE.Quaternion();
+  let sInit = false, blockVt = -9;
 
   // ---- rastro do escudo: sprites aditivos em tricolor (branco, azul, vermelho) ----
   const trail: THREE.Sprite[] = [];
@@ -110,6 +173,7 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
     sp.scale.setScalar(size);
   }
   function burst(x: number, y: number, z: number, n: number, speed: number, big = false) {
+    n = contarParticulas(n); // orçamento por qualidade: o clarão central abaixo é essencial e nunca é cortado
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + i * 0.7, up = 0.3 + ((i * 37) % 10) / 10;
       spark(x, y, z, Math.cos(a) * speed * (0.5 + ((i * 13) % 10) / 14), up * speed * 0.7, Math.sin(a) * speed * (0.5 + ((i * 7) % 10) / 14), 0.35 + ((i * 11) % 5) * 0.05, 0.28, i % 2 ? ICE : BLUE);
@@ -197,11 +261,13 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
     }
     const kk = 1 - Math.exp(-16 * dt);
     guardW += ((s.guard ? 1 : 0) - guardW) * kk;
-    dashW += ((s.dash ? 1 : 0) - dashW) * kk;
-    quakeW += ((s.quake && !s.quake.done ? 1 : 0) - quakeW) * kk;
+    dashW += ((s.dash || s.ultSeq?.phase === "charge" ? 1 : 0) - dashW) * kk;
+    quakeW += (((s.quake && !s.quake.done) || s.ultSeq?.phase === "prep" ? 1 : 0) - quakeW) * kk;
     glowK += (s.kinetic / 100 - glowK) * kk;
-    for (const m of shieldMats) m.emissiveIntensity = glowK * (1.1 + 0.25 * Math.sin(vt * 7));
+    const eternal = s.eternalUntil > now;
+    for (const m of shieldMats) { m.emissive.setHex(eternal ? 0xffc21a : 0x7a4dff); m.emissiveIntensity = eternal ? 1.4 + 0.3 * Math.sin(vt * 9) : glowK * (1.1 + 0.25 * Math.sin(vt * 7)); }
     overlay(GUARD, guardW);
+    o.arms = guardW > 0.05 ? 1 : 0; // a guarda precisa dos braços procedurais por cima do clipe, senão o escudo não sobe
     if (s.swing) { const [w0, s0] = SWINGS[s.swing.step]; seq(w0, s0, (now - s.swing.t0) / SWING_DUR[s.swing.step], 0.3, 0.5); }
     const ts = vt - throwVt; if (ts < 0.45) seq(THROW_W, THROW_S, ts / 0.45, 0.25, 0.5);
     if (dashW > 0.01) {
@@ -227,26 +293,50 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
     return o;
   }
 
-  function placeShield(self: Combatant) {
-    if (!shield || !inst.rig.foreArmL || !inst.rig.handL) return;
+  /**
+   * O escudo acompanha o braço de verdade. Com o braço vindo do clipe (andar, correr, parado), ele fica no lado de FORA do antebraço,
+   * longe do tronco, então nunca atravessa o corpo; com a guarda procedural, ele sobe à frente do peito. A transição é suave.
+   */
+  const _bq = new THREE.Quaternion();
+  function placeShield(self: Combatant, dt: number) {
+    if (!shield || !shieldBase || !inst.rig.foreArmL || !inst.rig.handL) return;
     const s = self.kit as unknown as BastiaoState;
     const airborne = !self.grounded && !!s.dash;
-    shield.visible = !s.thrown && !airborne;
+    shield.visible = !s.thrown && !airborne && !s.brokenUntil;
+    crackShown(s.brokenUntil ? 0 : s.wallStage);
     if (!shield.visible) return;
     inst.pivot.getWorldQuaternion(_pq);
     inst.rig.foreArmL.getWorldPosition(_e); inst.rig.handL.getWorldPosition(_h);
     _p.copy(_e).add(_h).multiplyScalar(0.5);
-    _n.set(faceAcc[0], faceAcc[1], faceAcc[2]).normalize().applyQuaternion(_pq);
-    // o escudo fica preso ao antebraço: o plano dele contém o eixo do braço, então acompanha cada movimento em vez de flutuar
     _f.copy(_h).sub(_e).normalize();
+
+    // --- pose procedural (guarda, golpes, arremesso): direção e afastamento vindos dos keyframes ---
+    _n.set(faceAcc[0], faceAcc[1], faceAcc[2]).normalize().applyQuaternion(_pq);
     _n.addScaledVector(_f, -_n.dot(_f));
     if (_n.lengthSq() < 1e-4) _n.set(0, 0, 1).applyQuaternion(_pq);
     _n.normalize();
-    _p.addScaledVector(_n, offAcc);
-    _m.lookAt(_n, ZERO, UP); _q.setFromRotationMatrix(_m);
-    inst.pivot.worldToLocal(_p);
-    shield.position.copy(_p);
-    shield.quaternion.copy(_pq).invert().multiply(_q);
+    sPb.copy(_p).addScaledVector(_n, offAcc);
+    _m.lookAt(_n, ZERO, UP); sQb.setFromRotationMatrix(_m);
+
+    // --- pose do clipe: soquete fixo no osso do antebraço ---
+    // Posição e giro LOCAIS do antebraço (SHIELD_SOCKET), iguais em qualquer direção, velocidade ou clipe: mão e escudo não se
+    // desencontram. (A pose antiga era uma heurística de mundo, "para fora do tronco e inclinado para a frente", que quebrava na diagonal.)
+    inst.rig.foreArmL.getWorldQuaternion(_bq);
+    sP.copy(SHIELD_SOCKET.p).applyQuaternion(_bq).add(_e); sQ.copy(_bq).multiply(SHIELD_SOCKET.q);
+
+    // mistura: w = quanto do braço está procedural agora
+    const w = inst.anim ? inst.anim.armsBlend : 1;
+    sP.lerp(sPb, w); sQ.slerp(sQb, w);
+    // movimento secundário: o escudo segue com um pequeno atraso (mola amortecida) em vez de colar duro no osso
+    // com o braço do clipe o escudo é colado ao soquete (sem atraso: qualquer atraso desencontra a mão no balanço da corrida); a mola só vale na pose procedural
+    if (!sInit || w < 0.02) { sSmooth.copy(sQ); sInit = true; } else sSmooth.slerp(sQ, 1 - Math.exp(-dt * 40));
+    // impacto de bloqueio: aperta o escudo para trás e dá um pulso de escala
+    const bs = vt - blockVt, punch = bs < 0.25 ? Math.exp(-bs * 16) : 0;
+    if (punch > 0.01) { _n.set(0, 0, 1).applyQuaternion(sSmooth); sP.addScaledVector(_n, -0.07 * punch); }
+    shield.scale.copy(shieldBase).multiplyScalar(1 + 0.07 * punch + 0.16 * guardW); // maior na defesa: lê como escudo erguido
+    inst.pivot.worldToLocal(sP);
+    shield.position.copy(sP);
+    shield.quaternion.copy(_pq).invert().multiply(sSmooth);
   }
 
   function handle(self: Combatant, e: FxEvent) {
@@ -259,7 +349,7 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
       case "bastiao_catch": if (at) burst(at.x, at.y, at.z, 6, 3); break;
       case "bastiao_dash": burst(self.pos.x, self.pos.y + 0.9, self.pos.z, 8, 4); break;
       case "bastiao_dashhit": if (at) { burst(at.x, at.y, at.z, 12, 7, true); ring(GEO.full, ICE, at.x, 0, at.z, 0, 0.5, 3.2, 0.35, 0.8); } break;
-      case "bastiao_block": if (at) { burst(at.x, at.y, at.z, 10, 5, true); ring(GEO.full, ICE, at.x, at.y, at.z, 0, 0.2, 1.6, 0.22, 0.8); } break;
+      case "bastiao_block": blockVt = vt; if (at) { burst(at.x, at.y, at.z, 10, 5, true); ring(GEO.full, ICE, at.x, at.y, at.z, 0, 0.2, 1.6, 0.22, 0.8); } break;
       case "bastiao_parry":
         if (at) { burst(at.x, at.y, at.z, 16, 7, true); ring(GEO.full, ICE, at.x, 0, at.z, 0, 0.6, 6, 0.45, 1); ring(GEO.full, BLUE, at.x, 0, at.z, 0, 0.4, 8, 0.6, 0.9); }
         break;
@@ -267,11 +357,24 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
       case "bastiao_discharge": {
         if (at) {
           const y = d.yaw as number, r = d.range as number, k = d.k as number;
+          if (d.circle) {
+            ring(GEO.full, VIOLET, at.x, at.y + 0.1, at.z, 0, 0.6, r, 0.45, 0.95); ring(GEO.full, ICE, at.x, at.y + 0.12, at.z, 0, 0.4, r * 0.8, 0.55, 0.9); ring(GEO.wave, BLUE, at.x, at.y + 0.9, at.z, 0, 0.5, r * 0.9, 0.4, 0.8);
+            burst(at.x, at.y + 1.1, at.z, 24, 9, true);
+            break;
+          }
           ring(GEO.slam, ICE, at.x, at.y + 0.1, at.z, y, 0.6, r, 0.4, 0.6 + 0.4 * k); ring(GEO.slam, VIOLET, at.x, at.y + 0.1, at.z, y, 0.4, r * 0.85, 0.5, 0.5 + 0.5 * k);
           burst(at.x, at.y + 1.1, at.z, 10 + Math.round(18 * k), 9, true);
         }
         break;
       }
+      case "bastiao_crack": if (at) { burst(at.x, at.y, at.z, 8, 5, true); ring(GEO.full, ICE, at.x, at.y, at.z, 0, 0.25, 2.2, 0.28, 0.9); } break;
+      case "bastiao_shatter": if (at) {
+        ring(GEO.full, ICE, at.x, at.y, at.z, 0, 0.3, 4.5, 0.4, 1); ring(GEO.full, BLUE, at.x, 0.1, at.z, 0, 0.4, 5.5, 0.55, 0.9);
+        burst(at.x, at.y, at.z, 34, 11, true);
+      } break;
+      case "bastiao_wall_back": burst(self.pos.x, self.pos.y + 1.2, self.pos.z, 10, 5, true); ring(GEO.full, GOLD, self.pos.x, 0.1, self.pos.z, 0, 0.4, 2.6, 0.4, 0.9); break;
+      case "bastiao_ult_start": ring(GEO.full, GOLD, self.pos.x, 0.1, self.pos.z, 0, 0.4, 3.4, 0.5, 1); ring(GEO.full, ICE, self.pos.x, 0.12, self.pos.z, 0, 0.3, 2.2, 0.35, 0.9); burst(self.pos.x, self.pos.y + 0.8, self.pos.z, 16, 6, true); break;
+      case "bastiao_eternal": ring(GEO.full, GOLD, self.pos.x, 0.12, self.pos.z, 0, 0.6, 7, 0.7, 1); burst(self.pos.x, self.pos.y + 1.3, self.pos.z, 22, 8, true); break;
       case "bastiao_ult_hit":
         if (at) {
           ring(GEO.full, ICE, at.x, 0.1, at.z, 0, 0.5, 6, 0.5, 1); ring(GEO.full, GOLD, at.x, 0.12, at.z, 0, 0.3, 4, 0.4, 1);
@@ -332,7 +435,7 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
         for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28; spark(self.pos.x + Math.cos(a) * 0.9, self.pos.y + 0.2, self.pos.z + Math.sin(a) * 0.9, 0, 2.6 + Math.random(), 0, 0.7, 0.22, i % 2 ? GOLD : ICE); }
       }
     }
-    placeShield(self);
+    placeShield(self, dt);
     const s = self.kit as unknown as BastiaoState;
 
     // escudo voador + rastro
@@ -390,6 +493,8 @@ export function createBastiaoVisualImpl(ctx: VisualCtx): HeroVisual {
       if (fly) fxRoot.remove(fly);
       for (const sp of [...trail, ...sparks]) { fxRoot.remove(sp); (sp.material as THREE.Material).dispose(); }
       for (const m of rings) { fxRoot.remove(m); (m.material as THREE.Material).dispose(); }
+      for (const g of crackGeos) g.dispose();
+      for (const m of crackMats) m.dispose();
       for (const m of shieldMats) m.dispose();
       for (const g of geos) g.dispose();
       tex.dispose();

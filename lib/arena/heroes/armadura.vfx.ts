@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Combatant, FxEvent } from "../core/kit";
 import type { V } from "../core/math";
+import { contarParticulas } from "../vfxBudget.ts";
 import type { V3 } from "../render/Rig";
 import type { HeroVisual, VisualCtx, VisualFactory, VisualPose } from "../render/visual";
 import type { ArmaduraState } from "./armadura";
@@ -54,9 +55,10 @@ class Pool {
   private cur = 0;
   private age: Float32Array; private life: Float32Array; private s0: Float32Array; private s1: Float32Array; private a0: Float32Array;
   private p: Float32Array; private vel: Float32Array; private drag: Float32Array; private grav: Float32Array; private col: Float32Array;
-  private n: number;
-  constructor(parent: THREE.Object3D, tex: THREE.Texture, n: number, additive: boolean) {
-    this.n = n;
+  private n: number; private deco: boolean;
+  /** Enfeite (fumaça, brilho): sujeito ao corte do orçamento. Anéis de aviso (`deco = false`) passam sempre. */
+  constructor(parent: THREE.Object3D, tex: THREE.Texture, n: number, additive: boolean, deco = true) {
+    this.n = n; this.deco = deco;
     this.age = new Float32Array(n).fill(9); this.life = new Float32Array(n).fill(1);
     this.s0 = new Float32Array(n); this.s1 = new Float32Array(n); this.a0 = new Float32Array(n);
     this.p = new Float32Array(n * 3); this.vel = new Float32Array(n * 3); this.drag = new Float32Array(n); this.grav = new Float32Array(n); this.col = new Float32Array(n * 6);
@@ -67,6 +69,7 @@ class Pool {
     }
   }
   emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, s0: number, s1: number, a0: number, c0: number, c1 = c0, drag = 0, grav = 0) {
+    if (this.deco && contarParticulas(1) === 0) return; // orçamento por qualidade: só enfeite é cortado
     const i = this.cur; this.cur = (this.cur + 1) % this.n;
     this.age[i] = 0; this.life[i] = life; this.s0[i] = s0; this.s1[i] = s1; this.a0[i] = a0; this.drag[i] = drag; this.grav[i] = grav;
     this.p[i * 3] = x; this.p[i * 3 + 1] = y; this.p[i * 3 + 2] = z; this.vel[i * 3] = vx; this.vel[i * 3 + 1] = vy; this.vel[i * 3 + 2] = vz;
@@ -153,7 +156,7 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
   const root = new THREE.Group(); root.name = "armadura-fx"; fxRoot.add(root);
   const tGlow = glowTex(), tRing = ringTex(), tSmoke = smokeTex();
   const glowP = new Pool(root, tGlow, 120, false);
-  const ringP = new Pool(root, tRing, 14, false);
+  const ringP = new Pool(root, tRing, 14, false, false); // anéis são aviso de área: nunca cortados
   const smokeP = new Pool(root, tSmoke, 56, false);
   let seed = 12345;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -231,6 +234,8 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
   };
   const arr = (a: V3 | undefined) => a as V3;
   let pitchS = 0, rollS = 0, fbR = 0, fbL = 0, phase = 0, prevYaw = 0, yawRate = 0;
+  /** Último tiro comum: mão (-1 esquerda, 1 direita), se foi duplo e quando. Faz o braço certo apontar e o clarão sair da mão certa. */
+  let shotSide = 1, shotDouble = false, odT = 0;
   let thrHand = 0, thrFoot = 0;
   const rest = { ul: [0, 0, 0] as V3, fl: [0, 0, 0] as V3 };
   const hand = [new THREE.Vector3(), new THREE.Vector3()];
@@ -307,8 +312,9 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
     else { setV(rest.ul, 0.3, -0.93, 0.05); setV(rest.fl, 0.2, -0.9, 0.35); }
 
     // braços de tiro: apontam para onde a câmera mira (no espaço do corpo, já descontando a inclinação)
-    const tR = (now - k.lastShotT < 0.42 || now - k.lastQT < 0.55 || now - k.lastVT < 0.3) && !beam ? 1 : 0;
-    const tL = (now - k.lastQT < 0.55) && !beam ? 1 : 0;
+    const recent = now - k.lastShotT < 0.3, charging = !!k.qc;
+    const tR = (((recent && (shotSide > 0 || shotDouble)) || now - k.lastQT < 0.55 || now - k.lastVT < 0.3) || charging) && !beam ? 1 : 0;
+    const tL = (((recent && (shotSide < 0 || shotDouble)) || now - k.lastQT < 0.55) || charging) && !beam ? 1 : 0;
     fbR += (tR - fbR) * Math.min(1, 14 * dt); fbL += (tL - fbL) * Math.min(1, 14 * dt);
     const al = toLocalY(k, pitchS);
     const ul = arr(P.upperArmL), fl = arr(P.foreArmL), ur = arr(P.upperArmR), fr = arr(P.foreArmR);
@@ -322,12 +328,16 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
     if (shieldPose && !beam) { fr[0] = -rest.fl[0]; fl[0] = rest.fl[0]; }
     // repulsor: o braço da palma fica apontado e treme de leve enquanto atira (um movimento só, sem repetir clipe); cada disparo dá um
     // recuo curtíssimo do cotovelo. O HeroPoser suaviza o alvo (~70 ms), então a vibração é lenta e larga para ainda aparecer.
-    if (fbR > 0.02 && !beam) {
-      const shake = fbR * 0.2, kick = fbR * Math.exp(-Math.max(0, now - k.lastShotT) / 0.07);
-      const sx = Math.sin(t * 74) * 0.6 + Math.sin(t * 51 + 1.7) * 0.4, sy = Math.sin(t * 66 + 0.6) * 0.6 + Math.sin(t * 43) * 0.4;
-      ur[0] += sx * shake * 0.6; ur[1] += sy * shake * 0.6;
-      fr[0] += sx * shake; fr[1] += sy * shake;
-      fr[1] -= kick * 0.5; fr[2] -= kick * 0.5;
+    if (!beam) {
+      const kickT = Math.exp(-Math.max(0, now - k.lastShotT) / 0.07);
+      for (const [fb, u, f, ph] of [[fbR, ur, fr, 0], [fbL, ul, fl, 2.3]] as const) {
+        if (fb <= 0.02) continue;
+        const shake = fb * 0.2, kick = fb * kickT;
+        const sx = Math.sin(t * 74 + ph) * 0.6 + Math.sin(t * 51 + 1.7 + ph) * 0.4, sy = Math.sin(t * 66 + 0.6 + ph) * 0.6 + Math.sin(t * 43 + ph) * 0.4;
+        u[0] += sx * shake * 0.6; u[1] += sy * shake * 0.6;
+        f[0] += sx * shake; f[1] += sy * shake;
+        f[1] -= kick * 0.5; f[2] -= kick * 0.5;
+      }
     }
 
     // pernas e altura
@@ -371,7 +381,10 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
         if (!s) continue;
         s.id = p.id; s.kind = kind as 0 | 1 | 2; s.age = 0; s.smoke = 0;
         // ponto de saída real: palma direita (tiro), meio das duas palmas (Rajada), ombro do lado que disparou (míssil)
-        if (kind === 0) { if (hasBone(rig.handR)) _a.copy(hand[1]); else _a.set(p.pos.x, p.pos.y, p.pos.z); }
+        if (kind === 0) { // a bala sai da palma mais próxima do ponto de saída da simulação (mãos alternadas)
+          if (hasBone(rig.handR) && hasBone(rig.handL)) { const dl = hand[0].distanceToSquared(_b.set(p.pos.x, p.pos.y, p.pos.z)), dr = hand[1].distanceToSquared(_b); _a.copy(dl < dr ? hand[0] : hand[1]); }
+          else if (hasBone(rig.handR)) _a.copy(hand[1]); else _a.set(p.pos.x, p.pos.y, p.pos.z);
+        }
         else if (kind === 1) _a.copy(hand[0]).add(hand[1]).multiplyScalar(0.5);
         else {
           const side = (p.data as { side?: number }).side ?? 1;
@@ -489,7 +502,9 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
         case "shieldPulse": {
           _a.set(self.pos.x, self.pos.y + 0.9, self.pos.z);
           const pr = (e.data.radius as number) || 3.5;
-          ringP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.4, 1, pr, 0.9, CYAN); burst(_a.x, _a.y, _a.z, 14, 8, false, CYAN);
+          const pw = (e.data.power as number) || 0;
+          ringP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.45 + 0.2 * pw, 1, pr, 0.9, CYAN); ringP.emit(_a.x, _a.y - 0.6, _a.z, 0, 0, 0, 0.6, 0.6, pr * 0.8, 0.7, HOT);
+          burst(_a.x, _a.y, _a.z, 14 + Math.round(22 * pw), 8 + 5 * pw, pw > 0.5, CYAN);
           break;
         }
         case "crash": {
@@ -499,6 +514,27 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
           for (let i = 0; i < 6; i++) smokeP.emit(at.x + rs() * 0.8, at.y + 0.2, at.z + rs() * 0.8, rs() * 2, 0.8 + rnd(), rs() * 2, 1.3, 0.6, 2.2, 0.5, 0xb0b0b8, 0x606068, 1.1);
           break;
         }
+        case "shot": {
+          if (e.data.tag === "basic") { shotSide = (e.data.side as number) || 1; shotDouble = !!e.data.double; for (const h of e.data.double ? [0, 1] : [shotSide < 0 ? 0 : 1]) glowP.emit(hand[h].x, hand[h].y, hand[h].z, 0, 0, 0, 0.1, 0.55, 0.15, 1, HOT, CYAN); }
+          else if (e.data.tag === "Q") { const f = (e.data.charge as number) || 0; chestPos(self, _a); _a.copy(hand[1]); glowP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.2, 1.2 + 2 * f, 0.2, 1, HOT, CYAN); ringP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.35, 0.4, 2 + 2.5 * f, 0.9, CYAN); }
+          break;
+        }
+        case "shotBoom": { const at = e.data.at as V; burst(at.x, at.y, at.z, 6, 5, false, ORANGE); glowP.emit(at.x, at.y, at.z, 0, 0, 0, 0.16, 1.4, 0.2, 0.9, HOT, ORANGE); break; }
+        case "overdrive": {
+          chestPos(self, _a);
+          ringP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.6, 0.6, 6, 0.95, ORANGE); ringP.emit(_a.x, _a.y - 0.6, _a.z, 0, 0, 0, 0.8, 0.4, 4.5, 0.8, HOT);
+          glowP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.3, 4.5, 0.5, 1, HOT, ORANGE); burst(_a.x, _a.y, _a.z, 30, 10, true, ORANGE);
+          break;
+        }
+        case "overdriveKill": { chestPos(self, _a); ringP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.4, 0.4, 3.2, 0.9, ORANGE); break; }
+        case "beamBoom": {
+          const at = e.data.at as V, r = (e.data.r as number) || 5;
+          ringP.emit(at.x, at.y + 0.1, at.z, 0, 0, 0, 0.7, 0.6, r * 1.2, 1, HOT); ringP.emit(at.x, at.y + 0.1, at.z, 0, 0, 0, 0.9, 0.4, r, 0.85, CYAN);
+          glowP.emit(at.x, at.y + 0.5, at.z, 0, 0, 0, 0.3, 6, 0.5, 1, HOT, CYAN); burst(at.x, at.y + 0.4, at.z, 36, 12, true, ORANGE);
+          for (let i = 0; i < 6; i++) smokeP.emit(at.x + rs(), at.y + 0.3, at.z + rs(), rs() * 2, 0.8 + rnd(), rs() * 2, 1.2, 0.7, 2.6, 0.5, 0xc0c0c8, 0x606068, 1.1);
+          break;
+        }
+        case "palmCharge": break; // o brilho da palma é contínuo e sai do update (enquanto k.qc existir)
         case "overcharge": { chestPos(self, _a); ringP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.3, 0.3, 1.6, 0.8, ORANGE); void k; break; }
         default: break;
       }
@@ -646,6 +682,18 @@ export const createArmaduraVisual: VisualFactory = (ctx: VisualCtx): HeroVisual 
     if (rig.footR) rig.footR.getWorldPosition(feet[1]);
 
     handleEvents(self, events);
+    const kk = st(self);
+    // Canhão de Palma carregando: a palma acende e cresce, com anéis que fecham sobre ela
+    if (kk.qc && hasBone(rig.handR)) {
+      const f = clamp((world.time - kk.qc.t0 - 0.2) / 0.8, 0, 1);
+      glowP.emit(hand[1].x, hand[1].y, hand[1].z, 0, 0, 0, 0.09, 0.35 + 1.3 * f, 0.1, 0.9, HOT, CYAN);
+      if (f > 0 && rnd() < 0.35 + 0.4 * f) ringP.emit(hand[1].x, hand[1].y, hand[1].z, 0, 0, 0, 0.18, 1.6 + 1.2 * f, 0.2, 0.6, CYAN);
+    }
+    // Overdrive: aura quente pulsando no peito e faíscas laranja enquanto durar
+    if (world.time < kk.odUntil) {
+      odT -= dt;
+      if (odT <= 0) { odT = 0.16; chestPos(self, _a); glowP.emit(_a.x, _a.y, _a.z, 0, 0, 0, 0.3, 2.6, 0.5, 0.45, HOT, ORANGE); burst(_a.x + rs() * 0.4, _a.y + rs() * 0.5, _a.z + rs() * 0.4, 1, 3, false, ORANGE); }
+    }
     updateThrusters(self, t, dt);
     syncProjectiles(self, dt);
     updateDome(self, t, dt);
