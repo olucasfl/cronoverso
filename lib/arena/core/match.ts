@@ -1201,7 +1201,8 @@ export class Match {
 
   summary(): Summary {
     const w = this.world;
-    const rows: SummaryRow[] = this.fighters().map((c) => {
+    // Horda: os Sombrios e demais inimigos não são jogadores nem time; só o esquadrão aliado entra no resumo e no pódio
+    const rows: SummaryRow[] = this.fighters().filter((c) => this.cfg.mode !== "horda" || c.team === this.teams.player).map((c) => {
       const s = w.stat(c);
       return { id: c.id, nome: this.names.get(c.id) ?? c.id, hero: c.hero, team: c.team, kills: s.kills, deaths: s.deaths, assists: s.assists, bot: c.ctrl === "bot", lider: this.cfg.hostId ? c.id === this.cfg.hostId || (c.ctrl === "player" && this.cfg.local === undefined) : c.ctrl === "player", damage: Math.round(s.damage), blocked: Math.round(s.blocked), heal: Math.round(s.heal), accuracy: this.accuracy(c.id), you: c === this.player };
     });
@@ -1294,8 +1295,9 @@ export class Match {
     this.hitmarker = Math.max(0, this.hitmarker - dt * 6); this.killmarker = Math.max(0, this.killmarker - dt * 2); this.hurt = Math.max(0, this.hurt - dt * 3);
   }
 
-  snapshot(): HudSnap {
-    const w = this.world, p = this.player, h = HEROES[this.hero], M = this.cfg.mode;
+  /** `subject`: quem a câmera acompanha ao espectar. Vida, habilidades, recursos e ultimate saem dele (sem isso o HUD mostraria o jogador caído). */
+  snapshot(subject?: Combatant): HudSnap {
+    const w = this.world, p = subject ?? this.player, hero = (subject && subject.hero !== "dummy" ? subject.hero : this.hero) as HeroId, h = HEROES[hero], M = this.cfg.mode;
     const timed = M === "duelo" || M === "arena2v2" || M === "dominacao" || M === "caos";
     const timer = timed && !(this.overtime && (M === "duelo" || M === "arena2v2")) ? Math.max(0, Math.ceil(this.roundTimer)) : null;
     const abilities = (["RMB", "Q", "E", "SHIFT", "V"] as AbilityKey[]).map((key) => ({ key, remaining: p.cd[key], total: h.habilidades.find((a) => a.key === key)?.recarga ?? 1 }));
@@ -1306,9 +1308,9 @@ export class Match {
     const foesLeft = M === "horda" ? w.combatants.filter((c) => c.team === "b" && c.alive).length + this.reserve.length : undefined;
     const bb = (b: Beacon) => ({ id: b.id, mine: b.team === this.teams.player, progress: Math.min(1, b.progress / RULES.revive.hold), left: Math.max(0, b.expires - w.time) });
     return {
-      phase: this.phase, mode: M, hero: this.hero, time: w.time, timer, countdown: Math.max(0, Math.ceil(this.phaseT)),
+      phase: this.phase, mode: M, hero, time: w.time, timer, countdown: Math.max(0, Math.ceil(this.phaseT)),
       hp: p.hp, maxHp: p.maxHp, bonus: w.bonusOf(p), ult: p.ult, alive: p.alive, respawnIn: Math.max(0, (this.respawnAt.get(p.id) ?? 0) - w.time), shielded: w.hasStatus(p, "intangible") && M !== "treino",
-      abilities, melee: { remaining: p.meleeCd ?? 0, total: MELEE[this.hero].cd }, resources: KITS[this.hero].hud?.(p).resources ?? [], charges: KITS[this.hero].hud?.(p).charges ?? [], statuses: Object.keys(p.status).filter((s) => w.hasStatus(p, s)),
+      abilities, melee: { remaining: p.meleeCd ?? 0, total: MELEE[hero].cd }, resources: KITS[hero].hud?.(p).resources ?? [], charges: KITS[hero].hud?.(p).charges ?? [], statuses: Object.keys(p.status).filter((s) => w.hasStatus(p, s)),
       round: this.round, scoreA: this.scores.a, scoreB: this.scores.b, cdFast: this.cdFast, scoreLabel: M === "horda" ? `ONDA ${Math.max(1, this.wave)}` : M === "treino" ? "TREINO LIVRE" : "", target,
       overtime: this.overtime, zone: this.zoneRadius,
       strip: fighters.slice(0, 12).map((c) => ({ id: c.id, hero: c.hero, hpPct: c.alive ? c.hp / c.maxHp : 0, alive: c.alive, team: c.team, you: c === p })),

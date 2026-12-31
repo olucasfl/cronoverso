@@ -1,4 +1,5 @@
 import type { Alert, Banner, HudSnap, KillEntry, Match } from "./core/match";
+import type { Combatant } from "./core/kit";
 import { prefs } from "./prefs";
 import type { Pop } from "@/components/arena/GameUi";
 
@@ -22,13 +23,13 @@ export class HudBridge {
   private later(ms: number, fn: () => void) { const id = window.setTimeout(() => { this.timers.delete(id); fn(); }, ms); this.timers.add(id); }
   constructor(private s: HudSetters, private toScreen: (x: number, y: number, z: number) => { x: number; y: number; on: boolean }, private onBanner: () => void) {}
 
-  flush(dt: number, ui: Drain, match: Match, paused: boolean) {
+  flush(dt: number, ui: Drain, match: Match, paused: boolean, subject?: Combatant) {
     this.acc += dt;
     const dirty = ui.banners.length || ui.alerts.length || ui.pops.length;
     if (this.acc < 1 / 15 && !dirty) return;
     this.acc = 0;
     const s = this.s;
-    if (!paused) s.setSnap(match.snapshot());
+    if (!paused) s.setSnap(match.snapshot(subject));
     if (ui.banners.length) {
       s.setBanners((b) => [...b, ...ui.banners].slice(-3)); this.onBanner();
       for (const b of ui.banners) this.later(BANNER_MS.has(b.kind) ? 3000 : 2200, () => s.setBanners((x) => x.filter((y) => y.id !== b.id)));
