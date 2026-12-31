@@ -7,7 +7,7 @@ import { clamp, flat, v, yawDir } from "@/lib/arena/core/math";
 import { SimWorld, makeCombatant } from "@/lib/arena/core/world";
 import type { AbilityKey, HeroId } from "@/lib/arena/core/types";
 import { HEROES, HERO_ORDER } from "@/lib/arena/heroes";
-import { KITS, VISUALS } from "@/lib/arena/kits";
+import { clearCooldowns, KITS, VISUALS } from "@/lib/arena/kits";
 import { instantiateHero } from "@/lib/arena/render/AssetPipeline";
 import { HeroPoser, type PoseSpec } from "@/lib/arena/render/Rig";
 import { locoPose } from "@/lib/arena/render/locoPose";
@@ -96,7 +96,7 @@ export default function Sandbox() {
       jump: (double = false) => { jumpPressed = true; if (double) doubleJump = true; },
       look: (y: number, p: number) => { yaw = y; pitch = p; },
       fillUlt: () => { player.ult = 100; },
-      resetCd: () => { for (const k of Object.keys(player.cd) as AbilityKey[]) player.cd[k] = 0; },
+      resetCd: () => clearCooldowns(player),
       at: (seconds: number, fn: () => void) => { script.push({ at: world.time + seconds, fn }); },
       state: () => ({ t: world.time, hp: player.hp, ult: player.ult, pos: { ...player.pos }, vel: { ...player.vel }, cd: { ...player.cd }, status: Object.keys(player.status).filter((s) => world.hasStatus(player, s)), dummies: dummies.map((d) => Math.round(d.hp)), log: world.damageLog.slice(-8) }),
     };

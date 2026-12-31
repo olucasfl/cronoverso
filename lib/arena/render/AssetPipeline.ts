@@ -1,3 +1,4 @@
+import { loadFruzer } from "./CidadeFruzer";
 import { bumpDe, mapaDeZonas, mapaEmissivo } from "./pbr";
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
@@ -46,7 +47,8 @@ export async function preloadAll(onProgress: (p: LoadProgress) => void): Promise
     onProgress({ fraction: got / total, label: heroesDone < HERO_ORDER.length ? "Carregando armaduras..." : "Preparando arena..." });
   };
   loadClipLib().catch(() => undefined);
-  await Promise.all(urls.map((u) => loadGlb(u, tick).then(() => { if (u !== SHIELD_URL) heroesDone++; tick(); })));
+  // a Cidade Fruzer (duelo, 2v2, todos contra todos) vem junto: quando a partida monta a cena o arquivo já está na memória
+  await Promise.all([loadFruzer().catch(() => undefined), ...urls.map((u) => loadGlb(u, tick).then(() => { if (u !== SHIELD_URL) heroesDone++; tick(); }))]);
 }
 
 export const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");

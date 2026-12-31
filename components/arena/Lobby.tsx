@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Difficulty, GameModeId, HeroId } from "@/lib/arena/core/types";
 import { DIFFICULTIES, MODES, MODE_RULES } from "@/lib/arena/core/modes";
 import { HEROES, HERO_ORDER } from "@/lib/arena/heroes";
+import { LORE } from "@/lib/arena/heroes/lore";
 import { HeroPhoto } from "./HeroPhoto";
 import { ExitLink } from "./ExitLink";
 import { Lobby3D, type SlotView } from "./Lobby3D";
@@ -297,6 +298,19 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
               </div>
               <div className="ar-prof-text"><b>{h.passiva.nome}</b><p>{h.passiva.texto}</p></div>
               <div className="ar-prof-text"><b>Dica</b><p>{h.dica}</p></div>
+              <dl className="ar-lore-vis">
+                <div><dt>Função</dt><dd>{h.funcao}</dd></div>
+                <div><dt>Estilo</dt><dd>{LORE[hero].estilo}</dd></div>
+                <div><dt>Dificuldade</dt><dd>{LORE[hero].dificuldade}</dd></div>
+                <div><dt>Combina com</dt><dd>{LORE[hero].combina}</dd></div>
+                <div><dt>Sofre contra</dt><dd>{LORE[hero].sofre}</dd></div>
+              </dl>
+              <div className="ar-lore-fa">
+                <div data-k="forte"><b>Pontos fortes</b><ul>{LORE[hero].fortes.map((x) => <li key={x}>{x}</li>)}</ul></div>
+                <div data-k="fraco"><b>Pontos fracos</b><ul>{LORE[hero].fracos.map((x) => <li key={x}>{x}</li>)}</ul></div>
+              </div>
+              <div className="ar-prof-text"><b>Como enfrentar</b><p>{h.contraJogo.vantagem}. {h.contraJogo.desvantagem}.</p></div>
+              <ul className="ar-prof-rules">{h.contraJogo.regras.map((r) => <li key={r}>{r}</li>)}</ul>
             </div>
           )}
           {aba === "habilidades" && (
@@ -327,10 +341,10 @@ export function Lobby({ hero, mode, difficulty, onHero, onMode, onDifficulty, on
             </div>
           )}
           {aba === "lore" && (
-            <div className="ar-prof-body">
-              <div className="ar-prof-text"><b>Pontos fortes</b><p>{h.contraJogo.vantagem}</p></div>
-              <div className="ar-prof-text"><b>Pontos fracos</b><p>{h.contraJogo.desvantagem}</p></div>
-              <ul className="ar-prof-rules">{h.contraJogo.regras.map((r) => <li key={r}>{r}</li>)}</ul>
+            <div className="ar-prof-body ar-lore">
+              <p className="ar-lore-id">{LORE[hero].identidade}</p>
+              <div className="ar-prof-text"><b>História</b>{LORE[hero].historia.map((t) => <p key={t}>{t}</p>)}</div>
+              <div className="ar-prof-text"><b>Curiosidade</b><p>{LORE[hero].curiosidade}</p></div>
             </div>
           )}
         </div>

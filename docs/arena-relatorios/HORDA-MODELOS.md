@@ -30,3 +30,23 @@ Ambiente de teste: Chromium com renderização por software, então o FPS absolu
 | 80 (dobro do teto) | 16,7 ms | 19,5 ms |
 
 O custo do `Crowd.update` sozinho fica em 0,2 a 0,4 ms. O lado da GPU (cerca de um draw call a mais por inimigo, ≤ 4,2 mil triângulos cada) não foi medido; precisa de teste em aparelho real. Proteções: o preset "Desempenho" usa robôs, e se a resolução dinâmica chegar ao piso o jogo desliga a multidão sozinho.
+
+
+## Atualização: atiradores humanos e saltadores novos
+
+Dez personagens agora (`tools/horda/convert.mjs`, `SOMENTE=id1,id2` converte só alguns):
+
+| Classe | Rostos | Observações |
+|---|---|---|
+| Batedor | Prisioneiro, Escoteira Infectada, Palhaço Pálido | corpo a corpo |
+| Saltador | Parasita, Soldada Infectada, Rastejante | a Soldada corre e salta (clipe `horda/leap`); o Rastejante anda de quatro (`horda/crawl`, `horda/crawl_run`), é pequeno (0,72 a 0,88) e rápido |
+| Blindado | Abóbora Brutal, Warrok | |
+| Atirador | Soldado, Exo | humanos de chão com fuzil na mão direita; antes era um drone que pairava a 3 m, agora usa o terreno e o caminho (`nav`) como os outros |
+| Franco-atirador | Caçadora, Vanguarda | fuzil longo com luneta; mesma mira de 1,1 s e tiro de antes |
+
+- Animações dos humanos (`atirador/*` no `clips.json`, grupo `atirador` em `tools/anims/selecao.json`): mira parada, andar, correr, andar de costas, de lado (esquerda e direita), tiro e morte. O `Crowd` escolhe pelo ângulo entre o corpo (que olha para o alvo) e a velocidade; o tiro dispara a animação quando a bala sai (0,5 s depois do aviso no atirador, ao fim da mira no franco-atirador).
+- O pacote de humanos não traz arma: `makeGun` em `Crowd.ts` monta um fuzil e uma luneta (uma malha só por arma, compartilhada) presos ao osso da mão direita. Posição e rotação em `ARMA`.
+- Zumbis ganharam idle e morte próprios (`horda/idle`, `horda/death`); o saltador tem grito de aviso (`horda/scream`) antes do pulo.
+- Custo: cada humano tem 4,8 a 5,2 mil triângulos, 22 ossos e textura de 512 px (300 a 570 KB). O desenho da arma soma 1 draw call por atirador.
+- `variantOf` agora também sorteia atirador e franco-atirador (mesmo id, mesmo rosto no servidor e no cliente online).
+- Ainda falta: poderes especiais (onda de choque do Warrok), mais modelos de saltador por estilo e conferir em aparelho real que a soma continua em 60 FPS.

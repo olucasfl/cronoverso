@@ -4,6 +4,7 @@ import { SimWorld, makeCombatant } from "../core/world.ts";
 import { emptyInput, type Combatant, type Input } from "../core/kit.ts";
 import { v, yawOf } from "../core/math.ts";
 import { TECELAO, TECELAO_KIT } from "./tecelao.ts";
+import { clearCooldowns, cutCooldown } from "../kits.ts";
 
 function setup(enemyPos = v(0, 0, -2), ctrl: Combatant["ctrl"] = "dummy") {
   const w = new SimWorld(3);
@@ -517,4 +518,36 @@ test("R: puxa inimigos próximos para dentro do raio antes de prender", () => {
   run(w, me, press("R"));
   idle(w, me, 6);
   assert.ok(foe.pos.z > -12, `foi puxado (z=${foe.pos.z})`);
+});
+
+test("recarga encurtada de fora (Treino, coleta, Sobrecarga) chega às cargas: ícone pronto significa carga de volta", () => {
+  const { w, me } = setup();
+  run(w, me, press("RMB")); idle(w, me, 30); run(w, me, press("RMB")); idle(w, me, 5);
+  const dodge = me.kit.dodge as { n: number };
+  assert.equal(dodge.n, 0);
+  assert.ok(me.cd.RMB > 4, "esperando a carga");
+  cutCooldown(me, "RMB", 100);
+  assert.ok(dodge.n >= 1, "o bônus de recarga devolveu a carga");
+  idle(w, me, 30); // passa a espera de 0,35 s entre usos
+  assert.equal(me.cd.RMB === 0, dodge.n > 0, "ícone pronto só com carga");
+});
+
+test("recarga acelerada (Treino): o ícone nunca fica pronto com a carga vazia", () => {
+  const { w, me } = setup();
+  run(w, me, press("RMB")); idle(w, me, 30); run(w, me, press("RMB"));
+  const dodge = me.kit.dodge as { n: number };
+  for (let i = 0; i < 60 * 8; i++) {
+    idle(w, me, 1);
+    cutCooldown(me, "RMB", (1 / 60) * 2); // 3x mais rápido, como o Treino
+    if (dodge.n === 0) assert.ok(me.cd.RMB > 0, `quadro ${i}: ícone pronto com carga vazia`);
+  }
+  assert.equal(dodge.n, 2, "as duas cargas voltaram bem antes dos 12 s normais");
+});
+
+test("clearCooldowns enche as cargas da esquiva e do fio", () => {
+  const { w, me } = setup();
+  run(w, me, press("RMB")); idle(w, me, 30); run(w, me, press("RMB"));
+  clearCooldowns(me);
+  assert.equal((me.kit.dodge as { n: number }).n, 2); assert.equal((me.kit.fio as { n: number }).n, 4);
+  assert.equal(me.cd.RMB, 0); assert.equal(me.cd.SHIFT, 0);
 });

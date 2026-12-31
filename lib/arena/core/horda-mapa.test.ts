@@ -65,7 +65,7 @@ test("Horda: 5 minutos com os heróis parados não trava nenhum inimigo terrestr
     const t = m.world.time;
     for (const c of m.world.combatants) {
       if (c.team !== "b" || !c.alive || !c.cls || c.cls === "tower" || c.cls === "gunner" || c.cls === "drone" || c.cls === "sniper") continue;
-      const near = m.world.combatants.some((o) => o.team === "a" && o.alive && Math.hypot(o.pos.x - c.pos.x, o.pos.z - c.pos.z) < 6);
+      const near = m.world.combatants.some((o) => o.team === "a" && o.alive && Math.hypot(o.pos.x - c.pos.x, o.pos.z - c.pos.z) < 10); // fila em anel em volta de um herói (5,5 a 8,8 m) não é estar preso
       const q = parado.get(c.id);
       if (q && Math.hypot(c.pos.x - q.x, c.pos.z - q.z) < 0.4 && !near && t - q.t > 6) preso++;
       if (!q || Math.hypot(c.pos.x - q.x, c.pos.z - q.z) >= 0.4) parado.set(c.id, { x: c.pos.x, z: c.pos.z, t });

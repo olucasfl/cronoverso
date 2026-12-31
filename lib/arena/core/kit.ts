@@ -114,6 +114,8 @@ export interface World {
   inCircle(owner: Combatant, center: V, radius: number): Combatant[];
   /** Alvos dentro de um cone horizontal. */
   inCone(owner: Combatant, origin: V, dir: V, range: number, halfAngle: number): Combatant[];
+  /** Só nos mapas de malha (com limites): o chão livre e alcançável mais perto de (x,z), dentro do mundo. Nos outros mapas não existe. */
+  standAt?(x: number, z: number): V;
   /** Alvos tocados por um segmento grosso (raio, feixe). */
   inCapsule(owner: Combatant, a: V, b: V, radius: number): Combatant[];
   rayEnd(a: V, b: V): { end: V; blocked: boolean };
@@ -138,6 +140,14 @@ export interface HeroKit {
   init(self: Combatant): void;
   /** Um passo de simulação a 60 Hz: lê o Input, dispara habilidades, mexe em `vel`/`status`/`cd`. */
   update(self: Combatant, input: Input, w: World): void;
+  /**
+   * Heróis cujo ícone vem de cargas (ver charges.ts) refazem `cd` a cada quadro a partir delas; por isso qualquer bônus que
+   * encurte recarga (Treino, coleta, abate no Caos, Sobrecarga, fúria) tem de chegar às cargas, senão o ícone diz "pronto"
+   * e a carga continua vazia. `cutCooldown` e `clearCooldowns` (kits.ts) chamam estes ganchos.
+   */
+  cutCd?(self: Combatant, key: AbilityKey, seconds: number): void;
+  /** Enche as cargas e zera os intervalos (Treino sem recarga, recomeço). */
+  refillCd?(self: Combatant): void;
   /** Reduz (ou reflete) um dano que vai entrar. Devolve o valor final. Não aplique dano aqui. */
   mitigate?(self: Combatant, amount: number, source: Combatant, w: World, opts: DamageOpts): number;
   /** Verdadeiro enquanto a defesa do botão direito está erguida: o dano que ela barra carrega a Ultimate. */

@@ -333,6 +333,75 @@
     },
     "mutant_punch": {
       "f": "horda/mutant_punch.fbx"
+    },
+    "idle": {
+      "f": "horda/zombie_idle.fbx",
+      "loop": true
+    },
+    "crawl": {
+      "f": "horda/zombie_crawl.fbx",
+      "loop": true
+    },
+    "crawl_run": {
+      "f": "horda/running_crawl.fbx",
+      "loop": true
+    },
+    "scream": {
+      "f": "horda/zombie_scream.fbx"
+    },
+    "leap": {
+      "f": "horda/jump.fbx"
+    },
+    "death": {
+      "f": "horda/zombie_dying.fbx",
+      "cut": [
+        0,
+        2.4
+      ]
+    },
+    "bite": {
+      "f": "horda/zombie_bite.fbx"
+    }
+  },
+  "atirador": {
+    "idle": {
+      "f": "atirador/rifle aiming idle.fbx",
+      "fps": 15,
+      "loop": true
+    },
+    "walk": {
+      "f": "atirador/walking.fbx",
+      "loop": true
+    },
+    "run": {
+      "f": "atirador/rifle run.fbx",
+      "loop": true
+    },
+    "back": {
+      "f": "atirador/walking backwards.fbx",
+      "loop": true
+    },
+    "run_back": {
+      "f": "atirador/run backwards.fbx",
+      "loop": true
+    },
+    "strafe_r": {
+      "f": "atirador/strafe.fbx",
+      "loop": true
+    },
+    "strafe_l": {
+      "f": "atirador/strafe (2).fbx",
+      "loop": true
+    },
+    "fire": {
+      "f": "atirador/firing rifle.fbx"
+    },
+    "die": {
+      "f": "atirador/walking to dying.fbx",
+      "cut": [
+        0.6,
+        2.4
+      ]
     }
   }
 }

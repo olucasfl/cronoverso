@@ -43,21 +43,17 @@ export const ESTRONDO: HeroDefinition = {
     ],
   },
   rig: {
-    hips: "bip001pelvis", spine: ["bip001spine", "bip001spine1", "bip001spine2"], head: "bip001head",
-    upperArmL: "bip001lupperarm", foreArmL: "bip001lforearm", handL: "bip001lhand",
-    upperArmR: "bip001rupperarm", foreArmR: "bip001rforearm", handR: "bip001rhand",
-    thighL: "bip001lthigh", calfL: "bip001lcalf", footL: "bip001lfoot", toeL: "bip001ltoe0",
-    thighR: "bip001rthigh", calfR: "bip001rcalf", footR: "bip001rfoot", toeR: "bip001rtoe0",
+    hips: "mixamorighips", spine: ["mixamorigspine", "mixamorigspine1", "mixamorigspine2"], head: "mixamorighead",
+    upperArmL: "mixamorigleftarm", foreArmL: "mixamorigleftforearm", handL: "mixamoriglefthand",
+    upperArmR: "mixamorigrightarm", foreArmR: "mixamorigrightforearm", handR: "mixamorigrighthand",
+    thighL: "mixamorigleftupleg", calfL: "mixamorigleftleg", footL: "mixamorigleftfoot", toeL: "mixamoriglefttoebase",
+    thighR: "mixamorigrightupleg", calfR: "mixamorigrightleg", footR: "mixamorigrightfoot", toeR: "mixamorigrighttoebase",
   },
   materiais: {
-    // o corpo é um atlas só: aço escuro escovado, pele e couro saem da cor; a capa é tecido pesado fosco, sem brilho
-    thor_body: {
-      metalness: 0.25, roughness: 0.5, envMap: 1.0,
-      zonas: [
-        { quando: (h, sat, val) => h >= 5 && h <= 40 && sat > 0.22 && sat < 0.75 && val > 0.3, metalness: 0, roughness: 0.65 }, // pele
-        { quando: (_h, sat, val) => val < 0.4 || sat < 0.18, metalness: 0.85, roughness: 0.3 }, // aço escuro e prata
-      ],
-    },
+    // pele fosca, armadura de aço escuro escovado, martelo de metal gasto e capa de tecido pesado, sem brilho
+    thor_skin: { metalness: 0, roughness: 0.62, envMap: 0.6 },
+    thor_armor: { metalness: 0.55, roughness: 0.42, envMap: 1.0 },
+    thor_hammer: { metalness: 0.8, roughness: 0.4, envMap: 1.0 },
     thor_cape: { metalness: 0, roughness: 0.88, envMap: 0.3, trama: "cloth", tramaForca: 1.6 },
   },
 };
@@ -113,7 +109,7 @@ const cdOf = (k: string) => ESTRONDO.habilidades.find((h) => h.key === k)!.recar
 const st = (c: Combatant) => c.kit as unknown as EstrondoState;
 const center = (c: Combatant) => add(c.pos, v(0, c.height * 0.55, 0));
 
-function groundPoint(self: Combatant, aim: V, range: number): V {
+function groundPoint(self: Combatant, aim: V, range: number, w: World): V {
   const eye = add(self.pos, v(0, 1.6, 0));
   const f = flat(aim);
   let p: V;
@@ -123,6 +119,7 @@ function groundPoint(self: Combatant, aim: V, range: number): V {
   } else p = add(self.pos, scale(f, range * 0.8));
   const d = dist2D(p, self.pos);
   if (d > range) p = v(self.pos.x + ((p.x - self.pos.x) / d) * range, 0, self.pos.z + ((p.z - self.pos.z) / d) * range);
+  if (w.standAt) return w.standAt(p.x, p.z); // mapa de malha: chão livre e dentro dos limites do mundo (o círculo de 32 m é dos mapas antigos)
   const r = Math.hypot(p.x, p.z);
   if (r > ARENA_RADIUS - 1) p = v((p.x / r) * (ARENA_RADIUS - 1), 0, (p.z / r) * (ARENA_RADIUS - 1));
   return p;
@@ -302,7 +299,7 @@ function tickFlight(self: Combatant, input: Input, k: EstrondoState, w: World) {
 function castV(self: Combatant, input: Input, k: EstrondoState, w: World) {
   self.cd.V = cdOf("V");
   k.attackId++; k.castVT = 0;
-  const at = groundPoint(self, input.aim, EST.vRange);
+  const at = groundPoint(self, input.aim, EST.vRange, w);
   self.yaw = yawOf(input.aim);
   w.fx("telegraph", self, { center: at, radius: EST.vRadius, duration: EST.telegraph, kind: "V" });
   w.schedule(EST.telegraph, (ww) => {
@@ -320,7 +317,7 @@ function castR(self: Combatant, input: Input, k: EstrondoState, w: World) {
   if (k.hammerOut && k.qProj) { k.qProj.dead = true; k.hammerOut = false; k.qProj = null; w.fx("hammerCatch", self, {}); }
   // Preso (root): salta no lugar e cai sobre si mesmo.
   const rooted = w.hasStatus(self, "root");
-  const at = rooted ? v(self.pos.x, 0, self.pos.z) : groundPoint(self, input.aim, EST.rRange);
+  const at = rooted ? v(self.pos.x, w.standAt ? self.pos.y : 0, self.pos.z) : groundPoint(self, input.aim, EST.rRange, w);
   const id = ++k.ultId;
   k.ultT = 0; k.ultLanded = -1; k.ultFrom = { ...self.pos }; k.ultTo = at;
   const lead = sub(at, self.pos);
@@ -332,12 +329,13 @@ function castR(self: Combatant, input: Input, k: EstrondoState, w: World) {
   const bolts: V[] = [];
   for (let i = 0; i < EST.rBolts; i++) {
     const a = w.rng() * Math.PI * 2, r = EST.rRadius + 0.5 + w.rng() * (EST.rBoltSpread - EST.rRadius);
-    bolts.push(v(clamp(at.x + Math.cos(a) * r, -ARENA_RADIUS, ARENA_RADIUS), 0, clamp(at.z + Math.sin(a) * r, -ARENA_RADIUS, ARENA_RADIUS)));
+    const bx = at.x + Math.cos(a) * r, bz = at.z + Math.sin(a) * r;
+    bolts.push(w.standAt ? w.standAt(bx, bz) : v(clamp(bx, -ARENA_RADIUS, ARENA_RADIUS), 0, clamp(bz, -ARENA_RADIUS, ARENA_RADIUS)));
   }
   bolts.forEach((b, i) => w.fx("telegraph", self, { center: b, radius: EST.rBoltRadius, duration: EST.telegraph + 0.12 * (i + 1), kind: "R-bolt" }));
   w.schedule(EST.telegraph, (ww) => {
     if (k.ultId !== id) return;
-    self.pos = v(at.x, 0, at.z); self.vel = v();
+    self.pos = v(at.x, at.y, at.z); self.vel = v();
     self.moveLock = false; self.gravityScale = 1; self.grounded = true;
     k.ultLanded = 0;
     ww.fx("ultImpact", self, { center: at, radius: EST.rRadius, bolts });
@@ -372,7 +370,7 @@ function tickUlt(self: Combatant, k: EstrondoState, w: World) {
   // Arco do salto: sobe rápido, cai como meteoro, tudo dentro dos 0,6 s do aviso.
   const nx = clamp((k.ultT + w.dt) / EST.telegraph, 0, 1);
   const at = (p: number): V => v(
-    k.ultFrom.x + (k.ultTo.x - k.ultFrom.x) * p, 7.5 * 4 * p * (1 - p), k.ultFrom.z + (k.ultTo.z - k.ultFrom.z) * p);
+    k.ultFrom.x + (k.ultTo.x - k.ultFrom.x) * p, k.ultFrom.y + (k.ultTo.y - k.ultFrom.y) * p + 7.5 * 4 * p * (1 - p), k.ultFrom.z + (k.ultTo.z - k.ultFrom.z) * p);
   const want = at(nx);
   self.vel = scale(sub(want, self.pos), 1 / w.dt);
 }

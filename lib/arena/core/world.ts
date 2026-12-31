@@ -3,7 +3,7 @@ import { ABILITY_KEYS } from "./abilityKeys.ts";
 import { MELEE, MELEE_HALF, MELEE_HITSTOP_MS, MELEE_RECOVER, MELEE_WINDOW } from "./melee.ts";
 import { ULT_CHARGE } from "./constants.ts";
 import { BODY, DT, GRAVITY } from "./constants.ts";
-import { emptyTerrain, groundAt, padAt, pushOut, solidAt, STEP, type Terrain } from "./terrain.ts";
+import { bodyBlocked, ceilingAt, emptyTerrain, groundAt, groundUnder, padAt, pushOut, segmentFirstHit, solidAt, STEP, type Terrain } from "./terrain.ts";
 import type { Combatant, DamageOpts, FxEvent, HeroKit, Input, Projectile, ProjectileSpec, Team, World } from "./kit.ts";
 import { emptyInput } from "./kit.ts";
 import { add, clamp, dist, dist2D, distToSegment, dot, flat, len, makeRng, norm, scale, sub, v, yawDir, yawOf, type V } from "./math.ts";
@@ -15,6 +15,10 @@ export const MAGNET = { cone: Math.cos((4 * Math.PI) / 180), range: 45, rate: 0.
 
 export interface Stat { kills: number; deaths: number; assists: number; damage: number; blocked: number; heal: number }
 export interface Obstacle { x: number; z: number; r: number; h?: number }
+/** Limites retangulares do mundo (mapas de malha): paredes invisíveis nos quatro lados e o teto de voo. */
+export interface WorldBounds { minX: number; maxX: number; minZ: number; maxZ: number; maxY: number }
+/** Maior deslocamento por sub-passo da física fina: abaixo da espessura da parede mais fina do mapa (25 cm) e do degrau. */
+const SUBSTEP = 0.2;
 
 export function makeCombatant(id: string, hero: HeroId | "dummy", team: Team, hp: number, pos: V = v(), ctrl: Combatant["ctrl"] = "dummy"): Combatant {
   const cd = {} as Combatant["cd"];
@@ -47,6 +51,14 @@ export class SimWorld implements World {
   obstacles: Obstacle[] = [];
   terrain: Terrain = emptyTerrain();
   arenaRadius = ARENA_RADIUS;
+  /** Mapas de malha (milhares de caixas): limites retangulares, sub-passos, teto e rede de segurança contra enterrar. */
+  bounds: WorldBounds | null = null;
+  /** Onde o corpo esteve livre pela última vez (rede de segurança). */
+  private safe = new WeakMap<Combatant, V>();
+  /** Ponto de reaparecimento de emergência: o primeiro ponto de nascimento válido do mapa. */
+  fallbackSpawn: V | null = null;
+  /** Quantas vezes a rede de segurança precisou recolocar um corpo (nos testes de física tem de ficar em zero). */
+  rescues = 0;
   stats = new Map<string, Stat>();
   /** Quem feriu cada alvo e quando: quem ajudou nos últimos 6 s antes da morte ganha a assistência (não entra no quem-matou). */
   private recentHits = new Map<string, Map<string, number>>();
@@ -252,23 +264,107 @@ export class SimWorld implements World {
       c.vel.y -= GRAVITY * c.gravityScale * this.dt;
     }
     const wasGrounded = c.grounded;
-    c.pos = add(c.pos, scale(c.vel, this.dt));
-    this.clampToWorld(c); // paredes primeiro, para a altura do chão ser a do lugar onde o corpo realmente está
-    const g = groundAt(this.terrain, c.pos.x, c.pos.z, wasGrounded ? c.pos.y : c.pos.y - 0.05);
+    if (this.bounds) this.moveFine(c, wasGrounded);
+    else {
+      c.pos = add(c.pos, scale(c.vel, this.dt));
+      this.clampToWorld(c); // paredes primeiro, para a altura do chão ser a do lugar onde o corpo realmente está
+      this.settle(c, wasGrounded);
+      this.clampToWorld(c);
+    }
+    const mv = Math.hypot(input.aim.x, input.aim.z);
+    if (mv > 0.01 && c.ctrl !== "dummy") c.yaw = yawOf(input.aim);
+  }
+  /** Chão sob o corpo: gruda nele, ou o deixa no ar; passa por jump-pad. */
+  private settle(c: Combatant, wasGrounded: boolean) {
+    const feet = wasGrounded ? c.pos.y : c.pos.y - 0.05, g = this.bounds ? groundUnder(this.terrain, c.pos.x, c.pos.z, c.radius, feet) : groundAt(this.terrain, c.pos.x, c.pos.z, feet);
     if (c.pos.y <= g || (wasGrounded && c.vel.y <= 0 && c.pos.y - g < STEP)) { c.pos.y = g; if (c.vel.y < 0) { c.vel.y = 0; this.clearStatus(c, "padFlight"); } c.grounded = true; } else c.grounded = false;
     if (c.grounded && c.ctrl !== "dummy") {
       const pad = padAt(this.terrain, c.pos.x, c.pos.z);
       if (pad) { this.applyStatus(c, "padFlight", 3); c.vel.y = pad.vy; c.vel.x = pad.vx; c.vel.z = pad.vz; c.grounded = false; this.fx("jumppad", c, { at: { x: pad.x, y: 0, z: pad.z } }); }
     }
-    this.clampToWorld(c);
-    const mv = Math.hypot(input.aim.x, input.aim.z);
-    if (mv > 0.01 && c.ctrl !== "dummy") c.yaw = yawOf(input.aim);
   }
+
+  /**
+   * Movimento dos mapas de malha: o deslocamento do quadro é dividido em sub-passos de no máximo 20 cm, então nem investida, queda nem
+   * empurrão atravessam uma parede de 25 cm ou uma laje fina. Cada sub-passo bate a cabeça no teto, resolve paredes e acha o chão.
+   */
+  private moveFine(c: Combatant, wasGrounded: boolean) {
+    const b = this.bounds as WorldBounds;
+    if (![c.pos.x, c.pos.y, c.pos.z, c.vel.x, c.vel.y, c.vel.z].every(Number.isFinite)) this.rescue(c);
+    const sp = Math.hypot(c.vel.x, c.vel.y, c.vel.z), n = Math.min(12, Math.max(1, Math.ceil((sp * this.dt) / SUBSTEP))), dt = this.dt / n;
+    let grounded = wasGrounded;
+    for (let i = 0; i < n; i++) {
+      const y0 = c.pos.y, px = c.pos.x, pz = c.pos.z, free = !bodyBlocked(this.terrain, c.pos, c.radius, c.height);
+      c.pos.x += c.vel.x * dt; c.pos.y += c.vel.y * dt; c.pos.z += c.vel.z * dt;
+      if (c.vel.y > 0) { const ceil = ceilingAt(this.terrain, c.pos.x, c.pos.z, c.radius, y0 + c.height, c.pos.y + c.height); if (ceil !== undefined) { c.pos.y = ceil - c.height - 0.002; c.vel.y = 0; } }
+      if (c.pos.y + c.height > b.maxY) { c.pos.y = b.maxY - c.height; if (c.vel.y > 0) c.vel.y = 0; }
+      this.clampToWorld(c);
+      this.settle(c, grounded);
+      grounded = c.grounded;
+      this.clampToWorld(c);
+      if (free && bodyBlocked(this.terrain, c.pos, c.radius, c.height)) { this.unwedge(c, px, y0, pz); grounded = c.grounded; }
+    }
+    this.keepSafe(c);
+  }
+
+  /**
+   * O sub-passo terminou com o corpo preso entre duas quinas (um vão mais estreito que ele: duas muretas a 75 cm uma da outra,
+   * por exemplo), onde o empurrão de uma caixa joga o corpo para dentro da outra. Em vez de teletransportar, o movimento que
+   * levou até ali é desfeito: primeiro só o eixo que entrou no vão, depois os dois. É o "deslizar" de qualquer jogo de tiro.
+   */
+  private unwedge(c: Combatant, px: number, py: number, pz: number) {
+    const nx = c.pos.x, ny = c.pos.y, nz = c.pos.z, t = this.terrain;
+    const tries: [number, number, number, boolean, boolean][] = [[nx, ny, pz, false, true], [px, ny, nz, true, false], [px, ny, pz, true, true], [px, py, pz, true, true]];
+    for (const [x, y, z, cutX, cutZ] of tries) {
+      const p = { x, y, z }; pushOut(t, p, c.radius, c.height);
+      if (bodyBlocked(t, p, c.radius, c.height)) continue;
+      c.pos = p; if (cutX) c.vel.x = 0; if (cutZ) c.vel.z = 0;
+      this.settle(c, c.grounded);
+      return;
+    }
+  }
+
+  /** Chão livre perto de (x,z) para quem cai do céu ou se teletransporta: nunca dentro de parede, nunca fora do mundo. */
+  standAt(x: number, z: number): V {
+    const b = this.bounds, t = this.terrain, rad = BODY.radius;
+    if (!b) return v(x, 0, z);
+    for (let r = 0; r <= 14; r += 0.5) for (let k = 0, n = r === 0 ? 1 : 16; k < n; k++) {
+      const a = (k / n) * Math.PI * 2, px = clamp(x + Math.cos(a) * r, b.minX + rad, b.maxX - rad), pz = clamp(z + Math.sin(a) * r, b.minZ + rad, b.maxZ - rad), y = groundAt(t, px, pz, 0);
+      if (!bodyBlocked(t, { x: px, y, z: pz }, rad, 2.2)) return v(px, y, pz);
+    }
+    return { ...(this.fallbackSpawn ?? v(0, 0, 0)) };
+  }
+
+  /** Rede de segurança: se algo (teleporte de herói, empurrão em quina) deixar o corpo enterrado ou fora do mundo, ele volta a um ponto livre. */
+  private keepSafe(c: Combatant) {
+    const b = this.bounds as WorldBounds;
+    const ok = Number.isFinite(c.pos.x + c.pos.y + c.pos.z) && c.pos.x >= b.minX && c.pos.x <= b.maxX && c.pos.z >= b.minZ && c.pos.z <= b.maxZ && c.pos.y >= -0.01 && !bodyBlocked(this.terrain, c.pos, c.radius, c.height);
+    if (ok) { const s = this.safe.get(c); if (s) { s.x = c.pos.x; s.y = c.pos.y; s.z = c.pos.z; } else this.safe.set(c, { ...c.pos }); return; }
+    this.rescue(c);
+  }
+  private rescue(c: Combatant) {
+    this.rescues++;
+    const b = this.bounds as WorldBounds, t = this.terrain;
+    const bad = !Number.isFinite(c.pos.x + c.pos.y + c.pos.z);
+    const px = bad ? 0 : clamp(c.pos.x, b.minX + c.radius, b.maxX - c.radius), pz = bad ? 0 : clamp(c.pos.z, b.minZ + c.radius, b.maxZ - c.radius);
+    if (!bad) for (let r = 0.5; r <= 14; r += 0.5) for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2, x = clamp(px + Math.cos(a) * r, b.minX + c.radius, b.maxX - c.radius), z = clamp(pz + Math.sin(a) * r, b.minZ + c.radius, b.maxZ - c.radius);
+      for (const y of [Math.max(0, Math.min(c.pos.y, b.maxY - c.height)), groundAt(t, x, z, c.pos.y)]) {
+        const p = { x, y, z };
+        if (!bodyBlocked(t, p, c.radius, c.height) && groundAt(t, x, z, y) <= y + STEP) { c.pos = p; c.vel = v(); c.grounded = false; return; }
+      }
+    }
+    const s = this.safe.get(c) ?? this.fallbackSpawn ?? v(0, 0, 0);
+    c.pos = { ...s }; c.vel = v(); c.grounded = false;
+  }
+
   /** Mantém o corpo dentro da arena e fora dos pilares. */
   private clampToWorld(c: Combatant) {
-    const r = Math.hypot(c.pos.x, c.pos.z);
-    if (r > this.arenaRadius) { c.pos.x *= this.arenaRadius / r; c.pos.z *= this.arenaRadius / r; }
+    const b = this.bounds;
+    if (b) { c.pos.x = clamp(c.pos.x, b.minX + c.radius, b.maxX - c.radius); c.pos.z = clamp(c.pos.z, b.minZ + c.radius, b.maxZ - c.radius); }
+    else { const r = Math.hypot(c.pos.x, c.pos.z); if (r > this.arenaRadius) { c.pos.x *= this.arenaRadius / r; c.pos.z *= this.arenaRadius / r; } }
     pushOut(this.terrain, c.pos, c.radius, c.height);
+    if (b) { pushOut(this.terrain, c.pos, c.radius, c.height); pushOut(this.terrain, c.pos, c.radius, c.height); } // quina entre duas caixas: mais duas passadas
     for (const o of this.obstacles) {
       const dx = c.pos.x - o.x, dz = c.pos.z - o.z, d = Math.hypot(dx, dz), min = o.r + c.radius;
       if (d < min && c.pos.y < (o.h ?? 4.4) - 0.2) { const k = d > 1e-6 ? min / d : 1; c.pos.x = o.x + (d > 1e-6 ? dx * k : min); c.pos.z = o.z + (d > 1e-6 ? dz * k : 0); }
@@ -305,7 +401,7 @@ export class SimWorld implements World {
         }
       }
     }
-    for (const c of list) if (weight(c) > 0) this.clampToWorld(c);
+    for (const c of list) if (weight(c) > 0) { this.clampToWorld(c); if (this.bounds) this.keepSafe(c); }
   }
   private speedMult(c: Combatant) { return (this.kits.has(c.id) ? (c.kit.speedMult as number | undefined) ?? 1 : 1) * this.statusValue(c, "haste", 1); }
 
@@ -340,8 +436,15 @@ export class SimWorld implements World {
     this.projDepth++;
     try { p.onUpdate?.(p, this.dt, this); } finally { this.projDepth--; }
     p.vel.y -= p.gravity * this.dt;
+    const from = this.bounds ? { ...p.pos } : null;
     p.pos = add(p.pos, scale(p.vel, this.dt));
     p.life -= this.dt;
+    if (from && this.bounds) { // mapas de malha: o tiro é um segmento, nunca atravessa uma parede fina; o impacto fica na parede
+      const f = segmentFirstHit(this.terrain, from.x, from.y, from.z, p.pos.x, p.pos.y, p.pos.z);
+      const b = this.bounds;
+      if (f < Infinity) { p.pos = { x: from.x + (p.pos.x - from.x) * Math.max(0, f - 0.01), y: from.y + (p.pos.y - from.y) * Math.max(0, f - 0.01), z: from.z + (p.pos.z - from.z) * Math.max(0, f - 0.01) }; p.life = 0; }
+      else if (p.pos.x < b.minX - 2 || p.pos.x > b.maxX + 2 || p.pos.z < b.minZ - 2 || p.pos.z > b.maxZ + 2 || p.pos.y > b.maxY + 4 || p.pos.y < -4) p.life = 0;
+    }
     for (const t of this.enemiesOf(p.owner)) {
       if (p.hit.has(t.id)) continue;
       const mid = add(t.pos, v(0, t.height / 2, 0));

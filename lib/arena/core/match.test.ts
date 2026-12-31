@@ -123,6 +123,8 @@ test("duelo: tempo esgotado com os dois vivos ativa a Morte Súbita; o anel fech
   const r0 = m.zoneRadius!;
   assert.ok(r0 <= m.map.radius && r0 > m.map.radius - 3, "começa quase do tamanho da arena");
   m.player.pos = { x: 0, y: 0, z: 0 };
+  const far = [...m.map.spawnsA, ...m.map.spawnsB].reduce((a, b) => (Math.hypot(a.x, a.z) > Math.hypot(b.x, b.z) ? a : b)); // o ponto de nascimento mais longe do centro
+  bots(m)[0].pos = { x: far.x, y: 0, z: far.z };
   run(m, 8);
   // o rival fica fora do anel e cai antes dos 15 s; por isso conferimos o anel no meio do caminho
   const k = Math.min(1, (m.world.time - m.overtimeAt) / RULES.overtime.ring);
@@ -141,7 +143,7 @@ test("duelo: pedestais de cura ficam bloqueados nos 15 s iniciais, dão +100 HP 
   m.player.hp = 100; m.player.pos = { ...orb.pos };
   m.step(emptyInput());
   assert.equal(m.player.hp, 100, "trancado no começo do round");
-  m.player.pos = { x: 5, y: 0, z: 22 };
+  m.player.pos = { ...m.map.spawnsA[0] }; // longe dos dois pedestais
   run(m, 15.2);
   m.player.hp = 100; m.player.pos = { ...orb.pos };
   m.step(emptyInput());
@@ -149,7 +151,7 @@ test("duelo: pedestais de cura ficam bloqueados nos 15 s iniciais, dão +100 HP 
   assert.ok(Math.abs(orb.readyAt - m.world.time - 20) < 0.05);
   m.player.hp = 100; m.step(emptyInput());
   assert.equal(m.player.hp, 100, "em recarga");
-  m.player.pos = { x: 15, y: 0, z: 15 };
+  m.player.pos = { ...m.map.spawnsA[0] };
   run(m, 20.1); m.player.hp = 100; m.player.pos = { ...orb.pos }; m.step(emptyInput());
   assert.equal(m.player.hp, 200);
 });
@@ -589,19 +591,18 @@ test("Saltador pousa em área em cima do alvo; Franco-atirador demora 1,1 s e er
   assert.ok(sn.alive);
 });
 
-test("objetivos da Horda: rodízio, geradores enchem com aliado em cima, chafariz cai com inimigos, torre dá recompensa", async () => {
-  const { objectiveKindFor, makeObjective, tickGenerators, fountainDrain, GEN_SPOTS, TOWER_SPOTS } = await import("./objective.ts");
+test("missões da Horda: calendário, geradores enchem com aliado em cima, torre dá recompensa", async () => {
+  const { missionStartingAt, missionKindFor, makeMission, tickGenerators, GEN_SPOTS, TOWER_SPOTS } = await import("./objective.ts");
   const { NavGrid } = await import("./nav.ts");
-  assert.equal(objectiveKindFor(1), null); assert.equal(objectiveKindFor(5), null); assert.equal(objectiveKindFor(10), null);
-  assert.deepEqual([2, 3, 4, 6, 7, 8].map(objectiveKindFor), ["fountain", "generators", "tower", "generators", "tower", "fountain"]);
+  // 3 rodadas, 1 rodada, chefe; depois 2 + 2, chefe
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((w) => missionStartingAt(w)?.rounds ?? 0), [3, 0, 0, 1, 0, 2, 0, 2, 0, 0, 3]);
+  assert.deepEqual([0, 1, 2, 3].map(missionKindFor), ["generators", "purge", "tower", "generators"]);
   const m = mk("horda");
   const nav = new NavGrid(m.map.terrain, m.map.obstacles, m.map.radius);
-  for (const p of [...GEN_SPOTS, ...TOWER_SPOTS]) {
-    assert.ok(!nav.isBlocked(p.x, p.z), `ponto livre ${p.x},${p.z}`);
-  }
+  for (const p of [...GEN_SPOTS, ...TOWER_SPOTS]) assert.ok(!nav.isBlocked(p.x, p.z), `ponto livre ${p.x},${p.z}`);
   // geradores
-  const g = makeObjective(3, () => 0.1, 2, 1)!;
-  assert.equal(g.nodes.length, 2);
+  const g = makeMission({ start: 1, rounds: 3 }, 0, () => 0.1, 2, 1);
+  assert.equal(g.kind, "generators"); assert.equal(g.nodes.length, 2); assert.equal(g.endWave, 3);
   const at = { x: g.nodes[0].x, y: 0, z: g.nodes[0].z };
   for (let i = 0; i < 60 * 3; i++) tickGenerators(g, [at], [], 1 / 60);
   assert.ok(g.nodes[0].pct > 0.3 && g.nodes[0].pct < 0.6 && g.nodes[1].pct === 0);
@@ -610,12 +611,11 @@ test("objetivos da Horda: rodízio, geradores enchem com aliado em cima, chafari
   const at2 = { x: g.nodes[1].x, y: 0, z: g.nodes[1].z };
   let done = false; for (let i = 0; i < 60 * 40 && !done; i++) done = tickGenerators(g, [at, at2], [], 1 / 60);
   assert.ok(done);
-  // chafariz
-  assert.ok(fountainDrain([{ cls: "tank", pos: { x: 1, y: 0, z: 1 } }, { cls: "gunner", pos: { x: 1, y: 0, z: 1 } }, { cls: "scout", pos: { x: 30, y: 0, z: 0 } }], 1) === 32);
-  // na partida: onda 4 cria a torre, derrubá-la cumpre o objetivo e cura
+  // na partida: onda 4 abre uma missão de 1 rodada (aqui, a torre), derrubá-la cumpre, cura e conserta o Núcleo
+  (m as unknown as { missionN: number }).missionN = 2;
   m.wave = 3; m.hs.phase = "break"; m.hs.timer = 0.01; m.phase = "live"; run(m, 0.2);
   assert.equal(m.wave, 4);
-  assert.equal(m.obj?.kind, "tower");
+  assert.equal(m.obj?.kind, "tower"); assert.equal(m.obj?.endWave, 4);
   const tower = m.world.combatants.find((c) => c.cls === "tower")!;
   assert.ok(tower && tower.height >= 6);
   m.player.hp = 10;
@@ -623,7 +623,21 @@ test("objetivos da Horda: rodízio, geradores enchem com aliado em cima, chafari
   run(m, 0.2);
   assert.ok(m.obj === null || m.obj.done);
   assert.ok(m.player.hp > 10 + m.player.maxHp * 0.3, "recompensa cura");
-  assert.ok(m.snapshot().objective === undefined || m.snapshot().objective!.kind === "tower");
+});
+
+test("missão que estoura o prazo termina a partida em derrota; dentro do prazo, não", () => {
+  const m = mk("horda");
+  m.wave = 0; m.hs.phase = "break"; m.hs.timer = 0.01; m.phase = "live"; run(m, 0.2);
+  assert.equal(m.wave, 1); assert.equal(m.obj?.kind, "generators"); assert.equal(m.obj?.endWave, 3);
+  const killAll = () => { for (const c of m.world.combatants) if (c.team === "b" && c.alive && c.cls !== "tower") m.world.damage(c, 1e9, m.player, { pierce: true }); (m as unknown as { reserve: unknown[] }).reserve = []; run(m, 0.3); };
+  killAll(); assert.equal(m.hs.phase, "break"); assert.equal(m.obj?.failed, false); assert.equal(m.phase, "live");
+  assert.equal(m.snapshot().objective?.roundsLeft, 2);
+  m.hs.timer = 0.01; run(m, 0.2); assert.equal(m.wave, 2);
+  killAll(); m.hs.timer = 0.01; run(m, 0.2); assert.equal(m.wave, 3);
+  assert.equal(m.snapshot().objective?.roundsLeft, 1);
+  killAll(); // fim do prazo sem cumprir
+  assert.equal(m.phase, "over");
+  assert.equal(m.summary().label, "Onda 3");
 });
 
 test("Drone Bombardeiro: voa até o alvo, avisa 0,7 s, explode em área e morre; portões têm nome e cor", async () => {
@@ -725,4 +739,24 @@ test("treino: a recarga rápida faz as recargas correrem 5× mais depressa, mesm
 test("keybinds: T e C são teclas fixas (recarga rápida e troca de ombro)", async () => {
   const { RESERVED } = await import("./keybinds.ts");
   assert.ok(RESERVED.includes("KeyT") && RESERVED.includes("KeyC"));
+});
+
+// ---------------------------------------------------------------- RESUMO DA HORDA E ESPECTADOR
+test("horda: o resumo só lista o esquadrão aliado (inimigos e Sombrios não viram jogadores)", () => {
+  const m = mk("horda"); live(m);
+  // um herói do time inimigo, como as variantes Sombrias de elite, que entram em `fighters()`
+  const meu = m.player.team, rival = meu === "a" ? "b" : "a";
+  const sombrio = m.world.combatants.find((c) => c !== m.player && c.team === meu && c.hero !== "dummy" && !c.cls)!;
+  sombrio.team = rival;
+  const rows = m.summary().rows;
+  assert.ok(rows.length > 0 && rows.every((r) => r.team === meu), "só o time aliado");
+  assert.ok(!rows.some((r) => r.id === sombrio.id));
+});
+test("snapshot(subject): vida e herói saem de quem está sendo espectado", () => {
+  const m = mk("horda"); live(m);
+  const ally = m.world.combatants.find((c) => c !== m.player && c.team === m.player.team && c.hero !== "dummy")!;
+  ally.hp = Math.floor(ally.maxHp / 2);
+  const s = m.snapshot(ally);
+  assert.equal(s.hp, ally.hp); assert.equal(s.maxHp, ally.maxHp); assert.equal(s.hero, ally.hero);
+  assert.equal(m.snapshot().hp, m.player.hp);
 });

@@ -15,7 +15,7 @@ export const ARMADURA: HeroDefinition = {
   hp: 250,
   velocidade: 7.5,
   velocidadePct: 100,
-  basico: { nome: "Tiros Repulsores", dano: 28, texto: "Disparos de plasma de longo alcance, alternando as mãos, com explosão pequena no impacto (28 no alvo e 8 em quem estiver a 2 m). Todo 3º tiro sai duplo." },
+  basico: { nome: "Tiros Repulsores", dano: 22, texto: "Disparos de plasma de longo alcance, alternando as mãos, com explosão pequena no impacto (22 no alvo e 8 em quem estiver a 2 m). Todo 3º tiro sai duplo." },
   danoIndice: 4,
   passiva: {
     nome: "Reator Adaptativo",
@@ -451,7 +451,7 @@ export const ARMADURA_KIT: HeroKit = {
       else if (!k.flying && self.cd.SHIFT <= 0 && !locked && !rooted && w.time >= k.heatUntil && k.fuel >= T.shift.minFuel) {
         endDash(self, k);
         k.flying = true; k.flightT = 0; k.fastRegen = false; self.cd.SHIFT = T.shift.cd;
-        if (self.grounded) { self.pos.y = 0.05; self.vel.y = 5; }
+        if (self.grounded) { self.pos.y += 0.05; self.vel.y = 5; } // sobe do chão em que está (telhado incluso), não do y=0
         w.fx("flightStart", self);
       }
     }

@@ -199,7 +199,8 @@ test("diretor: com o grupo em apuros a reserva sai bem mais devagar do que com o
 
 test("variantOf: só a classe e o id decidem (servidor e cliente online sorteiam igual)", () => {
   for (const cls of ["scout", "leaper", "tank"] as const) for (let i = 0; i < 50; i++) for (const t of ["i", "p", "c"]) assert.equal(variantOf(cls, `${t}${i}`)?.id, variantOf(cls, `${t}${i}`)?.id);
-  for (const cls of ["gunner", "sniper", "drone", "tower", undefined]) assert.equal(variantOf(cls, "i1"), null);
+  for (const cls of ["drone", "tower", undefined]) assert.equal(variantOf(cls, "i1"), null);
+  for (const cls of ["gunner", "sniper"] as const) for (let i = 0; i < 20; i++) assert.equal(variantOf(cls, `p${i}`)?.cls, cls);
   assert.ok(new Set(Array.from({ length: 200 }, (_, i) => hashId(`i${i}`))).size > 195);
 });
 
@@ -269,5 +270,24 @@ test("variantes: todo clipe citado existe no clips.json e o loop dos movimentos 
     for (const k of ["walk", "run", "sprint"] as const) { const c = lib.clips[x.anim[k]]; assert.ok(c, `${x.id}: falta ${x.anim[k]}`); assert.ok(c.loop && c.speed > 0.3, `${x.id}.${k} precisa ser ciclo com deslocamento`); }
     const a = lib.clips[x.anim.atk]; assert.ok(a && !a.loop, `${x.id}: golpe ${x.anim.atk}`);
     assert.ok(x.anim.golpe >= 0.8 && x.anim.golpe <= 1.6);
+    // clipes opcionais (parado, morte, de costas/de lado, salto e grito do saltador) também precisam existir
+    for (const k of ["idle", "death", "back", "left", "right", "leap", "tell"] as const) { const key = x.anim[k]; if (key) assert.ok(lib.clips[key], `${x.id}: falta ${key}`); }
+    if (x.cls === "gunner" || x.cls === "sniper") { assert.ok(x.arma, `${x.id}: atirador sem arma`); assert.ok(x.anim.idle && x.anim.back && x.anim.left && x.anim.right, `${x.id}: faltam os passos de lado`); }
   }
+});
+
+test("variantes: cada classe tem pelo menos dois rostos e cada estilo de horda tem os seus", () => {
+  for (const cls of ["scout", "leaper", "tank", "gunner", "sniper"] as const) assert.ok(VARIANTS.filter((x) => x.cls === cls).length >= 2, cls);
+  for (const t of ["i", "p", "c"]) for (const cls of ["leaper", "gunner", "sniper"] as const) {
+    const seen = new Set(Array.from({ length: 400 }, (_, i) => variantOf(cls, `${t}${i}`)?.id));
+    assert.ok(seen.size >= 2, `${t}/${cls}: só ${[...seen].join(",")}`);
+  }
+});
+
+test("atirador agora anda no chão: não paira e chega perto do jogador seguindo o terreno", () => {
+  const { add, step, p } = arena();
+  const g = add("gunner", 0, 40); g.hp = g.maxHp = 1e6;
+  for (let i = 0; i < 60 * 8; i++) { step(); p.hp = p.maxHp; }
+  assert.ok(g.pos.y < 0.5, `atirador voando em y=${g.pos.y.toFixed(2)}`);
+  assert.ok(dist2D(g.pos, p.pos) < 36, "o atirador deveria ter se aproximado");
 });

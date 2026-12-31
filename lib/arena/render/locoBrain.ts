@@ -63,7 +63,8 @@ const REST_MIN = IDLE_POLICY.partidaGestoMin, REST_VAR = IDLE_POLICY.partidaGest
 /** Gestos de descanso (parte de cima do corpo); o sorteio nunca repete o último e só usa o que o herói tem. */
 /** Heróis que ficam na postura relaxada quando parados (o clipe `combat_idle` deles é uma guarda armada). */
 const REST_IDLE = new Set(["bastiao"]);
-const REST_CLIPS = ["lobby_idle", "victory", "ability_acrobatic", "combat_idle"];
+// as variações `_b` e `_c` só existem no Estrondo (martelo no ombro / pronto à frente)
+const REST_CLIPS = ["lobby_idle", "victory", "ability_acrobatic", "combat_idle", "lobby_idle_b", "lobby_idle_c", "combat_idle_b", "combat_idle_c"];
 
 export class LocoBrain {
   /** Golpe rápido (F): alterna soco e chutes; o clipe é cortado logo depois da janela de dano. */

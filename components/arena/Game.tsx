@@ -22,7 +22,7 @@ import { readPad, EMPTY_PAD, type PadState } from "@/lib/arena/gamepad";
 import { touch, isTouchDevice, loadTouchPrefs, assistAim } from "@/lib/arena/touch";
 import TouchControls from "./TouchControls";
 import { HEROES } from "@/lib/arena/heroes";
-import { VISUALS } from "@/lib/arena/kits";
+import { clearCooldowns, VISUALS } from "@/lib/arena/kits";
 import { loadRecord, nextRecord, saveRecord } from "@/lib/arena/records";
 import { Minions } from "@/lib/arena/render/Minions";
 import { Poeira } from "@/lib/arena/render/Poeira";
@@ -48,6 +48,8 @@ import { applyLoco, isSpecial, newLoco, stepLoco, type LocoState, type Spec } fr
 import type { HeroVisual } from "@/lib/arena/render/visual";
 import "./arena.css";
 import { Hud, PauseMenu, SummaryView, type Pop } from "./GameUi";
+import { FimMomento } from "./ui/FimMomento";
+import { momentoFinal, ordemPodio, type MomentoFinal } from "@/lib/arena/final";
 import { Minimap } from "./Minimap";
 import { RepeticaoMorte } from "./Repeticao";
 import { Gravador, type Corpo, type Golpe, type Repeticao } from "@/lib/arena/replay";
@@ -59,7 +61,7 @@ const ABS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "R", "RMB"];
 
 /** Abertura da partida: a câmera orbita o herói por 2,5 s e, dos 2,1 s em diante, encaixa atrás das costas. */
 
-interface View { stepPh?: number; dyingT: number; brain: LocoBrain; loco: LocoState; sil?: THREE.Mesh; aura?: THREE.Group; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
+interface View { /** Grupo só deste herói para os efeitos dele: some junto com o corpo, e os efeitos seguem sendo atualizados mesmo escondidos (nada fica congelado no ar). */ vroot: THREE.Group; stepPh?: number; dyingT: number; brain: LocoBrain; loco: LocoState; sil?: THREE.Mesh; aura?: THREE.Group; id: string; hero: HeroId; inst: HeroInstance; poser: HeroPoser; visual: HeroVisual; tag: HTMLDivElement; hpFill: HTMLElement; fury?: THREE.MeshStandardMaterial[] }
 /** Trajes escuros (Tecelão): um brilho de base azulado para o preto não virar silhueta nos mapas noturnos. */
 function liftDark(inst: HeroInstance) {
   inst.model.traverse((o) => {
@@ -194,6 +196,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
   const [pops, setPops] = useState<Pop[]>([]);
   const [paused, setPaused] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [momento, setMomento] = useState<MomentoFinal | null>(null); // câmera lenta + vencedor, entre o último abate e o pódio
   const [corte, setCorte] = useState(1); // sobe a cada troca de cena (entrada na partida, pódio): véu escuro que some em 450 ms
   const [view, setView] = useState<"podium" | "table">("podium");
   const [audio, setAudio] = useState<AudioPrefs>(() => loadPrefs(typeof localStorage !== "undefined" ? localStorage : null));
@@ -409,7 +412,8 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         if (!alive) { inst.dispose(); return; }
         scene.add(inst.pivot); inst.pivot.rotation.order = "YXZ";
         const poser = new HeroPoser(inst);
-        const visual = VISUALS[c.hero as HeroId]({ inst, fxRoot, camera, world, noise });
+        const vroot = new THREE.Group(); vroot.name = `fx-${c.id}`; fxRoot.add(vroot);
+        const visual = VISUALS[c.hero as HeroId]({ inst, fxRoot: vroot, camera, world, noise });
         if (c.hero === "tecelao" && !c.boss) liftDark(inst);
         applyRim(inst.model, rimColor(c.team, player.team, c === player), c === player ? 0.5 : 0.6);
         let aura: THREE.Group | undefined;
@@ -418,7 +422,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         // contorno de aliado atrás de paredes: cápsula azul leve, só aparece quando a linha de visão está bloqueada
         const sil = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, Math.max(0.2, c.height - 0.8), 4, 12), new THREE.MeshBasicMaterial({ color: "#2fc4ff", transparent: true, opacity: 0.34, depthTest: false, depthWrite: false }));
         sil.position.y = c.height / 2; sil.renderOrder = 998; sil.visible = false; inst.pivot.add(sil);
-        views.set(c.id, { dyingT: -1, brain: new LocoBrain(), loco: newLoco(), id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill, sil, aura });
+        views.set(c.id, { vroot, dyingT: -1, brain: new LocoBrain(), loco: newLoco(), id: c.id, hero: c.hero as HeroId, inst, poser, visual, tag, hpFill: fill, sil, aura });
       }).catch(() => loading.delete(c.id));
     };
 
@@ -434,7 +438,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const fit = () => { const w = el.clientWidth || 1, h = el.clientHeight || 1; renderer.setSize(w, h, false); bloom?.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const ro = new ResizeObserver(fit); ro.observe(el); fit();
     // marcadores do objetivo da Horda: anel no chão, preenchimento pelo progresso e uma coluna de luz
-    const objMarks = [0, 1].map(() => {
+    const objMarks = [0, 1, 2].map(() => {
       const g = new THREE.Group(); g.visible = false;
       const mk = (geo: THREE.BufferGeometry, color: number, op: number, add = true) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false }));
       const ring = mk(new THREE.RingGeometry(0.94, 1, 48), 0xffffff, 0.9); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06;
@@ -443,7 +447,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       g.add(ring, fill, pillar); scene.add(g);
       return { g, ring, fill, pillar };
     });
-    const objColor = { fountain: 0x2fc4ff, generators: 0xffc21a, tower: 0xff4057 } as const;
+    const objColor = { fountain: 0x2fc4ff, generators: 0xffc21a, tower: 0xff4057, purge: 0xff7a1a } as const;
     const syncObj = (t: number) => {
       const o = match.obj;
       objMarks.forEach((mk, i) => {
@@ -531,8 +535,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       camPos: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
       convergir: (on: boolean) => { convergir = on; },
       bonus: (n: number) => { world.giveBonus(player, n, { seconds: 60, cap: 300 }); },
-      resetCd: () => { for (const k of ABS) player.cd[k] = 0; },
+      resetCd: () => clearCooldowns(player, ABS),
       finish: (r: "win" | "lose") => match.finish(r),
+      kill: () => { world.damage(player, 1e9, player, { pierce: true, tag: "dbg" }); },
       skip: () => { if (match.phase === "countdown") match.phaseT = 0.02; },
       teleport: (x: number, z: number) => { player.pos.x = x; player.pos.z = z; },
       orbs: () => match.orbs.map((o) => ({ kind: o.kind, active: o.active, x: o.pos.x, y: o.pos.y, z: o.pos.z, amount: o.amount })),
@@ -577,6 +582,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     let lastSpecKey = "";
     let netWaitOn = !!netBoot && netBoot.role !== "host";
     let semSinalOn = false;
+    let fimSlow = 1; // 1 = tempo normal; cai para ~0,18 quando a partida acaba (câmera lenta)
     let raf = 0, last = performance.now(), acc = 0, t = 0, frames = 0, fpsT = 0, stepD = 0, wasGround = true, fallV = 0, podiumT = 0, overT = 0;
     let wasCd: Record<string, number> = {}, prevPhase = match.phase, prevCount = 99, prevHp = player.hp, prevAlive = true;
     const podiumGroup = new THREE.Group(); scene.add(podiumGroup);
@@ -600,6 +606,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     });
     let podiumBuilt = false;
     let podiumCrown: THREE.Group | null = null;
+    const podiumCards = new Map<string, HTMLElement>(), podiumTags = new Map<string, HTMLElement>(), _pv = new THREE.Vector3();
     const podiumSlots: { id: string; x: number; z: number; lx: number; rows: Summary["rows"][number]; won: boolean; nextAt: number }[] = [];
     /** Onde o pódio fica: centro, giro e largura. A câmera e a plataforma seguem isto (antes era fixo e caía dentro de paredes em alguns mapas). */
     const podiumSpot = { x: 0, z: 0, yaw: 0 };
@@ -634,9 +641,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       return best;
     };
     const buildPodium = (s: Summary) => {
-      const rows = [...s.rows].sort((a, b) => (b.mvp ? 1 : 0) - (a.mvp ? 1 : 0) || b.kills - a.kills || b.damage - a.damage).slice(0, 6);
-      const mvp = rows.findIndex((r) => r.mvp);
-      if (mvp >= 0) { const [m] = rows.splice(mvp, 1); rows.splice(Math.floor(rows.length / 2), 0, m); } // MVP no centro do pódio
+      const rows = ordemPodio(s.rows); // MVP no centro do pódio (a mesma ordem dos cartões da tela final)
       const myTeam = s.rows.find((r) => r.you)?.team;
       const spot = findPodiumSpot(rows.length); Object.assign(podiumSpot, { x: spot.x, z: spot.z, yaw: spot.yaw });
       const sn = Math.sin(spot.yaw), cs = Math.cos(spot.yaw);
@@ -680,7 +685,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const raw = (now - last) / 1000;
-      const dt = (window as unknown as { __arenaFixedDt?: number }).__arenaFixedDt ?? Math.min(0.05, raw) * ((window as unknown as { __arenaSlow?: number }).__arenaSlow ?? 1); last = now; // __arenaSlow: câmera lenta só para capturas
+      const dt = (window as unknown as { __arenaFixedDt?: number }).__arenaFixedDt ?? Math.min(0.05, raw) * ((window as unknown as { __arenaSlow?: number }).__arenaSlow ?? 1) * fimSlow; last = now; // __arenaSlow: câmera lenta só para capturas
       if (!paused && !ended) { const ne = escalador.quadro(raw); if (ne !== null) { renderer.setPixelRatio(Math.max(0.5, baseRatio * ne)); fit(); api.perf.escala = ne; if (ne <= ESCALADOR.min + 1e-6 && minions.crowd.enabled) { multidaoSemFolego = true; minions.crowd.enabled = false; } } }
       if (!paused) t += dt;
       const real = readPad();
@@ -902,7 +907,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       const hide = new Set(views.keys());
       for (const c of world.combatants) {
         let v = views.get(c.id);
-        if (v && c.hero !== "dummy" && v.hero !== c.hero) { v.tag.remove(); v.visual.dispose(); v.sil?.geometry.dispose(); disposeAura(v.aura); (v.sil?.material as THREE.Material | undefined)?.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(c.id); v = undefined; }
+        if (v && c.hero !== "dummy" && v.hero !== c.hero) { v.tag.remove(); v.visual.dispose(); fxRoot.remove(v.vroot); v.sil?.geometry.dispose(); disposeAura(v.aura); (v.sil?.material as THREE.Material | undefined)?.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(c.id); v = undefined; }
         if (c.cls) continue;
         if (c.hero === "dummy") {
           const m = dummyMeshes.get(c.id); if (!m) continue;
@@ -925,13 +930,15 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         const dying = v.dyingT >= 0 && v.dyingT < 1.8 && !!dan && !ended;
         const showBody = c.alive || ended || dying;
         v.inst.pivot.visible = showBody;
+        v.vroot.visible = showBody && !ended; // efeitos somem com o corpo (e no pódio); abaixo eles continuam rodando para acabar sozinhos
         if (dying && !c.alive) {
           const { pitch: _a, roll: _b, spin: _c, flip: _d, ...sp } = locoPose(c, t); void _a; void _b; void _c; void _d;
           v.inst.pivot.rotation.set(0, c.yaw + Math.PI, 0);
           v.poser.pose(sp as PoseSpec, dt, 0);
+          if (!paused) v.visual.update(c, events, dt, t);
           v.tag.style.display = "none"; continue;
         }
-        if (!showBody) { v.tag.style.display = "none"; continue; }
+        if (!showBody) { if (!paused) v.visual.update(c, events, dt, t); v.tag.style.display = "none"; continue; }
         if (!ended) {
           const rc = rp(c); v.inst.pivot.position.set(rc.x, rc.y, rc.z);
           const p = v.visual.pose?.(c, t, dt) ?? null;
@@ -964,8 +971,9 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           }
           if (passo > 0) v.poser.pose(spec as PoseSpec, passo, Math.sin(t * 1.7));
           if (c === player) { const tr = (window as unknown as { __arenaTrace?: unknown[] }).__arenaTrace; if (tr) tr.push({ t: +t.toFixed(3), ...probeBody(v.inst, c, v.brain) }); }
+          v.inst.pivot.userData.camDist = c === viewed ? Math.hypot(camera.position.x - c.pos.x, camera.position.y - (c.pos.y + 1.2), camera.position.z - c.pos.z) : undefined; // a capa do Thor some perto da câmera
           if (!paused) v.visual.update(c, events, dt, t);
-        }
+        } else if (!paused) v.visual.update(c, events, dt, t); // fim de partida: termina os efeitos em andamento (não ficam presos no ar)
         if (v.aura) pulseAura(v.aura, t);
         if (v.sil) {
           let show = false;
@@ -983,7 +991,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         v.hpFill.style.transform = `scaleX(${clamp(c.hp / c.maxHp, 0, 1)})`;
       }
       // remove visuais de combatantes que saíram da simulação (corpos antigos da horda)
-      for (const id2 of hide) { const v = views.get(id2); if (!v) continue; v.tag.remove(); v.visual.dispose(); v.sil?.geometry.dispose(); disposeAura(v.aura); (v.sil?.material as THREE.Material | undefined)?.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(id2); }
+      for (const id2 of hide) { const v = views.get(id2); if (!v) continue; v.tag.remove(); v.visual.dispose(); fxRoot.remove(v.vroot); v.sil?.geometry.dispose(); disposeAura(v.aura); (v.sil?.material as THREE.Material | undefined)?.dispose(); scene.remove(v.inst.pivot); v.inst.dispose(); views.delete(id2); }
       for (const [id2, m] of dummyMeshes) if (!world.combatants.some((c) => c.id === id2)) { (m.userData as { tag: HTMLDivElement }).tag.remove(); scene.remove(m); dummyMeshes.delete(id2); }
 
       // orbes e ponto
@@ -1049,10 +1057,11 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
       // fim de partida: depois de 2,6 s mostra o pódio
       if (match.phase === "over") {
-        if (!ended) { ended = true; overT = 0; document.exitPointerLock?.(); flyers.clear(); snd.stopAllLoops(); }
-        overT += dt;
-        if (overT > 2.6 && !summaryShown) {
-          summaryShown = true; const s = match.summary();
+        if (!ended) { ended = true; overT = 0; document.exitPointerLock?.(); flyers.clear(); snd.stopAllLoops(); setMomento(momentoFinal(match.summary())); }
+        overT += Math.min(0.05, raw); // relógio real: a câmera lenta não pode esticar a espera pelo pódio
+        fimSlow = summaryShown ? 1 : 1 - 0.82 * Math.min(1, overT / 0.35);
+        if (overT > 3.2 && !summaryShown) {
+          summaryShown = true; const s = match.summary(); setMomento(null);
           if (cfg.mode !== "treino") { const me = s.rows.find((r) => r.id === match.me.id); if (me) void registrarPartida({ venceu: s.result === "win", abates: me.kills, mortes: me.deaths, onda: s.wave ?? 0 }); } // perfil público; só com conta
           if (cfg.mode === "horda") { const r = nextRecord(loadRecord(), s.wave ?? 0, s.kills ?? 0); saveRecord(r.record); s.record = { ...r.record, newWave: r.newWave, newKills: r.newKills }; }
           buildPodium(s); setSummary(s); setCorte((k) => k + 1); snd.playMusic(trilhaFinal(s), 1.5);
@@ -1065,6 +1074,17 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         const orbit = Math.sin(podiumT * 0.35) * 0.9;
         if (podiumCrown) { podiumCrown.position.y = 2.2 + Math.sin(podiumT * 2) * 0.05; podiumCrown.rotation.y = podiumT * 0.8; }
         camera.position.set(px + orbit * pcs + 8.5 * psn, 1.7, pz - orbit * psn + 8.5 * pcs); camera.lookAt(px, 1.15, pz);
+        // cada cartão da tela final fica embaixo do seu herói: projeta o pé dele e só move o cartão na horizontal (transform)
+        camera.updateMatrixWorld(); const cw = renderer.domElement.clientWidth, ch = renderer.domElement.clientHeight;
+        for (const slot of podiumSlots) {
+          let el = podiumCards.get(slot.id);
+          if (!el || !el.isConnected) { el = document.querySelector<HTMLElement>(`[data-pid="${slot.id}"]`) ?? undefined; if (el) podiumCards.set(slot.id, el); }
+          if (el) { _pv.set(slot.x, 0.4, slot.z).project(camera); el.style.setProperty("--px", `${((_pv.x * 0.5 + 0.5) * cw).toFixed(1)}px`); }
+          // o nome flutua em cima da cabeça (a coroa do MVP fica um pouco acima)
+          let tg = podiumTags.get(slot.id);
+          if (!tg || !tg.isConnected) { tg = document.querySelector<HTMLElement>(`[data-ptag="${slot.id}"]`) ?? undefined; if (tg) podiumTags.set(slot.id, tg); }
+          if (tg) { _pv.set(slot.x, slot.rows.mvp ? 3.05 : 2.55, slot.z).project(camera); tg.style.setProperty("--px", `${((_pv.x * 0.5 + 0.5) * cw).toFixed(1)}px`); tg.style.setProperty("--py", `${((-_pv.y * 0.5 + 0.5) * ch).toFixed(1)}px`); }
+        }
         for (const slot of podiumSlots) {
           const v = views.get(slot.id); if (!v) continue;
           const c = world.combatants.find((x) => x.id === slot.id)!; c.vel = { x: 0, y: 0, z: 0 }; c.grounded = true;
@@ -1123,7 +1143,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         api.perf.fps = fps; api.perf.samples.push(fps); if (api.perf.samples.length > 600) api.perf.samples.shift(); api.perf.min = Math.min(api.perf.min, fps);
         if (fpsEl.current) fpsEl.current.textContent = gnet ? `${fps} FPS · ${gnet.label()}` : `${fps} FPS`;
       }
-      hud.flush(dt, ui, match, paused); // interface a ~15 Hz ou na hora quando há eventos
+      hud.flush(dt, ui, match, paused, specActive && viewed !== player ? viewed : undefined); // interface a ~15 Hz ou na hora quando há eventos
     };
     raf = requestAnimationFrame(loop);
 
@@ -1153,7 +1173,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       <div className="ar-tags" ref={tags} aria-hidden="true" />
       {snap && !summary && snap.phase !== "over" && !(morte && !morte.fechada && !snap.alive) && <Minimap source={miniSrc} />}
       {snap && !summary && !snap.alive && snap.phase !== "over" && morte && !morte.fechada && !paused && <RepeticaoMorte rep={morte.rep} mapa={morte.mapa} onFechar={() => setMorte((m) => (m ? { ...m, fechada: true } : m))} />}
-      {snap && !summary && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} tab={tab} onReplay={morte ? () => setMorte((m) => (m ? { ...m, fechada: false } : m)) : undefined} />}
+      {snap && !summary && !momento && <Hud snap={snap} cfg={{ ...cfg, hero: snap.hero }} kills={kills} banners={banners} alerts={alerts} pops={pops} pad={pad} binds={binds} tab={tab} onReplay={morte ? () => setMorte((m) => (m ? { ...m, fechada: false } : m)) : undefined} />}
       <div className="ar-orbtip" ref={tipEl} hidden aria-hidden="true" />
       <span className="ar-fps" ref={fpsEl} aria-hidden="true" hidden={!showFps} />
       {netWait && <div className="ar-netwait" role="status">Conectando à partida…</div>}
@@ -1204,6 +1224,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           onResume={resume} onExit={onExit} onRematch={onRematch} opcoes={opcoes}
         />
       )}
+      {momento && !summary && <FimMomento momento={momento} />}
       {summary && <SummaryView summary={summary} view={view} onView={setView} onRematch={onRematch} onExit={onExit} />}
     </div>
   );
