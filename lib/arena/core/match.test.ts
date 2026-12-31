@@ -731,10 +731,11 @@ test("keybinds: T e C são teclas fixas (recarga rápida e troca de ombro)", asy
 test("horda: o resumo só lista o esquadrão aliado (inimigos e Sombrios não viram jogadores)", () => {
   const m = mk("horda"); live(m);
   // um herói do time inimigo, como as variantes Sombrias de elite, que entram em `fighters()`
-  const sombrio = m.world.combatants.find((c) => c !== m.player && c.team === m.teams.player && c.hero !== "dummy" && !c.cls)!;
-  sombrio.team = m.teams.foe;
+  const meu = m.player.team, rival = meu === "a" ? "b" : "a";
+  const sombrio = m.world.combatants.find((c) => c !== m.player && c.team === meu && c.hero !== "dummy" && !c.cls)!;
+  sombrio.team = rival;
   const rows = m.summary().rows;
-  assert.ok(rows.length > 0 && rows.every((r) => r.team === m.teams.player), "só o time aliado");
+  assert.ok(rows.length > 0 && rows.every((r) => r.team === meu), "só o time aliado");
   assert.ok(!rows.some((r) => r.id === sombrio.id));
 });
 test("snapshot(subject): vida e herói saem de quem está sendo espectado", () => {
