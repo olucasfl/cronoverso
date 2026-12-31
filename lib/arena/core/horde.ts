@@ -7,15 +7,16 @@ export type MinionCls = "scout" | "gunner" | "tank" | "leaper" | "sniper" | "tow
 
 /** Números das 3 classes comuns da Horda (vida base; cresce 6% por onda). */
 export const MINION = {
-  scout: { nome: "Batedor", hp: 90, speed: 11, radius: 0.4, height: 1.6, dmg: 14, range: 2.3, cooldown: 0.8 },
-  gunner: { nome: "Atirador", hp: 140, speed: 5.2, radius: 0.42, height: 1.7, dmg: 12, range: 30, cooldown: 3.2 },
-  tank: { nome: "Blindado", hp: 520, speed: 4.2, radius: 0.62, height: 2.2, dmg: 32, range: 3.2, cooldown: 2.6, shieldArc: 100, shieldCut: 0.75 },
+  // Ritmo da Horda: a maioria anda devagar e aguenta mais, para dar tempo de ler quem vem e de onde. Só o Rastejante (variante do saltador) é rápido.
+  scout: { nome: "Batedor", hp: 165, speed: 5.4, radius: 0.4, height: 1.6, dmg: 14, range: 2.3, cooldown: 0.9 },
+  gunner: { nome: "Atirador", hp: 250, speed: 3.9, radius: 0.42, height: 1.7, dmg: 12, range: 30, cooldown: 3.4 },
+  tank: { nome: "Blindado", hp: 900, speed: 3.1, radius: 0.62, height: 2.2, dmg: 32, range: 3.2, cooldown: 2.8, shieldArc: 100, shieldCut: 0.75 },
   /** Salta por cima de muros e cai em cima de você: aviso no chão de 0,5 s, dano em área ao pousar. */
-  leaper: { nome: "Saltador", hp: 115, speed: 7.5, radius: 0.42, height: 1.6, dmg: 16, range: 2.3, cooldown: 0.9, leapMin: 6, leapMax: 17, leapCd: 5, leapWind: 0.5, leapDmg: 26, leapRadius: 2.5 },
+  leaper: { nome: "Saltador", hp: 210, speed: 5.2, radius: 0.42, height: 1.6, dmg: 16, range: 2.3, cooldown: 1.0, leapMin: 6, leapMax: 17, leapCd: 6, leapWind: 0.5, leapDmg: 26, leapRadius: 2.5 },
   /** Fica longe e dá um tiro só, forte: a linha vermelha mostra o caminho por 1,1 s antes. */
-  sniper: { nome: "Franco-atirador", hp: 105, speed: 4.4, radius: 0.4, height: 1.8, dmg: 38, range: 48, cooldown: 5.2, wind: 1.1 },
-  /** Voa baixo e rápido até você, pisca e explode em área depois de 0,7 s. Dá para derrubar antes. */
-  drone: { nome: "Drone Bombardeiro", hp: 55, speed: 9.5, radius: 0.4, height: 1, dmg: 0, range: 4, cooldown: 99, hover: 4.5, fuse: 0.7, boomDmg: 36, boomRadius: 3.2 },
+  sniper: { nome: "Franco-atirador", hp: 180, speed: 3.5, radius: 0.4, height: 1.8, dmg: 38, range: 48, cooldown: 5.4, wind: 1.1 },
+  /** Voa baixo até você, pisca e explode em área depois de 0,7 s. Dá para derrubar antes. */
+  drone: { nome: "Drone Bombardeiro", hp: 80, speed: 6.2, radius: 0.4, height: 1, dmg: 0, range: 4, cooldown: 99, hover: 4.5, fuse: 0.7, boomDmg: 36, boomRadius: 3.2 },
   /** Objetivo da onda: parada, alta, atira bolas lentas com aviso. Não conta no limite de inimigos. */
   tower: { nome: "Torre Sombria", hp: 1100, speed: 0.01, radius: 1.3, height: 7, dmg: 30, range: 44, cooldown: 3.4, wind: 0.9 },
 } as const;
@@ -40,11 +41,11 @@ export interface Variant {
 const ATIRADOR = { walk: "atirador/walk", run: "atirador/run", sprint: "atirador/run", atk: "atirador/fire", golpe: 1, idle: "atirador/idle", death: "atirador/die", back: "atirador/back", left: "atirador/strafe_l", right: "atirador/strafe_r" } as const;
 export const VARIANTS: readonly Variant[] = [
   { id: "prisioneiro", nome: "Prisioneiro", cls: "scout", peso: [1, 4, 0.5], tam: [0.92, 1.1], hp: 1, vel: 1, dmg: 1, alt: 1.78, anim: { walk: "horda/walk", run: "horda/injured_run", sprint: "horda/zombie_run", atk: "horda/zombie_punch", golpe: 1.2, idle: "horda/idle", death: "horda/death" } },
-  { id: "escoteira", nome: "Escoteira Infectada", cls: "scout", peso: [4, 0.5, 1], tam: [0.8, 0.95], hp: 0.8, vel: 1.1, dmg: 0.85, alt: 1.62, anim: { walk: "horda/walk", run: "horda/zombie_run", sprint: "horda/zombie_run", atk: "horda/zombie_attack", golpe: 1.2, idle: "horda/idle", death: "horda/death" } },
+  { id: "escoteira", nome: "Escoteira Infectada", cls: "scout", peso: [4, 0.5, 1], tam: [0.8, 0.95], hp: 0.8, vel: 1, dmg: 0.85, alt: 1.62, anim: { walk: "horda/walk", run: "horda/zombie_run", sprint: "horda/zombie_run", atk: "horda/zombie_attack", golpe: 1.2, idle: "horda/idle", death: "horda/death" } },
   { id: "palhaco", nome: "Palhaço Pálido", cls: "scout", peso: [0.5, 1.5, 4], tam: [0.95, 1.12], hp: 1.1, vel: 1.06, dmg: 1.1, alt: 1.86, anim: { walk: "walk", run: "horda/injured_run", sprint: "run", atk: "horda/zombie_punch", golpe: 1.3, idle: "horda/idle", death: "horda/death" } },
   { id: "parasita", nome: "Parasita", cls: "leaper", peso: [1, 1, 1], tam: [0.9, 1.1], hp: 1, vel: 1, dmg: 1.05, alt: 1.74, anim: { walk: "horda/walk", run: "horda/zombie_run", sprint: "horda/zombie_run", atk: "horda/zombie_attack", golpe: 1.3, idle: "horda/idle", death: "horda/death", leap: "horda/leap", tell: "horda/scream" } },
   { id: "zumbia", nome: "Soldada Infectada", cls: "leaper", peso: [1, 3, 1], tam: [0.92, 1.05], hp: 1.1, vel: 1.05, dmg: 1.1, alt: 1.8, anim: { walk: "horda/walk", run: "horda/zombie_run", sprint: "horda/zombie_run", atk: "horda/zombie_attack", golpe: 1.3, idle: "horda/idle", death: "horda/death", leap: "horda/leap", tell: "horda/scream" } },
-  { id: "ch10", nome: "Rastejante", cls: "leaper", peso: [4, 0.5, 1.5], tam: [0.72, 0.88], hp: 0.75, vel: 1.25, dmg: 0.9, alt: 1.77, anim: { walk: "horda/crawl", run: "horda/crawl_run", sprint: "horda/crawl_run", atk: "horda/bite", golpe: 1.3, idle: "horda/crawl", death: "horda/death", leap: "horda/leap", tell: "horda/scream" } },
+  { id: "ch10", nome: "Rastejante", cls: "leaper", peso: [0.7, 0.2, 0.4], tam: [0.72, 0.88], hp: 0.7, vel: 1.9, dmg: 0.9, alt: 1.77, anim: { walk: "horda/crawl", run: "horda/crawl_run", sprint: "horda/crawl_run", atk: "horda/bite", golpe: 1.3, idle: "horda/crawl", death: "horda/death", leap: "horda/leap", tell: "horda/scream" } },
   { id: "abobora", nome: "Abóbora Brutal", cls: "tank", peso: [3, 1, 2], tam: [1.05, 1.25], hp: 1, vel: 1, dmg: 1.1, alt: 2.35, anim: { walk: "horda/walk", run: "horda/injured_run", sprint: "horda/injured_run", atk: "horda/mutant_punch", golpe: 1, idle: "horda/idle", death: "horda/death" } },
   { id: "warrok", nome: "Warrok", cls: "tank", peso: [1, 3, 1], tam: [1.08, 1.3], hp: 1.4, vel: 0.9, dmg: 1.35, alt: 2.7, anim: { walk: "horda/walk", run: "horda/zombie_run", sprint: "horda/zombie_run", atk: "horda/mutant_punch", golpe: 1, idle: "horda/idle", death: "horda/death" } },
   // humanos armados: o atirador (que antes era um drone que pairava) e o franco-atirador agora andam no chão

@@ -433,7 +433,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const fit = () => { const w = el.clientWidth || 1, h = el.clientHeight || 1; renderer.setSize(w, h, false); bloom?.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const ro = new ResizeObserver(fit); ro.observe(el); fit();
     // marcadores do objetivo da Horda: anel no chão, preenchimento pelo progresso e uma coluna de luz
-    const objMarks = [0, 1].map(() => {
+    const objMarks = [0, 1, 2].map(() => {
       const g = new THREE.Group(); g.visible = false;
       const mk = (geo: THREE.BufferGeometry, color: number, op: number, add = true) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false }));
       const ring = mk(new THREE.RingGeometry(0.94, 1, 48), 0xffffff, 0.9); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06;
@@ -442,7 +442,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
       g.add(ring, fill, pillar); scene.add(g);
       return { g, ring, fill, pillar };
     });
-    const objColor = { fountain: 0x2fc4ff, generators: 0xffc21a, tower: 0xff4057 } as const;
+    const objColor = { fountain: 0x2fc4ff, generators: 0xffc21a, tower: 0xff4057, purge: 0xff7a1a } as const;
     const syncObj = (t: number) => {
       const o = match.obj;
       objMarks.forEach((mk, i) => {
