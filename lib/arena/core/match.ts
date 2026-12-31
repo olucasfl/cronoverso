@@ -4,7 +4,7 @@ import { KITS } from "../kits.ts";
 import { BotController, TUNING } from "./ai.ts";
 import { ULT_CHARGE } from "./constants.ts";
 import { makeObjective, objectiveSnap, type ObjSnap, tickGenerators, fountainDrain, FOUNTAIN, type Objective } from "./objective.ts";
-import { BOSS_HP_MULT, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, partyScale, pickSpawnSet, eliteCount, ELITE, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
+import { BOSS_HP_MULT, DIRECTOR, directorBeat, directorOpen, directorOrder, VICTORY_OVERCHARGE, bossHpScale, BOSS_SCALE, partyScale, pickSpawnSet, eliteCount, ELITE, MINION, WAVE_BREAK, bossHero, minionKit, minionWants, planTotal, wavePlan, type MinionCls } from "./horde.ts";
 import { emptyInput, type Combatant, type FxEvent, type Input, type Team } from "./kit.ts";
 import { DEFAULT_MAP, PORTAL_INFO, layoutFor, type MapLayout, type PedestalKind } from "./maps.ts";
 import { add, dist2D, flat, norm, scale, sub, v, yawOf, type V } from "./math.ts";
@@ -143,6 +143,11 @@ export class Match {
   private minSt = new Map<string, { vx: number; vz: number; los: boolean; losAt: number; noLosT: number }>();
   /** Fichas de ataque corpo a corpo: no máximo 3 por alvo atacam juntos; os outros cercam em anel e esperam a vez. */
   private tokens = new AttackTokens(3, 1.2);
+  /** Diretor da Horda: inimigos da onda que ainda não entraram, quando sai o próximo grupo e o estresse medido do grupo. */
+  private reserve: Exclude<MinionCls, "tower">[] = [];
+  private reserveSpawn: ((cls: Exclude<MinionCls, "tower">) => void) | null = null;
+  private dirNext = 0; private dirLast = 0; private waveAt = 0; private dirDmg = 0; private dirPrev = new Map<string, number>();
+  dirMood: "calm" | "normal" | "tense" = "normal";
   private minFrameT = -1; private minList: { id: string; target: string; dist: number }[] = [];
   /** Navegação dos inimigos terrestres da Horda (nasce na primeira vez que precisa; o mapa não muda). */
   /** Peso de cada portal ativo da onda (um despeja mais que os outros). */
@@ -945,7 +950,35 @@ export class Match {
       c.elite = true; c.scale = ELITE.scale; c.radius *= ELITE.scale; c.height *= ELITE.scale;
       this.names.set(id, `${HEROES[h].nome} Sombrio`); c.yaw = yawOf(v(-c.pos.x, 0, -c.pos.z));
     }
-    (["scout", "leaper", "sniper", "drone", "gunner", "tank"] as const).forEach((cls) => { for (let i = 0; i < plan[cls]; i++) add1(cls); });
+    const counts = (["scout", "leaper", "sniper", "drone", "gunner", "tank"] as const).map((cls) => [cls, plan[cls]] as [Exclude<MinionCls, "tower">, number]);
+    const total = counts.reduce((a, [, n]) => a + n, 0), open = directorOpen(total);
+    this.reserve = []; this.reserveSpawn = add1; this.waveAt = w.time; this.dirNext = w.time + 4; this.dirLast = w.time; this.dirDmg = 0; this.dirPrev.clear(); this.dirMood = "normal";
+    if (total <= open) counts.forEach(([cls, n]) => { for (let i = 0; i < n; i++) add1(cls); }); // onda pequena: tudo de uma vez, como antes
+    else { const list = directorOrder(counts); list.slice(0, open).forEach((cls) => add1(cls)); this.reserve = list.slice(open); }
+  }
+  /** Mede o estresse do grupo e solta os próximos inimigos da reserva (só no anfitrião). */
+  private directorTick(dt: number, foes: number) {
+    const w = this.world;
+    if (!this.reserve.length || this.replica || !this.reserveSpawn) return;
+    let maxHp = 0, hp = 0, downed = 0;
+    for (const f of this.friendlies()) {
+      if (!f.alive) { downed++; continue; }
+      maxHp += f.maxHp; hp += f.hp;
+      const prev = this.dirPrev.get(f.id) ?? f.hp;
+      if (f.hp < prev) this.dirDmg += prev - f.hp;
+      this.dirPrev.set(f.id, f.hp);
+    }
+    this.dirDmg *= Math.exp(-dt / 6); // janela de uns 6 s
+    const beat = directorBeat({ hpFrac: maxHp ? hp / maxHp : 0, dmgFrac: maxHp ? this.dirDmg / maxHp : 0, downed, foes, open: directorOpen(foes + this.reserve.length) });
+    this.dirMood = beat.mood;
+    const failsafe = w.time - this.waveAt > DIRECTOR.failsafe; // a onda não pode emperrar esperando respiro
+    // sem ninguém em campo não espera o intervalo todo (no máximo DIRECTOR.emptyMax s desde o último grupo)
+    const due = w.time >= this.dirNext || (foes === 0 && w.time - this.dirLast >= Math.min(beat.interval, DIRECTOR.emptyMax));
+    if (!due && !failsafe) return;
+    const cap = this.party().maxEnemies, alive = () => w.combatants.filter((c) => c.team === "b" && c.alive).length;
+    // só solta enquanto há vaga: quem não cabe continua na reserva (o spawn descartaria o inimigo)
+    for (let i = 0; i < (failsafe ? this.reserve.length : beat.group) && this.reserve.length && alive() < cap; i++) this.reserveSpawn(this.reserve.shift()!);
+    this.dirNext = w.time + (failsafe ? 0 : beat.interval); this.dirLast = w.time;
   }
   /** Último chefe da onda caiu: levanta os aliados caídos e dá Sobrecarga da Vitória (recargas +20% por 12 s). */
   private victoryReward() {
@@ -1046,7 +1079,7 @@ export class Match {
   private beginBreak() {
     const w = this.world;
     if (this.obj && this.obj.kind !== "generators" && !this.obj.failed && !this.obj.done) this.completeObjective(); // chafariz de pé ou torre caída
-    this.obj = null;
+    this.obj = null; this.reserve = [];
     this.hs.phase = "break"; this.hs.timer = this.wave === 0 ? RULES.horda.firstBreak : RULES.horda.breakTime;
     this.pickPortals();
     if (this.wave > 0) {
@@ -1085,8 +1118,8 @@ export class Match {
         this.startObjective(plan);
         this.banner(plan.isBoss ? "boss" : "wave", plan.isBoss ? `ONDA ${this.wave}: CHEFE` : `ONDA ${this.wave}`, `${planTotal(plan)} inimigos`);
       }
-    } else if (!foes.length) this.beginBreak();
-    else this.tickObjective(dt, foes);
+    } else if (!foes.length && !this.reserve.length) this.beginBreak();
+    else { this.tickObjective(dt, foes); this.directorTick(dt, foes.length); }
     this.scores.a = this.wave;
   }
 
@@ -1247,7 +1280,7 @@ export class Match {
     const fighters = this.fighters();
     const board = M === "caos" ? [...fighters].sort((a, b) => this.kc(b) - this.kc(a)).map((c) => ({ id: c.id, nome: this.names.get(c.id) ?? c.id, kills: this.kc(c), you: c === p, leader: c.id === this.leaderId, hero: c.hero })) : [];
     const bosses = w.combatants.filter((c) => c.boss && c.team === "b" && c.alive);
-    const foesLeft = M === "horda" ? w.combatants.filter((c) => c.team === "b" && c.alive).length : undefined;
+    const foesLeft = M === "horda" ? w.combatants.filter((c) => c.team === "b" && c.alive).length + this.reserve.length : undefined;
     const bb = (b: Beacon) => ({ id: b.id, mine: b.team === this.teams.player, progress: Math.min(1, b.progress / RULES.revive.hold), left: Math.max(0, b.expires - w.time) });
     return {
       phase: this.phase, mode: M, hero: this.hero, time: w.time, timer, countdown: Math.max(0, Math.ceil(this.phaseT)),

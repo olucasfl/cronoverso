@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Match } from "./match.ts";
 import { emptyInput, type Combatant } from "./kit.ts";
-import { MINION, minionKit, type MinionCls } from "./horde.ts";
+import { MINION, minionKit, wavePlan, partyScale, directorBeat, directorOpen, directorOrder, type MinionCls } from "./horde.ts";
 import { dist2D, v } from "./math.ts";
 import { makeCombatant } from "./world.ts";
 import { lineClear } from "./terrain.ts";
@@ -127,4 +127,70 @@ test("determinismo: duas partidas iguais geram as mesmas posições dos inimigos
     return list.map((c) => `${c.pos.x.toFixed(4)},${c.pos.z.toFixed(4)}`).join("|");
   };
   assert.equal(trace(), trace());
+});
+
+// ---------------------------------------------------------------- Diretor da Horda
+test("diretor: regras puras (abertura, mistura proporcional, humor pelo estresse)", () => {
+  assert.equal(directorOpen(4), 4, "onda pequena entra inteira");
+  assert.equal(directorOpen(6), 6);
+  assert.equal(directorOpen(20), 11);
+  const ord = directorOrder<string>([["a", 6], ["b", 3], ["c", 1]]);
+  assert.equal(ord.length, 10);
+  assert.deepEqual(directorOrder<string>([["a", 6], ["b", 3], ["c", 1]]), ord, "determinístico");
+  const firstHalf = ord.slice(0, 5);
+  assert.ok(firstHalf.includes("b") && firstHalf.includes("a"), "a abertura já é mista: " + firstHalf.join(""));
+  const base = { hpFrac: 0.9, dmgFrac: 0, downed: 0, foes: 2, open: 12 };
+  const calm = directorBeat(base), normal = directorBeat({ ...base, foes: 12 });
+  const tense = directorBeat({ ...base, hpFrac: 0.3 });
+  assert.equal(calm.mood, "calm"); assert.equal(normal.mood, "normal"); assert.equal(tense.mood, "tense");
+  assert.ok(calm.interval < normal.interval && normal.interval < tense.interval, "calmo empurra, tenso dá respiro");
+  assert.ok(calm.group > normal.group && normal.group > tense.group);
+  assert.equal(directorBeat({ ...base, downed: 1 }).mood, "tense", "aliado caído é tensão");
+  assert.equal(directorBeat({ ...base, dmgFrac: 0.4 }).mood, "tense", "muito dano recente é tensão");
+});
+
+/** Onda grande no meio da arena: devolve a partida, o plano e o que está em campo. */
+function bigWave() {
+  const a = arena();
+  const plan = wavePlan(12, partyScale(1, 3));
+  a.m.hs.phase = "wave";
+  (a.m as unknown as { hordeSpawn: (p: typeof plan) => void }).hordeSpawn(plan);
+  const minions = () => a.w.combatants.filter((c) => c.team === "b" && c.cls && c.alive);
+  const reserve = () => (a.m as unknown as { reserve: string[] }).reserve.length;
+  const total = plan.scout + plan.leaper + plan.sniper + plan.drone + plan.gunner + plan.tank;
+  return { ...a, plan, total, minions, reserve };
+}
+
+test("diretor: só a abertura entra de cara, o resto espera na reserva e o total da onda não muda", () => {
+  const { total, minions, reserve } = bigWave();
+  assert.ok(total > 12, "onda grande de teste: " + total);
+  assert.equal(minions().length, directorOpen(total));
+  assert.equal(reserve(), total - directorOpen(total));
+});
+
+test("diretor: a onda não termina com a reserva cheia e, matando tudo, todos os inimigos do plano acabam entrando", () => {
+  const { m, w, step, total, minions, reserve } = bigWave();
+  const seen = new Set<string>();
+  let limit = 0;
+  while ((reserve() > 0 || minions().length > 0) && limit++ < 60 * 90) {
+    step();
+    for (const c of minions()) seen.add(c.id);
+    if (limit % 30 === 0) for (const c of minions()) w.damage(c, 1e9, c); // o jogador limpa o campo a cada meio segundo
+    if (reserve() > 0) assert.equal(m.hs.phase, "wave", "não vira intervalo com reserva");
+  }
+  assert.equal(reserve(), 0, "reserva esvaziou");
+  assert.equal(seen.size, total, "entraram todos do plano: " + seen.size + "/" + total);
+});
+
+test("diretor: com o grupo em apuros a reserva sai bem mais devagar do que com o grupo bem", () => {
+  const released = (hpFrac: number) => {
+    const { p, step, reserve } = bigWave();
+    p.hp = p.maxHp * hpFrac;
+    const r0 = reserve();
+    for (let i = 0; i < 60 * 16; i++) { p.hp = p.maxHp * hpFrac; step(); }
+    return r0 - reserve();
+  };
+  const bem = released(1), mal = released(0.3);
+  assert.ok(mal < bem, "tenso solta menos que calmo/normal: " + mal + " < " + bem);
+  assert.ok(mal >= 1, "mas não congela: " + mal);
 });

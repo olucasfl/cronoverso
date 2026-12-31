@@ -104,6 +104,27 @@ export function eliteCount(wave: number, party: PartyScale): number {
 }
 export const ELITE = { hpMult: 2.2, scale: 1.2 };
 
+/**
+ * Diretor da Horda (ideia do Diretor de IA de Left 4 Dead, versão leve): a onda tem sempre os mesmos inimigos, mas só uma abertura entra de
+ * uma vez; o resto espera numa reserva e sai em grupos. O ritmo segue o estresse do grupo: calmo (vida alta, pouco dano recente, poucos
+ * inimigos vivos) empurra mais e mais rápido; tenso (vida baixa, muito dano, aliado caído) dá respiro. Nunca muda vida, dano nem a quantidade.
+ */
+export type DirectorMood = "calm" | "normal" | "tense";
+export const DIRECTOR = { openMin: 6, openFrac: 0.55, failsafe: 45, emptyMax: 3 };
+/** Quantos entram de cara. Ondas pequenas (até `openMin`) entram inteiras, como antes. */
+export const directorOpen = (total: number) => Math.min(total, Math.max(DIRECTOR.openMin, Math.ceil(total * DIRECTOR.openFrac)));
+export function directorBeat(s: { hpFrac: number; dmgFrac: number; downed: number; foes: number; open: number }): { mood: DirectorMood; interval: number; group: number } {
+  if (s.hpFrac < 0.45 || s.dmgFrac > 0.25 || s.downed > 0) return { mood: "tense", interval: 9, group: 1 };
+  if (s.hpFrac >= 0.7 && s.dmgFrac < 0.08 && s.foes <= Math.max(2, Math.round(s.open * 0.4))) return { mood: "calm", interval: 2.5, group: 4 };
+  return { mood: "normal", interval: 5, group: 2 };
+}
+/** Mistura as classes na proporção do plano (sem sorteio): a abertura e a reserva têm a mesma cara da onda. */
+export function directorOrder<T extends string>(counts: [T, number][]): T[] {
+  const items: { cls: T; k: number }[] = [];
+  for (const [cls, n] of counts) for (let i = 0; i < n; i++) items.push({ cls, k: (i + 0.5) / n });
+  return items.map((x, idx) => ({ ...x, idx })).sort((a, b) => a.k - b.k || a.idx - b.idx).map((x) => x.cls);
+}
+
 export const planTotal = (p: WavePlan) => p.scout + p.gunner + p.tank + p.leaper + p.sniper + p.drone + p.boss;
 export const BOSS_ORDER: HeroId[] = ["armadura", "bastiao", "estrondo", "tecelao"];
 export const bossHero = (wave: number, i: number): HeroId => BOSS_ORDER[(Math.floor(wave / BOSS_EVERY) - 1 + i) % 4];
