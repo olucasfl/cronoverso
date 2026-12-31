@@ -176,11 +176,19 @@ export function Hud({ snap, cfg, kills, banners, alerts, pops, pad, binds, tab, 
       {tab && <TabBoard snap={snap} />}
       {snap.supremeIn !== undefined && <p className="ar-supreme" key={snap.supremeIn}>Orbe Supremo abre em <b>{snap.supremeIn}</b></p>}
       {snap.objective && snap.mode === "horda" && (
-        <div className={`ar-obj ar-obj-${snap.objective.kind}${snap.objective.failed ? " is-failed" : ""}`} role="status">
-          <b>{snap.objective.failed ? "Objetivo perdido" : snap.objective.title}</b>
+        <div key={snap.objective.idx ?? snap.objective.kind} className={`ar-mis ar-obj-${snap.objective.kind}${snap.objective.failed ? " is-failed" : ""}`} role="status">
+          <small>Missão{snap.objective.rounds && snap.objective.rounds > 0 ? ` · ${snap.objective.rounds === 1 ? "esta rodada" : `${snap.objective.rounds} rodadas`}` : ""}</small>
+          <b>{snap.objective.title}</b>
           <i style={{ ["--p" as string]: String(Math.max(0, Math.min(1, snap.objective.pct))) }} aria-hidden="true" />
-          <span>{snap.objective.detail}</span>
+          <span>
+            {snap.objective.kind === "purge" ? `${snap.objective.count ?? 0}/${snap.objective.target ?? 0} abatidos` : snap.objective.kind === "generators" ? `${snap.objective.nodes.filter((n) => n.pct >= 1).length}/${snap.objective.nodes.length} ativados` : `Torre: ${Math.round(snap.objective.pct * 100)}%`}
+            {snap.objective.roundsLeft !== undefined && <em data-urgent={snap.objective.roundsLeft <= 1 ? "1" : "0"}>{snap.objective.roundsLeft <= 1 ? "Última rodada" : `${snap.objective.roundsLeft} rodadas restantes`}</em>}
+          </span>
+          <u>{snap.objective.detail}</u>
         </div>
+      )}
+      {snap.mode === "horda" && !snap.objective && snap.nextMission && snap.breakIn !== undefined && (
+        <p className="ar-mis-next">Próxima missão na onda {snap.nextMission}</p>
       )}
       {snap.portals && snap.portals.length > 0 && snap.mode === "horda" && (
         <p className="ar-portals" aria-label="Portais da onda">Invasão: {snap.portals.map((p) => <b key={p} title={PORTAL_INFO[p]?.nome} style={PORTAL_INFO[p] ? { background: PORTAL_INFO[p].cor, color: "#10131c" } : undefined}>{p}</b>)}</p>

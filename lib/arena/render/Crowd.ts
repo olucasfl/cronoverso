@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import type { Combatant } from "../core/kit";
-import { sizeOf, variantOf, VARIANTS, type Variant } from "../core/horde.ts";
+import { MINION, sizeOf, variantOf, VARIANTS, type Variant } from "../core/horde.ts";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { loadClipLib, Retargeter, type ClipLib } from "./Animator.ts";
 import type { HeroInstance } from "./AssetPipeline";
 
@@ -20,12 +21,43 @@ import type { HeroInstance } from "./AssetPipeline";
  * Enquanto o arquivo de uma variante não carrega, o inimigo continua sendo desenhado pelo robô de `Minions`.
  */
 
-type State = "idle" | "walk" | "run" | "sprint" | "atk" | "hit" | "death" | "jump" | "fall";
-const CLIP_KEY: Record<State, string> = { idle: "idle", walk: "walk", run: "run", sprint: "sprint", atk: "melee_punch", hit: "hit_react", death: "death", jump: "jump", fall: "fall" };
+type State = "idle" | "walk" | "run" | "sprint" | "back" | "left" | "right" | "atk" | "hit" | "death" | "jump" | "fall" | "tell";
+/** Clipe de cada estado quando a variante não define o seu (então vale o dos heróis). */
+const CLIP_KEY: Record<State, string> = { idle: "idle", walk: "walk", run: "run", sprint: "sprint", back: "walk", left: "walk", right: "walk", atk: "melee_punch", hit: "hit_react", death: "death", jump: "jump", fall: "fall", tell: "idle" };
 /** Instante (s) em que cada golpe acerta dentro do clipe: a animação começa perto dele, para o dano e o movimento coincidirem. */
-const IMPACT: Record<string, number> = { "horda/zombie_attack": 1.2, "horda/zombie_punch": 0.63, "horda/mutant_punch": 0.3, melee_punch: 0.5 };
-const keyOf = (v: Variant, st: State) => (st === "walk" || st === "run" || st === "sprint" || st === "atk" ? v.anim[st] : CLIP_KEY[st]);
-const LOOPS = new Set<State>(["idle", "walk", "run", "sprint", "fall"]);
+const IMPACT: Record<string, number> = { "horda/zombie_attack": 1.2, "horda/zombie_punch": 0.63, "horda/mutant_punch": 0.3, "horda/bite": 1.0, melee_punch: 0.5 };
+const keyOf = (v: Variant, st: State) => {
+  if (st === "jump" || st === "fall") return v.anim.leap ?? CLIP_KEY[st];
+  const o = (v.anim as unknown as Record<string, string | number | undefined>)[st];
+  return typeof o === "string" ? o : CLIP_KEY[st];
+};
+const LOOPS = new Set<State>(["idle", "walk", "run", "sprint", "back", "left", "right", "fall"]);
+const LOCO = new Set<State>(["idle", "walk", "run", "sprint", "back", "left", "right"]);
+
+/** Armas dos humanos (o pacote vem sem arma): uma malha só por arma, compartilhada por todos, presa à mão direita. */
+const ARMA = {
+  fuzil: { len: 0.8, pos: [0, 0.06, 0.02] as const, rot: [0, 0, 0] as const },
+  sniper: { len: 1.15, pos: [0, 0.06, 0.02] as const, rot: [0, 0, 0] as const },
+};
+const gunCache = new Map<string, THREE.Mesh>();
+function makeGun(kind: "fuzil" | "sniper"): THREE.Mesh {
+  let m = gunCache.get(kind);
+  if (!m) {
+    const L = ARMA[kind].len, parts: THREE.BufferGeometry[] = [];
+    const box = (x: number, y: number, z: number, px: number, py: number, pz: number) => { const g = new THREE.BoxGeometry(x, y, z); g.translate(px, py, pz); parts.push(g); };
+    const cyl = (r: number, l: number, pz: number, py = 0) => { const g = new THREE.CylinderGeometry(r, r, l, 8); g.rotateX(Math.PI / 2); g.translate(0, py, pz); parts.push(g); };
+    box(0.06, 0.1, L * 0.4, 0, 0, L * 0.1);        // corpo
+    box(0.05, 0.1, 0.07, 0, -0.1, 0.02);           // empunhadura
+    box(0.055, 0.13, L * 0.3, 0, -0.02, -L * 0.3); // coronha
+    cyl(0.018, L * 0.45, L * 0.5);                 // cano
+    if (kind === "sniper") cyl(0.03, 0.26, L * 0.14, 0.09); else box(0.04, 0.05, 0.12, 0, 0.075, L * 0.1);  // luneta / mira
+    m = new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshStandardMaterial({ color: "#2a2d33", roughness: 0.45, metalness: 0.7 }));
+    for (const g of parts) g.dispose();
+    gunCache.set(kind, m);
+  }
+  const c = m.clone(); const a = ARMA[kind]; c.position.set(...a.pos); c.rotation.set(...a.rot); c.castShadow = false; c.name = "arma";
+  return c;
+}
 const SHADOW_MAX = 10;
 const URL = (id: string) => `/models/arena/horda/${id}.glb`;
 
@@ -38,7 +70,7 @@ interface Inst {
   a: Asset; root: THREE.Group; mesh: THREE.SkinnedMesh; mats: THREE.MeshStandardMaterial[];
   mixer: THREE.AnimationMixer; acts: Map<State, THREE.AnimationAction>;
   state: State | ""; lock: number; acc: number; k: number; phase: number;
-  lastHp: number; lastNext: number; lastWind: boolean; lastAir: boolean; hitCool: number; flash: number; tint: number; scale: number;
+  lastHp: number; lastNext: number; lastWind: boolean; lastAir: boolean; hitCool: number; flash: number; tint: number; scale: number; fireIn: number; locT: number;
 }
 
 const decI16 = (s: string) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Int16Array(u.buffer); };
@@ -64,7 +96,7 @@ export class Crowd {
   constructor(private parent: THREE.Object3D) { parent.add(this.group); this.group.name = "crowd"; }
 
   /** Começa a baixar os arquivos (todos, ou só os das classes pedidas) para não aparecer robô no meio da onda. */
-  warm(classes: readonly string[] = ["scout", "leaper", "tank"]) {
+  warm(classes: readonly string[] = ["scout", "leaper", "tank", "gunner", "sniper"]) {
     this.ensureLib();
     for (const v of VARIANTS) if (classes.includes(v.cls)) this.load(v);
   }
@@ -80,7 +112,7 @@ export class Crowd {
     void Promise.all([new GLTFLoader().loadAsync(URL(v.id)), this.ensureLib()]).then(([gltf]) => {
       if (!this.lib) throw new Error("clips");
       this.assets.set(v.id, this.build(v, gltf.scene, this.lib));
-    }).catch(() => this.assets.set(v.id, "failed"));
+    }).catch((e) => { console.warn("[crowd] modelo não carregou:", v.id, e); this.assets.set(v.id, "failed"); });
   }
 
   private build(v: Variant, tpl: THREE.Object3D, lib: ClipLib): Asset {
@@ -110,6 +142,8 @@ export class Crowd {
     if (clips.size < 6) throw new Error("clipes");
     // a textura entra em sRGB e o material nunca pede a lista de ossos de novo
     sm.frustumCulled = true;
+    const hand = bones.get(boneKey("RightHand"));
+    if (v.arma && hand) hand.add(makeGun(v.arma));
     return { v, tpl, clips, speeds, atkKey: v.anim.atk, h, free: [] };
   }
 
@@ -132,7 +166,7 @@ export class Crowd {
     m.castShadow = false; m.receiveShadow = true;
     for (const x of mats) { x.emissive = new THREE.Color(0, 0, 0); x.roughness = Math.max(0.6, x.roughness); x.metalness = 0; }
     const mixer = new THREE.AnimationMixer(model);
-    return { a, root, mesh: m, mats, mixer, acts: new Map(), state: "", lock: 0, acc: 0, k: 0, phase: 0, lastHp: 1, lastNext: 0, lastWind: false, lastAir: false, hitCool: 0, flash: 0, tint: -1, scale: 1 };
+    return { a, root, mesh: m, mats, mixer, acts: new Map(), state: "", lock: 0, acc: 0, k: 0, phase: 0, lastHp: 1, lastNext: 0, lastWind: false, lastAir: false, hitCool: 0, flash: 0, tint: -1, scale: 1, fireIn: 0, locT: 0 };
   }
 
   private release(id: string, i: Inst) {
@@ -173,7 +207,7 @@ export class Crowd {
       if (!i) {
         i = this.spawn(a); this.live.set(o.id, i);
         const h = (o.id.length * 131 + Math.floor(o.pos.x * 7) * 17) >>> 0;
-        i.phase = (h % 1000) / 1000; i.k = h % 4; i.lastHp = o.hp; i.lastNext = ((o.kit as { next?: number })?.next ?? 0); i.state = ""; i.lock = 0; i.hitCool = 0; i.flash = 0; i.tint = -1;
+        i.phase = (h % 1000) / 1000; i.k = h % 4; i.lastHp = o.hp; i.lastNext = ((o.kit as { next?: number })?.next ?? 0); i.state = ""; i.lock = 0; i.hitCool = 0; i.flash = 0; i.tint = -1; i.fireIn = 0; i.locT = 0;
         const sz = o.scale ?? sizeOf(a.v, o.id); i.scale = sz * (a.v.alt / a.h); i.root.scale.setScalar(i.scale);
       }
       this.owned.add(o.id); this.seen.add(o.id);
@@ -206,7 +240,7 @@ export class Crowd {
   private drive(i: Inst, o: Combatant, dt: number, sim: number) {
     const k = (o.kit ?? {}) as { next?: number; winding?: boolean; air?: boolean };
     const a = i.a, vis = i.scale;
-    i.lock = Math.max(0, i.lock - dt); i.hitCool = Math.max(0, i.hitCool - dt);
+    i.lock = Math.max(0, i.lock - dt); i.hitCool = Math.max(0, i.hitCool - dt); i.locT = Math.max(0, i.locT - dt);
     const hit = o.hp < i.lastHp - 0.001 && o.alive; const big = i.lastHp - o.hp >= o.maxHp * 0.14;
     if (hit) i.flash = 1; i.lastHp = o.hp;
     i.flash = Math.max(0, i.flash - dt * 7);
@@ -214,7 +248,12 @@ export class Crowd {
     const speed = Math.hypot(o.vel.x, o.vel.z);
     const next = k.next ?? 0, swung = next > i.lastNext + 0.05 && next - sim > 0.2 && o.cls !== "tank"; i.lastNext = next;
     const wind = !!k.winding, air = !!k.air;
-    if (o.cls === "tank" ? wind && !i.lastWind : swung) {
+    const ranged = o.cls === "gunner" || o.cls === "sniper";
+    if (ranged) {
+      // mira durante o aviso e dispara quando o tiro sai (atirador: 0,5 s depois; franco-atirador: ao fim da mira)
+      if (wind && !i.lastWind) i.fireIn = o.cls === "sniper" ? MINION.sniper.wind : 0.5;
+      if (i.fireIn > 0) { i.fireIn -= dt; if (i.fireIn <= 0) { this.play(i, "atk", 0.05, 1.7); i.lock = 0.4; } }
+    } else if (o.cls === "tank" ? wind && !i.lastWind : swung) {
       // o golpe do blindado acerta 0,7 s depois do aviso; o dos outros, na hora: a animação começa já perto do impacto
       const imp = IMPACT[a.atkKey] ?? 0.5, dur = a.clips.get("atk")?.duration ?? 1, D = o.cls === "tank" ? 0.7 : 0.14;
       const rate = o.cls === "tank" ? Math.min(1.3, Math.max(0.45, imp / D)) : a.v.anim.golpe, from = Math.max(0, imp - D * rate);
@@ -224,11 +263,23 @@ export class Crowd {
     i.lastWind = wind; i.lastAir = air;
     if (i.lock <= 0) {
       let st: State, rate = 1;
-      if (air) st = o.vel.y > 0 ? "jump" : "fall";
+      if (air) st = a.v.anim.leap || o.vel.y > 0 ? "jump" : "fall";
+      else if (o.cls === "leaper" && wind && a.clips.has("tell")) st = "tell";
       else if (speed < 0.35) st = "idle";
-      else if (speed < 1.8) st = "walk"; else if (speed < 5.2) st = "run"; else st = "sprint";
-      if (st === "walk" || st === "run" || st === "sprint") { const cs = a.speeds.get(st) || 1; rate = Math.min(st === "sprint" ? 3 : 2.2, Math.max(0.5, speed / (cs * vis))); }
-      this.play(i, st, st === "idle" ? 0.25 : 0.18, rate);
+      else {
+        st = speed < 1.8 ? "walk" : speed < 5.2 ? "run" : "sprint";
+        if (ranged) {
+          // o atirador olha para o alvo e anda para os lados e para trás: escolhe o clipe pela direção do corpo
+          const fx = -Math.sin(o.yaw), fz = -Math.cos(o.yaw), fwd = o.vel.x * fx + o.vel.z * fz, side = -o.vel.x * fz + o.vel.z * fx;
+          if (Math.abs(side) > 0.6 && Math.abs(side) > Math.abs(fwd) * 0.8) st = side > 0 ? "right" : "left";
+          else if (fwd < -0.4 * speed) st = "back";
+        }
+      }
+      if (LOCO.has(st) && st !== i.state && LOCO.has(i.state as State) && i.locT > 0) st = i.state as State; // sem tremer entre dois clipes
+      if (st !== i.state && LOCO.has(st)) i.locT = 0.25;
+      if (st !== "idle" && LOCO.has(st)) { const cs = a.speeds.get(st) || 1; rate = Math.min(st === "sprint" ? 3 : 2.4, Math.max(0.5, speed / (cs * vis))); }
+      if (st === "tell") rate = 2.2;
+      if (st !== i.state || LOOPS.has(st)) this.play(i, st, st === "idle" ? 0.25 : st === "tell" ? 0.08 : 0.18, rate, st === "tell" ? 0.6 : 0);
     }
     const hp = Math.max(0, Math.min(1, o.hp / o.maxHp));
     this.paint(i, 0.55 + 0.45 * hp, i.flash);
