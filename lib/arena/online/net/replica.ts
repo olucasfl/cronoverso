@@ -59,7 +59,7 @@ export class ReplicaDriver {
       }
       const s = this.cs.buffer.sample(b.id, now) ?? b;
       const old = c.status;
-      applyBody(c, { ...(latest?.bodies.find((o) => o.id === b.id) ?? b), x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, yaw: s.yaw }, w.time);
+      applyBody(c, { ...(latest?.bodies.find((o) => o.id === b.id) ?? b), x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, yaw: s.yaw, grounded: s.grounded }, w.time);
       void old;
       if (b.k) c.kit = revive(b.k, (id) => w.combatants.find((o) => o.id === id)) as Record<string, unknown>;
       if (c.hero !== b.hero && b.hero !== "dummy") { c.hero = b.hero as HeroId; c.maxHp = HEROES[b.hero as HeroId].hp; }

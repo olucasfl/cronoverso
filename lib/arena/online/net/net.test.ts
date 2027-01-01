@@ -88,7 +88,7 @@ test("outros jogadores: interpolação ~100 ms atrás, suave mesmo com perda e j
     if (prev) { const st = Math.hypot(body.x - prev.x, body.z - prev.z); maxStep = Math.max(maxStep, st / Math.max(0.05, Math.hypot(body.vx, body.vz) * TICK)); }
     prev = { x: body.x, z: body.z };
     // posição real do servidor no instante que estamos desenhando
-    const tt = s.ca.buffer.serverNow(s.net.now) - 0.1;
+    const tt = s.ca.buffer.serverNow(s.net.now) - s.ca.buffer.delay;
     const h = hist.find((e) => e.t >= tt);
     if (h) { maxErr = Math.max(maxErr, Math.hypot(h.x - body.x, h.z - body.z)); samples++; }
   });
@@ -201,7 +201,7 @@ test("réplica: o convidado vê a mesma partida (corpos, fase, placar, eventos) 
       if (c.id === "u2" || c.hero === "dummy") continue;
       const r = rep.world.combatants.find((o) => o.id === c.id);
       // compara com onde o servidor estava no instante que a réplica está desenhando (agora - 100 ms de interpolação)
-      const tt = cs.buffer.serverNow(net.now) - 0.1, ref = hist.get(c.id)?.find((e) => e.t >= tt);
+      const tt = cs.buffer.serverNow(net.now) - cs.buffer.delay, ref = hist.get(c.id)?.find((e) => e.t >= tt);
       if (r && ref && c.alive && r.alive) { maxErr = Math.max(maxErr, Math.hypot(r.pos.x - ref.x, r.pos.z - ref.z)); frames++; }
     }
   }
@@ -336,4 +336,40 @@ test("gestos online: o gesto de um jogador chega na réplica do outro (e o do an
   assert.deepEqual(noHost.map((e) => [e.owner, e.id]), [["host-user", 1], ["u2", 2]], "o servidor viu um gesto de cada, sem repetir");
   const deHost = naReplica.filter((e) => e.owner === "host-user");
   assert.ok(deHost.length >= 1 && deHost[0].id === 1, "o convidado viu o gesto do anfitrião: " + JSON.stringify(naReplica));
+});
+
+/** Corpo que corre a 8 m/s no tempo do servidor; o buffer é alimentado como a rede real faria e desenhado a 60 quadros por segundo. */
+function correr(opts: { ritmo: number; entrega: (t: number) => number }) {
+  const b = new SnapshotBuffer();
+  const V = 8, passo = 0.05; // servidor: snapshot a cada 50 ms de jogo
+  const envios: { at: number; time: number }[] = [];
+  const duracao = 12, T = duracao * opts.ritmo;
+  for (let st = passo; st < T; st += passo) envios.push({ at: opts.entrega(st / opts.ritmo), time: st });
+  envios.sort((a, c) => a.at - c.at || a.time - c.time);
+  let i = 0, prev: number | null = null, parados = 0, quadros = 0, maxPasso = 0;
+  for (let now = 0; now < duracao - 0.5; now += 1 / 60) {
+    while (i < envios.length && envios[i].at <= now) {
+      const e = envios[i++];
+      b.push({ t: "snap", tick: 0, time: e.time, act: true, ack: {}, bodies: [{ id: "x", hero: "armadura", team: "a", ctrl: "remote", x: V * e.time, y: 0, z: 0, vx: V, vy: 0, vz: 0, yaw: 0, hp: 1, maxHp: 1, alive: true, grounded: true, ult: 0, cd: {}, st: {} }] }, e.at);
+    }
+    const s = b.sample("x", now);
+    if (s && now > 4) {
+      if (prev !== null) { const d = s.x - prev; quadros++; if (d < V * opts.ritmo / 60 * 0.3) parados++; maxPasso = Math.max(maxPasso, d / (V * opts.ritmo / 60)); }
+    }
+    if (s) prev = s.x;
+  }
+  return { parados, quadros, maxPasso };
+}
+
+test("anfitrião em câmera lenta (0,5x): o corpo remoto segue fluido, sem congelar e teleportar", () => {
+  const r = correr({ ritmo: 0.5, entrega: (t) => t + 0.05 });
+  assert.ok(r.quadros > 300);
+  assert.ok(r.parados / r.quadros < 0.03, `quadros parados: ${r.parados}/${r.quadros}`);
+  assert.ok(r.maxPasso < 2.2, `maior passo / esperado: ${r.maxPasso}`);
+});
+
+test("rede em rajadas (snapshots chegam juntos a cada ~300 ms): sem congelar e teleportar", () => {
+  const r = correr({ ritmo: 1, entrega: (t) => Math.ceil(t / 0.3) * 0.3 + 0.04 });
+  assert.ok(r.parados / r.quadros < 0.05, `quadros parados: ${r.parados}/${r.quadros}`);
+  assert.ok(r.maxPasso < 2.2, `maior passo / esperado: ${r.maxPasso}`);
 });
