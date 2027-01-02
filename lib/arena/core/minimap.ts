@@ -36,7 +36,7 @@ export function miniData(m: Match): MiniData {
   return {
     radius: m.map.viewRadius ?? m.map.radius, terrain: m.map.terrain, pillars: m.map.obstacles,
     portals: m.map.portals.map((q) => ({ ...q, active: m.waveSpawn.includes(q.label) })),
-    zonas: M === "treino" ? TREINO_ZONAS.map((z) => ({ x: z.x, z: z.z, r: z.r, cor: z.cor, letra: z.nome.charAt(0) })) : undefined,
+    zonas: M === "treino" ? TREINO_ZONAS.map((z) => ({ x: z.x, z: z.z, r: z.r, cor: z.cor, letra: z.letra })) : undefined,
     point: M === "dominacao" ? m.map.point : null, zone: m.zoneRadius, peds,
     me: { x: p.pos.x, z: p.pos.z, dx: d.x, dz: d.z, alive: p.alive }, allies, foes,
   };

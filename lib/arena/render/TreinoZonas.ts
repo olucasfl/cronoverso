@@ -15,6 +15,10 @@ export function buildTreinoZonas(scene: THREE.Scene) {
       const inG = new THREE.RingGeometry(z.r * 0.55 - 0.08, z.r * 0.55, 48).rotateX(-Math.PI / 2), inM = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
       const inner = new THREE.Mesh(inG, inM); inner.position.set(z.x, 0.05, z.z); inner.renderOrder = 1; root.add(inner);
       keep.push(fillG, fillM, ringG, ringM, inG, inM);
+      // facho de luz: as zonas ficam a 50 m ou mais, e o facho mostra de longe onde cada uma começa
+      const beamG = new THREE.CylinderGeometry(0.45, 0.45, 46, 10, 1, true), beamM = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false, side: THREE.DoubleSide });
+      const beam = new THREE.Mesh(beamG, beamM); beam.position.set(z.x, 23, z.z); beam.renderOrder = 1; root.add(beam);
+      keep.push(beamG, beamM);
     }
     // placa
     const c = document.createElement("canvas"); c.width = 768; c.height = 192; const x = c.getContext("2d")!;
@@ -24,7 +28,7 @@ export function buildTreinoZonas(scene: THREE.Scene) {
     x.fillStyle = "#b9c4dc"; x.font = "600 34px 'Rajdhani', 'Arial Narrow', sans-serif"; x.fillText(z.dica, 40, 148, 700);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, toneMapped: false });
-    const sp = new THREE.Sprite(mat); sp.scale.set(6.4, 1.6, 1); sp.position.set(z.x, z.id === "tiro" || z.id === "percurso" ? 9.5 : 6.6, z.z); sp.renderOrder = 10; root.add(sp);
+    const sp = new THREE.Sprite(mat); const far = Math.hypot(z.x, z.z - 14) > 30, k = far ? 1.7 : 1; sp.scale.set(6.4 * k, 1.6 * k, 1); sp.position.set(z.x, z.id === "tiro" || z.id === "percurso" ? 9.5 : far ? 9 : 6.6, z.z); // as distantes são maiores para ler do pátio sp.renderOrder = 10; root.add(sp);
     keep.push(tex, mat);
   }
   return { dispose() { scene.remove(root); for (const k of keep) k.dispose(); } };

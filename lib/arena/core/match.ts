@@ -15,7 +15,7 @@ import { rosterFor } from "./modes.ts";
 import { jsonSafe, revive, type NetEv, type NetMatch } from "./netstate.ts";
 import type { AbilityKey, ArenaMapId, Difficulty, GameModeId, HeroId } from "./types";
 import { SimWorld, makeCombatant } from "./world.ts";
-import { TREINO_ACORDA, TREINO_HORDA, TREINO_LARGADA, TREINO_RESPAWN, TREINO_SPARRING, zonaDe, type TreinoZona } from "./treino-zonas.ts";
+import { TREINO_ACORDA, TREINO_HORDA, TREINO_LARGADA, TREINO_RESPAWN, TREINO_SPARRING, zonaDe, type TreinoZonaId } from "./treino-zonas.ts";
 
 /** Vaga de uma partida online (além do anfitrião): humano remoto ou bot, com herói e time da sala. */
 export interface OnlineSlot { id: string; name: string; hero: HeroId; team: Team; human: boolean }
@@ -373,8 +373,8 @@ export class Match {
   }
   cycleHero() { this.swapHero(HERO_CYCLE[(HERO_CYCLE.indexOf(this.hero) + 1) % HERO_CYCLE.length]); }
   /** Treino: moradores das estações (um posto por inimigo; o inimigo que cai volta inteiro ao mesmo posto). */
-  private tslots: { zona: TreinoZona["id"]; kind: "minion" | "hero"; cls?: Exclude<import("./horde.ts").MinionCls, "tower">; tema?: "i" | "p" | "c"; home: { x: number; z: number }; idx: number; id: string; deadAt: number }[] = [];
-  private trainHome = new Map<string, { zona: TreinoZona["id"]; home: { x: number; z: number } }>();
+  private tslots: { zona: TreinoZonaId; kind: "minion" | "hero"; cls?: Exclude<import("./horde.ts").MinionCls, "tower">; tema?: "i" | "p" | "c"; home: { x: number; z: number }; idx: number; id: string; deadAt: number }[] = [];
+  private trainHome = new Map<string, { zona: TreinoZonaId; home: { x: number; z: number } }>();
   private trainAwake = new Set<string>();
   private botsOff = false;
   toggleBots() { if (this.cfg.mode !== "treino") return; this.botsOff = !this.botsOff; this.alert(this.botsOff ? "Inimigos passivos: só passeiam" : "Inimigos ativos: atacam quando você chega perto", "info"); }
@@ -597,7 +597,7 @@ export class Match {
   }
   private buildTrainSlots() {
     this.tslots = [];
-    TREINO_HORDA.forEach((q, i) => this.tslots.push({ zona: "horda", kind: "minion", cls: q.cls, tema: q.tema, home: { x: q.x, z: q.z }, idx: i, id: "", deadAt: -1 }));
+    TREINO_HORDA.forEach((q, i) => this.tslots.push({ zona: q.zona, kind: "minion", cls: q.cls, tema: q.tema, home: { x: q.x, z: q.z }, idx: i, id: "", deadAt: -1 }));
     TREINO_SPARRING.forEach((q, i) => this.tslots.push({ zona: "sparring", kind: "hero", home: { x: q.x, z: q.z }, idx: i, id: "", deadAt: -1 }));
     for (const sl of this.tslots) this.spawnTrainSlot(sl);
   }
