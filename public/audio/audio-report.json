@@ -418,5 +418,141 @@
   "pico_depois_db": -1.5,
   "lufs": -17.1,
   "bytes": 40260
+ },
+ {
+  "slot": "optimus/truck_loop",
+  "origem": "spinopel vintage-truck-driving, emendado em laço (crossfade 0,28 s; o fim termina onde o começo continua)",
+  "duracao_s": 3.66,
+  "ganho_db": -0.2,
+  "pico_depois_db": -3,
+  "bytes": 44244
+ },
+ {
+  "slot": "optimus/truck_start",
+  "origem": "freesound_community transformers-sound 0–1,2 s (Atropelar: vira caminhão)",
+  "duracao_s": 1.23,
+  "ganho_db": 4.0,
+  "pico_depois_db": -1.5,
+  "bytes": 15091
+ },
+ {
+  "slot": "optimus/weapon_switch",
+  "origem": "freesound_community transformers-sound 0–0,42 s, mais agudo (trocar arma)",
+  "duracao_s": 0.21,
+  "ganho_db": 4.1,
+  "pico_depois_db": -1.5,
+  "bytes": 2866
+ },
+ {
+  "slot": "optimus/transform_back",
+  "origem": "freesound_community transformation-3 1,0–2,05 s (volta a robô)",
+  "duracao_s": 1.1,
+  "ganho_db": -0.5,
+  "pico_depois_db": -1.5,
+  "bytes": 13524
+ },
+ {
+  "slot": "optimus/transform_ult",
+  "origem": "freesound_community transformation-3 inteiro (Ultimate: transformação longa)",
+  "duracao_s": 2.72,
+  "ganho_db": -0.5,
+  "pico_depois_db": -1.5,
+  "bytes": 32959
+ },
+ {
+  "slot": "optimus/axe_swing",
+  "origem": "freesound_community swoosh-5 0,12–1,05 s (machado, golpe pesado)",
+  "duracao_s": 0.97,
+  "ganho_db": -0.8,
+  "pico_depois_db": -1.5,
+  "bytes": 11956
+ },
+ {
+  "slot": "optimus/dodge",
+  "origem": "freesound_community swoosh-4 0,28–0,95 s (rolamento)",
+  "duracao_s": 0.71,
+  "ganho_db": -0.6,
+  "pico_depois_db": -1.5,
+  "bytes": 8822
+ },
+ {
+  "slot": "optimus/step_1",
+  "origem": "freesound_community 3-legged-robot-walker 3.7 s (passo pesado 1)",
+  "duracao_s": 0.5,
+  "ganho_db": -0.7,
+  "pico_depois_db": -1.5,
+  "bytes": 6314
+ },
+ {
+  "slot": "optimus/step_2",
+  "origem": "freesound_community 3-legged-robot-walker 6.6 s (passo pesado 2)",
+  "duracao_s": 0.5,
+  "ganho_db": -0.7,
+  "pico_depois_db": -1.5,
+  "bytes": 6314
+ },
+ {
+  "slot": "optimus/step_3",
+  "origem": "freesound_community 3-legged-robot-walker 7.9 s (passo pesado 3)",
+  "duracao_s": 0.5,
+  "ganho_db": 5.8,
+  "pico_depois_db": -1.5,
+  "bytes": 6314
+ },
+ {
+  "slot": "optimus/step_4",
+  "origem": "freesound_community 3-legged-robot-walker 9.2 s (passo pesado 4)",
+  "duracao_s": 0.5,
+  "ganho_db": -0.8,
+  "pico_depois_db": -1.5,
+  "bytes": 6314
+ },
+ {
+  "slot": "optimus/ion_shot",
+  "origem": "Kenney sci-fi laserLarge_000 (mais grave) + impact impactPlate_light_001 (canhão de íons)",
+  "duracao_s": 0.76,
+  "ganho_db": -1.5,
+  "pico_depois_db": -1.5,
+  "bytes": 9449
+ },
+ {
+  "slot": "optimus/cannon",
+  "origem": "Kenney sci-fi laserLarge_004 (bem grave) + lowFrequency_explosion_000 (tiro carregado)",
+  "duracao_s": 1.2,
+  "ganho_db": -1.1,
+  "pico_depois_db": -1.5,
+  "bytes": 14778
+ },
+ {
+  "slot": "optimus/ram_hit",
+  "origem": "Kenney impact impactMetal_heavy_001 + impactPunch_heavy_002 (atropelamento)",
+  "duracao_s": 0.5,
+  "ganho_db": 0.9,
+  "pico_depois_db": -1.5,
+  "bytes": 6314
+ },
+ {
+  "slot": "optimus/axe_hit",
+  "origem": "Kenney impact impactPlate_heavy_002 + impactMetal_medium_001 (machado acerta)",
+  "duracao_s": 0.52,
+  "ganho_db": -0.1,
+  "pico_depois_db": -1.5,
+  "bytes": 6627
+ },
+ {
+  "slot": "optimus/slam",
+  "origem": "Kenney impactPlate_heavy_003 + lowFrequency_explosion_000 + impactMetal_heavy_002 (pancada do machado no chão)",
+  "duracao_s": 1.04,
+  "ganho_db": 0.4,
+  "pico_depois_db": -1.5,
+  "bytes": 12897
+ },
+ {
+  "slot": "optimus/ram_rev",
+  "origem": "Kenney sci-fi thrusterFire_001 0,1–1,0 s (motor acelera na investida)",
+  "duracao_s": 0.94,
+  "ganho_db": 1.6,
+  "pico_depois_db": -1.5,
+  "bytes": 11643
  }
 ]

@@ -22,10 +22,14 @@ const SUBSTEP = 0.2;
 
 /** Tamanho do Hulk em relação aos outros heróis. */
 export const HULK_SCALE = 1.3;
+/** Optimus Prime: um pouco maior que os outros (a ideia é não passar muito deles). */
+export const OPTIMUS_SCALE = 1.1;
+/** Quanto o modelo de cada herói nasce maior que o padrão (a simulação e o visual usam o mesmo fator). */
+export const heroScale = (hero: string): number => (hero === "colosso" ? HULK_SCALE : hero === "optimus" ? OPTIMUS_SCALE : 1);
 export function makeCombatant(id: string, hero: HeroId | "dummy", team: Team, hp: number, pos: V = v(), ctrl: Combatant["ctrl"] = "dummy"): Combatant {
   const cd = {} as Combatant["cd"];
   for (const k of ABILITY_KEYS) cd[k] = 0;
-  const big = hero === "colosso" ? HULK_SCALE : 1; // o Hulk é maior que os outros: o corpo e o visual crescem juntos
+  const big = heroScale(hero); // Hulk e Optimus são maiores que os outros: o corpo e o visual crescem juntos
   return {
     id, team, hero, pos: { ...pos }, vel: v(), yaw: 0, radius: BODY.radius * big, height: BODY.height * big, ...(big !== 1 ? { scale: big } : {}),
     hp, maxHp: hp, alive: true, grounded: true, cd, ult: 0, status: {}, gravityScale: 1, moveLock: false, kit: {}, ctrl,

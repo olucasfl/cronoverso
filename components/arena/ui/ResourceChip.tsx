@@ -12,6 +12,7 @@ const PRIMARIO: Record<HeroId, { label: RegExp; glyph: "flame" | "shield" | "bol
   estrondo: { label: /Tempestade/, glyph: "bolt" },
   tecelao: null,
   colosso: { label: /Fúria/, glyph: "flame" },
+  optimus: null, // a arma em uso aparece no próprio botão direito
 };
 const GLYPH = {
   flame: "M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z",

@@ -17,6 +17,20 @@ export interface HeroLore {
 }
 
 export const LORE: Record<HeroId, HeroLore> = {
+  optimus: {
+    identidade: "Optimus Prime · o comandante que vira caminhão",
+    historia: [
+      "Na Arena, ele chega como um robô de combate com dois equipamentos: um canhão de íons para a distância e um machado de energon para o corpo a corpo. A troca leva um instante, então vale escolher a arma antes da luta.",
+      "Quando o espaço aperta, ele se transforma em caminhão: atravessa a luta em linha reta, lança quem estiver no caminho e volta ao robô do outro lado.",
+    ],
+    estilo: "Versátil e direto. Escolhe a arma pela distância e usa o caminhão para atravessar a luta e lançar quem estiver no caminho.",
+    dificuldade: "Média",
+    combina: "Heróis que seguram o inimigo no lugar: o Atropelar e o Machado no Chão acertam melhor em alvos presos.",
+    sofre: "Quem se mexe de lado e atira de longe: o Atropelar vai em linha reta e o caminhão não desvia.",
+    fortes: ["Canhão e machado cobrem todas as distâncias", "Atropelar lança os inimigos para o alto e reposiciona", "Comboio Supremo dá velocidade, resistência e imunidade a controle"],
+    fracos: ["Não voa e não tem defesa: o Rolamento é a única saída", "A troca de arma leva 0,35 s sem atacar", "O Atropelar e o Comboio são previsíveis em linha reta"],
+    curiosidade: "A transformação do jogo usa os próprios painéis do modelo: rodas, cabine e braços deslizam até virar o caminhão.",
+  },
   bastiao: {
     identidade: "Steve Rogers · o soldado que virou símbolo",
     historia: [

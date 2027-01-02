@@ -81,7 +81,7 @@ export const RULES = {
 } as const;
 
 const NAMES = ["Alfa", "Bravo", "Delta", "Eco", "Foxtrot", "Gama", "Hotel"];
-const HERO_CYCLE: HeroId[] = ["armadura", "tecelao", "bastiao", "estrondo", "colosso"];
+const HERO_CYCLE: HeroId[] = ["armadura", "tecelao", "bastiao", "estrondo", "colosso", "optimus"];
 const CD_KEYS: AbilityKey[] = ["Q", "E", "SHIFT", "V", "RMB"];
 const hash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
 
@@ -791,7 +791,7 @@ export class Match {
    * Estrondo: tempestade de raios sobre o grupo. Armadura: chuva de mísseis. Bastião: abalo sísmico em volta. Tecelão: armadilhas de teia.
    */
   private bossSignature(b: Combatant) {
-    const w = this.world, SIG: Record<string, number> = { estrondo: 9, armadura: 10, bastiao: 11, tecelao: 8, colosso: 11 };
+    const w = this.world, SIG: Record<string, number> = { estrondo: 9, armadura: 10, bastiao: 11, tecelao: 8, colosso: 11, optimus: 10 };
     const cd = SIG[b.hero]; if (!cd) return;
     const next = this.sigAt.get(b.id) ?? w.time + 6;
     if (!this.sigAt.has(b.id)) this.sigAt.set(b.id, next);
@@ -821,10 +821,12 @@ export class Match {
       strike(b.pos.x, b.pos.z, 7, 48, 1.1);
     } else if (b.hero === "colosso") {
       for (let i = 0; i < 3; i++) { const t = targets[i % targets.length], p = i < targets.length ? { x: t.pos.x, z: t.pos.z } : around(t, 7); strike(p.x, p.z, 4.5, 45, 1.2 + i * 0.35); }
+    } else if (b.hero === "optimus") {
+      for (let i = 0; i < 4; i++) { const t = targets[i % targets.length], p = i < targets.length ? { x: t.pos.x, z: t.pos.z } : around(t, 8); strike(p.x, p.z, 3, 40, 1.1 + i * 0.22); }
     } else {
       for (const t of targets) strike(t.pos.x, t.pos.z, 3, 22, 0.9, (f) => w.applyStatus(f, "webbed", 1.8));
     }
-    this.banner("boss", "GOLPE DO CHEFE", ({ estrondo: "Tempestade sombria", armadura: "Chuva de mísseis", bastiao: "Abalo sísmico", colosso: "Pisotada gama", tecelao: "Armadilhas de teia" } as Record<string, string>)[b.hero] ?? "");
+    this.banner("boss", "GOLPE DO CHEFE", ({ estrondo: "Tempestade sombria", armadura: "Chuva de mísseis", bastiao: "Abalo sísmico", colosso: "Pisotada gama", optimus: "Salva de íons", tecelao: "Armadilhas de teia" } as Record<string, string>)[b.hero] ?? "");
   }
 
   private fighters() { return this.world.combatants.filter((c) => c.hero !== "dummy" && !c.cls && !(c.boss && c.team === "b" && this.cfg.mode === "horda")); }

@@ -17,7 +17,7 @@ import { crossed, loadPrefs, type AudioPrefs, type Canal } from "@/lib/arena/aud
 import { createGameNet, type NetBoot } from "@/lib/arena/online/net/gameNet";
 import { Match, type Orb, type OnlineSlot, type Alert, type Banner, type HudSnap, type KillEntry, type MatchConfig, type Summary } from "@/lib/arena/core/match";
 import { clamp, flat, yawDir } from "@/lib/arena/core/math";
-import { HULK_SCALE } from "@/lib/arena/core/world";
+import { heroScale } from "@/lib/arena/core/world";
 import type { AbilityKey, HeroId } from "@/lib/arena/core/types";
 import { readPad, EMPTY_PAD, type PadState } from "@/lib/arena/gamepad";
 import { touch, isTouchDevice, loadTouchPrefs, assistAim } from "@/lib/arena/touch";
@@ -298,7 +298,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     const scene = arena.scene;
     const poeira = new Poeira(scene);
     const flash = new MuzzleFlash(scene);
-    const FLASH_COR: Record<string, string> = { armadura: "#9fe8ff", tecelao: "#ffffff", bastiao: "#9ec8ff", estrondo: "#ffe9a0", colosso: "#b6ff6a" };
+    const FLASH_COR: Record<string, string> = { armadura: "#9fe8ff", tecelao: "#ffffff", bastiao: "#9ec8ff", estrondo: "#ffe9a0", colosso: "#b6ff6a", optimus: "#9fe0ff" };
     const FLASH_EV = new Set(["shot", "salvo", "webshot", "boltShot", "beamStart", "meleeSwing"]);
     const _fp = new THREE.Vector3();
     const minions = new Minions(scene);
@@ -332,6 +332,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
     syncLegacy(snd.prefs);
     snd.playMusic(null, 1.5); // dentro da partida não há música: clareza total para efeitos e passos
     const flyers = new Set<string>();
+    const trucks = new Set<string>();
     const sndFwd = new THREE.Vector3();
     const gnet = netBoot ? createGameNet(match, netBoot) : null;
     netRef.current = gnet;
@@ -477,7 +478,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         if (c.hero === "tecelao" && !c.boss) liftDark(inst);
         applyRim(inst.model, rimColor(c.team, player.team, c === player), c === player ? 0.5 : 0.6);
         let aura: THREE.Group | undefined;
-        const extra = (c.scale ?? 1) / (c.hero === "colosso" ? HULK_SCALE : 1); // o modelo do Hulk já nasce maior
+        const extra = (c.scale ?? 1) / heroScale(c.hero); // o modelo do Hulk e do Optimus já nasce maior
         if (extra !== 1) inst.pivot.scale.setScalar(extra);
         if (c.boss || c.elite) aura = corruptBoss(inst, extra);
         const { tag, fill } = makeTag(c);
@@ -933,7 +934,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
           const ph = an.phase, marks = an.contactsOf(an.clipName), sp2 = Math.hypot(c.vel.x, c.vel.z);
           if (v.stepPh !== undefined && marks.length && sp2 > 2.5) {
             const n = crossed(v.stepPh, ph, marks).length;
-            if (n) { if (c.id === player.id) for (let i = 0; i < n; i++) snd.footstep({ own: true }); else snd.footstep({ pos: c.pos, tier: 3 }); }
+            if (n) { if (c.id === player.id) for (let i = 0; i < n; i++) snd.footstep({ own: true, hero: c.hero }); else snd.footstep({ pos: c.pos, tier: 3, hero: c.hero }); }
           }
           v.stepPh = ph;
         }
@@ -946,6 +947,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
             if (e.kind === "emote") { const em = emoteDe(e.data.id); if (em && !(own && performance.now() - emoteLocalAt < 2500)) tocarEmote(oc, em); }
             else if (e.kind !== "hit" || e.owner !== oc.id) { const ve = views.get(oc.id); if (ve?.emote && world.time - ve.emote.since > 0.25 && !PASSIVE_FX.has(e.kind)) { ve.inst.anim?.cancelOver(0.15); ve.emote = undefined; } } // atacar ou usar poder interrompe a dança
             if (e.kind === "flightStart") flyers.add(oc.id); else if (e.kind === "flightEnd") { flyers.delete(oc.id); snd.stopLoop(oc.id); }
+            else if (e.kind === "optimus_truck_on") trucks.add(oc.id); else if (e.kind === "optimus_truck_off") { trucks.delete(oc.id); snd.stopLoop("truck" + oc.id); }
             for (const so of soundsForEvent(oc.hero, e.kind, e.data)) {
               const d = Math.hypot(oc.pos.x - player.pos.x, oc.pos.z - player.pos.z), enemy = oc.team !== player.team;
               // P1: habilidades/ultimates do jogador · P2: tiros e golpes dele e ameaças inimigas perto · P3: o resto (bots, aliados)
@@ -978,6 +980,12 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
         }
         // habilidades sem arquivo na Fase 1 mantêm o som procedural antigo; as que tocaram um arquivo próprio não empilham
         if (!snd.recentOwn(0.25)) for (const k of abFired) sfx.ability(k);
+        // motor do Optimus em laço enquanto ele é caminhão; para ao voltar a robô ou morrer
+        for (const id of [...trucks]) {
+          const tc = world.combatants.find((x) => x.id === id);
+          if (!tc || !tc.alive) { trucks.delete(id); snd.stopLoop("truck" + id); continue; }
+          snd.startLoop("truck" + id, "optimus/truck_loop", { own: id === player.id, pos: tc.pos, tier: id === player.id ? 2 : 3 });
+        }
         // propulsores em laço: um por voador, seguindo o corpo; para ao morrer
         for (const id of [...flyers]) {
           const fc = world.combatants.find((x) => x.id === id);
@@ -1181,7 +1189,7 @@ export default function Game({ cfg, onExit, onRematch, net, roster, room, onRoun
 
       // fim de partida: depois de 2,6 s mostra o pódio
       if (match.phase === "over") {
-        if (!ended) { ended = true; overT = 0; document.exitPointerLock?.(); flyers.clear(); snd.stopAllLoops(); setMomento(momentoFinal(match.summary())); }
+        if (!ended) { ended = true; overT = 0; document.exitPointerLock?.(); flyers.clear(); trucks.clear(); snd.stopAllLoops(); setMomento(momentoFinal(match.summary())); }
         overT += Math.min(0.05, raw); // relógio real: a câmera lenta não pode esticar a espera pelo pódio
         fimSlow = summaryShown ? 1 : 1 - 0.82 * Math.min(1, overT / 0.35);
         if (overT > 3.2 && !summaryShown) {

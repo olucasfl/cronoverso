@@ -37,4 +37,4 @@ export function detalheEfetivo(lista: readonly Detalhe[]): Detalhe | null {
 }
 
 /** Nomes dos heróis para o texto da atividade (lista própria para a página do site não carregar o motor 3D só por causa disso). */
-export const NOMES_HEROIS: Record<string, string> = { armadura: "Homem de Ferro", tecelao: "Homem-Aranha", bastiao: "Capitão América", estrondo: "Thor", colosso: "Hulk" };
+export const NOMES_HEROIS: Record<string, string> = { armadura: "Homem de Ferro", tecelao: "Homem-Aranha", bastiao: "Capitão América", estrondo: "Thor", colosso: "Hulk", optimus: "Optimus Prime" };

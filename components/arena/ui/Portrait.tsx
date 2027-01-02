@@ -21,6 +21,9 @@ function HeroIcon({ hero }: { hero: HeroId | "dummy" }) {
   if (hero === "estrondo") return (
     <svg {...common}><path d="M10 7h24a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3Z" /><path d="M20 22h4v20a2 2 0 0 1-4 0V22Z" /><path d="m27 9-6 7h4l-3 6 8-8h-4l3-5h-2Z" fill="#0b0f18" /></svg>
   );
+  if (hero === "optimus") return (
+    <svg {...common}><path d="M5 34V17a2 2 0 0 1 2-2h18v19H5Z" /><path d="M25 22h8l8 8v4H25V22Z" /><circle cx="14" cy="36" r="4" fill="#0b0f18" /><circle cx="34" cy="36" r="4" fill="#0b0f18" /></svg>
+  );
   if (hero === "colosso") return (
     <svg {...common}><path d="M12 22v-8a3 3 0 0 1 6 0v-3a3 3 0 0 1 6 0v-1a3 3 0 0 1 6 0v2a3 3 0 0 1 6 0v14c0 8-5 13-12 13h-3c-5 0-9-4-9-9v-7Z" /></svg>
   );

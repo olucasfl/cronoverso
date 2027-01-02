@@ -60,9 +60,13 @@ const BIP_PART: Record<string, string> = { Shoulder: "clavicle", Arm: "upperarm"
 const ARMA_CORE: Record<string, string> = { Hips: "pelvis", Spine: "spine01", Spine1: "spine03", Spine2: "spine05", Neck: "neck01", Head: "head" };
 const BIP_CORE: Record<string, string> = { Hips: "bip001pelvis", Spine: "bip001spine", Spine1: "bip001spine1", Spine2: "bip001spine2", Neck: "bip001neck", Head: "bip001head" };
 
+/** Optimus (Bayformers 2007): ossos `bn_*` (normalizados: `bnlupperarm01`...); não tem Spine/Spine1/ToeBase (o peito é um osso só) nem clavícula separada. */
+const BN_PART: Record<string, string> = { Shoulder: "shoulder01", Arm: "upperarm01", ForeArm: "forearm01", Hand: "wrist01", UpLeg: "thigh01", Leg: "knee01", Foot: "foot01", ToeBase: "toe01" };
+const BN_CORE: Record<string, string> = { Hips: "bnpelvis01", Spine: "bnsemosso", Spine1: "bnsemosso", Spine2: "bnchest01", Neck: "bnneck01", Head: "bnhead01" };
 export function boneName(hero: HeroId, canon: string): string {
   const side = /^(Left|Right)(.+)$/.exec(canon);
   switch (hero) {
+    case "optimus": return side ? "bn" + (side[1] === "Left" ? "l" : "r") + BN_PART[side[2]] : BN_CORE[canon]; // os ossos do mapa vêm normalizados (sem "_")
     case "bastiao":
     case "estrondo": return "mixamorig" + canon.toLowerCase();
     case "tecelao": return "mixamorig" + canon.toLowerCase() + TEC_SUFFIX[canon];

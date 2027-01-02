@@ -28,7 +28,7 @@ const FRAG = `
     gl_FragColor = vec4(col, a);
   }`;
 
-const HERO_COLOR: Record<string, number> = { armadura: 0x4fe3ff, tecelao: 0xe6f1ff, estrondo: 0xffe14a, bastiao: 0x8fd0ff, colosso: 0x8cff5a };
+const HERO_COLOR: Record<string, number> = { armadura: 0x4fe3ff, tecelao: 0xe6f1ff, estrondo: 0xffe14a, bastiao: 0x8fd0ff, colosso: 0x8cff5a, optimus: 0x58d8ff };
 const _c = new THREE.Color();
 
 export function createTracers(scene: THREE.Scene, isHostile: (teamOf: { team: string }) => boolean) {

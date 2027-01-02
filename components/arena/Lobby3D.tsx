@@ -298,7 +298,7 @@ export function Lobby3D({ emoteReq, onGesto, gesto, perfil = false, coberto = fa
           placeProps(m.inst);
           capeSimDe(m.inst)?.update(dt, NO_VEL); // capa do Thor: tecido simulado também no lobby
         });
-        for (let i = 0; i < 4; i++) { const hh = squadRef.current?.[i]?.hero; place(i, hh === "colosso" ? (painelDireita ? 2.75 : 3.05) : hh ? (painelDireita ? 2.25 : 2.45) : portrait ? 0.7 : 1.0); } // o Hulk tem 2,3 m: a etiqueta sobe junto; no celular deitado ela desce para não cobrir a barra do topo
+        for (let i = 0; i < 4; i++) { const hh = squadRef.current?.[i]?.hero; place(i, hh === "colosso" ? (painelDireita ? 2.75 : 3.05) : hh === "optimus" ? (painelDireita ? 2.4 : 2.65) : hh ? (painelDireita ? 2.25 : 2.45) : portrait ? 0.7 : 1.0); } // o Hulk tem 2,3 m: a etiqueta sobe junto; no celular deitado ela desce para não cobrir a barra do topo
       } else {
         // volta ao enquadramento do perfil (o modo esquadrão afasta a câmera e ela não voltava)
         camera.position.set((1 - es) * 0.9 + Math.sin(t * 0.13) * 0.45, (camera.aspect < 1 ? 0.7 : 0.55) + Math.sin(t * 0.09) * 0.05, camDist);

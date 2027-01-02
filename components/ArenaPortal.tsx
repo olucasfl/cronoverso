@@ -10,6 +10,7 @@ const ELENCO: { id: HeroId; nome: string; cor: string }[] = [
   { id: "bastiao", nome: "Capitão América", cor: "#2f7bff" },
   { id: "estrondo", nome: "Thor", cor: "#2fc4ff" },
   { id: "colosso", nome: "Hulk", cor: "#3ddc5a" },
+  { id: "optimus", nome: "Optimus Prime", cor: "#e8392f" },
 ];
 
 /** O único lugar do site com o botão Jogar: um cartão animado no topo do perfil (Conta), direto para a Arena. Só aparece para quem tem conta; a Home não tem botão de jogar. */

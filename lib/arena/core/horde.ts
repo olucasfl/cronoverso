@@ -189,7 +189,7 @@ export function directorOrder<T extends string>(counts: [T, number][]): T[] {
 }
 
 export const planTotal = (p: WavePlan) => p.scout + p.gunner + p.tank + p.leaper + p.sniper + p.drone + p.boss;
-export const BOSS_ORDER: HeroId[] = ["armadura", "bastiao", "estrondo", "tecelao", "colosso"];
+export const BOSS_ORDER: HeroId[] = ["armadura", "bastiao", "estrondo", "tecelao", "colosso", "optimus"];
 export const bossHero = (wave: number, i: number): HeroId => BOSS_ORDER[(Math.floor(wave / BOSS_EVERY) - 1 + i) % BOSS_ORDER.length];
 
 const FAKE_ID = "armadura" as HeroId;

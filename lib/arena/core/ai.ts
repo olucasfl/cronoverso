@@ -34,6 +34,7 @@ const PROFILE: Record<HeroId, { prefer: [number, number]; attack: number; shiftM
   bastiao: { prefer: [3, 6], attack: 5, shiftMin: 8, guardKey: "RMB", guardHold: 1.8 },
   estrondo: { prefer: [8, 16], attack: 24, shiftMin: 10, guardKey: "RMB", guardHold: 1.2 },
   colosso: { prefer: [2, 5], attack: 5, shiftMin: 8, guardKey: "RMB", guardHold: 1.3 },
+  optimus: { prefer: [4, 11], attack: 22, shiftMin: 9, guardKey: null, guardHold: 0 }, // o RMB é a troca de arma, não uma defesa
 };
 
 type Mode = "engage" | "retreat" | "cover" | "disengage";
@@ -452,6 +453,15 @@ export class BotController {
         else if ((d2 < 7 || (d2 < 10 && target.pos.y > 1.2)) && ready("Q") && los && roll()) inp.pressed.Q = true;
         else if (d2 < 4 && ready("V") && los && roll()) inp.pressed.V = true;
         else if (d2 < 3.2 && ready("RMB") && w.rng() < 0.1) this.guard(b, inp, { guardKey: "RMB", guardHold: 1.1 }, t);
+        break;
+      }
+      case "optimus": { // canhão de longe, machado de perto; o Atropelar fecha a distância
+        const weapon = (self.kit as { weapon?: string }).weapon;
+        if (ready("RMB") && ((d2 > 9 && weapon === "axe") || (d2 < 4 && weapon === "gun")) && w.rng() < 0.5) inp.pressed.RMB = true;
+        else if (ready("E") && d2 > 8 && d2 < 20 && los && roll()) inp.pressed.E = true;
+        else if (ready("Q") && d2 > 7 && d2 < 30 && los && roll()) inp.pressed.Q = true;
+        else if (ready("V") && d2 < 4 && los && roll()) inp.pressed.V = true;
+        else if (ready("SHIFT") && d2 < 6 && w.rng() < 0.08) inp.pressed.SHIFT = true;
         break;
       }
       case "estrondo": {

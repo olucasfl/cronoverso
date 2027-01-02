@@ -9,6 +9,8 @@ const MODELOS = [
   { heroi: "Capitão América (escudo)", modelo: "Escudo Capitán América", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
   { heroi: "Thor", modelo: "Thor (texturizado e riggado)", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
   { heroi: "Hulk", modelo: "Cartoonic Hulk (texturizado e riggado)", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
+  { heroi: "Optimus Prime", modelo: "Optimus Prime Style 2007 Bayformers (corpo e transformação)", autor: "não informado no arquivo", fonte: "", licenca: "não informada" },
+  { heroi: "Optimus Prime (canhão, machado e animações)", modelo: "Transformers Eternal War Optimus Prime", autor: "OrangeSauceu", fonte: "https://sketchfab.com/3d-models/transformers-eternal-war-optimus-prime-756a777b214c4405a62c425f0992264d", licenca: "CC-BY-4.0" },
 ];
 
 /** Animações: pacotes do Mixamo (Adobe), convertidos para clipes compactos e religados a cada herói. */
@@ -20,7 +22,7 @@ export default function Creditos() {
       <p><Link href="/arena">← Voltar à Arena</Link></p>
       <h1>Créditos da Arena de Heróis</h1>
       <p>
-        A Arena é um projeto de fã, sem fins comerciais. Os heróis são Homem de Ferro, Homem-Aranha, Capitão América, Thor e Hulk,
+        A Arena é um projeto de fã, sem fins comerciais. Os heróis são Homem de Ferro, Homem-Aranha, Capitão América, Thor, Hulk e Optimus Prime,
         com as mesmas fotos do Cronoverso. Sem ligação com os titulares dos personagens.
       </p>
       <table>
@@ -44,12 +46,18 @@ export default function Creditos() {
         <a href="http://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer" target="_blank">CC-BY-4.0</a>. Só as animações foram usadas, convertidas para o esqueleto do Hulk da Arena.
       </p>
       <p>Os arquivos originais não vão para o repositório; só os clipes convertidos (<code>public/models/arena/anims/clips.json</code>). Cada clipe usado está listado em <code>tools/anims/selecao.json</code>.</p>
+      <p>
+        Optimus Prime: o corpo, a transformação em caminhão e a textura vêm do modelo 2007 Bayformers; o canhão, o machado e as animações de andar, correr, atirar e golpear vêm de
+        &quot;<a href="https://sketchfab.com/3d-models/transformers-eternal-war-optimus-prime-756a777b214c4405a62c425f0992264d" rel="noopener noreferrer" target="_blank">Transformers Eternal War Optimus Prime</a>&quot;
+        by OrangeSauceu, licensed under <a href="http://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer" target="_blank">CC-BY-4.0</a>, convertidos para o esqueleto de 2007. Transformers é marca da Hasbro; projeto de fã, sem ligação com os titulares.
+      </p>
       <h2>Sons</h2>
       <p>
         Os efeitos de arma e habilidade vêm de faixas baixadas de bancos de áudio gratuitos (Pixabay e Freesound: dragon-studio, yodguard, universfield,
         benvibrant, zenosounds, daviddumaisaudio e outros). Licença: conforme a página de origem de cada faixa; a confirmação por arquivo ainda está pendente.
         Passos, o laser do repulsor, o crítico, o bloqueio pesado e o estrondo do Mjölnir usam também o pacote <a href="https://kenney.nl" rel="noopener noreferrer" target="_blank">Impact Sounds / Sci-fi Sounds da Kenney</a> (CC0, domínio público).
         Trilhas: tema do lobby (nastelbom), fanfare de vitória (thesilentthunder) e música de derrota (sonic289), também de bancos gratuitos; licença conforme a página de origem, ainda a confirmar.
+        Optimus Prime: motor do caminhão (spinopel), transformação, passos do andador de três pernas, swooshes e &quot;transformers sound&quot; (freesound_community), mais impactos e lasers da Kenney, gerados por <code>tools/audio/optimus.py</code>.
         Os originais não entram no repositório; só os cortes normalizados em <code>public/audio/</code>, gerados por <code>tools/audio/processar.mjs</code>.
       </p>
       <h2>Agradecimentos</h2>

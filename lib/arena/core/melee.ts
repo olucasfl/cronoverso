@@ -13,6 +13,7 @@ export const MELEE: Record<HeroId, MeleeSpec> = {
   estrondo: { dmg: 18, range: 3.0, cd: 0.5, knock: 0 },
   armadura: { dmg: 15, range: 2.8, cd: 0.45, knock: 1 },
   colosso: { dmg: 24, range: 3.2, cd: 0.55, knock: 4 },
+  optimus: { dmg: 20, range: 3.0, cd: 0.5, knock: 2 },
   tecelao: { dmg: 14, range: 3.2, cd: 0.4, knock: 0, airBonus: 1.25, entangledBonus: 20 },
 };
 /** O golpe acerta durante estes segundos (cada alvo uma vez só). */

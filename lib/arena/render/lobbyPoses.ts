@@ -28,6 +28,10 @@ const POSES: Record<HeroId, PoseSpec> = {
     thighR: [-0.14, -0.97, -0.14], calfR: [-0.06, -0.98, -0.18], footR: [0, -0.1, 1],
   },
   // Postura firme: martelo pendurado na mão direita, braço esquerdo relaxado.
+  optimus: {
+    upperArmL: [0.3, -0.93, 0.1], foreArmL: [0.15, -0.8, 0.55], upperArmR: [-0.3, -0.93, 0.1], foreArmR: [-0.15, -0.8, 0.55],
+    thighL: [0.16, -0.99, 0.02], calfL: [0.08, -1, -0.08], footL: [0, -0.15, 1], thighR: [-0.16, -0.99, 0.02], calfR: [-0.08, -1, -0.08], footR: [0, -0.15, 1],
+  },
   // Parado e pesado: braços longe do tronco, pernas abertas.
   colosso: {
     upperArmL: [0.55, -0.82, 0.12], foreArmL: [0.3, -0.7, 0.6], upperArmR: [-0.55, -0.82, 0.12], foreArmR: [-0.3, -0.7, 0.6],

@@ -120,7 +120,8 @@ export class SoundEngine {
   }
 
   /** Passo `n` (0..4 sorteado se omitido). */
-  footstep(o: PlayOpts & { variant?: number } = {}) {
+  footstep(o: PlayOpts & { variant?: number; hero?: string } = {}) {
+    if (o.hero === "optimus") return this.play(`optimus/step_${1 + Math.floor(Math.random() * 4)}`, o); // passos de metal pesado
     return this.play(`shared/footstep_${1 + (o.variant ?? Math.floor(Math.random() * 5))}`, o);
   }
 

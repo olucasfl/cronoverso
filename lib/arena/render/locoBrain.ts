@@ -36,6 +36,11 @@ export const OVERS: Record<string, Record<string, Over>> = {
   tecelao: {
     wallJump: { clip: "wall_jump", from: 0.1, speed: 1.5, mask: "all" }, sling_kick: { clip: "flip_kick", from: 0.55, speed: 2.0, mask: "all" } },
   bastiao: { bastiao_dash: { clip: "attack_shield_bash", from: 0.28, speed: 1.5, mask: "all" }, bastiao_swing: { clip: "attack_shield_bash", from: 0.36, speed: 1.4 }, bastiao_throw: { clip: "ability_throw", from: 0.88, speed: 1.4 } },
+  // Optimus: clipes do Eternal War (optimus/*). O golpe do machado escolhe o clipe pelo passo do combo (tratado em `onEvent`)
+  optimus: {
+    optimus_shot: { clip: "atk_gun", from: 0, speed: 1.7, recoil: 0.03 }, optimus_cannon_start: { clip: "cannon", from: 0, speed: 1.0 },
+    optimus_dodge: { clip: "dodge", from: 0, speed: 1.3, mask: "all" }, optimus_slam_start: { clip: "atk_axe0", from: 0, speed: 1.0, mask: "all" },
+  },
   estrondo: {
     swing: { clip: "attack_hammer", from: 0.51, speed: 1.4 }, hammerThrow: { clip: "attack_hammer", from: 0.51, speed: 1.4 },
     boltShot: { clip: "ability_lightning", from: 0.93, speed: 1.5, recoil: 0.03 }, ultCast: { clip: "ability_lightning", from: 0.93, speed: 1.2 },
@@ -113,6 +118,11 @@ export class LocoBrain {
     if (hero === "tecelao" && kind === "zipEnd" && data?.swing && an.has("sw_rel")) { an.playOver("sw_rel", { mask: "all", speed: 1.1, fadeIn: 0.07, fadeOut: 0.22 }); return; }
     if (hero === "tecelao" && kind === "swingJump" && an.overName === "sw_rel") { an.cancelOver(0.1); return; }
     if (hero === "colosso" && this.colossoEvent(an, kind, data)) return;
+    if (hero === "optimus" && kind === "optimus_swing") {
+      const step = (data?.step as number) ?? 0, clip = "atk_axe" + step;
+      if (an.has(clip)) { an.playOver(clip, { speed: (step === 2 ? 1.0 : 1.3) * jitter(), from: 0, mask: step === 2 ? "all" : "upper", fadeIn: 0.05, fadeOut: 0.2 }); this.armsUntil = -9; }
+      return;
+    }
     const o = OVERS[hero]?.[kind];
     if (o && an.has(o.clip)) {
       an.playOver(o.clip, { speed: o.speed * jitter(), from: o.from, mask: o.mask ?? "upper" });
@@ -131,6 +141,7 @@ export class LocoBrain {
       if (data?.double || data?.tag === "salvo") { this.armsUntilL = t + 0.5; this.armsUntilR = t + 0.5; } else if (side < 0) this.armsUntilL = t + 0.5; else this.armsUntilR = t + 0.5;
       return;
     }
+    if (hero === "optimus") return; // braços sempre do clipe: não há pose procedural
     if (!NOT_ACTION.test(kind)) this.armsUntil = t + 0.5;
   }
 

@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { BODY } from "../core/constants";
-import { HULK_SCALE } from "../core/world";
+import { heroScale } from "../core/world";
 import type { HeroDefinition, HeroId } from "../core/types";
 import { HEROES, HERO_ORDER } from "../heroes";
 import { ClipLayer } from "./ClipLayer";
@@ -16,6 +16,7 @@ const SHIELD_URL = "/models/arena/escudo.glb";
 const WEIGHT: Record<string, number> = {
   "/models/arena/armadura.glb": 768_000,
   "/models/arena/colosso.glb": 760_000,
+  "/models/arena/optimus.glb": 980_000,
   "/models/arena/tecelao.glb": 4_900_000,
   "/models/arena/bastiao.glb": 810_000,
   "/models/arena/estrondo.glb": 820_000,
@@ -158,7 +159,7 @@ export async function instantiateHero(id: HeroId, maxAniso = 4): Promise<HeroIns
   if (mj) hammer = mj;
 
   const box = skinnedBox(model, hammer);
-  const k = (BODY.height * (id === "colosso" ? HULK_SCALE : 1)) / (box.max.y - box.min.y); // o Hulk já nasce 30% maior (a simulação usa o mesmo fator)
+  const k = (BODY.height * heroScale(id)) / (box.max.y - box.min.y); // o Hulk e o Optimus já nascem maiores (a simulação usa o mesmo fator)
   model.scale.setScalar(k);
   const box2 = skinnedBox(model, hammer);
   model.position.set(-(box2.min.x + box2.max.x) / 2, -box2.min.y, -(box2.min.z + box2.max.z) / 2);
@@ -198,7 +199,7 @@ export async function instantiateHero(id: HeroId, maxAniso = 4): Promise<HeroIns
 
   const result: HeroInstance = {
     def, pivot, model, scale: k, rig, bones, skinned, shield, hammer,
-    layer: new ClipLayer(model, gltf.animations),
+    layer: new ClipLayer(model, gltf.animations, { positions: id === "optimus" }),
     dispose() {
       pivot.traverse((o) => {
         const m = o as THREE.Mesh;

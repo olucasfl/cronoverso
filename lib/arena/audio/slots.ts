@@ -33,6 +33,22 @@ export const SLOTS: Record<string, SlotDef> = {
   "estrondo/mjolnir_hit": { src: f("estrondo/mjolnir_hit"), tier: 2, vol: 0.5 },
   "estrondo/lightning_call": { src: f("estrondo/lightning_call"), tier: 1 },
   "estrondo/thunder_slam": { src: f("estrondo/thunder_slam"), tier: 1 },
+  // ---- Optimus Prime (tools/audio/optimus.py): robô pesado, machado, canhão de íons e o caminhão ----
+  "optimus/step_1": { src: f("optimus/step_1"), tier: 3, group: "step", vol: 0.8 }, "optimus/step_2": { src: f("optimus/step_2"), tier: 3, group: "step", vol: 0.8 },
+  "optimus/step_3": { src: f("optimus/step_3"), tier: 3, group: "step", vol: 0.8 }, "optimus/step_4": { src: f("optimus/step_4"), tier: 3, group: "step", vol: 0.8 },
+  "optimus/ion_shot": { src: f("optimus/ion_shot"), tier: 2, group: "shot", vol: 0.7 },
+  "optimus/cannon": { src: f("optimus/cannon"), tier: 1, vol: 0.95 },
+  "optimus/axe_swing": { src: f("optimus/axe_swing"), tier: 2, vol: 0.75 },
+  "optimus/axe_hit": { src: f("optimus/axe_hit"), tier: 2, vol: 0.85 },
+  "optimus/slam": { src: f("optimus/slam"), tier: 1, vol: 1 },
+  "optimus/weapon_switch": { src: f("optimus/weapon_switch"), tier: 2, vol: 0.6 },
+  "optimus/dodge": { src: f("optimus/dodge"), tier: 2, vol: 0.7 },
+  "optimus/truck_start": { src: f("optimus/truck_start"), tier: 2, vol: 0.85 },
+  "optimus/ram_rev": { src: f("optimus/ram_rev"), tier: 2, vol: 0.6 },
+  "optimus/ram_hit": { src: f("optimus/ram_hit"), tier: 2, vol: 0.9 },
+  "optimus/transform_back": { src: f("optimus/transform_back"), tier: 2, vol: 0.8 },
+  "optimus/transform_ult": { src: f("optimus/transform_ult"), tier: 1, vol: 0.9 },
+  "optimus/truck_loop": { src: f("optimus/truck_loop"), tier: 2, loop: true, vol: 0.5 },
   // ---- Fase 2: interface e movimento (Kenney, CC0). Volumes relativos: a interface fica discreta; o pouso e o golpe comum, presentes sem cobrir os tiros ----
   "ui/hover": { src: f("ui/hover"), tier: 2, vol: 0.35 }, "ui/click": { src: f("ui/click"), tier: 2, vol: 0.6 }, "ui/hero_select": { src: f("ui/hero_select"), tier: 2, vol: 0.7 },
   "ui/countdown": { src: f("ui/countdown"), tier: 1, vol: 0.7 },
@@ -96,6 +112,19 @@ export function soundsForEvent(hero: string, kind: string, data: Record<string, 
       if (kind === "detonate") return [{ slot: "estrondo/lightning_call", ability: true }];
       if (kind === "barrierWave") return [{ slot: "estrondo/mjolnir_swing", ability: true }];
       if (kind === "hammerTurn" && data?.recalled) return [{ slot: "estrondo/mjolnir_swing", ability: true }];
+      return [];
+    case "optimus":
+      if (kind === "optimus_shot") return [{ slot: "optimus/ion_shot" }];
+      if (kind === "optimus_cannon") return [{ slot: "optimus/cannon", ability: true, p1: true }];
+      if (kind === "optimus_swing") return [{ slot: "optimus/axe_swing" }];
+      if (kind === "optimus_axe_hit") return [{ slot: "optimus/axe_hit", p1: true }];
+      if (kind === "optimus_switch") return [{ slot: "optimus/weapon_switch" }];
+      if (kind === "optimus_dodge") return [{ slot: "optimus/dodge" }];
+      if (kind === "optimus_slam") return [{ slot: "optimus/slam", ability: true, p1: true }];
+      if (kind === "optimus_ram") return [{ slot: "optimus/truck_start", ability: true, p1: true }, { slot: "optimus/ram_rev", ability: true }];
+      if (kind === "optimus_ram_hit") return [{ slot: "optimus/ram_hit", p1: true }];
+      if (kind === "optimus_untransform") return [{ slot: "optimus/transform_back", ability: true }];
+      if (kind === "optimus_ult") return [{ slot: "optimus/transform_ult", ability: true, p1: true }];
       return [];
     default: return [];
   }
