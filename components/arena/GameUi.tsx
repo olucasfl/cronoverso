@@ -1,6 +1,7 @@
 "use client";
 import { Opcoes, type OpcoesBase } from "./Opcoes";
 import { PORTAL_INFO } from "@/lib/arena/core/maps";
+import { isTouchDevice } from "@/lib/arena/touch";
 import { useEffect, useRef, useState } from "react";
 import type { Alert, Banner, HudSnap, KillEntry, MatchConfig, Summary, TableRow } from "@/lib/arena/core/match";
 import { MAPS } from "@/lib/arena/core/maps";
@@ -287,14 +288,18 @@ export function PauseMenu({ cfg, binds, onBinds, onResume, onExit, onRematch, op
   const mode = MODES.find((m) => m.id === cfg.mode);
   const map = MAPS[cfg.map ?? DEFAULT_MAP[cfg.mode]];
   const [view, setView] = useState<"menu" | "controls">("menu");
+  const celular = typeof window !== "undefined" && isTouchDevice();
   if (view === "controls") return (
     <div className="ar-pause" role="dialog" aria-modal="true" aria-label="Controles"><div className="ar-pause-card ar-pause-wide"><ControlsPanel hero={cfg.hero} binds={binds} onChange={onBinds} onBack={() => setView("menu")} /></div></div>
   );
   const itens: EscItem[] = [
     { id: "continuar", rotulo: "Continuar", Icone: Play, onClick: onResume, tom: "main" },
     ...(treino ? [
-      { id: "heroi", rotulo: `Trocar de herói · ${HEROES[heroi].nome}`, Icone: Repeat, ativo: escolher, onClick: () => setEscolher((v) => !v) },
-      { id: "suprema", rotulo: "Carregar Suprema", Icone: Zap, onClick: () => { treino.onUlt(); onResume(); } },
+      // no PC esses dois têm tecla (H e U): só o celular, que não tem teclado, precisa deles no menu
+      ...(celular ? [
+        { id: "heroi", rotulo: `Trocar de herói · ${HEROES[heroi].nome}`, Icone: Repeat, ativo: escolher, onClick: () => setEscolher((v) => !v) },
+        { id: "suprema", rotulo: "Carregar Suprema", Icone: Zap, onClick: () => { treino.onUlt(); onResume(); } },
+      ] : []),
       { id: "poderes", rotulo: `Poderes: ${inf ? "infinitos" : "normais"}`, Icone: Timer, ativo: inf, onClick: () => { treino.onInf(); setInf((v) => !v); } },
     ] : []),
     { id: "reiniciar", rotulo: "Reiniciar partida", Icone: RotateCcw, onClick: onRematch },
@@ -306,7 +311,7 @@ export function PauseMenu({ cfg, binds, onBinds, onResume, onExit, onRematch, op
     <>
       {abrirOpcoes && <Opcoes {...opcoes} onClose={() => setAbrirOpcoes(false)} />}
       <EscShell rotulo="Pausa" eyebrow="Pausado" titulo={mode?.nome ?? "Partida"} sub={`${map.nome} · ${HEROES[cfg.hero].nome}`} itens={itens}
-        painel={treino && escolher ? (
+        painel={treino && celular && escolher ? (
           <div className="ar-pick-heroi" role="group" aria-label="Escolher herói">
             {HERO_ORDER.map((id) => (
               <button key={id} type="button" data-on={id === heroi ? "1" : "0"} style={{ ["--cor" as string]: HEROES[id].cor }} onClick={() => { treino.onHero(id); setHeroi(id); setEscolher(false); onResume(); }}>
