@@ -32,7 +32,8 @@ export const OVERS: Record<string, Record<string, Over>> = {
     // Agora só o braço direito sobe (ver `armsUntilR`) e o resto do corpo segue a locomoção; o tremor e o recuo saem do pose() do herói.
     beamCharge: { clip: "ability_beam", from: 0.5, speed: 1.2 }, beamStart: { clip: "ability_beam", from: 1.09, speed: 1.0 },
   },
-  tecelao: { webshot: { clip: "attack_web", from: 0.565, speed: 1.7, recoil: 0.04 }, fieldShot: { clip: "attack_web", from: 0.565, speed: 1.25, recoil: 0.02 },
+  // `webshot`/`fieldShot` (teia da mão): sem clipe, só o braço da vez aponta para a mira (ver `armsUntilL/R` e o `pose()` do herói); o clipe `attack_web` levantava o braço acima da cabeça
+  tecelao: {
     wallJump: { clip: "wall_jump", from: 0.1, speed: 1.5, mask: "all" }, sling_kick: { clip: "flip_kick", from: 0.55, speed: 2.0, mask: "all" } },
   bastiao: { bastiao_dash: { clip: "attack_shield_bash", from: 0.28, speed: 1.5, mask: "all" }, bastiao_swing: { clip: "attack_shield_bash", from: 0.36, speed: 1.4 }, bastiao_throw: { clip: "ability_throw", from: 0.88, speed: 1.4 } },
   estrondo: {
@@ -116,6 +117,12 @@ export class LocoBrain {
     if (o && an.has(o.clip)) {
       an.playOver(o.clip, { speed: o.speed * jitter(), from: o.from, mask: o.mask ?? "upper" });
       if (o.recoil) an.recoil(o.recoil);
+      return;
+    }
+    if (hero === "tecelao" && (kind === "webshot" || kind === "fieldShot")) {
+      // teia da mão: só o braço que atira vai para a frente, o resto do corpo segue a corrida (hand 0 = esquerda)
+      if (data?.hand === 0) this.armsUntilL = t + 0.5; else this.armsUntilR = t + 0.5;
+      an.recoil(kind === "webshot" ? 0.04 : 0.02);
       return;
     }
     if (hero === "armadura" && (kind === "shot" || kind === "salvo") && data?.tag !== "Q") {

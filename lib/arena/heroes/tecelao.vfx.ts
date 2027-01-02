@@ -620,7 +620,7 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
     pose(self, t, dt) {
       const k = self.kit as unknown as TecKit;
       const sp = Math.hypot(self.vel.x, self.vel.z);
-      let pitch = 0, roll = 0, spin = 0, flip = 0, lift = 0;
+      let pitch = 0, roll = 0, spin = 0, flip = 0, lift = 0, arms = 0;
 
       // base: guarda agachada parado, corrida baixa em movimento, encolhido no ar
       if (!self.grounded) copy(AIR);
@@ -659,6 +659,18 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
       if (z?.active && act.swing && (inst.anim?.has("swing") || L.playing === SWING_CLIP)) {
         // o clipe manda nos ossos; aqui só inclina o corpo com a velocidade e segura a pose de pêndulo
         if (L.playing === SWING_CLIP && L.time >= SWING_HOLD) L.hold(SWING_HOLD + 0.03 * Math.sin(t * 2.6));
+        // braços do balanço: o clipe subia as duas mãos juntas acima da cabeça e elas se cruzavam; agora só o braço da teia vai para a âncora e o outro fica solto ao lado
+        if (inst.anim?.has("sw_hang")) {
+          _v.set(z.target.x - self.pos.x, z.target.y - (self.pos.y + 1.4), z.target.z - self.pos.z);
+          toLocal(self.yaw, _v.x, _v.y, _v.z, tmp);
+          const lat = Math.max(-0.45, Math.min(0.45, tmp[0] / Math.max(1, Math.hypot(tmp[0], tmp[1], tmp[2])))); // a mão vai para cima e só um pouco para o lado da âncora
+          tmp2[0] = (act.zipHand === 0 ? 0.2 : -0.2) + lat * 0.5; tmp2[1] = 1; tmp2[2] = 0.1;
+          aimArm(act.zipHand, tmp2, 1);
+          const o = act.zipHand === 0 ? "R" : "L", sg = o === "L" ? 1 : -1;
+          tmp2[0] = sg * 0.42; tmp2[1] = -0.9; tmp2[2] = 0.05; aimSeg(("upperArm" + o) as Seg, tmp2, 1);
+          tmp2[0] = sg * 0.3; tmp2[1] = -0.85; tmp2[2] = 0.35; aimSeg(("foreArm" + o) as Seg, tmp2, 1);
+          arms = 1;
+        }
         if (inst.anim?.has("sw_hang")) {
           // pendurado na corda: o corpo se alinha com ela (cabeça para a âncora), então o arco da física é o arco do corpo; entra devagar, logo depois do puxão
           _v.set(z.target.x - self.pos.x, z.target.y - (self.pos.y + 1.0), z.target.z - self.pos.z);
@@ -727,7 +739,7 @@ export function createTecelaoVisualImpl(ctx: VisualCtx): HeroVisual {
       }
 
       for (const s of SEGS) out[s] = cur[s];
-      out.lift = lift; out.pitch = pitch; out.roll = roll; out.spin = spin; out.flip = flip;
+      out.lift = lift; out.pitch = pitch; out.roll = roll; out.spin = spin; out.flip = flip; out.arms = arms;
       void dt;
       return out;
     },

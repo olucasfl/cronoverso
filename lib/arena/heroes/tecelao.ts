@@ -136,6 +136,11 @@ function freshState(): State {
   };
 }
 
+/** Mão do mesmo lado da âncora (com o alvo do outro lado o braço da teia cruzava o corpo); quase de frente, segue o revezamento. */
+const handToward = (c: Combatant, p: V, alt: 0 | 1): 0 | 1 => {
+  const lat = (p.x - c.pos.x) * -Math.cos(c.yaw) + (p.z - c.pos.z) * Math.sin(c.yaw); // mesmo vetor de `side(c, 0)`
+  return Math.abs(lat) < 1.2 ? alt : lat > 0 ? 0 : 1;
+};
 const side = (c: Combatant, hand: 0 | 1): V => { const y = c.yaw; return v(-Math.cos(y) * (hand === 0 ? 1 : -1), 0, Math.sin(y) * (hand === 0 ? 1 : -1)); };
 const lockRefresh = (c: Combatant, s: State) => { c.moveLock = s.dodgeActive || !!s.zip?.active; };
 
@@ -247,7 +252,7 @@ function startZip(self: Combatant, s: State, input: Input, w: World, kick = fals
   }
   const r = Math.hypot(target.x, target.z);
   if (r > 31) { target.x *= 31 / r; target.z *= 31 / r; }
-  const hand = s.hand; s.hand = (1 - s.hand) as 0 | 1;
+  let hand = s.hand; s.hand = (1 - s.hand) as 0 | 1;
   if (!kick && !enemy && aim.y >= -0.08) {
     // BALANÇO: a corda prende num ponto alto (parede mirada, ou o ar) e o corpo vira pêndulo
     const hit = w.rayEnd(origin, v(origin.x + aim.x * ZIP.range, origin.y + aim.y * ZIP.range, origin.z + aim.z * ZIP.range));
@@ -258,6 +263,7 @@ function startZip(self: Combatant, s: State, input: Input, w: World, kick = fals
     const rr = Math.hypot(a.x, a.z); if (rr > 31) { a.x *= 31 / rr; a.z *= 31 / rr; }
     // corda curta o bastante para o fundo do arco passar a ~4 m do chão: voa em vez de arrastar
     const len0 = clamp(Math.min(dist(origin, a), a.y - 6), SWING.minLen, SWING.maxLen);
+    hand = handToward(self, a, hand); s.hand = (1 - hand) as 0 | 1;
     s.zip = { active: true, t: 0, target: a, dist0: len0, enemy: null, hand, swing: len0 };
     // arrancada: um chute tangente na direção da mira dá o primeiro arco
     const fw = norm(flat(aim)); self.vel.x += fw.x * SWING.kick; self.vel.z += fw.z * SWING.kick; if (self.vel.y < 8) self.vel.y = 8; // saltinho ao lançar a teia
@@ -265,6 +271,7 @@ function startZip(self: Combatant, s: State, input: Input, w: World, kick = fals
     lockRefresh(self, s);
     return true;
   }
+  hand = handToward(self, target, hand); s.hand = (1 - hand) as 0 | 1;
   const d0 = dist(v(self.pos.x, self.pos.y + 0.9, self.pos.z), target);
   s.zip = { active: true, t: 0, target, dist0: Math.max(d0, 1), enemy: enemy?.id ?? null, hand, kick };
   if (enemy && d0 > 3) { // "puxa o alvo": um empurrão em sua direção, só para fechar a distância
